@@ -13,6 +13,7 @@ signal space_option_list_reordered(option_list)
 func _ready():
 	#self.connect("highlight_destination_signal", self, "_highlight_destination")
 	option_list.connect("option_list_reordered", self, "_on_option_list_reordered")
+	add_to_group("space_objects")
 
 func add_to_space_box(given_node):
 	container.add_child(given_node)
@@ -36,7 +37,56 @@ func add_field_pair_and_connect(field_name, field_text, caller, current_branch_k
 	
 	add_to_space_box(new_pair)
 	field_text_lineedit.connect("text_entered", caller, "_on_space_text_entered", [current_branch_key, key])
+	field_text_lineedit.connect("gui_input", caller, "_on_lineedit_gui_input", [field_text_lineedit])
 	return new_pair
+
+func add_checkbutton_and_connect(field_name, field_text_or_bool, caller, current_branch_key, key):
+	var new_field = HBoxContainer.new()
+	var field_name_label = Label.new()
+	var field_checkbutton = CheckButton.new()
+	new_field.add_child(field_name_label)
+	new_field.add_child(field_checkbutton)
+	
+	field_name_label.text = field_name
+	
+	# field_text_or_bool is likely to be text but to be safe, let's check for likely alternatives because idk
+	if field_text_or_bool is String:
+		if field_text_or_bool == "True" || field_text_or_bool == "true":
+			field_checkbutton.pressed = true
+		else:
+			field_checkbutton.pressed = false
+	elif field_text_or_bool is bool:
+		if field_text_or_bool == true:
+			field_checkbutton.pressed = true
+		else:
+			field_checkbutton.pressed = false
+	else:
+		field_checkbutton.pressed = false
+	
+	add_to_space_box(new_field)
+	field_checkbutton.connect("toggled", caller, "_on_space_checkbutton_toggled", [current_branch_key, key])
+	return new_field
+
+func add_label(given_string):
+	var new_label = Label.new()
+	new_label.text = given_string
+	add_to_space_box(new_label)
+	return new_label
+
+func remove_by_label_text(given_string):
+	var to_remove = null
+	for node in container.get_children():
+		if node is HBoxContainer:
+			for subnode in node.get_children():
+				if subnode is Label:
+					if subnode.text == given_string:
+						to_remove = node
+		elif node is Label:
+			if node.text == given_string:
+				to_remove = node
+	if to_remove != null:
+		container.remove_child(to_remove)
+		to_remove.queue_free()
 
 func add_to_option_list(given_node):
 	option_list.add_sortable_child(given_node)

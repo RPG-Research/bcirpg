@@ -106,10 +106,42 @@ func _input(event):
 	if event is InputEventMouseButton:
 		if event.button_index == BUTTON_RIGHT and event.pressed:
 			var mouse_pos = get_global_mouse_position()
-			right_click_popup_menu.popup(Rect2(mouse_pos.x, mouse_pos.y, 20, 20)) # i'm not sure what width and height should be set to, so they're both 20 for now
+			right_click_popup_menu.popup(Rect2(mouse_pos.x, mouse_pos.y, 100, 100)) # i'm not sure what width and height should be set to, so they're both 100 for now
 
 func _on_NewSpaceButton_pressed():
 	new_space_confirmation_dialog_id.popup_centered()
+
+func _on_SetSpaceStartButton_pressed():
+	# temporary
+	var menu_pos = right_click_popup_menu.rect_position
+	var highest_index = -1
+	var space_object_to_set_start = null
+	# we need to get the id of the space object under the popup menu's top left corner
+	# we get the space onject that is being hovered with the highest index because that's the one in front
+	# control nodes CHANGE IN GODOT 4 to use z_index (with index as a fallback for nodes with the same z_index), so change that if we ever update!!!
+	print("SetSpaceStartButton pressed!!!")
+	for space_object in get_tree().get_nodes_in_group("space_objects"):
+		var is_hovered = space_object.get_global_rect().has_point(menu_pos)
+		if is_hovered && space_object.get_index() > highest_index:
+			highest_index = space_object.get_index()
+			space_object_to_set_start = space_object
+	if space_object_to_set_start != null:
+		print("woooow")
+		# probably not ideal
+		print(space_object_to_set_start)
+		for key in space_dict:
+			if space_dict[key].has("Object"):
+				if space_dict[key]["Object"] == space_object_to_set_start:
+					print("oooooh")
+					space_dict[key]["Data"]["Start"] = "True"
+					space_object_to_set_start.remove_by_label_text("START")
+					space_object_to_set_start.add_label("START")
+				elif space_dict[key]["Data"].has("Start"):
+					space_dict[key]["Data"]["Start"] = "False"
+					space_dict[key]["Object"].remove_by_label_text("START")
+			else:
+				print("No Object Found: ", space_dict[key]) # some underlying issue needs fixing
+		# we need to get the id of the space and set it as the start, plus update the ui to match
 
 func _on_NewSpaceConfirmationDialogID_confirmed():
 	#var new_display_object = space_object_scene.instance()
@@ -247,12 +279,14 @@ func _on_FileDialog_file_selected(path):
 					var new_dict = {}
 					new_dict["Type"] = node_dict_type
 					
+					var node_name_stripped = node_name.rstrip("_0123456789")
+					
 					# a properly-formatted xml has only one root, and we have one dictionary to hold all the smaller dictionaries
 					if node_name == "root":
 						node_stack.append(new_dict) # note that adding a dict to the stack for editing later works because Godot stores dictionaries by reference
 					else:
 						# first, we'll check if this is a node type that should be in an array
-						if nodes_with_multiples.has(node_name): # node is an array type
+						if nodes_with_multiples.has(node_name_stripped): # node is an array type
 							# check if an array for this node type already exists in the parent
 							if node_stack[-1].has(node_name):
 								#if it exists, we can just add to it
@@ -261,13 +295,14 @@ func _on_FileDialog_file_selected(path):
 							else: # if an array for this node type does not exist, we'll have to make one
 								node_stack[-1][node_name] = [new_dict]
 								node_stack.append(new_dict)
-						elif nodes_with_text.has(node_name):
+						elif nodes_with_text.has(node_name_stripped):
 							# EDIT: we'll store the type of node and the text of the node
 							node_stack[-1][node_name] = new_dict
 							node_stack.append(new_dict)
 						else: # node is not an array, so if anything already exists at node_name, we'll just replace it; this is a fallback, all known nodes fall into the above types
 							node_stack[-1][node_name] = new_dict
 							node_stack.append(new_dict)
+							print("uncategorized node found: ", node_name)
 				XMLParser.NODE_ELEMENT_END:
 					if node_dict_type != node_stack[-1]["Type"]:
 						print("Mismatched node ends: " + node_stack[-1]["Type"] + " and " + node_dict_type)
@@ -406,6 +441,11 @@ func _display_space_dict(current_branch_key, current_location):
 			else: # node_type == "Option_Gotos"
 				option_dict[option_number][2] = space_object_data[key]["Text"]
 				option_dict[option_number][4] = space_object_data[key]
+		elif node_type == "Start":
+			print("START!!!")
+			#new_display_object.add_checkbutton_and_connect(key, space_object_data[key]["Text"], self, current_branch_key, key)
+			if space_object_data[key]["Text"] == "True" || space_object_data[key]["Text"] == "true" || space_object_data[key]["Text"] == true:
+				new_display_object.add_label("START")
 		elif nodes_with_text.has(node_type) && space_object_data[key].has("Text"):
 			new_display_object.add_field_pair_and_connect(key, space_object_data[key]["Text"], self, current_branch_key, key)
 			new_display_object.rect_position = current_location
@@ -465,12 +505,9 @@ func _on_space_text_entered(changed_text, key, parent_key):
 			# search the whole module_dict and replace any instance of the changed id
 			_replace_id_module_dict(key, changed_text, module_dict)
 			_replace_id_space_dict(key, changed_text)
-			#_replace_id_connection_dict(key, changed_text)
+			_replace_id_connection_dict(key, changed_text)
 			_refresh_regions_locations_tree()
 			# module_dict, space_dict (id and path), (maybe) space_start
-		"Start":
-			pass
-			# module_dict, space_start
 		"Action":
 			pass
 			# module_dict
@@ -523,6 +560,39 @@ func _replace_id_space_dict(original_id, new_id):
 	space_dict[new_id] = space_dict[original_id] #not done the first time?
 	space_dict.erase(original_id)
 
+func _replace_id_connection_dict(original_id, new_id):
+	connection_dict[new_id] = connection_dict[original_id]
+	connection_dict.erase(original_id)
+
+# there are no checkbuttons, so this goes unused, but it could be useful in the future somewhere
+func _on_space_checkbutton_toggled(is_toggled, key, parent_key):
+	print ("bool toggled to ", is_toggled, ", key: ", key, ", parent_key: ", parent_key)
+	var text_type = parent_key.rstrip("0123456789_")
+	print("text_type: ", text_type)
+#	match text_type:
+#		"Start":
+#			if is_toggled:
+#				# we only want to call these if a false is changed to a true. UI should be reworked to reflect this.
+#				_replace_start_module_dict(key, module_dict)
+#				space_start = key
+#			# module_dict, space_start
+#			# there can only be one start, so we need to set "start" to false elsewhere
+#			else:
+#				print("uh-oh! bad ui!")
+
+func _replace_start_module_dict(new_start_id, branch):
+	if branch is Dictionary:
+		if branch.has("Id"):
+			if branch["Id"]["Text"] == new_start_id:
+				branch["Start"] = "True"
+			else:
+				branch["Start"] = "False"
+		for key in branch.keys():
+			_replace_start_module_dict(new_start_id, branch[key])
+	elif branch is Array:
+		for item in branch:
+			_replace_start_module_dict(new_start_id, item)
+
 func _refresh_regions_locations_tree():
 	region_tree.clear()
 	_display_regions_locations_tree()
@@ -547,6 +617,32 @@ func _display_regions_locations_tree():
 							var child_space = region_tree.create_item(child_location)
 							child_space.set_text(0, space["Id"]["Text"])
 							child_space.set_metadata(0, space["Type"])
+
+func _on_lineedit_gui_input(event, lineedit):
+	if event is InputEventMouseButton:
+		if event.button_index == BUTTON_LEFT and event.pressed:
+			_open_lineedit_in_external_editor(lineedit,  "C:/Program Files/Notepad++/notepad++.exe") # replace with not that, TEMP TEMP TEMP
+
+func _open_lineedit_in_external_editor(given_lineedit, path_to_editor):
+	# we want to create an editable file, open it with the given program (default to user's default text editor somehow??), then get the result and replace the text with it
+	var temp_file_path = ProjectSettings.globalize_path("user://temp_text_edit.txt")
+	var text_to_edit = given_lineedit.text
+	var file = File.new()
+	file.open(temp_file_path, File.WRITE)
+	if file:
+		file.store_string(text_to_edit)
+		file.close()
+	
+		var _error_code = OS.execute(path_to_editor, [temp_file_path])
+		
+		file.open(temp_file_path,File.READ)
+		if file:
+			given_lineedit.text = file.get_as_text()
+			file.close()
+		
+		var dir = Directory.new()
+		if dir.file_exists("user://temp_text_edit.txt"):
+			dir.remove("user://temp_text_edit.txt")
 
 # creates a dictionary keyed by id of every space that stores connections to other spaces
 # derived from module_dict
