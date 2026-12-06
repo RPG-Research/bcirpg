@@ -46,8 +46,8 @@ export var space_display_height_margin: int
 export var space_display_width: int
 export var space_display_width_margin: int
 
-var nodes_with_text = ["Name", "Description", "Id", "Start", "Action", "A_Params", "Text", "Option_Labels", "Option_GoTos"]
-var nodes_with_multiples = ["Region", "Location", "Space"]
+var nodes_with_text = ["Name", "Description", "Id", "Start", "Action", "Text", "Option_Labels", "Option_GoTos", "A_Params"]
+var nodes_with_multiples = ["Region", "Location", "Space", "A_Params"]
 
 var module_dict # massive tree created from the loaded xml file
 # usage:
@@ -106,10 +106,42 @@ func _input(event):
 	if event is InputEventMouseButton:
 		if event.button_index == BUTTON_RIGHT and event.pressed:
 			var mouse_pos = get_global_mouse_position()
-			right_click_popup_menu.popup(Rect2(mouse_pos.x, mouse_pos.y, 20, 20)) # i'm not sure what width and height should be set to, so they're both 20 for now
+			right_click_popup_menu.popup(Rect2(mouse_pos.x, mouse_pos.y, 100, 100)) # i'm not sure what width and height should be set to, so they're both 100 for now
 
 func _on_NewSpaceButton_pressed():
 	new_space_confirmation_dialog_id.popup_centered()
+
+func _on_SetSpaceStartButton_pressed():
+	# temporary
+	var menu_pos = right_click_popup_menu.rect_position
+	var highest_index = -1
+	var space_object_to_set_start = null
+	# we need to get the id of the space object under the popup menu's top left corner
+	# we get the space onject that is being hovered with the highest index because that's the one in front
+	# control nodes CHANGE IN GODOT 4 to use z_index (with index as a fallback for nodes with the same z_index), so change that if we ever update!!!
+	print("SetSpaceStartButton pressed!!!")
+	for space_object in get_tree().get_nodes_in_group("space_objects"):
+		var is_hovered = space_object.get_global_rect().has_point(menu_pos)
+		if is_hovered && space_object.get_index() > highest_index:
+			highest_index = space_object.get_index()
+			space_object_to_set_start = space_object
+	if space_object_to_set_start != null:
+		print("woooow")
+		# probably not ideal
+		print(space_object_to_set_start)
+		for key in space_dict:
+			if space_dict[key].has("Object"):
+				if space_dict[key]["Object"] == space_object_to_set_start:
+					print("oooooh")
+					space_dict[key]["Data"]["Start"] = "True"
+					space_object_to_set_start.remove_by_label_text("START")
+					space_object_to_set_start.add_label("START")
+				elif space_dict[key]["Data"].has("Start"):
+					space_dict[key]["Data"]["Start"] = "False"
+					space_dict[key]["Object"].remove_by_label_text("START")
+			else:
+				print("No Object Found: ", space_dict[key]) # some underlying issue needs fixing
+		# we need to get the id of the space and set it as the start, plus update the ui to match
 
 func _on_NewSpaceConfirmationDialogID_confirmed():
 	#var new_display_object = space_object_scene.instance()
@@ -192,6 +224,7 @@ func _on_NewSpaceConfirmationDialogLocation_confirmed():
 	
 	# third, we'll create the display object
 	var new_space_display_object  = space_object_scene.instance()
+	new_space_display_object.connect("space_option_list_reordered", self, "_on_space_option_list_reordered", [new_space])
 	region_container.add_child(new_space_display_object)
 	
 	for key in new_space:
@@ -213,7 +246,9 @@ func _on_ButtonLoad_pressed():
 	file_dialog.popup_centered()
 
 func _on_ButtonSave_pressed():
-	pass # Replace with function body.
+	# open file dialog in save mode
+	file_dialog.set_mode(FileDialog.MODE_SAVE_FILE)
+	file_dialog.popup_centered()
 
 
 func _on_ButtonNew_pressed():
@@ -244,12 +279,14 @@ func _on_FileDialog_file_selected(path):
 					var new_dict = {}
 					new_dict["Type"] = node_dict_type
 					
+					var node_name_stripped = node_name.rstrip("_0123456789")
+					
 					# a properly-formatted xml has only one root, and we have one dictionary to hold all the smaller dictionaries
 					if node_name == "root":
 						node_stack.append(new_dict) # note that adding a dict to the stack for editing later works because Godot stores dictionaries by reference
 					else:
 						# first, we'll check if this is a node type that should be in an array
-						if nodes_with_multiples.has(node_name): # node is an array type
+						if nodes_with_multiples.has(node_name_stripped): # node is an array type
 							# check if an array for this node type already exists in the parent
 							if node_stack[-1].has(node_name):
 								#if it exists, we can just add to it
@@ -258,13 +295,14 @@ func _on_FileDialog_file_selected(path):
 							else: # if an array for this node type does not exist, we'll have to make one
 								node_stack[-1][node_name] = [new_dict]
 								node_stack.append(new_dict)
-						elif nodes_with_text.has(node_name):
+						elif nodes_with_text.has(node_name_stripped):
 							# EDIT: we'll store the type of node and the text of the node
 							node_stack[-1][node_name] = new_dict
 							node_stack.append(new_dict)
 						else: # node is not an array, so if anything already exists at node_name, we'll just replace it; this is a fallback, all known nodes fall into the above types
 							node_stack[-1][node_name] = new_dict
 							node_stack.append(new_dict)
+							print("uncategorized node found: ", node_name)
 				XMLParser.NODE_ELEMENT_END:
 					if node_dict_type != node_stack[-1]["Type"]:
 						print("Mismatched node ends: " + node_stack[-1]["Type"] + " and " + node_dict_type)
@@ -280,8 +318,25 @@ func _on_FileDialog_file_selected(path):
 							var node_text = xml_parser.get_node_data()
 							node_stack[-1]["Text"] = node_text
 							break
-	module_dict = node_stack[0]
-	display_module_dict()
+		module_dict = node_stack[0]
+		display_module_dict()
+	elif file_dialog.get_mode() == FileDialog.MODE_SAVE_FILE:
+		print("saving file")
+		var user_path = file_dialog.get_current_path()
+		
+		# we need to convert module_dict back into an xml
+		# a stack or recursion should work
+		#print(module_dict)
+		var module_string = "hello"
+		module_string = _convert_module_dict_to_string(module_dict, null, 0)
+		
+		module_string = "\n".join(["<root>", module_string, "</root>"])
+		
+		var new_file = File.new()
+		new_file.open(user_path, File.WRITE)
+		new_file.store_string(module_string)
+		new_file.close()
+		
 
 # this function puts all the spaces on screen, along with a tree of the various location types
 func display_module_dict():
@@ -291,6 +346,42 @@ func display_module_dict():
 	_display_space_dict_connections(space_start)
 	_display_regions_locations_tree()
 
+# recursive function to convert the module_dict to string
+# not handling indents yet
+func _convert_module_dict_to_string(given_struct, parent_key, layer):
+	var new_string = ""
+	var contained_string
+	
+	if given_struct is Dictionary:
+		for key in given_struct:
+			if key != "Type": #Type is mostly there for the editor to use, not to save
+				var type = key
+				var start_tag = "".join(["<", type, ">"])
+				var end_tag = "".join(["</", type, ">"])
+				if given_struct[key] is Array || (key == "Text" && parent_key != "Space"): 
+					#Text is used to make the data store better as a dictionary, not to be used as a tag
+						#...unless it's a Space because I'm an idiot
+					#Arrays are treated as separate entries at the same level as on another and shouldn't be nested
+					contained_string = _convert_module_dict_to_string(given_struct[key], key, layer)
+					if contained_string != "":
+						new_string = "".join([new_string, contained_string])
+				else: # non-array data should be nested as usual
+					contained_string =  _convert_module_dict_to_string(given_struct[key], key, layer+1)
+					if contained_string != "":
+						#new_string = "".join(["  ".repeat(layer), new_string, "\n","  ".repeat(layer),  start_tag, "\n", "  ".repeat(layer), contained_string,"  ".repeat(layer),  "\n", end_tag])
+						new_string = "".join([new_string, "  ".repeat(layer), start_tag, contained_string, end_tag, "\n"]) #will cause extra newline at the end
+	elif given_struct is Array:
+		var type = parent_key
+		var start_tag = "".join(["<", type, ">"])
+		var end_tag = "".join(["</", type, ">"])
+		for struct in given_struct:
+			contained_string = _convert_module_dict_to_string(struct, type, layer+1)
+			if contained_string != "":
+				new_string = "".join([new_string, "  ".repeat(layer),  start_tag, "\n",  "  ".repeat(layer), contained_string, "\n","  ".repeat(layer),  end_tag, "\n"]) # another extra newline
+	elif given_struct is String && given_struct != null:
+		new_string = given_struct
+	return new_string
+
 # updates the locations of lines between spaces that link to each other so they move when a space is dragged
 func _update_space_dict_connections():
 	for i in connection_dict.keys():
@@ -299,7 +390,6 @@ func _update_space_dict_connections():
 			# top_level also means the lines aren't affected by zoom scale, so we need to correct for that, too
 			connection_dict[i][j].transform = connection_dict[i][j].get_parent().get_global_transform().translated(Vector2(connection_dict[i][j].get_parent().rect_size.x,connection_dict[i][j].get_parent().rect_size.y/2))
 			# not quite right, we actually want the difference between line start and space object
-			var line_start_x = .get_transform().xform_inv(connection_dict[i][j].position).x # this line appears to work as intended
 			var point_2_pos = Vector2(space_dict[j]["Object"].rect_position.x, space_dict[j]["Object"].rect_position.y)
 			connection_dict[i][j].set_point_position(1, connection_dict[i][j].get_parent().get_transform().xform_inv(point_2_pos) - space_dict[i]["Object"].rect_position - Vector2(space_dict[i]["Object"].rect_size.x, 0))
 
@@ -314,8 +404,6 @@ func _display_space_dict_connection_recursive(current_branch_id, displayed_array
 		displayed_array.append(current_branch_id)
 		
 		# go through each branch, drawing lines from each connection to its child
-		var space_object = space_dict[current_branch_id]["Object"]
-		
 		for id in space_dict[current_branch_id]["Gotos"]:
 			#print("current_branch_id: ", current_branch_id, ", id: ", id)
 			var line = connection_dict[current_branch_id][id]
@@ -333,6 +421,8 @@ func _display_space_dict(current_branch_key, current_location):
 	space_dict[current_branch_key]["Object"] = new_display_object # might as well make the object easier to access later
 	
 	var space_object_data = space_dict[current_branch_key]["Data"]
+	# binding the space data (by reference) means the handler doesn't need to look the space up, even if its Id is edited
+	new_display_object.connect("space_option_list_reordered", self, "_on_space_option_list_reordered", [space_object_data])
 	
 	# here, we'll display all the things inside the space
 	# Option_Gotos and Option_Labels are special because they're tied to each other
@@ -343,11 +433,19 @@ func _display_space_dict(current_branch_key, current_location):
 			# here, we'll use a dictionary to match options with their gotos
 			var option_number = key.rsplit("_")[-1].to_int()
 			if !option_dict.has(option_number):
-				option_dict[option_number] = [option_number, null, null]
+				option_dict[option_number] = [option_number, null, null, null, null]
+			# indices 3 and 4 keep the module dict entries themselves, so reordering can move them as a pair
 			if node_type == "Option_Labels":
 				option_dict[option_number][1] = space_object_data[key]["Text"]
+				option_dict[option_number][3] = space_object_data[key]
 			else: # node_type == "Option_Gotos"
 				option_dict[option_number][2] = space_object_data[key]["Text"]
+				option_dict[option_number][4] = space_object_data[key]
+		elif node_type == "Start":
+			print("START!!!")
+			#new_display_object.add_checkbutton_and_connect(key, space_object_data[key]["Text"], self, current_branch_key, key)
+			if space_object_data[key]["Text"] == "True" || space_object_data[key]["Text"] == "true" || space_object_data[key]["Text"] == true:
+				new_display_object.add_label("START")
 		elif nodes_with_text.has(node_type) && space_object_data[key].has("Text"):
 			new_display_object.add_field_pair_and_connect(key, space_object_data[key]["Text"], self, current_branch_key, key)
 			new_display_object.rect_position = current_location
@@ -364,6 +462,7 @@ func _display_space_dict(current_branch_key, current_location):
 	for option in option_array:
 		var new_option_label = Label.new()
 		new_option_label.text = option[1]
+		new_option_label.set_meta("option_entries", {"Label": option[3], "GoTo": option[4]})
 		new_display_object.add_to_option_list(new_option_label)
 		new_display_object.rect_position = current_location
 		new_display_object.rect_size = Vector2(space_display_width, space_display_height)
@@ -406,12 +505,9 @@ func _on_space_text_entered(changed_text, key, parent_key):
 			# search the whole module_dict and replace any instance of the changed id
 			_replace_id_module_dict(key, changed_text, module_dict)
 			_replace_id_space_dict(key, changed_text)
-			#_replace_id_connection_dict(key, changed_text)
+			_replace_id_connection_dict(key, changed_text)
 			_refresh_regions_locations_tree()
 			# module_dict, space_dict (id and path), (maybe) space_start
-		"Start":
-			pass
-			# module_dict, space_start
 		"Action":
 			pass
 			# module_dict
@@ -464,6 +560,39 @@ func _replace_id_space_dict(original_id, new_id):
 	space_dict[new_id] = space_dict[original_id] #not done the first time?
 	space_dict.erase(original_id)
 
+func _replace_id_connection_dict(original_id, new_id):
+	connection_dict[new_id] = connection_dict[original_id]
+	connection_dict.erase(original_id)
+
+# there are no checkbuttons, so this goes unused, but it could be useful in the future somewhere
+func _on_space_checkbutton_toggled(is_toggled, key, parent_key):
+	print ("bool toggled to ", is_toggled, ", key: ", key, ", parent_key: ", parent_key)
+	var text_type = parent_key.rstrip("0123456789_")
+	print("text_type: ", text_type)
+#	match text_type:
+#		"Start":
+#			if is_toggled:
+#				# we only want to call these if a false is changed to a true. UI should be reworked to reflect this.
+#				_replace_start_module_dict(key, module_dict)
+#				space_start = key
+#			# module_dict, space_start
+#			# there can only be one start, so we need to set "start" to false elsewhere
+#			else:
+#				print("uh-oh! bad ui!")
+
+func _replace_start_module_dict(new_start_id, branch):
+	if branch is Dictionary:
+		if branch.has("Id"):
+			if branch["Id"]["Text"] == new_start_id:
+				branch["Start"] = "True"
+			else:
+				branch["Start"] = "False"
+		for key in branch.keys():
+			_replace_start_module_dict(new_start_id, branch[key])
+	elif branch is Array:
+		for item in branch:
+			_replace_start_module_dict(new_start_id, item)
+
 func _refresh_regions_locations_tree():
 	region_tree.clear()
 	_display_regions_locations_tree()
@@ -489,10 +618,36 @@ func _display_regions_locations_tree():
 							child_space.set_text(0, space["Id"]["Text"])
 							child_space.set_metadata(0, space["Type"])
 
+func _on_lineedit_gui_input(event, lineedit):
+	if event is InputEventMouseButton:
+		if event.button_index == BUTTON_LEFT and event.pressed:
+			_open_lineedit_in_external_editor(lineedit,  "C:/Program Files/Notepad++/notepad++.exe") # replace with not that, TEMP TEMP TEMP
+
+func _open_lineedit_in_external_editor(given_lineedit, path_to_editor):
+	# we want to create an editable file, open it with the given program (default to user's default text editor somehow??), then get the result and replace the text with it
+	var temp_file_path = ProjectSettings.globalize_path("user://temp_text_edit.txt")
+	var text_to_edit = given_lineedit.text
+	var file = File.new()
+	file.open(temp_file_path, File.WRITE)
+	if file:
+		file.store_string(text_to_edit)
+		file.close()
+	
+		var _error_code = OS.execute(path_to_editor, [temp_file_path])
+		
+		file.open(temp_file_path,File.READ)
+		if file:
+			given_lineedit.text = file.get_as_text()
+			file.close()
+		
+		var dir = Directory.new()
+		if dir.file_exists("user://temp_text_edit.txt"):
+			dir.remove("user://temp_text_edit.txt")
+
 # creates a dictionary keyed by id of every space that stores connections to other spaces
 # derived from module_dict
 func _construct_space_dict(search_object, inside_space, space_id):
-	if inside_space && nodes_with_text.has(search_object["Type"]) && search_object.has("Text"):
+	if inside_space && search_object.has("Type") && nodes_with_text.has(search_object["Type"]) && search_object.has("Text"):
 		if search_object["Type"] == "Option_GoTos":
 			if !space_dict[space_id].has("Gotos"):
 				space_dict[space_id]["Gotos"] = []
@@ -554,3 +709,23 @@ func _highlight_selected(selected_item):
 func _on_RegionTree_item_selected():
 	_unhighlight_everything(region_tree.get_root())
 	_highlight_selected(region_tree.get_selected())
+
+# changes the options in the module dict to match the ordering in the wizard
+# rather than shifting keys around, we renumber every option from the option list's current order,
+# which keeps each label with its goto and closes any gaps in the numbering
+func _on_space_option_list_reordered(option_list, space_data):
+	for key in space_data.keys():
+		var node_type = key.rstrip("1234567890_")
+		if node_type == "Option_Labels" || node_type == "Option_GoTos":
+			space_data.erase(key)
+	
+	# reminder: option names start with 1, but our option list starts with 0
+	var option_number = 1
+	for option_label in option_list.get_children():
+		var option_entries = option_label.get_meta("option_entries")
+		var number_text = str(option_number).pad_zeros(3)
+		if option_entries["Label"] != null:
+			space_data["Option_Labels_" + number_text] = option_entries["Label"]
+		if option_entries["GoTo"] != null:
+			space_data["Option_GoTos_" + number_text] = option_entries["GoTo"]
+		option_number += 1
