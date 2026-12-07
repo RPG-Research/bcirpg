@@ -127,11 +127,11 @@ Wireframe label in brackets where it differs from the field name.
 | `names.default` | fallback display name | |
 | `names.overrides[]` | per-genre name and/or description | §7 |
 | `descriptions.base` | catalogue text, [Base Desc] | |
-| `descriptions.used` | text shown when the item is used, [Used Desc] | consumables only |
+| `descriptions.used` | text shown when the item is used, [Used Desc] | consumables only; likely per use action (§8, question 15) |
 | `economy.cost`, `weight`, `resale_value` | metadata | nothing reads these today; currency and units undefined |
 | `skill_gate.skill` | character capability consulted to use the item, [Skill Used] | in the backend this is a capability by name, e.g. `Melee Combat`, `Weapons` |
 | `skill_gate.required_level` | minimum to use, [Required Skill Level] | semantics undecided: hard gate, or penalty below threshold (§11) |
-| `effect.stats[]`, `effect.amount` | stat impact, [(Bonus/Penalty)] + [Affected Stats] | maps to `impact_target` + `impact_amount`; on-use vs while-equipped is undecided |
+| `effect.stats[]`, `effect.amount` | stat impact, [(Bonus/Penalty)] + [Affected Stats] | maps to `impact_target` + `impact_amount`; on-use vs while-equipped is undecided, and likely per use action (§8) |
 | `weapon.damage` | damage, [Damage Dice] | written in `system` notation (§6) |
 | `weapon.damage_modifier` | [Damage Modifier] | |
 | `weapon.range.type` | melee / thrown / ranged, [Is Ranged?] | folded into the weapon so a potion cannot be ranged |
@@ -172,12 +172,18 @@ converted to backend values when the item is saved, and the raw notation is kept
 the same arrangement a capability already uses, where `score` holds the backend number and
 `Game_Raw` holds what the source system said.
 
-```yaml
-system: OPEND6
-aspects:
-  weapon:
-    damage: { raw: "STR+1D", backend: null }   # backend null until #122 decides the scale
+```json
+{
+  "system": "OPEND6",
+  "aspects": {
+    "weapon": {
+      "damage": { "raw": "STR+1D", "backend": null }
+    }
+  }
+}
 ```
+
+`backend` stays null until #122 decides the scale.
 
 Two properties of the existing conversion pipeline force keeping both:
 
@@ -228,15 +234,20 @@ item's damage cannot be converted to backend terms. That is #122, and until it i
 
 Chain: **genre override → default → `id`**.
 
-```yaml
-names:
-  default:
-    name: Small Shield
-    description: "A round buckler of bound planks with a central iron boss."
-  overrides:
-    - genre: SCIENCE_FICTION
-      name: Hand-held Force Field
-      description: "A palm-sized emitter that throws a shimmering disc of light."
+```json
+{
+  "name": {
+    "default": "Small Shield",
+    "overrides": [ { "genre": "SCIENCE_FICTION", "value": "Hand-held Force Field" } ]
+  },
+  "description": {
+    "default": "A round buckler of bound planks with a central iron boss.",
+    "overrides": [
+      { "genre": "SCIENCE_FICTION",
+        "value": "A palm-sized emitter that throws a shimmering disc of light." }
+    ]
+  }
+}
 ```
 
 Overrides can set `name`, `description`, or both. Per-field inheritance is more useful — a
@@ -246,57 +257,109 @@ genre overrides one field and not the other, or make overrides all-or-nothing pe
 
 ## 8. Worked example
 
-```yaml
-id: small_shield
-system: OPEND6
-names:
-  default:
-    name: Small Shield
-    description: "A round buckler of bound planks with a central iron boss."
-  overrides:
-    - genre: SCIENCE_FICTION
-      name: Hand-held Force Field
-      description: "A palm-sized emitter that throws a shimmering disc of light."
-descriptions:
-  used: null
-skill_gate:
-  skill: Melee Combat
-  required_level: { raw: "0D", backend: 0 }
-economy: { cost: 15, weight: 3, resale_value: 7 }
-aspects:
-  weapon:
-    damage:
-      raw: "STR+1D"        # attribute + dice: FUNC_1 cannot parse this
-      backend: null        # #122
-    damage_modifier: 0
-    range: { type: melee }
-  equip:
-    slot: hand
-    defense:
-      raw: "+1D+2"
-      backend: null        # #122
+A companion file for `Module_Demo_003_Loc`. The module XML is unchanged; this file holds the
+definitions and where they start. The `_notes` entries are author comments stored as data,
+because the JSON parser rejects comment syntax and a wizard round-trip would strip it.
+
+```json
+{
+  "_notes": [
+    "Companion item file for Module_Demo_003_Loc. The module XML is unchanged.",
+    "Exercise values are illustrative, not D6 rules text.",
+    "backend is null pending #122: no damage or defence scale exists yet.",
+    "Keys beginning with _ are author notes and are ignored by the loader."
+  ],
+  "module": "demo_003_loc",
+  "definitions": [
+    {
+      "id": "small_shield",
+      "system": "OPEND6",
+      "name": {
+        "default": "Small Shield",
+        "overrides": [
+          { "genre": "SCIENCE_FICTION", "value": "Hand-held Force Field" }
+        ]
+      },
+      "description": {
+        "default": "A round buckler of bound planks with a central iron boss.",
+        "overrides": [
+          { "genre": "SCIENCE_FICTION", "value": "A palm-sized emitter that throws a shimmering disc of light." }
+        ]
+      },
+      "used_description": null,
+      "economy": { "cost": 15, "weight": 3, "resale_value": 7 },
+      "skill_gate": {
+        "skill": "Melee Combat",
+        "required_level": { "raw": "0D", "backend": 0 }
+      },
+      "aspects": {
+        "weapon": {
+          "damage": { "raw": "STR+1D", "backend": null },
+          "damage_modifier": 0,
+          "range": { "type": "melee" }
+        },
+        "equip": {
+          "slot": "hand",
+          "defense": { "raw": "+1D+2", "backend": null }
+        }
+      }
+    },
+    {
+      "id": "quiver",
+      "system": "OPEND6",
+      "name": { "default": "Quiver" },
+      "description": { "default": "A leather tube with a strap." },
+      "aspects": { "container": { "slots": 20 } }
+    },
+    {
+      "id": "arrow",
+      "system": "OPEND6",
+      "name": { "default": "Arrow" },
+      "stackable": true,
+      "aspects": {
+        "weapon": {
+          "damage": { "raw": "1D", "backend": null },
+          "range": { "type": "ranged", "max_range": 100 }
+        }
+      }
+    }
+  ],
+  "provisions": [
+    {
+      "space": "River_001",
+      "items": [
+        {
+          "id": "quiver",
+          "quantity": 1,
+          "contents": [ { "id": "arrow", "quantity": 10 } ]
+        }
+      ]
+    }
+  ]
+}
 ```
 
-A simpler case, one aspect, one name:
+What the example is showing:
 
-```yaml
-id: longsword
-system: OPEND6
-names:
-  default: { name: Longsword, description: "A double-edged blade, three feet of steel." }
-skill_gate: { skill: Melee Combat, required_level: { raw: "0D", backend: 0 } }
-economy: { cost: 15, weight: 3, resale_value: 7 }
-aspects:
-  weapon:
-    damage: { raw: "3D+1", backend: null }
-    damage_modifier: 0
-    range: { type: melee }
-```
+- `name` and `description` share the same `{default, overrides[]}` shape, so a genre can
+  replace either independently. Per-field inheritance is the trade-off noted in §7.
+- One `system` per definition, and units follow from it: the arrow's `max_range` is 100
+  metres because the system is D6, not feet.
+- `stackable` sits on the definition, because it governs what instances may do — split,
+  merge, count — rather than being an aspect.
+- `provisions` nests (a quiver containing arrows), which is the concrete reason this is a
+  JSON companion rather than an XML element under `Space`.
+- `backend` is null rather than guessed. If the *ability* formula were reused, a `3D+1`
+  sword would become 60 — 60 damage against a 0–100 Health pool, which is the argument for a
+  separate damage scale (#122). Note also that D6 weapon damage is often `STR+1D`:
+  attribute plus dice, which `FUNC_1()` cannot parse because it slices on `D` and `+`.
+- `module` is a proposed key pending #129, since module files cannot declare an id yet.
 
-Both leave `backend` null on purpose. If the *ability* formula were reused, `3D+1` → 60 —
-a sword doing 60 against a 0–100 Health pool, which is the argument for a separate damage
-scale rather than reusing `FUNC_1`. Note also that D6 weapon damage is often `STR+1D`:
-attribute plus dice, which `FUNC_1()` cannot parse because it slices on `D` and `+`.
+**Known gap.** `used_description` and `effect` are item-level here, but both are arguably
+per *use action*: a potion drunk heals, thrown breaks; a wand may have two spells. The
+wireframe's single *Used Desc* assumes a one-use consumable. If that survives review, both
+fields move into a `uses[]` list of `{ id, description, effect, consumes }` entries, and this
+example becomes a list of one. See §11 question 15.
 
 ## 9. Where an item lives, and how it reaches a module
 
@@ -351,6 +414,7 @@ in its one system. If per-system variants are ever wanted, they become
 | 12 | Is one item per `id` enough (converted when the running system differs), or are hand-authored per-system variants needed? Currently one is enough, because nothing converts items at play. | #120 |
 | 13 | `GAMES` has no editor in the toolset and can list systems with no converter. Should the wizard validate the system, or is the toolset out of scope for systems? | #120 |
 | 14 | Does the MVP need an inventory at all, or do items stay as character-sheet capabilities? Nothing in play can hold or use one today (§12). | #120 |
+| 15 | Are `used_description` and `effect` per use action rather than per item — a potion drunk vs thrown, a wand with two spells? The wireframe's single *Used Desc* assumes one use (§8). | #120, #128 |
 
 ## 12. There is no runtime inventory
 
