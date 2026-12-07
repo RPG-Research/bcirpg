@@ -52,3 +52,8 @@ module. At present the module format
 has no item node, and items exist only on characters, as `Char_Capability` objects in
 `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/globalScripts/Char_Capability.gd`.
 That storage decision has to be made before the wizard can save anything.
+
+## See also
+
+`Phase2/Godot_Toolset/Documentation/ItemSchemas.md` — a design note proposing the item
+definition model these wireframe fields imply, with the open questions listed.
