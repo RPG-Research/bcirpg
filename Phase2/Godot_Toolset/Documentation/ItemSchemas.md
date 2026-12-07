@@ -71,7 +71,7 @@ picking it prints `"Error finding conversion rules in library "` and then derefe
 Nothing in the toolset edits `GAMES`; it is hand-edited JSON.
 
 **Conclusion for this design:** the genre axis has a live consumer and the system axis
-mostly does not (see §12), so the two are modelled differently. Names are per genre and
+mostly does not (see §13), so the two are modelled differently. Names are per genre and
 stored on the item. The system is declared once per item and is not a key.
 
 ## 3. Aspects
@@ -350,8 +350,52 @@ in its one system. If per-system variants are ever wanted, they become
 | 11 | Rename `OPEND6_FANTASY` → `OPEND6` before anything keys off the system id. | #121 |
 | 12 | Is one item per `id` enough (converted when the running system differs), or are hand-authored per-system variants needed? Currently one is enough, because nothing converts items at play. | #120 |
 | 13 | `GAMES` has no editor in the toolset and can list systems with no converter. Should the wizard validate the system, or is the toolset out of scope for systems? | #120 |
+| 14 | Does the MVP need an inventory at all, or do items stay as character-sheet capabilities? Nothing in play can hold or use one today (§12). | #120 |
 
-## 12. What the runtime reads today
+## 12. There is no runtime inventory
+
+The wizard produces item *definitions*. Nothing in the MVP game can hold, show or use one.
+Saying so plainly matters, because it changes what "done" means for #120.
+
+From the current MVP (`Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A`):
+
+- **No inventory anywhere.** `inventory`, `backpack`, `equipment`, `carrying`, `pickup` and
+  `drop` appear in no runtime script or scene. `playerCharacterTemplate` holds
+  `player_capabilities`, `name`, `profession`, `quote` and `pcText` — no item list. The
+  character-creation UML's `equipment [] : Item` never became code.
+- **The only item-shaped data is capabilities.** Importing a character CSV turns every
+  unrecognised column into a capability, which is why the sample sheets end with
+  `The One Ring`, `Sting`, `Healer's Kit`, `Weapon`, `Armor`. The sheet is displayed as text
+  (`Game.gd:89`), so a player sees `Sting: 50` and nothing more. `Capacity.tscn` is the form
+  that creates such a capability by hand.
+- **No way to touch an item.** `CommandProcessor.gd` handles exactly `Go`, `Wait`, `Talk`,
+  `Examine`, `Scream`; `Examine` is a stub returning "[Dictionary lookup forthcoming]". No
+  take, drop, use, equip or inventory verb exists.
+- **No module action grants one.** `A_Params` never names an item — in the demo modules its
+  values are a target name, an ability code, a location id or a modifier.
+- **Item capabilities are inert.** Nothing outside the character-creation forms reads
+  `attack`, `impact_amount`, `use_range` or `uses_*`. Conflicts pick from fixed stat groups
+  (`ConflictManagerD20.gd:23-28`), so a weapon capability is never consulted, and damage
+  comes from `1 + abs(margin)/5` (`SimpleConflict.gd:90`) regardless of what is carried.
+  See §13.
+
+Structures that look like an inventory but are not: `Phase2/Archive/Databases/
+TempFolderForDatabases/player.db` (`Actor(..., items INTEGER, gold INTEGER)` — a count, in an
+archived sandbox) and `_toArchive/ImportCharacter_Legacy.gd`, which once had
+`pSingleton.weapon` and `pSingleton.armor` fields.
+
+**Consequence.** Whatever the storage decision in §9, the MVP needs one of two new things
+before an item can appear in play:
+
+1. an **inventory record** on the character — `{id, quantity, charges_current, equipped}` —
+   state the model has never held; or
+2. **materialisation as capabilities** at grant time, which reuses the existing model but
+   still needs a grant path that does not exist.
+
+Either way, a module needs an action to grant or remove an item, and the module format has no
+concept of one. That, rather than definition storage, is the larger half of #120.
+
+## 13. What the runtime reads today
 
 Only `name`, `score`, `modifier` and `defend` are consumed by gameplay:
 
