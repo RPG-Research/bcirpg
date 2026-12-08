@@ -5,7 +5,9 @@
 #	An item has no genre field. It has a default name and description, plus any
 #	number of genre overrides, each drawn in its own group.
 #	Uses are a list too: one group per use, each with a verb and its success text.
-#	A use keeps the keys the form does not show, so editing never loses them.
+#	An item and its uses keep the keys the form does not show - the system the
+#	item was authored in, a gate, a plot or scripts aspect, a use's effect - so
+#	editing one never loses them.
 #	The commit row and the status line sit outside the scrolling form, so Save is
 #	always reachable. The row is one line tall: the buttons keep the height the
 #	theme gives them and the status is a single line that clips rather than
@@ -42,6 +44,9 @@ const JsonPreview = preload("res://screens/wizards/item_creation/json_preview.ts
 const PersistentWindow = preload("res://user_interface/PersistentWindow.tscn")
 
 const SYSTEM := "OPEND6"
+# The aspects the form draws and therefore owns: an edit replaces these and
+# leaves any other aspect the record carries as it was.
+const FORM_ASPECTS := ["weapon", "equip", "container", "charges"]
 # What the panel would like to open at, the smallest it can be dragged to before
 # the form starts scrolling instead, and the room the panel's own chrome (the
 # title bar above its rect and the status bar over its bottom edge) takes up.
@@ -70,6 +75,11 @@ var extra_genres = []
 # The tag the form was filled from, so a changed tag can be treated as a rename,
 # and a flag so rebuilding the list does not run the selection handler.
 var loaded_id = ""
+# The record the form was filled from, as loaded. The form only shows part of a
+# record, so an edit is merged onto this rather than built from the widgets: the
+# keys the form does not show, and the system the item was authored in, stay put.
+# Empty while the form holds an item that is not in the file yet.
+var loaded_record = {}
 var filling = false
 # Edits live in memory until Save, so the bar says so. The flag that keeps the
 # list filling the form from reading as an edit is separate from filling: the
@@ -555,6 +565,7 @@ func _collect_placements(items: Array, id: String, found: Array) -> void:
 func _populate(definition: Dictionary) -> void:
 	populating = true
 	loaded_id = str(definition.get("id", ""))
+	loaded_record = definition.duplicate(true)
 	id_edit.text = loaded_id
 
 	var name = definition.get("name", {})
@@ -635,6 +646,7 @@ func _populate(definition: Dictionary) -> void:
 
 func _clear_form() -> void:
 	populating = true
+	loaded_record = {}
 	id_edit.text = ""
 	name_edit.text = ""
 	desc_edit.text = ""
@@ -815,7 +827,7 @@ func _form_definition(errors: Array) -> Dictionary:
 	var max_range = int(max_range_spin.value) if ranged_check.pressed else 0
 	var slots = int(slots_spin.value) if container_check.pressed else 0
 	var charges = int(charges_spin.value) if charges_check.pressed else 0
-	return _build_definition(id, display_name, overrides, uses, max_range, slots, charges)
+	return _build_definition(id, display_name, overrides, uses, max_range, slots, charges, loaded_record)
 
 
 #FUNCTION: Commit
@@ -843,7 +855,22 @@ func _commit_form(definition: Dictionary) -> void:
 	loaded_id = id
 
 
-func _build_definition(id, display_name, overrides, uses, max_range, slots, charges) -> Dictionary:
+#FUNCTION: Definition
+#Params: the form's values, and the record the form was filled from
+#Returns: the record to keep in the file
+#Notes: The form draws part of a definition, so an edit is merged onto the record
+#	it was filled from rather than built from the widgets. The tag, the default
+#	name and description, the four aspects the form owns and the use groups are
+#	replaced; the system the item was authored in and every key the form does not
+#	draw are left as they were, so editing an item cannot quietly drop them. A
+#	field the form shows but has been cleared comes out of the record, and a new
+#	item, which has nothing to merge onto, starts from the toolset's system.
+func _build_definition(id, display_name, overrides, uses, max_range, slots, charges, base_record: Dictionary) -> Dictionary:
+	var definition = base_record.duplicate(true)
+	if not definition.has("system"):
+		definition["system"] = SYSTEM
+	definition["id"] = id
+
 	# No genre field: a default plus one override per genre card.
 	var name_overrides = []
 	var description_overrides = []
@@ -857,12 +884,7 @@ func _build_definition(id, display_name, overrides, uses, max_range, slots, char
 	var name = {"default": display_name}
 	if not name_overrides.empty():
 		name["overrides"] = name_overrides
-
-	var definition = {
-		"id": id,
-		"system": SYSTEM,
-		"name": name,
-	}
+	definition["name"] = name
 
 	var desc_text = desc_edit.text.strip_edges()
 	if desc_text != "" or not description_overrides.empty():
@@ -870,8 +892,13 @@ func _build_definition(id, display_name, overrides, uses, max_range, slots, char
 		if not description_overrides.empty():
 			description["overrides"] = description_overrides
 		definition["description"] = description
+	else:
+		# Cleared in the form, so it does not stay behind in the record.
+		definition.erase("description")
 
-	var aspects = {}
+	# The form owns these four. Replacing them in place keeps the order the
+	# record had, and any other aspect - plot, scripts - is untouched.
+	var aspect_values = {}
 	if weapon_check.pressed:
 		var weapon = {
 			"damage": {"raw": damage_edit.text.strip_edges(), "backend": null}
@@ -881,17 +908,30 @@ func _build_definition(id, display_name, overrides, uses, max_range, slots, char
 			if max_range > 0:
 				reach["max_range"] = max_range
 			weapon["range"] = reach
-		aspects["weapon"] = weapon
+		aspect_values["weapon"] = weapon
 	if equip_check.pressed:
-		aspects["equip"] = {"slot": slot_option.get_item_text(slot_option.get_selected())}
+		aspect_values["equip"] = {"slot": slot_option.get_item_text(slot_option.get_selected())}
 	if container_check.pressed:
-		aspects["container"] = {"slots": slots}
+		aspect_values["container"] = {"slots": slots}
 	if charges_check.pressed:
-		aspects["charges"] = {"max": charges}
-	if not aspects.empty():
+		aspect_values["charges"] = {"max": charges}
+
+	var aspects = definition.get("aspects", {})
+	if typeof(aspects) != TYPE_DICTIONARY:
+		aspects = {}
+	for key in FORM_ASPECTS:
+		if aspect_values.has(key):
+			aspects[key] = aspect_values[key]
+		else:
+			aspects.erase(key)
+	if aspects.empty():
+		definition.erase("aspects")
+	else:
 		definition["aspects"] = aspects
 
-	if not uses.empty():
+	if uses.empty():
+		definition.erase("uses")
+	else:
 		definition["uses"] = uses
 
 	return definition

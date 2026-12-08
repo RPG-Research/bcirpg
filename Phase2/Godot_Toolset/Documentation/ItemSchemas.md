@@ -571,6 +571,11 @@ Why a separate items file rather than the module XML:
   format migration.
 - A separate file can carry `_note` keys, which are data and survive a wizard round trip;
   comments written as syntax would not (Godot's parser rejects them — see §8).
+- The round trip is lossless for everything the form does not draw. An item the wizard opens
+  keeps its `system` and every key it has no widget for — a `skill_gate`, `plot` or `scripts`
+  aspects, a key this build of the schema does not know — because the editor merges the form
+  onto the record it loaded rather than building a new one from the widgets. Only the fields
+  the author actually touched are rewritten.
 
 What the module side still needs:
 

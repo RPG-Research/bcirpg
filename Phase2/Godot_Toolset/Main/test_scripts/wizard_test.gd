@@ -11,6 +11,8 @@ const WIZARD = preload("res://screens/wizards/item_creation/item_creation_wizard
 const PANEL = preload("res://user_interface/PersistentWindow.tscn")
 
 const PATH := "user://wizard_test/items.json"
+# A file seeded with everything the form cannot draw, for the round trip.
+const RICH_PATH := "user://wizard_test/rich.json"
 const CARDS := "Scroll/VBox/Form/Rows/OverridesContainer"
 const USES := "Scroll/VBox/Form/Rows/UsesContainer"
 
@@ -22,6 +24,9 @@ func _ready() -> void:
 	var dir = Directory.new()
 	if dir.dir_exists("user://wizard_test"):
 		dir.remove(PATH)
+		# Left behind by an earlier run, it would be refused as a stale revision
+		# rather than seeded, and the round trip below would test nothing.
+		dir.remove(RICH_PATH)
 
 	var wizard = WIZARD.instance()
 	add_child(wizard)
@@ -358,6 +363,78 @@ func _ready() -> void:
 	_check(uses[1].has("effect"), "unshown use key survives")
 	_check(uses[1]["effect"]["amount"]["raw"] == "-1D", "unshown use key is intact")
 	_check(uses[1]["description"]["success"]["default"].find("sparks") >= 0, "edited text landed")
+
+	# The same rule for a definition: an item keeps the system it was authored
+	# in and every key the form does not draw. The editor merges onto the record
+	# it loaded rather than rebuilding one from the widgets, so a field the form
+	# cannot show is not dropped by opening the item and pressing Save.
+	var rt_path = RICH_PATH
+	var rt_doc = {
+		"_notes": ["seeded by the wizard test"],
+		"version": "item-schema-draft-1",
+		"module": "Module_Demo_003_Loc",
+		"definitions": [{
+			"id": "runed_sword",
+			"system": "D6POOL",
+			"name": {
+				"default": "Runed Sword",
+				"overrides": [{"genre": ["MYSTERY"], "value": "Cipher Blade"}]
+			},
+			"description": {
+				"default": "A blade with a script.",
+				"overrides": [{"genre": ["MYSTERY"], "value": "Marks in the dark."}]
+			},
+			"stackable": true,
+			"skill_gate": {"skill": "Lore", "required_level": {"raw": "2"}},
+			"aspects": {
+				"weapon": {"damage": {"raw": "2D+1"}, "range": {"type": "ranged", "max_range": 12}},
+				"plot": true,
+				"scripts": ["on_use_zap"]
+			},
+			"uses": [{
+				"id": "zap",
+				"resolution": {"kind": "check", "skill": "Athletics"},
+				"description": {"success": {"default": "It crackles."}},
+				"effect": {"stats": ["Health"], "amount": {"raw": "-1D"}}
+			}]
+		}],
+		"provisions": [{"space": "Shore_001", "items": [{"id": "runed_sword", "quantity": 2}]}]
+	}
+	_check(api.save_path(rt_path, rt_doc, "", rt_doc, ["definitions", "provisions"]).ok,
+		"a rich item is seeded")
+	var rt_editor = WIZARD.instance()
+	add_child(rt_editor)
+	rt_editor.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = rt_path
+	rt_editor._reload_items()
+	# Edit something the form draws, so the save has work to do.
+	rt_editor.get_node("Scroll/VBox/Form/Rows/NameRow/NameEdit").text = "Runed Blade"
+	rt_editor._on_save()
+	var rt_loaded = api.load_path(rt_path)
+	_check(rt_loaded.ok, "the edited item loads back")
+	var rt_definition = rt_loaded.doc["definitions"][0]
+	_check(rt_definition["name"]["default"] == "Runed Blade", "the edited field is written")
+	_check(rt_definition["name"]["overrides"][0]["value"] == "Cipher Blade", "the genre name override survives")
+	_check(rt_definition["description"]["overrides"][0]["value"] == "Marks in the dark.",
+		"the genre description override survives")
+	_check(rt_definition["system"] == "D6POOL", "the system the item was authored in survives")
+	_check(rt_definition.has("stackable") and rt_definition["stackable"], "a field the form does not draw survives")
+	_check(rt_definition.has("skill_gate") and rt_definition["skill_gate"]["skill"] == "Lore", "a gate survives")
+	_check(rt_definition["aspects"].has("plot") and rt_definition["aspects"]["plot"], "a plot aspect survives")
+	_check(rt_definition["aspects"].has("scripts"), "a scripts aspect survives")
+	_check(rt_definition["aspects"]["weapon"]["range"]["max_range"] == 12, "an aspect the form draws is kept")
+	_check(rt_definition["uses"][0]["effect"]["amount"]["raw"] == "-1D", "the use keeps its effect")
+	_check(rt_loaded.doc["provisions"][0]["items"][0]["id"] == "runed_sword",
+		"the provision still places the item")
+	_check(rt_loaded.doc["_notes"] == ["seeded by the wizard test"], "the file's own notes stay")
+
+	# A field the form draws but has been cleared comes out of the record, and
+	# takes nothing else with it.
+	rt_editor.get_node("Scroll/VBox/Form/Rows/WeaponCheck").pressed = false
+	rt_editor._on_save()
+	var rt_cleared = api.load_path(rt_path).doc["definitions"][0]
+	_check(not rt_cleared["aspects"].has("weapon"), "clearing a drawn field takes it out of the record")
+	_check(rt_cleared["aspects"].has("plot"), "clearing one aspect leaves the others")
+	_check(rt_cleared.has("stackable"), "clearing a drawn field leaves the undrawn ones")
 
 	# The list grows with its rows, stops at five, and says so when empty.
 	var sizer = WIZARD.instance()
