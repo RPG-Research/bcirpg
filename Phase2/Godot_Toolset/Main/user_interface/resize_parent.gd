@@ -38,7 +38,7 @@ func _input(event):
 	if event is InputEventMouseButton:
 		if event.is_pressed():
 			is_dragging = true
-		elif event.is_released():
+		elif not event.is_pressed():
 			is_dragging = false
 	
 	if mouse_in_resize_area && event is InputEventMouseMotion:
