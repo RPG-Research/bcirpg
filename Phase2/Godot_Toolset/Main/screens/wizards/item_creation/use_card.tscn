@@ -1,0 +1,32 @@
+[gd_scene load_steps=2 format=2]
+
+[ext_resource path="res://screens/wizards/item_creation/use_card.gd" type="Script" id=1]
+
+[node name="UseCard" type="PanelContainer"]
+script = ExtResource( 1 )
+
+[node name="VBox" type="VBoxContainer" parent="."]
+size_flags_horizontal = 3
+
+[node name="VerbRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="VBox/VerbRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Use verb"
+
+[node name="VerbEdit" type="LineEdit" parent="VBox/VerbRow"]
+size_flags_horizontal = 3
+
+[node name="RemoveButton" type="Button" parent="VBox/VerbRow"]
+text = "Remove"
+
+[node name="SuccessRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="VBox/SuccessRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Success text"
+
+[node name="SuccessEdit" type="LineEdit" parent="VBox/SuccessRow"]
+size_flags_horizontal = 3

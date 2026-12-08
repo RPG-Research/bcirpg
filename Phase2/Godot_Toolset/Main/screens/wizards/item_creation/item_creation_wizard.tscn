@@ -1,0 +1,193 @@
+[gd_scene load_steps=2 format=2]
+
+[ext_resource path="res://screens/wizards/item_creation/item_creation_wizard.gd" type="Script" id=1]
+
+[node name="item_creation_wizard" type="Control"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource( 1 )
+
+[node name="Scroll" type="ScrollContainer" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+margin_left = 16.0
+margin_top = 16.0
+margin_right = -16.0
+margin_bottom = -56.0
+
+[node name="VBox" type="VBoxContainer" parent="Scroll"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="ItemsRow" type="HBoxContainer" parent="Scroll/VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Scroll/VBox/ItemsRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Items in file"
+
+[node name="ItemsOption" type="OptionButton" parent="Scroll/VBox/ItemsRow"]
+size_flags_horizontal = 3
+
+[node name="ReloadButton" type="Button" parent="Scroll/VBox/ItemsRow"]
+text = "Reload"
+
+[node name="PathRow" type="HBoxContainer" parent="Scroll/VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Scroll/VBox/PathRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Companion path"
+
+[node name="PathEdit" type="LineEdit" parent="Scroll/VBox/PathRow"]
+size_flags_horizontal = 3
+text = "user://items.json"
+
+[node name="IdRow" type="HBoxContainer" parent="Scroll/VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Scroll/VBox/IdRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Item tag"
+
+[node name="IdEdit" type="LineEdit" parent="Scroll/VBox/IdRow"]
+size_flags_horizontal = 3
+
+[node name="NameRow" type="HBoxContainer" parent="Scroll/VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Scroll/VBox/NameRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Name (default)"
+
+[node name="NameEdit" type="LineEdit" parent="Scroll/VBox/NameRow"]
+size_flags_horizontal = 3
+
+[node name="DescRow" type="HBoxContainer" parent="Scroll/VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Scroll/VBox/DescRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Description (default)"
+
+[node name="DescEdit" type="LineEdit" parent="Scroll/VBox/DescRow"]
+size_flags_horizontal = 3
+
+[node name="OverridesHeader" type="HBoxContainer" parent="Scroll/VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Scroll/VBox/OverridesHeader"]
+size_flags_horizontal = 3
+text = "Genre overrides"
+hint_tooltip = "Each card overrides the default name and description for one genre"
+
+[node name="AddOverrideButton" type="Button" parent="Scroll/VBox/OverridesHeader"]
+text = "Add"
+
+[node name="OverridesContainer" type="VBoxContainer" parent="Scroll/VBox"]
+size_flags_horizontal = 3
+
+[node name="WeaponCheck" type="CheckBox" parent="Scroll/VBox"]
+text = "Weapon?"
+
+[node name="WeaponFields" type="HBoxContainer" parent="Scroll/VBox"]
+size_flags_horizontal = 3
+
+[node name="DamageLabel" type="Label" parent="Scroll/VBox/WeaponFields"]
+rect_min_size = Vector2( 180, 0 )
+text = "Damage dice"
+
+[node name="DamageEdit" type="LineEdit" parent="Scroll/VBox/WeaponFields"]
+size_flags_horizontal = 3
+
+[node name="RangedCheck" type="CheckBox" parent="Scroll/VBox/WeaponFields"]
+text = "Ranged?"
+
+[node name="RangeLabel" type="Label" parent="Scroll/VBox/WeaponFields"]
+rect_min_size = Vector2( 100, 0 )
+text = "Max range"
+
+[node name="MaxRangeSpin" type="SpinBox" parent="Scroll/VBox/WeaponFields"]
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 100000.0
+step = 1.0
+
+[node name="EquipCheck" type="CheckBox" parent="Scroll/VBox"]
+text = "Equippable?"
+
+[node name="EquipFields" type="HBoxContainer" parent="Scroll/VBox"]
+size_flags_horizontal = 3
+
+[node name="SlotLabel" type="Label" parent="Scroll/VBox/EquipFields"]
+rect_min_size = Vector2( 180, 0 )
+text = "Slot"
+
+[node name="SlotOption" type="OptionButton" parent="Scroll/VBox/EquipFields"]
+size_flags_horizontal = 3
+
+[node name="ContainerCheck" type="CheckBox" parent="Scroll/VBox"]
+text = "Container?"
+
+[node name="ContainerFields" type="HBoxContainer" parent="Scroll/VBox"]
+size_flags_horizontal = 3
+
+[node name="SlotsLabel" type="Label" parent="Scroll/VBox/ContainerFields"]
+rect_min_size = Vector2( 180, 0 )
+text = "Inventory slots"
+
+[node name="SlotsSpin" type="SpinBox" parent="Scroll/VBox/ContainerFields"]
+size_flags_horizontal = 3
+min_value = 1.0
+max_value = 1000.0
+step = 1.0
+
+[node name="ChargesCheck" type="CheckBox" parent="Scroll/VBox"]
+text = "Consumable by charges?"
+
+[node name="ChargesFields" type="HBoxContainer" parent="Scroll/VBox"]
+size_flags_horizontal = 3
+
+[node name="ChargesLabel" type="Label" parent="Scroll/VBox/ChargesFields"]
+rect_min_size = Vector2( 180, 0 )
+text = "Charges max"
+
+[node name="ChargesSpin" type="SpinBox" parent="Scroll/VBox/ChargesFields"]
+size_flags_horizontal = 3
+min_value = 1.0
+max_value = 1000.0
+step = 1.0
+
+[node name="UsesHeader" type="HBoxContainer" parent="Scroll/VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Scroll/VBox/UsesHeader"]
+size_flags_horizontal = 3
+text = "Uses"
+hint_tooltip = "Each card is one thing the item can do"
+
+[node name="AddUseButton" type="Button" parent="Scroll/VBox/UsesHeader"]
+text = "Add"
+
+[node name="UsesContainer" type="VBoxContainer" parent="Scroll/VBox"]
+size_flags_horizontal = 3
+
+[node name="CommitRow" type="HBoxContainer" parent="."]
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+margin_left = 16.0
+margin_top = -48.0
+margin_right = -16.0
+margin_bottom = -8.0
+
+[node name="StatusLabel" type="Label" parent="CommitRow"]
+size_flags_horizontal = 3
+size_flags_vertical = 1
+autowrap = true
+
+[node name="SaveButton" type="Button" parent="CommitRow"]
+text = "Save"
+
+[node name="CloseButton" type="Button" parent="CommitRow"]
+text = "Close"

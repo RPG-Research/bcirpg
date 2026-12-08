@@ -1,0 +1,42 @@
+[gd_scene load_steps=2 format=2]
+
+[ext_resource path="res://screens/wizards/item_creation/genre_override_card.gd" type="Script" id=1]
+
+[node name="GenreOverrideCard" type="PanelContainer"]
+script = ExtResource( 1 )
+
+[node name="VBox" type="VBoxContainer" parent="."]
+size_flags_horizontal = 3
+
+[node name="GenreRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="VBox/GenreRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Genre"
+
+[node name="GenreOption" type="OptionButton" parent="VBox/GenreRow"]
+size_flags_horizontal = 3
+
+[node name="RemoveButton" type="Button" parent="VBox/GenreRow"]
+text = "Remove"
+
+[node name="NameRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="VBox/NameRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Name"
+
+[node name="NameEdit" type="LineEdit" parent="VBox/NameRow"]
+size_flags_horizontal = 3
+
+[node name="DescRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="VBox/DescRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Description"
+
+[node name="DescEdit" type="LineEdit" parent="VBox/DescRow"]
+size_flags_horizontal = 3

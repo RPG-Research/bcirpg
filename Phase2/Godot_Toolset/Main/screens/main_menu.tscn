@@ -28,3 +28,12 @@ text = "Genre Substitution"
 script = ExtResource( 2 )
 scene_path = "res://screens/wizards/genre_substitution/genre_substitution_wizard.tscn"
 window_title = "Genre Substitution"
+
+[node name="ButtonItemCreation" type="Button" parent="VBoxContainer"]
+margin_top = 48.0
+margin_right = 340.0
+margin_bottom = 68.0
+text = "Item Creation"
+script = ExtResource( 2 )
+scene_path = "res://screens/wizards/item_creation/item_creation_wizard.tscn"
+window_title = "Items"
