@@ -12,7 +12,11 @@
 #	wrapping, with the whole message kept as its tooltip.
 #	Aspect rows stay in place and grey out rather than vanish,
 #	and the numeric fields are spin boxes, so a bad number cannot be typed.
-#	The file is read on open and when Reload is pressed.
+#	Above the form, every definition in the file is listed by tag and default
+#	name, with Add and Remove beside the heading. Selecting a row fills the form
+#	with that item; switching away keeps what was typed, in memory, so a session
+#	can work through the whole file and Save writes all of it at once. The file
+#	is read on open and when Reload is pressed.
 #	Deliberately absent in v1: per-use gates, resolution beyond auto, failure and
 #	empty texts, skill gates, economy, and placement.
 
@@ -38,9 +42,15 @@ var base = {}
 var revision = ""
 var loaded_path = ""
 var extra_genres = []
+# The tag the form was filled from, so a changed tag can be treated as a rename,
+# and a flag so rebuilding the list does not run the selection handler.
+var loaded_id = ""
+var filling = false
 
-onready var items_option = get_node("Scroll/VBox/ItemsRow/ItemsOption")
-onready var reload_button = get_node("Scroll/VBox/ItemsRow/ReloadButton")
+onready var items_list = get_node("Scroll/VBox/ItemsList")
+onready var add_item_button = get_node("Scroll/VBox/ItemsHeader/AddItemButton")
+onready var remove_item_button = get_node("Scroll/VBox/ItemsHeader/RemoveItemButton")
+onready var reload_button = get_node("Scroll/VBox/PathRow/ReloadButton")
 onready var path_edit = get_node("Scroll/VBox/PathRow/PathEdit")
 onready var id_edit = get_node("Scroll/VBox/IdRow/IdEdit")
 onready var name_edit = get_node("Scroll/VBox/NameRow/NameEdit")
@@ -84,7 +94,15 @@ func _ready() -> void:
 	reload_button.connect("pressed", self, "_reload_items")
 	add_override_button.connect("pressed", self, "_on_add_override")
 	add_use_button.connect("pressed", self, "_on_add_use")
-	items_option.connect("item_selected", self, "_on_item_selected")
+	items_list.hide_root = true
+	items_list.columns = 2
+	items_list.set_column_title(0, "Item tag")
+	items_list.set_column_title(1, "Default name")
+	items_list.set_column_expand(0, false)
+	items_list.set_column_min_width(0, 160)
+	items_list.connect("item_selected", self, "_on_item_selected")
+	add_item_button.connect("pressed", self, "_on_add_item")
+	remove_item_button.connect("pressed", self, "_on_remove_item")
 	path_edit.connect("text_entered", self, "_on_path_entered")
 	weapon_check.connect("toggled", self, "_on_aspect_toggled")
 	equip_check.connect("toggled", self, "_on_aspect_toggled")
@@ -170,36 +188,128 @@ func _reload_items(select_id = "") -> void:
 	base = loaded.doc
 	revision = loaded.revision
 	loaded_path = path
-	_clear_items_option()
 	if not loaded.ok:
+		_clear_items_list()
 		_show_errors(loaded.errors)
 		return
-	var definitions = loaded.doc["definitions"]
-	for definition in definitions:
-		items_option.add_item(str(definition.get("id", "")))
-	if definitions.size() == 0:
+	_fill_list(select_id)
+	_set_status("Loaded %d item(s) from %s" % [base["definitions"].size(), path])
+
+
+#FUNCTION: List
+#Notes: One row per definition, the tag and the default name, no detail. The
+#	rows are the file as it stands in memory, so a removal shows up here before
+#	it is written, and the same list is what Save writes.
+func _fill_list(select_id = "") -> void:
+	filling = true
+	_clear_items_list()
+	var root = items_list.create_item()
+	var chosen = null
+	for definition in base.get("definitions", []):
+		var id = str(definition.get("id", ""))
+		var row = items_list.create_item(root)
+		row.set_text(0, id)
+		row.set_text(1, str(definition.get("name", {}).get("default", "")))
+		row.set_metadata(0, id)
+		if id == select_id:
+			chosen = row
+	# The flag stays up while the row is selected: selecting one makes the Tree
+	# fire item_selected, and the handler would otherwise commit the form that is
+	# still showing the previous item into the document just loaded.
+	if base.get("definitions", []).empty():
 		_clear_form()
-		_set_status("No items in %s" % path)
+		remove_item_button.disabled = true
+		filling = false
 		return
-	var chosen = 0
-	for i in range(definitions.size()):
-		if str(definitions[i].get("id", "")) == select_id:
-			chosen = i
-	items_option.select(chosen)
-	_populate(definitions[chosen])
-	_set_status("Loaded %d item(s) from %s" % [definitions.size(), path])
+	if chosen == null:
+		chosen = root.get_children()
+	chosen.select(0)
+	_populate(_definition_for(str(chosen.get_metadata(0))))
+	remove_item_button.disabled = false
+	filling = false
 
 
-func _on_item_selected(index: int) -> void:
-	var id = items_option.get_item_text(index)
+func _clear_items_list() -> void:
+	items_list.clear()
+
+
+func _definition_for(id: String) -> Dictionary:
 	for definition in base.get("definitions", []):
 		if str(definition.get("id", "")) == id:
-			_populate(definition)
-			return
+			return definition
+	return {}
+
+
+func _on_item_selected() -> void:
+	if filling:
+		return
+	var row = items_list.get_selected()
+	if row == null:
+		return
+	_commit_form(_form_definition([]))
+	_populate(_definition_for(str(row.get_metadata(0))))
+	remove_item_button.disabled = false
+
+
+#FUNCTION: Add and remove
+#Notes: Both work on the file held in memory; Save is what writes it, so an
+#	item removed by mistake is still there until the commit row is used.
+func _on_add_item() -> void:
+	_commit_form(_form_definition([]))
+	_clear_form()
+	var selected = items_list.get_selected()
+	if selected != null:
+		selected.deselect(0)
+	remove_item_button.disabled = true
+	loaded_id = ""
+	id_edit.grab_focus()
+	_set_status("New item - give it a tag and a name, then Save")
+
+
+func _on_remove_item() -> void:
+	var row = items_list.get_selected()
+	if row == null:
+		return
+	var id = str(row.get_metadata(0))
+	var placements = _placements_of(id)
+	if not placements.empty():
+		_set_status("Cannot remove %s: %d placement(s) still place it" % [id, placements.size()])
+		return
+	var definitions = base.get("definitions", [])
+	for i in range(definitions.size()):
+		if str(definitions[i].get("id", "")) == id:
+			definitions.remove(i)
+			break
+	loaded_id = ""
+	_clear_form()
+	_fill_list()
+	_set_status("Removed %s - press Save to write it" % id)
+
+
+#FUNCTION: Placements
+#Notes: A provision places an item by tag, so removing or renaming the last
+#	definition with that tag would leave the file unable to load. The list of
+#	placements is walked first and the change is refused while any exist.
+func _placements_of(id: String) -> Array:
+	var found = []
+	for provision in base.get("provisions", []):
+		if typeof(provision) == TYPE_DICTIONARY:
+			_collect_placements(provision.get("items", []), id, found)
+	return found
+
+
+func _collect_placements(items: Array, id: String, found: Array) -> void:
+	for item in items:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		if str(item.get("id", "")) == id:
+			found.append(item)
+		_collect_placements(item.get("contents", []), id, found)
 
 
 func _populate(definition: Dictionary) -> void:
-	id_edit.text = str(definition.get("id", ""))
+	loaded_id = str(definition.get("id", ""))
+	id_edit.text = loaded_id
 
 	var name = definition.get("name", {})
 	name_edit.text = str(name.get("default", ""))
@@ -294,11 +404,6 @@ func _clear_form() -> void:
 	charges_check.pressed = false
 	charges_spin.value = 1
 	_refresh_aspect_rows()
-
-
-func _clear_items_option() -> void:
-	while items_option.get_item_count() > 0:
-		items_option.remove_item(items_option.get_item_count() - 1)
 
 
 func _genre_names() -> Array:
@@ -406,57 +511,71 @@ func _on_save() -> void:
 	var path = path_edit.text.strip_edges()
 	if path == "":
 		errors.append("companion path is required")
+	elif path != loaded_path:
+		errors.append("the path changed - press Reload before saving")
 
-	var id = id_edit.text.strip_edges().to_lower()
-	if id == "":
-		errors.append("item tag is required")
-
-	var display_name = name_edit.text.strip_edges()
-	if display_name == "":
-		errors.append("name is required")
-
-	var overrides = _collect_overrides(errors)
-	var uses = _collect_uses(errors)
-
-	if weapon_check.pressed and damage_edit.text.strip_edges() == "":
-		errors.append("a weapon needs damage dice")
+	var definition = _form_definition(errors)
+	var id = str(definition.get("id", ""))
 
 	if not errors.empty():
 		_show_errors(errors)
 		return
 
-	var max_range = int(max_range_spin.value) if ranged_check.pressed else 0
-	var slots = int(slots_spin.value) if container_check.pressed else 0
-	var charges = int(charges_spin.value) if charges_check.pressed else 0
-
-	var loaded = api.load_path(path)
-	if not loaded.ok:
-		_show_errors(loaded.errors)
-		return
-	base = loaded.doc
-	revision = loaded.revision
-	loaded_path = path
+	_commit_form(definition)
 
 	var doc = base.duplicate(true)
-	var definition = _build_definition(id, display_name, overrides, uses, max_range, slots, charges)
-	var definitions = doc["definitions"]
-	var replaced = false
-	for i in range(definitions.size()):
-		if typeof(definitions[i]) == TYPE_DICTIONARY and definitions[i].get("id", "") == id:
-			definitions[i] = definition
-			replaced = true
-			break
-	if not replaced:
-		definitions.append(definition)
-
-	var saved = api.save_path(path, base, revision, doc, ["definitions"])
+	var saved = api.save_path(loaded_path, base, revision, doc, ["definitions"])
 	if not saved.ok:
 		_show_errors(saved.errors)
 		return
 
 	_reload_items(id)
 	var note = " (merged with another writer)" if saved.merged else ""
-	_set_status("Saved %s - %d definition(s)%s" % [path, base["definitions"].size(), note])
+	_set_status("Saved %s - %d definition(s)%s" % [loaded_path, base["definitions"].size(), note])
+
+
+#FUNCTION: Form
+#Notes: The form as one definition. Errors are collected into the caller's
+#	array; the record is built anyway, so a form that is not ready to save can
+#	still be kept in memory when the list moves on to another item.
+func _form_definition(errors: Array) -> Dictionary:
+	var id = id_edit.text.strip_edges().to_lower()
+	if id == "":
+		errors.append("item tag is required")
+	var display_name = name_edit.text.strip_edges()
+	if display_name == "":
+		errors.append("name is required")
+	var overrides = _collect_overrides(errors)
+	var uses = _collect_uses(errors)
+	if weapon_check.pressed and damage_edit.text.strip_edges() == "":
+		errors.append("a weapon needs damage dice")
+	var max_range = int(max_range_spin.value) if ranged_check.pressed else 0
+	var slots = int(slots_spin.value) if container_check.pressed else 0
+	var charges = int(charges_spin.value) if charges_check.pressed else 0
+	return _build_definition(id, display_name, overrides, uses, max_range, slots, charges)
+
+
+#FUNCTION: Commit
+#Notes: Keeps the form's record in the document held in memory, replacing by
+#	tag. A tag that was changed on a loaded item is a rename: the old record
+#	goes with it. Nothing here touches the file; that is Save's job.
+func _commit_form(definition: Dictionary) -> void:
+	var id = str(definition.get("id", ""))
+	if id == "" or str(definition.get("name", {}).get("default", "")) == "":
+		return
+	var definitions = base.get("definitions", [])
+	for i in range(definitions.size()):
+		if typeof(definitions[i]) == TYPE_DICTIONARY and str(definitions[i].get("id", "")) == id:
+			definitions[i] = definition
+			loaded_id = id
+			return
+	if loaded_id != "" and loaded_id != id:
+		for i in range(definitions.size()):
+			if str(definitions[i].get("id", "")) == loaded_id:
+				definitions.remove(i)
+				break
+	definitions.append(definition)
+	loaded_id = id
 
 
 func _build_definition(id, display_name, overrides, uses, max_range, slots, charges) -> Dictionary:

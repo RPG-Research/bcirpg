@@ -148,7 +148,34 @@ func _ready() -> void:
 	add_child(reopened)
 	reopened.get_node("Scroll/VBox/PathRow/PathEdit").text = PATH
 	reopened._reload_items()
-	_check(reopened.get_node("Scroll/VBox/ItemsRow/ItemsOption").get_item_count() == 1, "reopened selector lists the item")
+	_check(_row_count(reopened) == 1, "reopened list shows the item")
+	var list_root = reopened.get_node("Scroll/VBox/ItemsList").get_root()
+	_check(list_root.get_children().get_text(0) == "test_wand", "the list shows the item's tag")
+	_check(list_root.get_children().get_text(1).find("Test Wand") >= 0, "the list shows its default name")
+
+	# Add clears the form for a new item, and Save writes every item in memory.
+	reopened._on_add_item()
+	_check(reopened.get_node("Scroll/VBox/IdRow/IdEdit").text == "", "add clears the form for a new item")
+	_check(_row_count(reopened) == 1, "a new item is not listed until it is saved")
+	reopened.get_node("Scroll/VBox/IdRow/IdEdit").text = "second_wand"
+	reopened.get_node("Scroll/VBox/NameRow/NameEdit").text = "Second Wand"
+	reopened._on_save()
+	var add_status = reopened.get_node("StatusBar/CommitRow/StatusLabel").text
+	_check(add_status.find("Saved") >= 0, "adding an item saves: " + add_status)
+	_check(_row_count(reopened) == 2, "the list shows both items")
+	_check(api.load_path(PATH).doc["definitions"].size() == 2, "both items are written")
+
+	# Remove works on the file in memory; Save is what takes it away.
+	var second_row = reopened.get_node("Scroll/VBox/ItemsList").get_root().get_children().get_next()
+	second_row.select(0)
+	reopened._on_remove_item()
+	_check(_row_count(reopened) == 1, "the removed item leaves the list")
+	_check(api.load_path(PATH).doc["definitions"].size() == 2, "the file still holds it until Save")
+	reopened._on_save()
+	var kept = api.load_path(PATH)
+	_check(kept.doc["definitions"].size() == 1, "Save writes the removal")
+	_check(kept.doc["definitions"][0]["id"] == "test_wand",
+		"the item that stays is the right one: " + str(kept.doc["definitions"][0].get("id", "")))
 	_check(reopened.get_node(CARDS).get_child_count() == 1, "reopened form draws one genre card")
 	var reopened_card = reopened.get_node(CARDS).get_child(0)
 	_check(reopened_card.genre() == "SCIENCE_FICTION", "reopened genre card shows the genre")
@@ -210,6 +237,20 @@ func _ready() -> void:
 	if failures > 0:
 		OS.exit_code = 1
 	get_tree().quit()
+
+
+# how many rows the item list is showing
+func _row_count(wizard) -> int:
+	var tree = wizard.get_node("Scroll/VBox/ItemsList")
+	var root = tree.get_root()
+	if root == null:
+		return 0
+	var count = 0
+	var row = root.get_children()
+	while row != null:
+		count += 1
+		row = row.get_next()
+	return count
 
 
 func _check(condition: bool, label: String) -> void:

@@ -25,19 +25,6 @@ margin_bottom = -22.0
 size_flags_horizontal = 3
 size_flags_vertical = 3
 
-[node name="ItemsRow" type="HBoxContainer" parent="Scroll/VBox"]
-size_flags_horizontal = 3
-
-[node name="Label" type="Label" parent="Scroll/VBox/ItemsRow"]
-rect_min_size = Vector2( 180, 0 )
-text = "Items in file"
-
-[node name="ItemsOption" type="OptionButton" parent="Scroll/VBox/ItemsRow"]
-size_flags_horizontal = 3
-
-[node name="ReloadButton" type="Button" parent="Scroll/VBox/ItemsRow"]
-text = "Reload"
-
 [node name="PathRow" type="HBoxContainer" parent="Scroll/VBox"]
 size_flags_horizontal = 3
 
@@ -48,6 +35,28 @@ text = "Companion path"
 [node name="PathEdit" type="LineEdit" parent="Scroll/VBox/PathRow"]
 size_flags_horizontal = 3
 text = "user://items.json"
+
+[node name="ReloadButton" type="Button" parent="Scroll/VBox/PathRow"]
+text = "Reload"
+
+[node name="ItemsHeader" type="HBoxContainer" parent="Scroll/VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Scroll/VBox/ItemsHeader"]
+size_flags_horizontal = 3
+text = "Items in file"
+
+[node name="AddItemButton" type="Button" parent="Scroll/VBox/ItemsHeader"]
+text = "Add"
+
+[node name="RemoveItemButton" type="Button" parent="Scroll/VBox/ItemsHeader"]
+disabled = true
+text = "Remove"
+
+[node name="ItemsList" type="Tree" parent="Scroll/VBox"]
+rect_min_size = Vector2( 0, 120 )
+size_flags_horizontal = 3
+column_titles_visible = true
 
 [node name="IdRow" type="HBoxContainer" parent="Scroll/VBox"]
 size_flags_horizontal = 3
