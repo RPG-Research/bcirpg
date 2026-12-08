@@ -15,8 +15,8 @@ func _ready() -> void:
 	var panel = PANEL.instance()
 	add_child(panel)
 
-	_check(panel.has_node("move/Row/maximize window"), "panel has a maximize button in its title bar")
-	_check(panel.has_node("move/Row/close window"), "panel still has its close button")
+	_check(panel.has_node("Row/maximize window"), "panel has a maximize button in its title bar")
+	_check(panel.has_node("Row/close window"), "panel still has its close button")
 	_check(panel.has_method("toggle_maximize"), "panel owns the maximize state")
 	_check(not panel.is_maximized(), "panel starts unmaximized")
 	_check(panel.has_node("move/Title"), "panel has a title label on the strip")
@@ -31,12 +31,12 @@ func _ready() -> void:
 	# set by hand on each button.
 	var strip = panel.get_node("move")
 	var strip_height = strip.margin_bottom - strip.margin_top
-	var theme_height = panel.get_node("move/Row/maximize window").get_combined_minimum_size().y
+	var theme_height = panel.get_node("Row/maximize window").get_combined_minimum_size().y
 	_check(strip_height >= theme_height, "the strip fits a theme-sized window button")
-	var row = strip.get_node("Row")
+	var row = panel.get_node("Row")
 	var row_height = (row.anchor_bottom * strip_height + row.margin_bottom) - (row.anchor_top * strip_height + row.margin_top)
 	_check(row_height == theme_height, "the window buttons' row is exactly one button tall")
-	for button_name in ["move/Row/maximize window", "move/Row/close window"]:
+	for button_name in ["Row/maximize window", "Row/close window"]:
 		_check(panel.get_node(button_name).rect_scale == Vector2(1, 1), "%s is not scaled" % button_name)
 
 	# The strip is a stylebox panel, outside the theme, so it carries its own
@@ -58,18 +58,27 @@ func _ready() -> void:
 	_check(panel.get_node("move/Title").align == Label.ALIGN_CENTER, "the title is centered on the bar")
 
 	# The room past the window buttons is the room the container leaves between
-	# them, so the two read as the same gap.
-	_check(-row.margin_right == row.get_constant("separation"), "the space past the buttons matches the space between them")
+	# them, so the two read as the same gap. The bar reaches 10px past this
+	# panel's rect and the row holding the buttons reaches 6px, leaving the same
+	# 4px the container puts between the buttons.
+	_check(panel.get_node("Panel").margin_right - row.margin_right == row.get_constant("separation"),
+		"the space past the buttons matches the space between them")
 
 	# The button's face is an arrow, drawn by the script because the built-in font
 	# carries no arrow glyphs, and it turns over with the panel's state.
-	var max_button = panel.get_node("move/Row/maximize window")
+	var max_button = panel.get_node("Row/maximize window")
 	_check(max_button.icon != null and max_button.text == "", "the maximize button shows an arrow rather than a word")
 	var up_face = max_button.icon
 	max_button._on_maximize_button_up()
 	_check(max_button.icon != up_face, "the arrow turns over when the panel is maximized")
 	max_button._on_maximize_button_up()
 	_check(not panel.is_maximized() and max_button.icon == up_face, "and turns back when it is restored")
+
+	# The buttons have to be drawn above the resize borders. A border reaching over
+	# the title bar takes the pointer with it, which is how the close button ended
+	# up unable to light up or be clicked: the top right corner sat on top of it.
+	_check(panel.get_node("Row").get_index() > panel.get_node("resize top right").get_index(),
+		"the window buttons are drawn above the resize borders")
 
 	# The opener sets the title before the panel joins the tree, so that order
 	# has to work too.
