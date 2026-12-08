@@ -16,6 +16,8 @@ func _on_button_up():
 		var new_scene = ResourceLoader.load(scene_path).instance()
 		var new_panel = ResourceLoader.load(persistent_window_path).instance()
 		new_panel.add_child(new_scene)
+		if new_panel.has_method("set_window_title"):
+			new_panel.set_window_title(window_title)
 		get_tree().current_scene.add_child(new_panel)
 		
 	else:
