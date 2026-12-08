@@ -15,14 +15,61 @@ func _ready() -> void:
 	var panel = PANEL.instance()
 	add_child(panel)
 
-	_check(panel.has_node("maximize window"), "panel has a maximize button")
-	_check(panel.has_node("close window"), "panel still has its close button")
+	_check(panel.has_node("move/Row/maximize window"), "panel has a maximize button in its title bar")
+	_check(panel.has_node("move/Row/close window"), "panel still has its close button")
 	_check(panel.has_method("toggle_maximize"), "panel owns the maximize state")
 	_check(not panel.is_maximized(), "panel starts unmaximized")
 	_check(panel.has_node("move/Title"), "panel has a title label on the strip")
 	panel.set_window_title("Items")
 	_check(panel.window_title() == "Items", "panel shows the title it is given")
 	_check(panel.get_node("move/Title").mouse_filter == 2, "the title does not block dragging")
+
+	# The strip has to be tall enough for a theme-sized window button, and both
+	# buttons have to be theme-sized: scaling one is how the bar came up short.
+	# They sit in a row, the way the form's status bar holds Save and Close, so
+	# the spacing between them comes from the container rather than from margins
+	# set by hand on each button.
+	var strip = panel.get_node("move")
+	var strip_height = strip.margin_bottom - strip.margin_top
+	var theme_height = panel.get_node("move/Row/maximize window").get_combined_minimum_size().y
+	_check(strip_height >= theme_height, "the strip fits a theme-sized window button")
+	var row = strip.get_node("Row")
+	var row_height = (row.anchor_bottom * strip_height + row.margin_bottom) - (row.anchor_top * strip_height + row.margin_top)
+	_check(row_height == theme_height, "the window buttons' row is exactly one button tall")
+	for button_name in ["move/Row/maximize window", "move/Row/close window"]:
+		_check(panel.get_node(button_name).rect_scale == Vector2(1, 1), "%s is not scaled" % button_name)
+
+	# The strip is a stylebox panel, outside the theme, so it carries its own
+	# contrast and its own edge rather than borrowing one: dark title, light bar,
+	# and a border along the side that meets the form.
+	var strip_bar = strip.get_node("Bar")
+	_check(strip_bar is Panel, "the title bar is a stylebox panel")
+	var bar_style = strip_bar.get_stylebox("panel")
+	var title = panel.get_node("move/Title").get_color("font_color")
+	_check(bar_style.border_width_bottom == 1, "the title bar has an edge along its bottom")
+	_check(bar_style.bg_color.get_luminance() > 0.5 and title.get_luminance() < 0.5, "the title reads dark on a light bar")
+
+	# It has to reach the panel's edges the way the form's status bar does, or it
+	# reads as a stripe floating inside the panel rather than as its title bar.
+	var frame = panel.get_node("Panel")
+	_check(strip.margin_top <= frame.margin_top, "the title bar reaches the panel's top edge")
+	_check(strip.margin_left <= frame.margin_left and strip.margin_right >= frame.margin_right,
+		"the title bar spans the panel's width")
+	_check(panel.get_node("move/Title").align == Label.ALIGN_CENTER, "the title is centered on the bar")
+
+	# The room past the window buttons is the room the container leaves between
+	# them, so the two read as the same gap.
+	_check(-row.margin_right == row.get_constant("separation"), "the space past the buttons matches the space between them")
+
+	# The button's face is an arrow, drawn by the script because the built-in font
+	# carries no arrow glyphs, and it turns over with the panel's state.
+	var max_button = panel.get_node("move/Row/maximize window")
+	_check(max_button.icon != null and max_button.text == "", "the maximize button shows an arrow rather than a word")
+	var up_face = max_button.icon
+	max_button._on_maximize_button_up()
+	_check(max_button.icon != up_face, "the arrow turns over when the panel is maximized")
+	max_button._on_maximize_button_up()
+	_check(not panel.is_maximized() and max_button.icon == up_face, "and turns back when it is restored")
 
 	# The opener sets the title before the panel joins the tree, so that order
 	# has to work too.

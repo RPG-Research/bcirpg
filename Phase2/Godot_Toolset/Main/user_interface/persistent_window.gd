@@ -10,7 +10,9 @@ extends Control
 # maximise flush against the app window would hide the controls needed to restore
 # or close it. These keep a bezel for them.
 const CHROME_BEZEL = 14.0
-const CHROME_BEZEL_TOP = 18.0
+# The title bar is 26px and reaches 25px above this panel's rect, so the bezel
+# has to clear that or a maximise cuts the top off the bar.
+const CHROME_BEZEL_TOP = 28.0
 
 var normal_state = null
 # A title can be set before this panel enters the tree, when the label below is
@@ -21,7 +23,7 @@ onready var title_label = get_node("move/Title")
 
 
 func _ready() -> void:
-	if pending_title != "":
+	if pending_title != "" and title_label != null:
 		title_label.text = pending_title
 
 
