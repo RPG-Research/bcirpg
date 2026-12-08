@@ -16,7 +16,11 @@
 #	name, with Add and Remove beside the heading. Selecting a row fills the form
 #	with that item; switching away keeps what was typed, in memory, so a session
 #	can work through the whole file and Save writes all of it at once. The file
-#	is read on open and when Reload is pressed.
+#	is read on open and when Reload is pressed. The list is as tall as the rows
+#	it holds, up to five, and scrolls within itself beyond that; an empty one
+#	says so. A line divides the list from the form and runs to the panel's edges,
+#	and the status bar carries a "* Modified" mark while the edits held in memory
+#	have not been written; Save and Reload clear it.
 #	Deliberately absent in v1: per-use gates, resolution beyond auto, failure and
 #	empty texts, skill gates, economy, and placement.
 
@@ -33,6 +37,13 @@ const SYSTEM := "OPEND6"
 const OPEN_SIZE := Vector2(760, 620)
 const MIN_SIZE := Vector2(430, 320)
 const FRAME_ALLOWANCE := Vector2(30, 40)
+# How many items the list shows before it starts scrolling on its own.
+const MAX_VISIBLE_ITEMS := 5
+# The room the tree reserves for its horizontal scrollbar, which it counts
+# against its height even while that bar is hidden, plus the pixel its fit test
+# wants before it hides the vertical bar: it hides only when the content is
+# strictly smaller than the page, and an exact fit is not.
+const LIST_SCROLLBAR_ROOM := 13
 # Snapshot of GENRES in the game's _userFiles/GAL_test.json. The toolset has no
 # copy of that file, so this is the canonical list at the time of writing.
 const GENRES := ["FANTASY", "SCIENCE_FICTION", "MYSTERY"]
@@ -46,41 +57,55 @@ var extra_genres = []
 # and a flag so rebuilding the list does not run the selection handler.
 var loaded_id = ""
 var filling = false
+# Edits live in memory until Save, so the bar says so. The flag that keeps the
+# list filling the form from reading as an edit is separate from filling: the
+# form is also filled when a row is picked.
+var modified = false
+var populating = false
+# The tree measures the parts its own fit test counts: the panel inset above
+# the items, the row pitch, one row separation for the hidden root, and the
+# height of its column-title row. The list is sized from them.
+var list_row_pitch = 0
+var list_bg_offset = 0
+var list_vseparation = 0
+var list_title_height = 0
 
-onready var items_list = get_node("Scroll/VBox/ItemsList")
-onready var add_item_button = get_node("Scroll/VBox/ItemsHeader/AddItemButton")
-onready var remove_item_button = get_node("Scroll/VBox/ItemsHeader/RemoveItemButton")
-onready var reload_button = get_node("Scroll/VBox/PathRow/ReloadButton")
-onready var path_edit = get_node("Scroll/VBox/PathRow/PathEdit")
-onready var id_edit = get_node("Scroll/VBox/IdRow/IdEdit")
-onready var name_edit = get_node("Scroll/VBox/NameRow/NameEdit")
-onready var desc_edit = get_node("Scroll/VBox/DescRow/DescEdit")
+onready var items_list = get_node("Scroll/VBox/Master/Rows/ItemsList")
+onready var empty_label = get_node("Scroll/VBox/Master/Rows/EmptyLabel")
+onready var add_item_button = get_node("Scroll/VBox/Master/Rows/ItemsHeader/AddItemButton")
+onready var remove_item_button = get_node("Scroll/VBox/Master/Rows/ItemsHeader/RemoveItemButton")
+onready var reload_button = get_node("Scroll/VBox/Master/Rows/PathRow/ReloadButton")
+onready var path_edit = get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit")
+onready var id_edit = get_node("Scroll/VBox/Form/Rows/IdRow/IdEdit")
+onready var name_edit = get_node("Scroll/VBox/Form/Rows/NameRow/NameEdit")
+onready var desc_edit = get_node("Scroll/VBox/Form/Rows/DescRow/DescEdit")
 
-onready var overrides_container = get_node("Scroll/VBox/OverridesContainer")
-onready var add_override_button = get_node("Scroll/VBox/OverridesHeader/AddOverrideButton")
+onready var overrides_container = get_node("Scroll/VBox/Form/Rows/OverridesContainer")
+onready var add_override_button = get_node("Scroll/VBox/Form/Rows/OverridesHeader/AddOverrideButton")
 
-onready var weapon_check = get_node("Scroll/VBox/WeaponCheck")
-onready var weapon_fields = get_node("Scroll/VBox/WeaponFields")
-onready var damage_edit = get_node("Scroll/VBox/WeaponFields/DamageEdit")
-onready var ranged_check = get_node("Scroll/VBox/WeaponFields/RangedCheck")
-onready var max_range_spin = get_node("Scroll/VBox/WeaponFields/MaxRangeSpin")
+onready var weapon_check = get_node("Scroll/VBox/Form/Rows/WeaponCheck")
+onready var weapon_fields = get_node("Scroll/VBox/Form/Rows/WeaponFields")
+onready var damage_edit = get_node("Scroll/VBox/Form/Rows/WeaponFields/DamageEdit")
+onready var ranged_check = get_node("Scroll/VBox/Form/Rows/WeaponFields/RangedCheck")
+onready var max_range_spin = get_node("Scroll/VBox/Form/Rows/WeaponFields/MaxRangeSpin")
 
-onready var equip_check = get_node("Scroll/VBox/EquipCheck")
-onready var equip_fields = get_node("Scroll/VBox/EquipFields")
-onready var slot_option = get_node("Scroll/VBox/EquipFields/SlotOption")
+onready var equip_check = get_node("Scroll/VBox/Form/Rows/EquipCheck")
+onready var equip_fields = get_node("Scroll/VBox/Form/Rows/EquipFields")
+onready var slot_option = get_node("Scroll/VBox/Form/Rows/EquipFields/SlotOption")
 
-onready var container_check = get_node("Scroll/VBox/ContainerCheck")
-onready var container_fields = get_node("Scroll/VBox/ContainerFields")
-onready var slots_spin = get_node("Scroll/VBox/ContainerFields/SlotsSpin")
+onready var container_check = get_node("Scroll/VBox/Form/Rows/ContainerCheck")
+onready var container_fields = get_node("Scroll/VBox/Form/Rows/ContainerFields")
+onready var slots_spin = get_node("Scroll/VBox/Form/Rows/ContainerFields/SlotsSpin")
 
-onready var charges_check = get_node("Scroll/VBox/ChargesCheck")
-onready var charges_fields = get_node("Scroll/VBox/ChargesFields")
-onready var charges_spin = get_node("Scroll/VBox/ChargesFields/ChargesSpin")
+onready var charges_check = get_node("Scroll/VBox/Form/Rows/ChargesCheck")
+onready var charges_fields = get_node("Scroll/VBox/Form/Rows/ChargesFields")
+onready var charges_spin = get_node("Scroll/VBox/Form/Rows/ChargesFields/ChargesSpin")
 
-onready var uses_container = get_node("Scroll/VBox/UsesContainer")
-onready var add_use_button = get_node("Scroll/VBox/UsesHeader/AddUseButton")
+onready var uses_container = get_node("Scroll/VBox/Form/Rows/UsesContainer")
+onready var add_use_button = get_node("Scroll/VBox/Form/Rows/UsesHeader/AddUseButton")
 
 onready var status_label = get_node("StatusBar/CommitRow/StatusLabel")
+onready var modified_label = get_node("StatusBar/CommitRow/ModifiedLabel")
 onready var save_button = get_node("StatusBar/CommitRow/SaveButton")
 onready var close_button = get_node("StatusBar/CommitRow/CloseButton")
 
@@ -104,6 +129,14 @@ func _ready() -> void:
 	add_item_button.connect("pressed", self, "_on_add_item")
 	remove_item_button.connect("pressed", self, "_on_remove_item")
 	path_edit.connect("text_entered", self, "_on_path_entered")
+	_measure_items_list()
+	for field in [id_edit, name_edit, desc_edit, damage_edit]:
+		field.connect("text_changed", self, "_on_field_changed")
+	ranged_check.connect("toggled", self, "_on_field_changed")
+	max_range_spin.connect("value_changed", self, "_on_field_changed")
+	slot_option.connect("item_selected", self, "_on_field_changed")
+	slots_spin.connect("value_changed", self, "_on_field_changed")
+	charges_spin.connect("value_changed", self, "_on_field_changed")
 	weapon_check.connect("toggled", self, "_on_aspect_toggled")
 	equip_check.connect("toggled", self, "_on_aspect_toggled")
 	container_check.connect("toggled", self, "_on_aspect_toggled")
@@ -152,6 +185,27 @@ func _on_close() -> void:
 #	form does not jump and the fields stay discoverable.
 func _on_aspect_toggled(_pressed: bool) -> void:
 	_refresh_aspect_rows()
+	_mark_modified()
+
+
+#FUNCTION: Modified mark
+#Notes: The list fills the same fields the user types into, so the flag around
+#	filling keeps a populate from reading as an edit. The mark stays up once an
+#	edit has been made, even if it is typed back, which is what editors do.
+func _on_field_changed(_value = null) -> void:
+	_mark_modified()
+
+
+func _mark_modified() -> void:
+	if populating:
+		return
+	modified = true
+	modified_label.visible = true
+
+
+func _clear_modified() -> void:
+	modified = false
+	modified_label.visible = false
 
 
 func _refresh_aspect_rows() -> void:
@@ -180,6 +234,7 @@ func _on_path_entered(_text: String) -> void:
 
 
 func _reload_items(select_id = "") -> void:
+	_clear_modified()
 	var path = path_edit.text.strip_edges()
 	if path == "":
 		_set_status("")
@@ -190,6 +245,8 @@ func _reload_items(select_id = "") -> void:
 	loaded_path = path
 	if not loaded.ok:
 		_clear_items_list()
+		_size_items_list()
+		_refresh_empty_hint()
 		_show_errors(loaded.errors)
 		return
 	_fill_list(select_id)
@@ -219,6 +276,8 @@ func _fill_list(select_id = "") -> void:
 	if base.get("definitions", []).empty():
 		_clear_form()
 		remove_item_button.disabled = true
+		_size_items_list()
+		_refresh_empty_hint()
 		filling = false
 		return
 	if chosen == null:
@@ -226,11 +285,52 @@ func _fill_list(select_id = "") -> void:
 	chosen.select(0)
 	_populate(_definition_for(str(chosen.get_metadata(0))))
 	remove_item_button.disabled = false
+	_size_items_list()
+	_refresh_empty_hint()
 	filling = false
 
 
 func _clear_items_list() -> void:
 	items_list.clear()
+
+
+#FUNCTION: List sizing
+#Notes: The tree's fit test measures its own content as the panel inset, one
+#	row separation for the hidden root, and a pitch per row; the page it fits
+#	against is the height less its column-title row and the room it reserves for
+#	the horizontal scrollbar. Measure those pieces once, with throwaway items.
+#	The list then shows as many rows as it holds, up to five; with more, the tree
+#	scrolls on its own. An empty file shows just the header, with a line under it
+#	saying so.
+func _measure_items_list() -> void:
+	var root = items_list.create_item()
+	var first = items_list.create_item(root)
+	var second = items_list.create_item(root)
+	list_row_pitch = int(items_list.get_item_area_rect(second).position.y) - int(items_list.get_item_area_rect(first).position.y)
+	list_bg_offset = int(items_list.get_stylebox("bg").get_offset().y)
+	list_vseparation = int(items_list.get_constant("vseparation"))
+	list_title_height = int(items_list.get_font("font").get_height())
+	list_title_height += int(items_list.get_stylebox("title_button_normal").get_minimum_size().y)
+	_clear_items_list()
+
+
+func _size_items_list() -> void:
+	var count = base.get("definitions", []).size()
+	if count > MAX_VISIBLE_ITEMS:
+		# Past five rows the list is a five row window: it stops at the boundary
+		# where the sixth row would begin, so the tree scrolls for the rest. The
+		# fit below would otherwise show that sixth row too, because the tree
+		# draws to its rect while its fit test keeps room for the horizontal bar.
+		var window_height = list_title_height + list_row_pitch * MAX_VISIBLE_ITEMS
+		items_list.rect_min_size = Vector2(0, window_height)
+		return
+	var height = list_bg_offset + list_vseparation
+	height += list_row_pitch * count + list_title_height + LIST_SCROLLBAR_ROOM
+	items_list.rect_min_size = Vector2(0, height)
+
+
+func _refresh_empty_hint() -> void:
+	empty_label.visible = base.get("definitions", []).empty()
 
 
 func _definition_for(id: String) -> Dictionary:
@@ -283,6 +383,7 @@ func _on_remove_item() -> void:
 	loaded_id = ""
 	_clear_form()
 	_fill_list()
+	_mark_modified()
 	_set_status("Removed %s - press Save to write it" % id)
 
 
@@ -308,6 +409,7 @@ func _collect_placements(items: Array, id: String, found: Array) -> void:
 
 
 func _populate(definition: Dictionary) -> void:
+	populating = true
 	loaded_id = str(definition.get("id", ""))
 	id_edit.text = loaded_id
 
@@ -384,9 +486,11 @@ func _populate(definition: Dictionary) -> void:
 		charges_spin.value = int(aspects["charges"].get("max", 1))
 
 	_refresh_aspect_rows()
+	populating = false
 
 
 func _clear_form() -> void:
+	populating = true
 	id_edit.text = ""
 	name_edit.text = ""
 	desc_edit.text = ""
@@ -404,6 +508,7 @@ func _clear_form() -> void:
 	charges_check.pressed = false
 	charges_spin.value = 1
 	_refresh_aspect_rows()
+	populating = false
 
 
 func _genre_names() -> Array:
@@ -426,17 +531,22 @@ func _add_card(record: Dictionary) -> void:
 	var card = OverrideCard.instance()
 	overrides_container.add_child(card)
 	card.connect("remove_requested", self, "_on_card_remove")
+	card.genre_option.connect("item_selected", self, "_on_field_changed")
+	card.name_edit.connect("text_changed", self, "_on_field_changed")
+	card.desc_edit.connect("text_changed", self, "_on_field_changed")
 	card.set_genres(_genre_names())
 	card.load_record(record)
 
 
 func _on_add_override() -> void:
 	_add_card({"genre": "", "name": "", "description": ""})
+	_mark_modified()
 
 
 func _on_card_remove(card) -> void:
 	overrides_container.remove_child(card)
 	card.free()
+	_mark_modified()
 
 
 func _clear_use_cards() -> void:
@@ -449,16 +559,20 @@ func _add_use_card(use: Dictionary) -> void:
 	var card = UseCard.instance()
 	uses_container.add_child(card)
 	card.connect("remove_requested", self, "_on_use_card_remove")
+	card.verb_edit.connect("text_changed", self, "_on_field_changed")
+	card.success_edit.connect("text_changed", self, "_on_field_changed")
 	card.load_use(use)
 
 
 func _on_add_use() -> void:
 	_add_use_card({})
+	_mark_modified()
 
 
 func _on_use_card_remove(card) -> void:
 	uses_container.remove_child(card)
 	card.free()
+	_mark_modified()
 
 
 func _select_slot(slot: String) -> void:

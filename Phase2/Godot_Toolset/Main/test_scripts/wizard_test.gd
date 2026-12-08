@@ -11,8 +11,8 @@ const WIZARD = preload("res://screens/wizards/item_creation/item_creation_wizard
 const PANEL = preload("res://user_interface/PersistentWindow.tscn")
 
 const PATH := "user://wizard_test/items.json"
-const CARDS := "Scroll/VBox/OverridesContainer"
-const USES := "Scroll/VBox/UsesContainer"
+const CARDS := "Scroll/VBox/Form/Rows/OverridesContainer"
+const USES := "Scroll/VBox/Form/Rows/UsesContainer"
 
 var failures = 0
 
@@ -26,16 +26,23 @@ func _ready() -> void:
 	var wizard = WIZARD.instance()
 	add_child(wizard)
 
-	wizard.get_node("Scroll/VBox/PathRow/PathEdit").text = PATH
+	wizard.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = PATH
 	wizard._reload_items()
-	wizard.get_node("Scroll/VBox/IdRow/IdEdit").text = "test_wand"
-	wizard.get_node("Scroll/VBox/NameRow/NameEdit").text = "Test Wand"
-	wizard.get_node("Scroll/VBox/DescRow/DescEdit").text = "A stub of ash."
-	wizard.get_node("Scroll/VBox/WeaponCheck").pressed = true
-	wizard.get_node("Scroll/VBox/WeaponFields/DamageEdit").text = "2D"
-	wizard.get_node("Scroll/VBox/WeaponFields/RangedCheck").pressed = true
-	wizard.get_node("Scroll/VBox/WeaponFields/MaxRangeSpin").value = 30
-	wizard.get_node("Scroll/VBox/EquipCheck").pressed = true
+	_check(not wizard.get_node("StatusBar/CommitRow/ModifiedLabel").visible,
+		"a freshly loaded file is not marked modified")
+	wizard.get_node("Scroll/VBox/Form/Rows/IdRow/IdEdit").text = "test_wand"
+	wizard.get_node("Scroll/VBox/Form/Rows/NameRow/NameEdit").text = "Test Wand"
+	wizard.get_node("Scroll/VBox/Form/Rows/DescRow/DescEdit").text = "A stub of ash."
+	wizard.get_node("Scroll/VBox/Form/Rows/WeaponCheck").pressed = true
+	wizard.get_node("Scroll/VBox/Form/Rows/WeaponFields/DamageEdit").text = "2D"
+	wizard.get_node("Scroll/VBox/Form/Rows/WeaponFields/RangedCheck").pressed = true
+	wizard.get_node("Scroll/VBox/Form/Rows/WeaponFields/MaxRangeSpin").value = 30
+	wizard.get_node("Scroll/VBox/Form/Rows/EquipCheck").pressed = true
+	# Programmatic text does not fire text_changed, so drive the handler the
+	# field's signal drives.
+	wizard._on_field_changed()
+	_check(wizard.get_node("StatusBar/CommitRow/ModifiedLabel").visible,
+		"an edit marks the file modified")
 
 	# One genre override card.
 	wizard._on_add_override()
@@ -55,6 +62,8 @@ func _ready() -> void:
 	wizard._on_save()
 	var status = wizard.get_node("StatusBar/CommitRow/StatusLabel").text
 	_check(status.find("Saved") >= 0, "wizard reports saved: " + status)
+	_check(not wizard.get_node("StatusBar/CommitRow/ModifiedLabel").visible,
+		"saving clears the modified mark")
 
 	# The commit row is one line tall, whatever the status says.
 	var commit_row = wizard.get_node("StatusBar/CommitRow")
@@ -78,6 +87,21 @@ func _ready() -> void:
 	_check(bar_style.border_width_top == 1, "the bar is set off from the form above it")
 	_check(bar_style.bg_color.get_luminance() > 0.5 and status_label.get_color("font_color").get_luminance() < 0.5,
 		"the status reads dark on a light bar")
+
+	# A line divides the list above from the form below, so the two parts do not
+	# run together. The list and the form keep their own inset inside it, and the
+	# line itself runs to the panel's frame, the way the bars do.
+	var divider = wizard.get_node("Scroll/VBox/Divider")
+	_check(divider is HSeparator, "a divider separates the list from the form")
+	_check(divider.get_index() > wizard.get_node("Scroll/VBox/Master").get_index()
+		and divider.get_index() < wizard.get_node("Scroll/VBox/Form").get_index(),
+		"the divider sits between the list and the form")
+	_check(divider.get_stylebox("separator") is StyleBoxLine, "the divider is a line element, not a filled bar")
+	_check(wizard.get_node("Scroll").margin_left == -10.0 and wizard.get_node("Scroll").margin_right == 10.0,
+		"the scroll reaches the panel's frame, so the line runs edge to edge")
+	_check(wizard.get_node("Scroll/VBox/Master").get_constant("margin_left") == 16
+		and wizard.get_node("Scroll/VBox/Form").get_constant("margin_left") == 16,
+		"the list and the form keep an inset inside the line")
 
 	# The bars a form sits between are built the same way and share one fill, so
 	# they read as a pair rather than as two different ideas.
@@ -135,7 +159,7 @@ func _ready() -> void:
 	_check(definition["uses"][0]["description"]["success"]["default"].find("bolt") >= 0, "use success text written")
 
 	# Saving the same id again updates in place and keeps the cards' contents.
-	wizard.get_node("Scroll/VBox/NameRow/NameEdit").text = "Test Wand II"
+	wizard.get_node("Scroll/VBox/Form/Rows/NameRow/NameEdit").text = "Test Wand II"
 	wizard._on_save()
 	var reloaded = api.load_path(PATH)
 	_check(reloaded.doc["definitions"].size() == 1, "second save updates by id")
@@ -146,19 +170,25 @@ func _ready() -> void:
 	# A fresh wizard must draw the cards.
 	var reopened = WIZARD.instance()
 	add_child(reopened)
-	reopened.get_node("Scroll/VBox/PathRow/PathEdit").text = PATH
+	reopened.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = PATH
 	reopened._reload_items()
 	_check(_row_count(reopened) == 1, "reopened list shows the item")
-	var list_root = reopened.get_node("Scroll/VBox/ItemsList").get_root()
+	var list_root = reopened.get_node("Scroll/VBox/Master/Rows/ItemsList").get_root()
 	_check(list_root.get_children().get_text(0) == "test_wand", "the list shows the item's tag")
 	_check(list_root.get_children().get_text(1).find("Test Wand") >= 0, "the list shows its default name")
+	# The list is as tall as the rows it holds, not a fixed strip.
+	var reopened_list = reopened.get_node("Scroll/VBox/Master/Rows/ItemsList")
+	_check(reopened_list.rect_min_size.y == reopened.list_bg_offset + reopened.list_vseparation + reopened.list_row_pitch + reopened.list_title_height + reopened.LIST_SCROLLBAR_ROOM,
+		"the list is exactly as tall as its header and one row")
+	_check(not reopened.get_node("Scroll/VBox/Master/Rows/EmptyLabel").visible,
+		"a file with items shows no empty hint")
 
 	# Add clears the form for a new item, and Save writes every item in memory.
 	reopened._on_add_item()
-	_check(reopened.get_node("Scroll/VBox/IdRow/IdEdit").text == "", "add clears the form for a new item")
+	_check(reopened.get_node("Scroll/VBox/Form/Rows/IdRow/IdEdit").text == "", "add clears the form for a new item")
 	_check(_row_count(reopened) == 1, "a new item is not listed until it is saved")
-	reopened.get_node("Scroll/VBox/IdRow/IdEdit").text = "second_wand"
-	reopened.get_node("Scroll/VBox/NameRow/NameEdit").text = "Second Wand"
+	reopened.get_node("Scroll/VBox/Form/Rows/IdRow/IdEdit").text = "second_wand"
+	reopened.get_node("Scroll/VBox/Form/Rows/NameRow/NameEdit").text = "Second Wand"
 	reopened._on_save()
 	var add_status = reopened.get_node("StatusBar/CommitRow/StatusLabel").text
 	_check(add_status.find("Saved") >= 0, "adding an item saves: " + add_status)
@@ -166,12 +196,16 @@ func _ready() -> void:
 	_check(api.load_path(PATH).doc["definitions"].size() == 2, "both items are written")
 
 	# Remove works on the file in memory; Save is what takes it away.
-	var second_row = reopened.get_node("Scroll/VBox/ItemsList").get_root().get_children().get_next()
+	var second_row = reopened.get_node("Scroll/VBox/Master/Rows/ItemsList").get_root().get_children().get_next()
 	second_row.select(0)
 	reopened._on_remove_item()
 	_check(_row_count(reopened) == 1, "the removed item leaves the list")
+	_check(reopened.get_node("StatusBar/CommitRow/ModifiedLabel").visible,
+		"a removal marks the file modified")
 	_check(api.load_path(PATH).doc["definitions"].size() == 2, "the file still holds it until Save")
 	reopened._on_save()
+	_check(not reopened.get_node("StatusBar/CommitRow/ModifiedLabel").visible,
+		"the removal's Save clears the mark")
 	var kept = api.load_path(PATH)
 	_check(kept.doc["definitions"].size() == 1, "Save writes the removal")
 	_check(kept.doc["definitions"][0]["id"] == "test_wand",
@@ -184,8 +218,8 @@ func _ready() -> void:
 	var reopened_use = reopened.get_node(USES).get_child(0)
 	_check(reopened_use.verb_edit.text == "zap", "reopened use card shows the verb")
 	_check(reopened_use.success_edit.text.find("bolt") >= 0, "reopened use card shows the success text")
-	_check(reopened.get_node("Scroll/VBox/WeaponCheck").pressed, "reopened form shows the weapon aspect")
-	_check(reopened.get_node("Scroll/VBox/WeaponFields/MaxRangeSpin").value == 30, "reopened form shows the range")
+	_check(reopened.get_node("Scroll/VBox/Form/Rows/WeaponCheck").pressed, "reopened form shows the weapon aspect")
+	_check(reopened.get_node("Scroll/VBox/Form/Rows/WeaponFields/MaxRangeSpin").value == 30, "reopened form shows the range")
 
 	# A second use.
 	reopened._on_add_use()
@@ -221,7 +255,7 @@ func _ready() -> void:
 
 	var preserver = WIZARD.instance()
 	add_child(preserver)
-	preserver.get_node("Scroll/VBox/PathRow/PathEdit").text = PATH
+	preserver.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = PATH
 	preserver._reload_items()
 	var preserve_use = preserver.get_node(USES).get_child(1)
 	preserve_use.success_edit.text = "The coil spits flame and sparks."
@@ -233,6 +267,32 @@ func _ready() -> void:
 	_check(uses[1]["effect"]["amount"]["raw"] == "-1D", "unshown use key is intact")
 	_check(uses[1]["description"]["success"]["default"].find("sparks") >= 0, "edited text landed")
 
+	# The list grows with its rows, stops at five, and says so when empty.
+	var sizer = WIZARD.instance()
+	add_child(sizer)
+	sizer.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = PATH
+	sizer._reload_items()
+	var sizer_list = sizer.get_node("Scroll/VBox/Master/Rows/ItemsList")
+	var definitions = sizer.base["definitions"]
+	while definitions.size() < 7:
+		definitions.append(definitions[0].duplicate(true))
+	sizer._fill_list()
+	_check(sizer_list.rect_min_size.y == sizer.list_title_height + sizer.list_row_pitch * 5,
+		"the list stops growing after five rows")
+	_check(not sizer.get_node("Scroll/VBox/Master/Rows/EmptyLabel").visible,
+		"a full list shows no empty hint")
+
+	var blank = WIZARD.instance()
+	add_child(blank)
+	blank.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = "user://wizard_test/none.json"
+	blank._reload_items()
+	var blank_list = blank.get_node("Scroll/VBox/Master/Rows/ItemsList")
+	_check(blank.get_node("Scroll/VBox/Master/Rows/EmptyLabel").visible,
+		"an empty file says there are no items")
+	_check(blank_list.rect_min_size.y == blank.list_bg_offset + blank.list_vseparation + blank.list_title_height + blank.LIST_SCROLLBAR_ROOM,
+		"an empty file's list shrinks to its header")
+	_check(blank_list.rect_min_size.y < sizer_list.rect_min_size.y, "an empty list is shorter than a full one")
+
 	print("--- %d failure(s) ---" % failures)
 	if failures > 0:
 		OS.exit_code = 1
@@ -241,7 +301,7 @@ func _ready() -> void:
 
 # how many rows the item list is showing
 func _row_count(wizard) -> int:
-	var tree = wizard.get_node("Scroll/VBox/ItemsList")
+	var tree = wizard.get_node("Scroll/VBox/Master/Rows/ItemsList")
 	var root = tree.get_root()
 	if root == null:
 		return 0
