@@ -8,6 +8,7 @@ extends Node
 
 const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
 const WIZARD = preload("res://screens/wizards/item_creation/item_creation_wizard.tscn")
+const PANEL = preload("res://user_interface/PersistentWindow.tscn")
 
 const PATH := "user://wizard_test/items.json"
 const CARDS := "Scroll/VBox/OverridesContainer"
@@ -52,8 +53,66 @@ func _ready() -> void:
 	use_card.success_edit.text = "A bolt leaps from the coil."
 
 	wizard._on_save()
-	var status = wizard.get_node("CommitRow/StatusLabel").text
+	var status = wizard.get_node("StatusBar/CommitRow/StatusLabel").text
 	_check(status.find("Saved") >= 0, "wizard reports saved: " + status)
+
+	# The commit row is one line tall, whatever the status says.
+	var commit_row = wizard.get_node("StatusBar/CommitRow")
+	var save_button = wizard.get_node("StatusBar/CommitRow/SaveButton")
+	var status_label = wizard.get_node("StatusBar/CommitRow/StatusLabel")
+	_check(commit_row.margin_bottom - commit_row.margin_top <= save_button.get_combined_minimum_size().y,
+		"the commit row is no taller than a button")
+	_check(save_button.size_flags_vertical == Control.SIZE_SHRINK_CENTER, "Save keeps the theme's height")
+	_check(wizard.get_node("StatusBar/CommitRow/CloseButton").size_flags_vertical == Control.SIZE_SHRINK_CENTER,
+		"Close keeps the theme's height")
+	_check(not status_label.autowrap, "the status does not wrap")
+	_check(status_label.clip_text, "a long status clips at the bar")
+	_check(status_label.hint_tooltip == status, "the whole status is readable on hover")
+
+	# The status sits on a bar of its own, one line tall and flush with the
+	# panel's bottom edge, so it does not read as empty space under the form.
+	var bar = wizard.get_node("StatusBar")
+	var bar_style = bar.get_stylebox("panel")
+	_check(bar.margin_bottom - bar.margin_top <= save_button.get_combined_minimum_size().y + 8,
+		"the status bar is one line tall")
+	_check(bar_style.border_width_top == 1, "the bar is set off from the form above it")
+	_check(bar_style.bg_color.get_luminance() > 0.5 and status_label.get_color("font_color").get_luminance() < 0.5,
+		"the status reads dark on a light bar")
+
+	# The bars a form sits between are built the same way and share one fill, so
+	# they read as a pair rather than as two different ideas.
+	var chrome = PANEL.instance()
+	add_child(chrome)
+	var title_style = chrome.get_node("move/Bar").get_stylebox("panel")
+	_check(title_style is StyleBoxFlat, "the title bar is the same kind of element")
+	_check(title_style.bg_color == bar_style.bg_color, "both bars share one fill")
+	_check(title_style.border_width_bottom == 1 and bar_style.border_width_top == 1,
+		"each bar carries its edge on the side facing the form")
+	# Each reaches the edge of the panel it faces, so neither floats inside it.
+	var frame = chrome.get_node("Panel")
+	_check(bar.margin_bottom >= frame.margin_bottom, "the status bar reaches the panel's bottom edge")
+	_check(bar.margin_left <= frame.margin_left and bar.margin_right >= frame.margin_right,
+		"the status bar spans the panel's width")
+	# Its own insets, measured from the bar rather than from the panel: the text
+	# sits about one character in from the left, and the room past the buttons is
+	# the room the container leaves between them, the same as on the title bar.
+	_check(commit_row.margin_left <= 12, "the status text sits about a character in from the bar's edge")
+	_check(-commit_row.margin_right == commit_row.get_constant("separation"),
+		"the space past the status buttons matches the space between them")
+	chrome.queue_free()
+
+	# The panel opens big enough for the whole form but with a low floor, so it can
+	# be shrunk a long way before the form starts scrolling.
+	var hosted = PANEL.instance()
+	add_child(hosted)
+	hosted.add_child(WIZARD.instance())
+	_check(hosted.rect_min_size == Vector2(430, 320), "the panel opens able to shrink well below its opening size")
+	hosted.queue_free()
+
+	# Clipping is what keeps a long message from pushing Save out of the row.
+	wizard._show_errors(["a problem that goes on and on " + "and on ".repeat(40)])
+	_check(status_label.get_combined_minimum_size().x < 100, "a long status cannot widen the row")
+	wizard._reload_items()
 
 	var api = ItemDocument.new()
 	var loaded = api.load_path(PATH)
@@ -117,8 +176,10 @@ func _ready() -> void:
 	var clash_card = reopened.get_node(USES).get_child(1)
 	clash_card.verb_edit.text = "zap"
 	reopened._on_save()
-	var clash_status = reopened.get_node("CommitRow/StatusLabel").text
+	var clash_status = reopened.get_node("StatusBar/CommitRow/StatusLabel").text
 	_check(clash_status.find("Not saved") >= 0, "duplicate verb is refused: " + clash_status.replace("\n", " / "))
+	_check(reopened.get_node("StatusBar/CommitRow/StatusLabel").hint_tooltip == clash_status,
+		"a refused save keeps its whole message for the tooltip")
 	clash_card.verb_edit.text = "fire"
 
 	# A use key the form does not show must survive an edit.

@@ -7,7 +7,10 @@
 #	Uses are a list too: one card per use, each with a verb and its success text.
 #	A use card keeps the keys the form does not show, so editing never loses them.
 #	The commit row and the status line sit outside the scrolling form, so Save is
-#	always reachable. Aspect rows stay in place and grey out rather than vanish,
+#	always reachable. The row is one line tall: the buttons keep the height the
+#	theme gives them and the status is a single line that clips rather than
+#	wrapping, with the whole message kept as its tooltip.
+#	Aspect rows stay in place and grey out rather than vanish,
 #	and the numeric fields are spin boxes, so a bad number cannot be typed.
 #	The file is read on open and when Reload is pressed.
 #	Deliberately absent in v1: per-use gates, resolution beyond auto, failure and
@@ -20,6 +23,12 @@ const OverrideCard = preload("res://screens/wizards/item_creation/genre_override
 const UseCard = preload("res://screens/wizards/item_creation/use_card.tscn")
 
 const SYSTEM := "OPEND6"
+# What the panel would like to open at, the smallest it can be dragged to before
+# the form starts scrolling instead, and the room the panel's own chrome (the
+# title bar above its rect and the status bar over its bottom edge) takes up.
+const OPEN_SIZE := Vector2(760, 620)
+const MIN_SIZE := Vector2(430, 320)
+const FRAME_ALLOWANCE := Vector2(30, 40)
 # Snapshot of GENRES in the game's _userFiles/GAL_test.json. The toolset has no
 # copy of that file, so this is the canonical list at the time of writing.
 const GENRES := ["FANTASY", "SCIENCE_FICTION", "MYSTERY"]
@@ -61,9 +70,9 @@ onready var charges_spin = get_node("Scroll/VBox/ChargesFields/ChargesSpin")
 onready var uses_container = get_node("Scroll/VBox/UsesContainer")
 onready var add_use_button = get_node("Scroll/VBox/UsesHeader/AddUseButton")
 
-onready var status_label = get_node("CommitRow/StatusLabel")
-onready var save_button = get_node("CommitRow/SaveButton")
-onready var close_button = get_node("CommitRow/CloseButton")
+onready var status_label = get_node("StatusBar/CommitRow/StatusLabel")
+onready var save_button = get_node("StatusBar/CommitRow/SaveButton")
+onready var close_button = get_node("StatusBar/CommitRow/CloseButton")
 
 
 func _ready() -> void:
@@ -89,10 +98,23 @@ func _ready() -> void:
 
 func _size_window() -> void:
 	# The persistent window panel opens at half the app window, which leaves most
-	# of this form below the fold. Ask for more room when hosted in one.
+	# of this form below the fold. Ask for as much room as the form wants, but no
+	# more than the app window has to give: a panel wider than the window puts its
+	# own resize borders off the edge, where they cannot be grabbed to shrink it
+	# back. Whatever it opens at, the floor stays low, so the panel can be dragged
+	# down until the form scrolls rather than the panel refusing to shrink.
 	var window = get_parent()
-	if window is Control:
-		window.rect_min_size = Vector2(760, 620)
+	if not (window is Control):
+		return
+	window.rect_min_size = MIN_SIZE
+	var host = window.get_parent()
+	if not (host is Control):
+		return
+	var room = Vector2(host.rect_size.x, host.rect_size.y)
+	var share = Vector2(window.anchor_right - window.anchor_left, window.anchor_bottom - window.anchor_top)
+	var fits = room - Vector2(window.anchor_left, window.anchor_top) * room - FRAME_ALLOWANCE
+	window.margin_right = max(0.0, min(OPEN_SIZE.x, fits.x) - share.x * room.x)
+	window.margin_bottom = max(0.0, min(OPEN_SIZE.y, fits.y) - share.y * room.y)
 
 
 func _set_window_title(text: String) -> void:
@@ -495,8 +517,16 @@ func _show_errors(errors: Array) -> void:
 	var parts = []
 	for line in errors:
 		parts.append(str(line))
-	status_label.text = "Not saved: " + PoolStringArray(parts).join(" | ")
+	_write_status("Not saved: " + PoolStringArray(parts).join(" | "))
 
 
 func _set_status(text: String) -> void:
+	_write_status(text)
+
+
+#FUNCTION: Status line
+#Notes: The bar is one line tall, so a long message is clipped at its edge. The
+#	whole message is kept as a tooltip, so nothing becomes unreadable.
+func _write_status(text: String) -> void:
 	status_label.text = text
+	status_label.hint_tooltip = text
