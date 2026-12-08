@@ -36,7 +36,11 @@ SpecialAbility="*res://middleware/specialabliities/SpecialAbility.gd"
 
 [display]
 
-window/stretch/mode="viewport"
+; The toolset is all Control UI, so nothing here is scaled to the app window:
+; the panels reflow and the text keeps the size the font draws it at. Under
+; "viewport" the whole interface was rendered at 1024x600 and stretched to fit,
+; which blew up the type and the widgets with it.
+window/stretch/mode="disabled"
 window/stretch/aspect="expand"
 
 [global]
