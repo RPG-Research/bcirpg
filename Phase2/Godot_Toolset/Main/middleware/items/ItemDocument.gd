@@ -1,5 +1,5 @@
 #ITEM DOCUMENT:
-#	Load, validate and save a per-module item companion (JSON).
+#	Load, validate and save a per-module items file (JSON).
 #	The document is data, not a file: this class takes paths from the caller so the
 #	same document can later live inside a module JSON without changing the callers.
 #	Ownership is by section. Every writer declares the sections it changed; a save
@@ -32,7 +32,7 @@ func empty_document() -> Dictionary:
 
 
 #FUNCTION: Load
-#Params: path to a companion file
+#Params: path to an items file
 #Returns: {ok, exists, doc, revision, errors}
 #Notes: Absence is "no items", not an error. Parse failures and dangling
 #	references are errors; unknown and deferred fields are tolerated.

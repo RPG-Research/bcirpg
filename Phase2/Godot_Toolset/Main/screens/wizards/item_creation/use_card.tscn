@@ -14,6 +14,8 @@ size_flags_horizontal = 3
 [node name="Label" type="Label" parent="VBox/VerbRow"]
 rect_min_size = Vector2( 120, 0 )
 text = "Use verb"
+hint_tooltip = "Id of the action, like zap; the module presses it"
+mouse_filter = 0
 
 [node name="VerbEdit" type="LineEdit" parent="VBox/VerbRow"]
 size_flags_horizontal = 3
@@ -27,6 +29,8 @@ size_flags_horizontal = 3
 [node name="Label" type="Label" parent="VBox/SuccessRow"]
 rect_min_size = Vector2( 120, 0 )
 text = "Success text"
+hint_tooltip = "Shown when this use succeeds"
+mouse_filter = 0
 
 [node name="SuccessEdit" type="LineEdit" parent="VBox/SuccessRow"]
 size_flags_horizontal = 3

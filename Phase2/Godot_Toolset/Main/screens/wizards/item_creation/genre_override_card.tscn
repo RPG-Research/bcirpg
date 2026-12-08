@@ -14,6 +14,8 @@ size_flags_horizontal = 3
 [node name="Label" type="Label" parent="VBox/GenreRow"]
 rect_min_size = Vector2( 120, 0 )
 text = "Genre"
+hint_tooltip = "The genre this override applies to"
+mouse_filter = 0
 
 [node name="GenreOption" type="OptionButton" parent="VBox/GenreRow"]
 size_flags_horizontal = 3
@@ -27,6 +29,8 @@ size_flags_horizontal = 3
 [node name="Label" type="Label" parent="VBox/NameRow"]
 rect_min_size = Vector2( 120, 0 )
 text = "Name"
+hint_tooltip = "Name shown in this genre; blank keeps the default"
+mouse_filter = 0
 
 [node name="NameEdit" type="LineEdit" parent="VBox/NameRow"]
 size_flags_horizontal = 3
@@ -37,6 +41,8 @@ size_flags_horizontal = 3
 [node name="Label" type="Label" parent="VBox/DescRow"]
 rect_min_size = Vector2( 120, 0 )
 text = "Description"
+hint_tooltip = "Description shown in this genre; blank keeps the default"
+mouse_filter = 0
 
 [node name="DescEdit" type="LineEdit" parent="VBox/DescRow"]
 size_flags_horizontal = 3

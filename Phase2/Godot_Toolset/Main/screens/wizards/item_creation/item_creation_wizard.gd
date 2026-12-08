@@ -1,29 +1,35 @@
 #ITEM CREATION WIZARD:
-#	Authoring form for an item definition. Writes a per-module companion through
+#	Authoring form for an item definition. Writes a per-module items file through
 #	ItemDocument, so the record is validated and a stale revision cannot clobber
 #	another writer's section.
 #	An item has no genre field. It has a default name and description, plus any
-#	number of genre overrides, each drawn as its own card.
-#	Uses are a list too: one card per use, each with a verb and its success text.
-#	A use card keeps the keys the form does not show, so editing never loses them.
+#	number of genre overrides, each drawn in its own group.
+#	Uses are a list too: one group per use, each with a verb and its success text.
+#	A use keeps the keys the form does not show, so editing never loses them.
 #	The commit row and the status line sit outside the scrolling form, so Save is
 #	always reachable. The row is one line tall: the buttons keep the height the
 #	theme gives them and the status is a single line that clips rather than
 #	wrapping, with the whole message kept as its tooltip.
 #	Aspect rows stay in place and grey out rather than vanish,
-#	and the numeric fields are spin boxes, so a bad number cannot be typed.
+#	and the numeric fields are spin boxes of one fixed width, room for six
+#	digits, so a bad number cannot be typed and the row does not stretch.
+#	Max range is gated the same way one level down: it stays uneditable and
+#	dimmed until Ranged? is on, because the value is ignored until then.
 #	Above the form, every definition in the file is listed by tag and default
 #	name, with Add and Remove beside the heading. Selecting a row fills the form
 #	with that item; switching away keeps what was typed, in memory, so a session
 #	can work through the whole file and Save writes all of it at once. The file
 #	is read on open and when Reload is pressed, and a picked file becomes the
-#	companion path. The list is as tall as the rows
+#	items file path. A file that cannot be read is not shown as an empty one:
+#	the list says so, the form is cleared, and Save refuses rather than
+#	overwriting what it could not parse. The list is as tall as the rows
 #	it holds, up to five, and scrolls within itself beyond that; an empty one
 #	says so. A line divides the list from the form and runs to the panel's edges,
 #	and the status bar carries a "* Modified" mark while the edits held in memory
 #	have not been written; Save and Reload clear it. Closing the wizard with
 #	edits held in memory asks whether to save them, discard them or stay, and so
-#	does closing the app.
+#	does closing the app. A Show JSON button opens a read-only window printed
+#	the way Save writes the file, and refreshes it in place if pressed again.
 #	Deliberately absent in v1: per-use gates, resolution beyond auto, failure and
 #	empty texts, skill gates, economy, and placement.
 
@@ -32,6 +38,8 @@ extends Control
 const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
 const OverrideCard = preload("res://screens/wizards/item_creation/genre_override_card.tscn")
 const UseCard = preload("res://screens/wizards/item_creation/use_card.tscn")
+const JsonPreview = preload("res://screens/wizards/item_creation/json_preview.tscn")
+const PersistentWindow = preload("res://user_interface/PersistentWindow.tscn")
 
 const SYSTEM := "OPEND6"
 # What the panel would like to open at, the smallest it can be dragged to before
@@ -55,6 +63,9 @@ var api = ItemDocument.new()
 var base = {}
 var revision = ""
 var loaded_path = ""
+# Why the last load failed, if it did. The list and the JSON view say so, and
+# Save is left to refuse the file rather than overwrite what it could not read.
+var load_errors = []
 var extra_genres = []
 # The tag the form was filled from, so a changed tag can be treated as a rename,
 # and a flag so rebuilding the list does not run the selection handler.
@@ -72,6 +83,9 @@ var list_row_pitch = 0
 var list_bg_offset = 0
 var list_vseparation = 0
 var list_title_height = 0
+# The preview window this wizard opened, so a second press refreshes that window
+# instead of stacking another.
+var json_preview = null
 
 onready var items_list = get_node("Scroll/VBox/Master/Rows/ItemsList")
 onready var empty_label = get_node("Scroll/VBox/Master/Rows/EmptyLabel")
@@ -79,6 +93,7 @@ onready var add_item_button = get_node("Scroll/VBox/Master/Rows/ItemsHeader/AddI
 onready var remove_item_button = get_node("Scroll/VBox/Master/Rows/ItemsHeader/RemoveItemButton")
 onready var reload_button = get_node("Scroll/VBox/Master/Rows/PathRow/ReloadButton")
 onready var browse_button = get_node("Scroll/VBox/Master/Rows/PathRow/BrowseButton")
+onready var view_json_button = get_node("Scroll/VBox/Master/Rows/PathRow/ViewJSONButton")
 onready var path_edit = get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit")
 onready var file_dialog = get_node("FileDialog")
 onready var close_dialog = get_node("CloseDialog")
@@ -93,6 +108,7 @@ onready var weapon_check = get_node("Scroll/VBox/Form/Rows/WeaponCheck")
 onready var weapon_fields = get_node("Scroll/VBox/Form/Rows/WeaponFields")
 onready var damage_edit = get_node("Scroll/VBox/Form/Rows/WeaponFields/DamageEdit")
 onready var ranged_check = get_node("Scroll/VBox/Form/Rows/WeaponFields/RangedCheck")
+onready var range_label = get_node("Scroll/VBox/Form/Rows/WeaponFields/RangeLabel")
 onready var max_range_spin = get_node("Scroll/VBox/Form/Rows/WeaponFields/MaxRangeSpin")
 
 onready var equip_check = get_node("Scroll/VBox/Form/Rows/EquipCheck")
@@ -124,6 +140,7 @@ func _ready() -> void:
 	close_button.connect("pressed", self, "_on_close")
 	reload_button.connect("pressed", self, "_reload_items")
 	browse_button.connect("pressed", self, "_on_browse")
+	view_json_button.connect("pressed", self, "_on_view_json")
 	close_dialog.get_ok().text = "Discard"
 	close_dialog.add_button("Save and close", true, "save")
 	add_override_button.connect("pressed", self, "_on_add_override")
@@ -141,7 +158,7 @@ func _ready() -> void:
 	_measure_items_list()
 	for field in [id_edit, name_edit, desc_edit, damage_edit]:
 		field.connect("text_changed", self, "_on_field_changed")
-	ranged_check.connect("toggled", self, "_on_field_changed")
+	ranged_check.connect("toggled", self, "_on_aspect_toggled")
 	max_range_spin.connect("value_changed", self, "_on_field_changed")
 	slot_option.connect("item_selected", self, "_on_field_changed")
 	slots_spin.connect("value_changed", self, "_on_field_changed")
@@ -255,10 +272,21 @@ func _clear_modified() -> void:
 
 
 func _refresh_aspect_rows() -> void:
-	_set_row_enabled(weapon_fields, weapon_check.pressed)
+	var weapon_on = weapon_check.pressed
+	_set_row_enabled(weapon_fields, weapon_on)
 	_set_row_enabled(equip_fields, equip_check.pressed)
 	_set_row_enabled(container_fields, container_check.pressed)
 	_set_row_enabled(charges_fields, charges_check.pressed)
+	# Max range is a second-level switch: it waits for Ranged? the way the
+	# weapon fields wait for Weapon?. The row's own fade already covers the
+	# weapon being off, so the range controls dim on their own only while the
+	# weapon is on and Ranged? is off. The value is kept so ticking Ranged?
+	# again restores it.
+	var range_on = weapon_on and ranged_check.pressed
+	var range_fade = Color(1, 1, 1, 1) if (range_on or not weapon_on) else Color(1, 1, 1, 0.45)
+	range_label.modulate = range_fade
+	max_range_spin.modulate = range_fade
+	max_range_spin.editable = range_on
 
 
 func _set_row_enabled(row: Control, enabled: bool) -> void:
@@ -279,7 +307,7 @@ func _on_path_entered(_text: String) -> void:
 	_reload_items()
 
 
-#FUNCTION: Companion path picker
+#FUNCTION: Items file picker
 #Notes: The dialog knows filesystem paths only, so the field's user:// path is
 #	resolved before the dialog opens, and a pick inside the project's user
 #	directory is shown back under user://, which is how it reads everywhere else.
@@ -309,6 +337,34 @@ func _display_path(path: String) -> String:
 	return path
 
 
+#FUNCTION: JSON view
+#Notes: Commit the form first, so the text is the whole file as Save would write
+#	it, then show it read-only in a window of its own. Pressing the button again
+#	refreshes that window instead of stacking another.
+func _on_view_json() -> void:
+	_commit_form(_form_definition([]))
+	var text = JSON.print(base, "  ")
+	var note = "Read-only - this is what Save would write"
+	if not load_errors.empty():
+		note = "Read-only - the file did not load; Save will refuse it"
+	if is_instance_valid(json_preview):
+		json_preview.show_json(text, note)
+		return
+	var preview = JsonPreview.instance()
+	var panel = PersistentWindow.instance()
+	panel.add_child(preview)
+	panel.set_window_title("Items file - current JSON")
+	# Sit off the wizard's own panel, so the form and its JSON can be read side
+	# by side.
+	panel.anchor_left = 0.45
+	panel.anchor_top = 0.3
+	panel.anchor_right = 0.95
+	panel.anchor_bottom = 0.9
+	get_tree().current_scene.add_child(panel)
+	preview.show_json(text, note)
+	json_preview = preview
+
+
 func _reload_items(select_id = "") -> void:
 	_clear_modified()
 	var path = path_edit.text.strip_edges()
@@ -320,11 +376,15 @@ func _reload_items(select_id = "") -> void:
 	revision = loaded.revision
 	loaded_path = path
 	if not loaded.ok:
+		load_errors = loaded.errors
 		_clear_items_list()
+		_clear_form()
+		remove_item_button.disabled = true
 		_size_items_list()
 		_refresh_empty_hint()
-		_show_errors(loaded.errors)
+		_show_errors(loaded.errors, "Not loaded: ")
 		return
+	load_errors = []
 	_fill_list(select_id)
 	_set_status("Loaded %d item(s) from %s" % [base["definitions"].size(), path])
 
@@ -406,6 +466,13 @@ func _size_items_list() -> void:
 
 
 func _refresh_empty_hint() -> void:
+	# A file that did not load says so here rather than counting as "no items":
+	# it may well hold items, and Add is not the way to fix it.
+	if not load_errors.empty():
+		empty_label.text = "This items file could not be read - see the status line"
+		empty_label.visible = true
+		return
+	empty_label.text = "No items yet - press Add to make one"
 	empty_label.visible = base.get("definitions", []).empty()
 
 
@@ -425,6 +492,7 @@ func _on_item_selected() -> void:
 	_commit_form(_form_definition([]))
 	_populate(_definition_for(str(row.get_metadata(0))))
 	remove_item_button.disabled = false
+	_set_status("Editing " + str(row.get_metadata(0)))
 
 
 #FUNCTION: Add and remove
@@ -495,7 +563,7 @@ func _populate(definition: Dictionary) -> void:
 	var description = definition.get("description", {})
 	desc_edit.text = str(description.get("default", ""))
 
-	# Fold the two override arrays into one record per genre, one card each.
+	# Fold the two override arrays into one record per genre, one record each.
 	var records = []
 	for entry in name.get("overrides", []):
 		for genre in entry.get("genre", []):
@@ -600,7 +668,7 @@ func _genre_names() -> Array:
 func _clear_cards() -> void:
 	for card in overrides_container.get_children():
 		overrides_container.remove_child(card)
-		card.free()
+		card.queue_free()
 
 
 func _add_card(record: Dictionary) -> void:
@@ -619,16 +687,20 @@ func _on_add_override() -> void:
 	_mark_modified()
 
 
+#FUNCTION: Card removal
+#Notes: A card asks to be removed from inside its own Remove button's signal, so
+#	it is queued, not freed at once: Godot refuses to free the object that is
+#	emitting, and a refused free leaves the card orphaned outside the tree.
 func _on_card_remove(card) -> void:
 	overrides_container.remove_child(card)
-	card.free()
+	card.queue_free()
 	_mark_modified()
 
 
 func _clear_use_cards() -> void:
 	for card in uses_container.get_children():
 		uses_container.remove_child(card)
-		card.free()
+		card.queue_free()
 
 
 func _add_use_card(use: Dictionary) -> void:
@@ -647,7 +719,7 @@ func _on_add_use() -> void:
 
 func _on_use_card_remove(card) -> void:
 	uses_container.remove_child(card)
-	card.free()
+	card.queue_free()
 	_mark_modified()
 
 
@@ -700,7 +772,7 @@ func _on_save() -> bool:
 
 	var path = path_edit.text.strip_edges()
 	if path == "":
-		errors.append("companion path is required")
+		errors.append("the items file path is required")
 	elif path != loaded_path:
 		errors.append("the path changed - press Reload before saving")
 
@@ -755,6 +827,8 @@ func _commit_form(definition: Dictionary) -> void:
 	if id == "" or str(definition.get("name", {}).get("default", "")) == "":
 		return
 	var definitions = base.get("definitions", [])
+	if typeof(definitions) != TYPE_ARRAY:
+		return
 	for i in range(definitions.size()):
 		if typeof(definitions[i]) == TYPE_DICTIONARY and str(definitions[i].get("id", "")) == id:
 			definitions[i] = definition
@@ -823,11 +897,11 @@ func _build_definition(id, display_name, overrides, uses, max_range, slots, char
 	return definition
 
 
-func _show_errors(errors: Array) -> void:
+func _show_errors(errors: Array, prefix := "Not saved: ") -> void:
 	var parts = []
 	for line in errors:
 		parts.append(str(line))
-	_write_status("Not saved: " + PoolStringArray(parts).join(" | "))
+	_write_status(prefix + PoolStringArray(parts).join(" | "))
 
 
 func _set_status(text: String) -> void:

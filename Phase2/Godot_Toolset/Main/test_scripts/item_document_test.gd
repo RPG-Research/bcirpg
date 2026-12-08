@@ -1,5 +1,5 @@
 #ITEM DOCUMENT TEST:
-#	Headless test for the item companion document API.
+#	Headless test for the item list document API.
 #	Run: godot3 --no-window --path Main -s res://test_scripts/item_document_test.gd
 #	Exits non-zero on failure.
 
@@ -32,9 +32,9 @@ func _run() -> void:
 
 	# Absence is not an error
 	var absent = api.load_path(PATH)
-	_check(absent.ok, "absent companion loads as empty")
-	_check(not absent.exists, "absent companion reports exists=false")
-	_check(absent.doc["definitions"].size() == 0, "absent companion has no definitions")
+	_check(absent.ok, "absent items file loads as empty")
+	_check(not absent.exists, "absent items file reports exists=false")
+	_check(absent.doc["definitions"].size() == 0, "absent items file has no definitions")
 
 	# First save
 	var doc = api.empty_document()
@@ -46,7 +46,7 @@ func _run() -> void:
 		print(first.errors)
 
 	var loaded = api.load_path(PATH)
-	_check(loaded.ok, "saved companion loads")
+	_check(loaded.ok, "saved items file loads")
 	_check(loaded.doc["definitions"].size() == 1, "one definition saved")
 	_check(loaded.revision != "", "revision computed")
 
@@ -72,7 +72,7 @@ func _run() -> void:
 	_check(save_b.merged, "writer B save reports a merge")
 
 	var merged = api.load_path(PATH)
-	_check(merged.ok, "merged companion loads")
+	_check(merged.ok, "merged items file loads")
 	_check(merged.doc["definitions"].size() == 2, "writer A's definition survived")
 	_check(merged.doc["provisions"].size() == 1, "writer B's provision landed")
 

@@ -162,10 +162,10 @@ Wireframe label in brackets where it differs from the field name.
 
 Five layers. The wizard authors the first two; the game creates the rest at run time.
 
-**Definition** — the record in this document. Shared within the module's companion file,
+**Definition** — the record in this document. Shared within the module's items file,
 genre-parameterised, no mutable state.
 
-**Provision** — in the companion file, keyed by space: `{ space, items: [ { id, quantity,
+**Provision** — in the items file, keyed by space: `{ space, items: [ { id, quantity,
 contents? } ] }`. It says what *may* exist there. It is not an instance: a room "having" a
 quiver of ten arrows means ten arrows can be found there, not that ten arrow objects exist
 before play begins.
@@ -295,14 +295,14 @@ says is not what a spent flask says.
 
 ## 8. Worked example
 
-A companion file for `Module_Demo_003_Loc`. The module XML is unchanged; this file holds the
+The items file for `Module_Demo_003_Loc`. The module XML is unchanged; this file holds the
 definitions and where they start. The `_notes` entries are author comments stored as data,
 because the JSON parser rejects comment syntax and a wizard round-trip would strip it.
 
 ```json
 {
   "_notes": [
-    "Companion item file for Module_Demo_003_Loc. The module XML is unchanged.",
+    "Item list for Module_Demo_003_Loc. The module XML is unchanged.",
     "Exercise values are illustrative, not D6 rules text.",
     "backend is null pending #122: no damage or defence scale exists yet.",
     "Keys beginning with _ are author notes and are ignored by the loader."
@@ -494,7 +494,7 @@ What the example is showing:
   will not resolve. That message is neither `failure` nor `empty`: the attempt never happened,
   the item is intact, and it is the character that falls short.
 - `provisions` nests (a quiver containing arrows), which is the concrete reason this is a
-  JSON companion rather than an XML element under `Space`.
+  JSON items file rather than an XML element under `Space`.
 - `backend` is null rather than guessed. If the *ability* formula were reused, a `3D+1`
   sword would become 60 — 60 damage against a 0–100 Health pool, which is the argument for a
   separate damage scale (#122). Note also that D6 weapon damage is often `STR+1D`:
@@ -554,11 +554,11 @@ defines any of those verbs today: the module actions are `ShowText`, `ChangeLoca
 
 ## 9. Where an item lives, and how it reaches a module
 
-*Proposed here:* definitions and provisions live in a **per-module companion JSON file** with
+*Proposed here:* definitions and provisions live in a **per-module items file (JSON)** with
 the same base name as the module — `Module_Demo_003_Loc.xml` pairs with
 `Module_Demo_003_Loc_items.json`. The module XML itself is unchanged.
 
-Why a companion rather than the module XML:
+Why a separate items file rather than the module XML:
 
 - The module format is flat (`Region → Location → Space → Id/Start/Action/A_Params/Text/
   Option_Labels_n/Option_GoTos_n`) and `Game.gd`'s `loadGameNode()` ignores unknown tags,
@@ -567,26 +567,26 @@ Why a companion rather than the module XML:
   wizard changes, and the wizard's parser already fails to capture text inside elements it
   does not know (master `module_creation_wizard.gd:265`).
 - The game already reads JSON libraries (`GAL_test.json`, `GSP_test.json`), and the toolset
-  already writes JSON (the genre substitution wizard). A companion fits both ends with no
+  already writes JSON (the genre substitution wizard). An items file fits both ends with no
   format migration.
 - A separate file can carry `_note` keys, which are data and survive a wizard round trip;
   comments written as syntax would not (Godot's parser rejects them — see §8).
 
 What the module side still needs:
 
-- **Nothing new to load the companion** if provisions are applied from it at module load.
+- **Nothing new to load the items file** if provisions are applied from it at module load.
 - **A trigger to grant or remove at run time.** No schema change: `<Action>` and `A_Params`
   are free-form strings, and the loader already accumulates repeated `A_Params` into
   `locale_action_params`. So `<Action>GrantItem</Action><A_Params>one_ring</A_Params>` is
   valid against the existing format and needs a branch in the game's action dispatch, not a
   new tag. The same for `RemoveItem`.
-- **A pairing check.** If the companion declares `module` (pending #129), the loader can
-  verify it belongs to the module being opened. A missing companion should fail loudly rather
+- **A pairing check.** If the items file declares `module` (pending #129), the loader can
+  verify it belongs to the module being opened. A missing items file should fail loudly rather
   than run with no items — #113 was exactly this class of silent absence.
 
 Instances, inventories and current placement belong to the save (#127), never to the module
-file. A shared catalogue for items common to several modules can sit under the companion
-later, resolved local-first; the per-module companion is the first step. The database remains
+file. A shared catalogue for items common to several modules can sit under the items file
+later, resolved local-first; the per-module items file is the first step. The database remains
 a later backend, not the initial format.
 
 ## 10. Schema shape
@@ -618,7 +618,7 @@ ever wanted, they become `item_variants(id, system, ...)`, not per-field lists.
 
 | # | question | issue |
 | --- | --- | --- |
-| 1 | Accept the per-module companion file and the `GrantItem` / `RemoveItem` action triggers proposed in §9. | #120 |
+| 1 | Accept the per-module items file and the `GrantItem` / `RemoveItem` action triggers proposed in §9. | #120 |
 | 2 | What is the canonical damage (and defence) value, per system? | #122 |
 | 3 | Does `equip.slot` replace both `Is Equippable?` and `Is Wearable?`, or is there a real distinction? | #120 |
 | 4 | Is `skill_gate.required_level` a hard gate or a penalty below threshold? A `refusal` message implies a soft gate — the use is offered and then refused, not hidden — but the wizard could do either. And what is compared: the capability's `score`, or `score + modifier` as `make_player_check()` does? | #120 |
@@ -635,7 +635,7 @@ ever wanted, they become `item_variants(id, system, ...)`, not per-field lists.
 | 15 | Should a use entry carry its own requirements and target? A per-use `skill_gate` is now proposed for the requirement half; who a `contested` use rolls against is still unspecified. | #120 |
 | 16 | `empty` is the message for a use that cannot be attempted. Does it cover only exhaustion, or also still-recharging and unloaded states — and does each want its own message? | #128 |
 | 17 | When do provisions materialise into instances: module load, first entry to the space, or first interaction? The save has to record which have (#127). | #125, #127 |
-| 18 | A per-module companion duplicates items used by several modules (arrow, coin). Add a shared catalogue resolved local-first, or accept the duplication? | #120 |
+| 18 | A per-module items file duplicates items used by several modules (arrow, coin). Add a shared catalogue resolved local-first, or accept the duplication? | #120 |
 | 19 | Does a failed use consume its charge or quantity — a thrown flask that misses is still gone, while a wand that fails may keep its charge — and does the effect scale with the roll margin? | #122, #128 |
 | 20 | A `check` maps onto `make_player_check()`, which rolls d100 and compares roll-under to `score + modifier`; a `contested` use would need `contested_roll()`, which is d20 and margin-based and lives inside the conflict system. Nothing outside a conflict uses the second. Does the item's `system` choose the resolver — and should `to_beat`, never passed by any caller and inverted relative to the other branch, be repaired or dropped? | #122 |
 | 21 | Which operations are item verbs and which are inventory verbs? `drop`, `take`, `equip`, `give` and `sell` apply to every item, need quantity and container semantics, and belong to #126; an item vetoes them through aspects. | #126 |
@@ -682,7 +682,7 @@ before an item can appear in play:
 
 Either way the module needs a grant or remove trigger — expressible in the existing format as
 an `<Action>` with the id in `A_Params`, so a code branch rather than a schema change — and
-the companion file needs provisions and instances. That, rather than definition storage, is
+the items file needs provisions and instances. That, rather than definition storage, is
 the larger half of #120.
 
 ## 13. What the runtime reads today

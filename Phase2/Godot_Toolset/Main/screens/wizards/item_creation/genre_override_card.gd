@@ -1,6 +1,6 @@
-#GENRE OVERRIDE CARD:
+#GENRE OVERRIDE:
 #	One genre override: a genre, a name and a description, plus the button that
-#	removes this card. The widgets are the record; there is nothing to apply.
+#	removes this override. The widgets are the record; there is nothing to apply.
 #	The wizard owns the list and does the validation.
 
 extends PanelContainer

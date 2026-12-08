@@ -42,7 +42,9 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Scroll/VBox/Master/Rows/PathRow"]
 rect_min_size = Vector2( 180, 0 )
-text = "Companion path"
+text = "Items file"
+hint_tooltip = "The list of items for this module\nRead on opening, written on Save"
+mouse_filter = 0
 
 [node name="PathEdit" type="LineEdit" parent="Scroll/VBox/Master/Rows/PathRow"]
 size_flags_horizontal = 3
@@ -54,12 +56,17 @@ text = "Browse..."
 [node name="ReloadButton" type="Button" parent="Scroll/VBox/Master/Rows/PathRow"]
 text = "Reload"
 
+[node name="ViewJSONButton" type="Button" parent="Scroll/VBox/Master/Rows/PathRow"]
+text = "Show JSON"
+
 [node name="ItemsHeader" type="HBoxContainer" parent="Scroll/VBox/Master/Rows"]
 size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Scroll/VBox/Master/Rows/ItemsHeader"]
 size_flags_horizontal = 3
 text = "Items in file"
+hint_tooltip = "Every item this file holds; select one to edit it"
+mouse_filter = 0
 
 [node name="AddItemButton" type="Button" parent="Scroll/VBox/Master/Rows/ItemsHeader"]
 text = "Add"
@@ -95,6 +102,8 @@ size_flags_horizontal = 3
 [node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/IdRow"]
 rect_min_size = Vector2( 180, 0 )
 text = "Item tag"
+hint_tooltip = "Unique id the module refers to; changing it renames the item"
+mouse_filter = 0
 
 [node name="IdEdit" type="LineEdit" parent="Scroll/VBox/Form/Rows/IdRow"]
 size_flags_horizontal = 3
@@ -105,6 +114,8 @@ size_flags_horizontal = 3
 [node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/NameRow"]
 rect_min_size = Vector2( 180, 0 )
 text = "Name (default)"
+hint_tooltip = "Shown for every genre without a name override"
+mouse_filter = 0
 
 [node name="NameEdit" type="LineEdit" parent="Scroll/VBox/Form/Rows/NameRow"]
 size_flags_horizontal = 3
@@ -115,6 +126,8 @@ size_flags_horizontal = 3
 [node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/DescRow"]
 rect_min_size = Vector2( 180, 0 )
 text = "Description (default)"
+hint_tooltip = "Shown for every genre without a description override"
+mouse_filter = 0
 
 [node name="DescEdit" type="LineEdit" parent="Scroll/VBox/Form/Rows/DescRow"]
 size_flags_horizontal = 3
@@ -125,16 +138,18 @@ size_flags_horizontal = 3
 [node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/OverridesHeader"]
 size_flags_horizontal = 3
 text = "Genre overrides"
-hint_tooltip = "Each card overrides the default name and description for one genre"
+hint_tooltip = "Different name or description in one genre\nBlank fields keep the default"
+mouse_filter = 0
 
 [node name="AddOverrideButton" type="Button" parent="Scroll/VBox/Form/Rows/OverridesHeader"]
-text = "Add"
+text = "Add override"
 
 [node name="OverridesContainer" type="VBoxContainer" parent="Scroll/VBox/Form/Rows"]
 size_flags_horizontal = 3
 
 [node name="WeaponCheck" type="CheckBox" parent="Scroll/VBox/Form/Rows"]
 text = "Weapon?"
+hint_tooltip = "Is this item a weapon?\nIf so, add weapon-related attributes."
 
 [node name="WeaponFields" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
 size_flags_horizontal = 3
@@ -142,25 +157,31 @@ size_flags_horizontal = 3
 [node name="DamageLabel" type="Label" parent="Scroll/VBox/Form/Rows/WeaponFields"]
 rect_min_size = Vector2( 180, 0 )
 text = "Damage dice"
+hint_tooltip = "Dice and modifier, like 2D6+1"
+mouse_filter = 0
 
 [node name="DamageEdit" type="LineEdit" parent="Scroll/VBox/Form/Rows/WeaponFields"]
 size_flags_horizontal = 3
 
 [node name="RangedCheck" type="CheckBox" parent="Scroll/VBox/Form/Rows/WeaponFields"]
 text = "Ranged?"
+hint_tooltip = "Adds a maximum range to the weapon"
 
 [node name="RangeLabel" type="Label" parent="Scroll/VBox/Form/Rows/WeaponFields"]
 rect_min_size = Vector2( 100, 0 )
 text = "Max range"
+hint_tooltip = "Distance in the map's units\nOnly used when Ranged? is on"
+mouse_filter = 0
 
 [node name="MaxRangeSpin" type="SpinBox" parent="Scroll/VBox/Form/Rows/WeaponFields"]
-size_flags_horizontal = 3
+rect_min_size = Vector2( 78, 0 )
 min_value = 0.0
 max_value = 100000.0
 step = 1.0
 
 [node name="EquipCheck" type="CheckBox" parent="Scroll/VBox/Form/Rows"]
 text = "Equippable?"
+hint_tooltip = "Lets a character wear or carry it in a slot"
 
 [node name="EquipFields" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
 size_flags_horizontal = 3
@@ -168,12 +189,15 @@ size_flags_horizontal = 3
 [node name="SlotLabel" type="Label" parent="Scroll/VBox/Form/Rows/EquipFields"]
 rect_min_size = Vector2( 180, 0 )
 text = "Slot"
+hint_tooltip = "Body slot it occupies while equipped"
+mouse_filter = 0
 
 [node name="SlotOption" type="OptionButton" parent="Scroll/VBox/Form/Rows/EquipFields"]
 size_flags_horizontal = 3
 
 [node name="ContainerCheck" type="CheckBox" parent="Scroll/VBox/Form/Rows"]
 text = "Container?"
+hint_tooltip = "Gives it an inventory that holds other items"
 
 [node name="ContainerFields" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
 size_flags_horizontal = 3
@@ -181,15 +205,18 @@ size_flags_horizontal = 3
 [node name="SlotsLabel" type="Label" parent="Scroll/VBox/Form/Rows/ContainerFields"]
 rect_min_size = Vector2( 180, 0 )
 text = "Inventory slots"
+hint_tooltip = "How many items it can hold"
+mouse_filter = 0
 
 [node name="SlotsSpin" type="SpinBox" parent="Scroll/VBox/Form/Rows/ContainerFields"]
-size_flags_horizontal = 3
+rect_min_size = Vector2( 78, 0 )
 min_value = 1.0
 max_value = 1000.0
 step = 1.0
 
 [node name="ChargesCheck" type="CheckBox" parent="Scroll/VBox/Form/Rows"]
 text = "Consumable by charges?"
+hint_tooltip = "Spends a charge each time a use fires"
 
 [node name="ChargesFields" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
 size_flags_horizontal = 3
@@ -197,9 +224,11 @@ size_flags_horizontal = 3
 [node name="ChargesLabel" type="Label" parent="Scroll/VBox/Form/Rows/ChargesFields"]
 rect_min_size = Vector2( 180, 0 )
 text = "Charges max"
+hint_tooltip = "Charges it carries before it is spent"
+mouse_filter = 0
 
 [node name="ChargesSpin" type="SpinBox" parent="Scroll/VBox/Form/Rows/ChargesFields"]
-size_flags_horizontal = 3
+rect_min_size = Vector2( 78, 0 )
 min_value = 1.0
 max_value = 1000.0
 step = 1.0
@@ -210,10 +239,11 @@ size_flags_horizontal = 3
 [node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/UsesHeader"]
 size_flags_horizontal = 3
 text = "Uses"
-hint_tooltip = "Each card is one thing the item can do"
+hint_tooltip = "Each use is one thing the item can do"
+mouse_filter = 0
 
 [node name="AddUseButton" type="Button" parent="Scroll/VBox/Form/Rows/UsesHeader"]
-text = "Add"
+text = "Add use"
 
 [node name="UsesContainer" type="VBoxContainer" parent="Scroll/VBox/Form/Rows"]
 size_flags_horizontal = 3
@@ -263,18 +293,18 @@ text = "Close"
 margin_right = 1024.0
 margin_bottom = 600.0
 popup_exclusive = true
-window_title = "Open a File"
 resizable = true
 mode = 0
+window_title = "Open the items file"
 access = 2
-filters = PoolStringArray( "*.json ; Item companion" )
+filters = PoolStringArray( "*.json ; Item list" )
 
 [node name="CloseDialog" type="ConfirmationDialog" parent="."]
 margin_right = 420.0
 margin_bottom = 200.0
 popup_exclusive = true
 window_title = "Close the wizard"
-dialog_text = "This companion has unsaved changes."
+dialog_text = "This items file has unsaved changes."
 
 [connection signal="file_selected" from="FileDialog" to="." method="_on_file_dialog_file_selected"]
 [connection signal="confirmed" from="CloseDialog" to="." method="_on_close_discard"]

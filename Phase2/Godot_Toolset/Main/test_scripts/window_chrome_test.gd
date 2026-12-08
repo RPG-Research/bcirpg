@@ -119,6 +119,14 @@ func _ready() -> void:
 	# Closing the app asks the open windows first: one that refuses keeps it open.
 	var menu = MENU.instance()
 	add_child(menu)
+	# The menu reaches the module editor through the same panel opener as the
+	# other wizards. The editor itself is still a fixed-size full-window scene;
+	# this checks the wiring, not that it is laid out for a panel.
+	var module_button = menu.get_node("VBoxContainer/ButtonModuleCreation")
+	_check(module_button.text == "Module Creation", "the menu offers the module editor")
+	_check(module_button.scene_path == "res://screens/wizards/module_creation/module_creation_wizard.tscn",
+		"the module button opens the module editor")
+	_check(module_button.has_method("_on_button_up"), "the module button opens in a panel")
 	var quit_panel = PANEL.instance()
 	menu.add_child(quit_panel)
 	var quit_content = RefusingContent.new()

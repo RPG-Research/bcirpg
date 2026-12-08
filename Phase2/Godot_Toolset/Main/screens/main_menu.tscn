@@ -39,3 +39,12 @@ text = "Item Creation"
 script = ExtResource( 2 )
 scene_path = "res://screens/wizards/item_creation/item_creation_wizard.tscn"
 window_title = "Items"
+
+[node name="ButtonModuleCreation" type="Button" parent="VBoxContainer"]
+margin_top = 72.0
+margin_right = 340.0
+margin_bottom = 92.0
+text = "Module Creation"
+script = ExtResource( 2 )
+scene_path = "res://screens/wizards/module_creation/module_creation_wizard.tscn"
+window_title = "Module Editor"

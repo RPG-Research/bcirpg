@@ -1,6 +1,6 @@
-#USE CARD:
+#USE:
 #	One use of an item: the verb and the text shown when it works, plus the
-#	button that removes this card.
+#	button that removes this use.
 #	The card authors a subset for now. Anything else the use already carried -
 #	resolution, consumes, effect, failure and empty texts - is held and written
 #	back untouched, so editing a use never loses what the form cannot show.

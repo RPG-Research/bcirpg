@@ -1,6 +1,6 @@
 #ITEM CREATION WIZARD TEST:
-#	Instantiates the item wizard scene, fills the form, adds genre override cards
-#	and use cards, edits and removes them, and reopens a fresh wizard to check
+#	Instantiates the item wizard scene, fills the form, adds genre overrides
+#	and uses, edits and removes them, and reopens a fresh wizard to check
 #	what it shows.
 #	Run: godot3 --no-window --path Main res://test_scripts/wizard_test.tscn
 
@@ -39,7 +39,10 @@ func _ready() -> void:
 	_check(dialog is FileDialog, "the picker is Godot's FileDialog")
 	_check(dialog.mode == FileDialog.MODE_OPEN_FILE, "the picker opens existing files")
 	_check(dialog.access == FileDialog.ACCESS_FILESYSTEM, "the picker browses the filesystem")
-	_check(dialog.filters.size() == 1 and dialog.filters[0].find("*.json") >= 0, "the picker lists JSON companions")
+	_check(dialog.filters.size() == 1 and dialog.filters[0].find("*.json") >= 0, "the picker lists JSON item files")
+	# FileDialog resets its title when mode is set, so the scene sets mode first
+	# and the title after it.
+	_check(dialog.window_title == "Open the items file", "the picker says which file it picks")
 	wizard.get_node(path_row + "/PathEdit").text = "user://somewhere_else.json"
 	wizard._on_file_dialog_file_selected(ProjectSettings.globalize_path(PATH))
 	_check(wizard.get_node(path_row + "/PathEdit").text == PATH,
@@ -50,8 +53,31 @@ func _ready() -> void:
 	wizard.get_node("Scroll/VBox/Form/Rows/DescRow/DescEdit").text = "A stub of ash."
 	wizard.get_node("Scroll/VBox/Form/Rows/WeaponCheck").pressed = true
 	wizard.get_node("Scroll/VBox/Form/Rows/WeaponFields/DamageEdit").text = "2D"
+	# Max range is a second-level gate: it stays uneditable and dimmed until
+	# Ranged? is on, the way the weapon fields wait for Weapon?.
+	var max_range = wizard.get_node("Scroll/VBox/Form/Rows/WeaponFields/MaxRangeSpin")
+	var range_label = wizard.get_node("Scroll/VBox/Form/Rows/WeaponFields/RangeLabel")
+	_check(not max_range.editable, "max range waits for Ranged?")
+	_check(range_label.modulate.a < 1.0, "max range dims while Ranged? is off")
 	wizard.get_node("Scroll/VBox/Form/Rows/WeaponFields/RangedCheck").pressed = true
-	wizard.get_node("Scroll/VBox/Form/Rows/WeaponFields/MaxRangeSpin").value = 30
+	_check(max_range.editable, "Ranged? opens max range")
+	_check(range_label.modulate.a == 1.0, "max range brightens with Ranged?")
+	max_range.value = 30
+	wizard.get_node("Scroll/VBox/Form/Rows/WeaponFields/RangedCheck").pressed = false
+	_check(not max_range.editable, "unticking Ranged? closes max range again")
+	_check(max_range.value == 30, "the max range value is kept while Ranged? is off")
+	wizard.get_node("Scroll/VBox/Form/Rows/WeaponFields/RangedCheck").pressed = true
+	# Number fields are spin boxes of one fixed width: room for six digits, not
+	# the whole row, and no stretch.
+	for spin_path in [
+		"Scroll/VBox/Form/Rows/WeaponFields/MaxRangeSpin",
+		"Scroll/VBox/Form/Rows/ContainerFields/SlotsSpin",
+		"Scroll/VBox/Form/Rows/ChargesFields/ChargesSpin"
+	]:
+		var number_field = wizard.get_node(spin_path)
+		_check(number_field.rect_min_size == Vector2(78, 0), "a number field is six digits wide")
+		_check(not (number_field.size_flags_horizontal & Control.SIZE_EXPAND),
+			"a number field does not stretch")
 	wizard.get_node("Scroll/VBox/Form/Rows/EquipCheck").pressed = true
 	# Programmatic text does not fire text_changed, so drive the handler the
 	# field's signal drives.
@@ -59,20 +85,63 @@ func _ready() -> void:
 	_check(wizard.get_node("StatusBar/CommitRow/ModifiedLabel").visible,
 		"an edit marks the file modified")
 
-	# One genre override card.
+	# One genre override.
 	wizard._on_add_override()
-	_check(wizard.get_node(CARDS).get_child_count() == 1, "add creates a genre card")
+	_check(wizard.get_node(CARDS).get_child_count() == 1, "add creates a genre override")
 	var card = wizard.get_node(CARDS).get_child(0)
 	card.select_genre("SCIENCE_FICTION")
 	card.name_edit.text = "Arc Pistol"
 	card.desc_edit.text = "A pulsewand."
 
-	# One use card.
+	# One use.
 	wizard._on_add_use()
-	_check(wizard.get_node(USES).get_child_count() == 1, "add creates a use card")
+	_check(wizard.get_node(USES).get_child_count() == 1, "add creates a use")
 	var use_card = wizard.get_node(USES).get_child(0)
 	use_card.verb_edit.text = "zap"
 	use_card.success_edit.text = "A bolt leaps from the coil."
+
+	# Removing a card goes through its own Remove button, which emits while the
+	# card is still in the signal call. The card has to be queued, not freed at
+	# once: Godot refuses to free the emitting object, and a refused free leaves
+	# the whole card orphaned outside the tree.
+	wizard._on_add_override()
+	var spare_override = wizard.get_node(CARDS).get_child(wizard.get_node(CARDS).get_child_count() - 1)
+	spare_override.get_node("VBox/GenreRow/RemoveButton").emit_signal("pressed")
+	_check(wizard.get_node(CARDS).get_child_count() == 1, "a removed override leaves the form")
+	_check(spare_override.is_queued_for_deletion(), "a removed override is freed, not orphaned")
+	wizard._on_add_use()
+	var spare_use = wizard.get_node(USES).get_child(wizard.get_node(USES).get_child_count() - 1)
+	spare_use.get_node("VBox/VerbRow/RemoveButton").emit_signal("pressed")
+	_check(wizard.get_node(USES).get_child_count() == 1, "a removed use leaves the form")
+	_check(spare_use.is_queued_for_deletion(), "a removed use is freed, not orphaned")
+
+	# Help lives on the labels, never on the fields: a popup over an input would
+	# cover the text being read or typed. Some run to two lines; Godot's tooltip
+	# draws a \n as a real line break.
+	_check(wizard.get_node("Scroll/VBox/Form/Rows/IdRow/Label").hint_tooltip != "",
+		"a label carries its explanation")
+	_check(wizard.get_node("Scroll/VBox/Form/Rows/WeaponCheck").hint_tooltip != "",
+		"a checkbox carries its explanation")
+	_check(wizard.get_node("Scroll/VBox/Form/Rows/WeaponCheck").hint_tooltip.find("\n") >= 0,
+		"a checkbox tooltip may run to two lines")
+	_check(wizard.get_node("Scroll/VBox/Form/Rows/ChargesFields/ChargesLabel").hint_tooltip != "",
+		"a field's label carries its explanation")
+	_check(wizard.get_node("Scroll/VBox/Form/Rows/OverridesHeader/Label").hint_tooltip.find("\n") >= 0,
+		"a tooltip may run to two lines")
+	_check(wizard.get_node("Scroll/VBox/Form/Rows/OverridesHeader/Label").mouse_filter == Control.MOUSE_FILTER_STOP,
+		"the label takes the mouse so its tooltip can appear")
+	_check(wizard.get_node("Scroll/VBox/Form/Rows/OverridesContainer").get_child(0).get_node("VBox/GenreRow/Label").hint_tooltip != "",
+		"a genre card's label carries its explanation")
+	_check(wizard.get_node("Scroll/VBox/Form/Rows/UsesContainer").get_child(0).get_node("VBox/VerbRow/Label").hint_tooltip != "",
+		"a use card's label carries its explanation")
+	for field in [
+		wizard.get_node("Scroll/VBox/Form/Rows/IdRow/IdEdit"),
+		wizard.get_node("Scroll/VBox/Form/Rows/NameRow/NameEdit"),
+		wizard.get_node("Scroll/VBox/Form/Rows/WeaponFields/DamageEdit"),
+		wizard.get_node("Scroll/VBox/Form/Rows/EquipFields/SlotOption"),
+		wizard.get_node("Scroll/VBox/Form/Rows/ChargesFields/ChargesSpin")
+	]:
+		_check(field.hint_tooltip == "", "a field carries no hover text over its value")
 
 	var first_saved = wizard._on_save()
 	var status = wizard.get_node("StatusBar/CommitRow/StatusLabel").text
@@ -214,6 +283,12 @@ func _ready() -> void:
 	# Remove works on the file in memory; Save is what takes it away.
 	var second_row = reopened.get_node("Scroll/VBox/Master/Rows/ItemsList").get_root().get_children().get_next()
 	second_row.select(0)
+	# TreeItem.select() does not fire item_selected the way a click does, so run
+	# the handler the signal runs.
+	reopened._on_item_selected()
+	var edit_status = reopened.get_node("StatusBar/CommitRow/StatusLabel").text
+	_check(edit_status == "Editing second_wand",
+		"selecting an item says which one is being edited: " + edit_status)
 	reopened._on_remove_item()
 	_check(_row_count(reopened) == 1, "the removed item leaves the list")
 	_check(reopened.get_node("StatusBar/CommitRow/ModifiedLabel").visible,
@@ -226,11 +301,11 @@ func _ready() -> void:
 	_check(kept.doc["definitions"].size() == 1, "Save writes the removal")
 	_check(kept.doc["definitions"][0]["id"] == "test_wand",
 		"the item that stays is the right one: " + str(kept.doc["definitions"][0].get("id", "")))
-	_check(reopened.get_node(CARDS).get_child_count() == 1, "reopened form draws one genre card")
+	_check(reopened.get_node(CARDS).get_child_count() == 1, "reopened form draws one genre override")
 	var reopened_card = reopened.get_node(CARDS).get_child(0)
 	_check(reopened_card.genre() == "SCIENCE_FICTION", "reopened genre card shows the genre")
 	_check(reopened_card.name_edit.text == "Arc Pistol", "reopened genre card shows the name")
-	_check(reopened.get_node(USES).get_child_count() == 1, "reopened form draws one use card")
+	_check(reopened.get_node(USES).get_child_count() == 1, "reopened form draws one use")
 	var reopened_use = reopened.get_node(USES).get_child(0)
 	_check(reopened_use.verb_edit.text == "zap", "reopened use card shows the verb")
 	_check(reopened_use.success_edit.text.find("bolt") >= 0, "reopened use card shows the success text")
@@ -239,7 +314,7 @@ func _ready() -> void:
 
 	# A second use.
 	reopened._on_add_use()
-	_check(reopened.get_node(USES).get_child_count() == 2, "second use card added")
+	_check(reopened.get_node(USES).get_child_count() == 2, "second use added")
 	var second_use = reopened.get_node(USES).get_child(1)
 	second_use.verb_edit.text = "fire"
 	second_use.success_edit.text = "The coil spits flame."
@@ -309,6 +384,70 @@ func _ready() -> void:
 	_check(blank_list.rect_min_size.y == blank.list_bg_offset + blank.list_vseparation + blank.list_title_height + blank.LIST_SCROLLBAR_ROOM,
 		"an empty file's list shrinks to its header")
 	_check(blank_list.rect_min_size.y < sizer_list.rect_min_size.y, "an empty list is shorter than a full one")
+
+	# Show JSON prints the file as Save would write it, pretty-printed, in a
+	# read-only window of its own. A second press refreshes that window instead
+	# of stacking another.
+	var viewer = WIZARD.instance()
+	add_child(viewer)
+	viewer.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = PATH
+	viewer._reload_items()
+	var json_button = viewer.get_node("Scroll/VBox/Master/Rows/PathRow/ViewJSONButton")
+	_check(json_button is Button and json_button.text == "Show JSON", "the path row offers the JSON view")
+	viewer._on_view_json()
+	_check(is_instance_valid(viewer.json_preview), "the JSON view opens in a window of its own")
+	var preview_panel = viewer.json_preview.get_parent()
+	_check(preview_panel.window_title() == "Items file - current JSON",
+		"the JSON window says what it shows")
+	var preview_text = viewer.json_preview.get_node("Text")
+	_check(preview_text.readonly, "the JSON view cannot be edited")
+	_check(preview_text.text.begins_with("{\n") and preview_text.text.find("\n  \"") >= 0,
+		"the JSON is pretty-printed")
+	_check(preview_text.text.find("test_wand") >= 0, "the view shows the current file")
+	viewer._on_view_json()
+	_check(preview_panel == viewer.json_preview.get_parent(), "a second press refreshes the same window")
+	preview_panel.free()
+	viewer.json_preview = null
+
+	# A file that cannot be read is reported, not mistaken for an empty one, and
+	# Save refuses rather than overwriting it. The form is cleared, so the
+	# previous file's item cannot be carried into this one.
+	var broken_path = "user://wizard_test/broken.json"
+	var broken_file = File.new()
+	broken_file.open(broken_path, File.WRITE)
+	broken_file.store_string("{ \"definitions\": [")
+	broken_file.close()
+	var broken = WIZARD.instance()
+	add_child(broken)
+	broken.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = broken_path
+	broken._reload_items()
+	var broken_status = broken.get_node("StatusBar/CommitRow/StatusLabel").text
+	_check(broken_status.find("Not loaded") >= 0, "a corrupt file is reported as a load failure: " + broken_status)
+	var broken_hint = broken.get_node("Scroll/VBox/Master/Rows/EmptyLabel")
+	_check(broken_hint.visible and broken_hint.text.find("could not be read") >= 0,
+		"the list says the file could not be read")
+	_check(broken.get_node("Scroll/VBox/Form/Rows/IdRow/IdEdit").text == "", "a failed load clears the form")
+	_check(broken.get_node("Scroll/VBox/Master/Rows/ItemsHeader/RemoveItemButton").disabled,
+		"a failed load disables Remove")
+	broken._on_view_json()
+	_check(is_instance_valid(broken.json_preview), "the JSON view opens on a failed load")
+	var broken_view = JSON.parse(broken.json_preview.get_node("Text").text)
+	_check(broken_view.error == OK and broken_view.result["definitions"].empty(),
+		"the JSON view shows the empty document, not the previous item")
+	_check(broken.json_preview.get_node("StatusBar/Label").text.find("did not load") >= 0,
+		"the JSON view says the file did not load")
+	broken.json_preview.get_parent().free()
+	broken.json_preview = null
+	broken.get_node("Scroll/VBox/Form/Rows/IdRow/IdEdit").text = "rescue"
+	broken.get_node("Scroll/VBox/Form/Rows/NameRow/NameEdit").text = "Rescue"
+	_check(not broken._on_save(), "Save refuses over a corrupt file")
+	_check(broken.get_node("StatusBar/CommitRow/StatusLabel").text.find("Not saved") >= 0,
+		"the refusal is reported as not saved")
+	var broken_check = File.new()
+	broken_check.open(broken_path, File.READ)
+	var broken_text = broken_check.get_as_text()
+	broken_check.close()
+	_check(broken_text == "{ \"definitions\": [", "the corrupt file is left as it was")
 
 	# The panel asks the wizard before it goes. A clean wizard lets it close; one
 	# holding edits refuses and puts the question up instead.

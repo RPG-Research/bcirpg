@@ -1,6 +1,6 @@
 {
   "_note": [
-    "Normative field registry for item definitions (per-module companion JSON).",
+    "Normative field registry for item definitions (per-module items file, JSON).",
     "Rationale, examples and open questions live in Documentation/ItemSchemas.md; this file is the contract.",
     "status: live = an engine consumer exists in the checked-in MVP; planned = duty stated, consumer to build, issue named; deferred = duty not yet describable; authoring = never read by the engine.",
     "consumers names who interprets the meaning; the validator always shape-checks every row.",
@@ -13,7 +13,7 @@
     "level": { "raw": "string", "backend": "int | null" }
   },
   "rows": [
-    { "field": "id", "shape": "string", "means": "stable machine key, unique within the companion", "consumers": ["loader", "engine"], "status": "planned", "issue": "#120", "shown_in": "wand_of_sparking" },
+    { "field": "id", "shape": "string", "means": "stable machine key, unique within the items file", "consumers": ["loader", "engine"], "status": "planned", "issue": "#120", "shown_in": "wand_of_sparking" },
     { "field": "system", "shape": "string", "means": "the one game system every number in this record is written in", "consumers": ["loader", "engine"], "status": "planned", "issue": "#120, #122", "shown_in": "wand_of_sparking" },
     { "field": "stackable", "shape": "bool | absent", "means": "may hold a quantity and be split, merged, counted", "consumers": ["engine", "wizard"], "status": "planned", "issue": "#126", "shown_in": "healing_potion" },
     { "field": "name", "shape": "text", "means": "display name, default plus per-genre overrides", "consumers": ["engine", "wizard"], "status": "planned", "issue": "#120", "shown_in": "wand_of_sparking" },
@@ -65,8 +65,8 @@
     { "field": "provisions[].items[].id", "shape": "string", "means": "definition id placed", "consumers": ["loader", "engine"], "status": "planned", "issue": "#125", "shown_in": "quiver" },
     { "field": "provisions[].items[].quantity", "shape": "int", "means": "how many", "consumers": ["loader", "engine"], "status": "planned", "issue": "#125", "shown_in": "quiver" },
     { "field": "provisions[].items[].contents", "shape": "[placement]", "means": "nested items inside a container; a quiver holding arrows", "consumers": ["loader", "engine"], "status": "planned", "issue": "#125", "shown_in": "quiver" },
-    { "field": "module", "shape": "string", "means": "declares the companion's owner module, for a pairing check", "consumers": ["loader"], "status": "planned", "issue": "#129", "shown_in": "companion" },
-    { "field": "_notes", "shape": "[string]", "means": "author comments stored as data; never read by the engine", "consumers": ["validator"], "status": "authoring", "issue": "#120", "shown_in": "companion" },
-    { "field": "definitions", "shape": "[item]", "means": "the item definitions the companion holds", "consumers": ["loader"], "status": "planned", "issue": "#125", "shown_in": "companion" }
+    { "field": "module", "shape": "string", "means": "declares the items file's owner module, for a pairing check", "consumers": ["loader"], "status": "planned", "issue": "#129", "shown_in": "items_file" },
+    { "field": "_notes", "shape": "[string]", "means": "author comments stored as data; never read by the engine", "consumers": ["validator"], "status": "authoring", "issue": "#120", "shown_in": "items_file" },
+    { "field": "definitions", "shape": "[item]", "means": "the item definitions this file holds", "consumers": ["loader"], "status": "planned", "issue": "#125", "shown_in": "items_file" }
   ]
 }
