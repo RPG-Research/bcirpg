@@ -48,6 +48,9 @@ text = "Companion path"
 size_flags_horizontal = 3
 text = "user://items.json"
 
+[node name="BrowseButton" type="Button" parent="Scroll/VBox/Master/Rows/PathRow"]
+text = "Browse..."
+
 [node name="ReloadButton" type="Button" parent="Scroll/VBox/Master/Rows/PathRow"]
 text = "Reload"
 
@@ -255,3 +258,24 @@ text = "Save"
 [node name="CloseButton" type="Button" parent="StatusBar/CommitRow"]
 size_flags_vertical = 4
 text = "Close"
+
+[node name="FileDialog" type="FileDialog" parent="."]
+margin_right = 1024.0
+margin_bottom = 600.0
+popup_exclusive = true
+window_title = "Open a File"
+resizable = true
+mode = 0
+access = 2
+filters = PoolStringArray( "*.json ; Item companion" )
+
+[node name="CloseDialog" type="ConfirmationDialog" parent="."]
+margin_right = 420.0
+margin_bottom = 200.0
+popup_exclusive = true
+window_title = "Close the wizard"
+dialog_text = "This companion has unsaved changes."
+
+[connection signal="file_selected" from="FileDialog" to="." method="_on_file_dialog_file_selected"]
+[connection signal="confirmed" from="CloseDialog" to="." method="_on_close_discard"]
+[connection signal="custom_action" from="CloseDialog" to="." method="_on_close_action"]

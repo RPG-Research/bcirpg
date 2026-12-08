@@ -27,6 +27,18 @@ func _ready() -> void:
 		title_label.text = pending_title
 
 
+# The panel asks whatever content it holds before it goes, the way a document
+# asks before a closing program: content that keeps unsaved work can refuse and
+# put up its own question, and the panel stays. Reports whether it closed.
+func request_close() -> bool:
+	for child in get_children():
+		if child is Control and child.has_method("confirm_close"):
+			if not child.confirm_close():
+				return false
+	queue_free()
+	return true
+
+
 func set_window_title(text: String) -> void:
 	pending_title = text
 	if title_label != null:

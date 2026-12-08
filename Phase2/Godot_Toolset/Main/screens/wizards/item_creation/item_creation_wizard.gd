@@ -16,11 +16,14 @@
 #	name, with Add and Remove beside the heading. Selecting a row fills the form
 #	with that item; switching away keeps what was typed, in memory, so a session
 #	can work through the whole file and Save writes all of it at once. The file
-#	is read on open and when Reload is pressed. The list is as tall as the rows
+#	is read on open and when Reload is pressed, and a picked file becomes the
+#	companion path. The list is as tall as the rows
 #	it holds, up to five, and scrolls within itself beyond that; an empty one
 #	says so. A line divides the list from the form and runs to the panel's edges,
 #	and the status bar carries a "* Modified" mark while the edits held in memory
-#	have not been written; Save and Reload clear it.
+#	have not been written; Save and Reload clear it. Closing the wizard with
+#	edits held in memory asks whether to save them, discard them or stay, and so
+#	does closing the app.
 #	Deliberately absent in v1: per-use gates, resolution beyond auto, failure and
 #	empty texts, skill gates, economy, and placement.
 
@@ -75,7 +78,10 @@ onready var empty_label = get_node("Scroll/VBox/Master/Rows/EmptyLabel")
 onready var add_item_button = get_node("Scroll/VBox/Master/Rows/ItemsHeader/AddItemButton")
 onready var remove_item_button = get_node("Scroll/VBox/Master/Rows/ItemsHeader/RemoveItemButton")
 onready var reload_button = get_node("Scroll/VBox/Master/Rows/PathRow/ReloadButton")
+onready var browse_button = get_node("Scroll/VBox/Master/Rows/PathRow/BrowseButton")
 onready var path_edit = get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit")
+onready var file_dialog = get_node("FileDialog")
+onready var close_dialog = get_node("CloseDialog")
 onready var id_edit = get_node("Scroll/VBox/Form/Rows/IdRow/IdEdit")
 onready var name_edit = get_node("Scroll/VBox/Form/Rows/NameRow/NameEdit")
 onready var desc_edit = get_node("Scroll/VBox/Form/Rows/DescRow/DescEdit")
@@ -117,6 +123,9 @@ func _ready() -> void:
 	save_button.connect("pressed", self, "_on_save")
 	close_button.connect("pressed", self, "_on_close")
 	reload_button.connect("pressed", self, "_reload_items")
+	browse_button.connect("pressed", self, "_on_browse")
+	close_dialog.get_ok().text = "Discard"
+	close_dialog.add_button("Save and close", true, "save")
 	add_override_button.connect("pressed", self, "_on_add_override")
 	add_use_button.connect("pressed", self, "_on_add_use")
 	items_list.hide_root = true
@@ -176,6 +185,43 @@ func _set_window_title(text: String) -> void:
 
 func _on_close() -> void:
 	var window = get_parent()
+	if window == null:
+		return
+	if window.has_method("request_close"):
+		window.request_close()
+	else:
+		window.queue_free()
+
+
+#FUNCTION: Close guard
+#Notes: The panel asks this before it goes, by either window button. With edits
+#	held in memory, closing would throw them away unseen, so the wizard refuses
+#	and puts up the question instead; the panel stays until the question is
+#	answered. A clean wizard simply lets the panel close.
+func confirm_close() -> bool:
+	if not modified:
+		return true
+	close_dialog.popup_centered()
+	return false
+
+
+func _on_close_discard() -> void:
+	_free_window()
+
+
+func _on_close_action(action: String) -> void:
+	if action != "save":
+		return
+	# A save that fails (bad form, or the path was retyped) keeps the window: the
+	# errors are on the status bar, and the question is withdrawn.
+	if _on_save():
+		_free_window()
+	else:
+		close_dialog.hide()
+
+
+func _free_window() -> void:
+	var window = get_parent()
 	if window != null:
 		window.queue_free()
 
@@ -231,6 +277,36 @@ func _set_row_enabled(row: Control, enabled: bool) -> void:
 
 func _on_path_entered(_text: String) -> void:
 	_reload_items()
+
+
+#FUNCTION: Companion path picker
+#Notes: The dialog knows filesystem paths only, so the field's user:// path is
+#	resolved before the dialog opens, and a pick inside the project's user
+#	directory is shown back under user://, which is how it reads everywhere else.
+#	Picking a file is an opening of it, so the list reloads.
+func _on_browse() -> void:
+	var path = _system_path(path_edit.text.strip_edges())
+	if path != "":
+		file_dialog.current_path = path
+	file_dialog.popup_centered()
+
+
+func _on_file_dialog_file_selected(path: String) -> void:
+	path_edit.text = _display_path(path)
+	_reload_items()
+
+
+func _system_path(path: String) -> String:
+	if path.begins_with("user://") or path.begins_with("res://"):
+		return ProjectSettings.globalize_path(path)
+	return path
+
+
+func _display_path(path: String) -> String:
+	var user_root = ProjectSettings.globalize_path("user://")
+	if path.begins_with(user_root):
+		return "user://" + path.substr(user_root.length())
+	return path
 
 
 func _reload_items(select_id = "") -> void:
@@ -619,7 +695,7 @@ func _collect_uses(errors: Array) -> Array:
 	return uses
 
 
-func _on_save() -> void:
+func _on_save() -> bool:
 	var errors = []
 
 	var path = path_edit.text.strip_edges()
@@ -633,7 +709,7 @@ func _on_save() -> void:
 
 	if not errors.empty():
 		_show_errors(errors)
-		return
+		return false
 
 	_commit_form(definition)
 
@@ -641,11 +717,12 @@ func _on_save() -> void:
 	var saved = api.save_path(loaded_path, base, revision, doc, ["definitions"])
 	if not saved.ok:
 		_show_errors(saved.errors)
-		return
+		return false
 
 	_reload_items(id)
 	var note = " (merged with another writer)" if saved.merged else ""
 	_set_status("Saved %s - %d definition(s)%s" % [loaded_path, base["definitions"].size(), note])
+	return true
 
 
 #FUNCTION: Form

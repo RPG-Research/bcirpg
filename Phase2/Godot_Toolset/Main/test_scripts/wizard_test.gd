@@ -30,6 +30,21 @@ func _ready() -> void:
 	wizard._reload_items()
 	_check(not wizard.get_node("StatusBar/CommitRow/ModifiedLabel").visible,
 		"a freshly loaded file is not marked modified")
+
+	# The path row offers a picker, built on Godot's runtime FileDialog. A pick
+	# comes back as a system path and is shown as user:// under the user dir.
+	var path_row = "Scroll/VBox/Master/Rows/PathRow"
+	_check(wizard.get_node(path_row + "/BrowseButton") is Button, "the path row offers a file picker")
+	var dialog = wizard.get_node("FileDialog")
+	_check(dialog is FileDialog, "the picker is Godot's FileDialog")
+	_check(dialog.mode == FileDialog.MODE_OPEN_FILE, "the picker opens existing files")
+	_check(dialog.access == FileDialog.ACCESS_FILESYSTEM, "the picker browses the filesystem")
+	_check(dialog.filters.size() == 1 and dialog.filters[0].find("*.json") >= 0, "the picker lists JSON companions")
+	wizard.get_node(path_row + "/PathEdit").text = "user://somewhere_else.json"
+	wizard._on_file_dialog_file_selected(ProjectSettings.globalize_path(PATH))
+	_check(wizard.get_node(path_row + "/PathEdit").text == PATH,
+		"a picked file becomes the path, shown under user://")
+	_check(wizard.loaded_path == PATH, "a pick reloads that file")
 	wizard.get_node("Scroll/VBox/Form/Rows/IdRow/IdEdit").text = "test_wand"
 	wizard.get_node("Scroll/VBox/Form/Rows/NameRow/NameEdit").text = "Test Wand"
 	wizard.get_node("Scroll/VBox/Form/Rows/DescRow/DescEdit").text = "A stub of ash."
@@ -59,9 +74,10 @@ func _ready() -> void:
 	use_card.verb_edit.text = "zap"
 	use_card.success_edit.text = "A bolt leaps from the coil."
 
-	wizard._on_save()
+	var first_saved = wizard._on_save()
 	var status = wizard.get_node("StatusBar/CommitRow/StatusLabel").text
 	_check(status.find("Saved") >= 0, "wizard reports saved: " + status)
+	_check(first_saved, "save reports that it saved")
 	_check(not wizard.get_node("StatusBar/CommitRow/ModifiedLabel").visible,
 		"saving clears the modified mark")
 
@@ -236,8 +252,9 @@ func _ready() -> void:
 	# Two uses with the same verb are refused.
 	var clash_card = reopened.get_node(USES).get_child(1)
 	clash_card.verb_edit.text = "zap"
-	reopened._on_save()
+	var clash_saved = reopened._on_save()
 	var clash_status = reopened.get_node("StatusBar/CommitRow/StatusLabel").text
+	_check(not clash_saved, "a refused save reports that it failed")
 	_check(clash_status.find("Not saved") >= 0, "duplicate verb is refused: " + clash_status.replace("\n", " / "))
 	_check(reopened.get_node("StatusBar/CommitRow/StatusLabel").hint_tooltip == clash_status,
 		"a refused save keeps its whole message for the tooltip")
@@ -292,6 +309,18 @@ func _ready() -> void:
 	_check(blank_list.rect_min_size.y == blank.list_bg_offset + blank.list_vseparation + blank.list_title_height + blank.LIST_SCROLLBAR_ROOM,
 		"an empty file's list shrinks to its header")
 	_check(blank_list.rect_min_size.y < sizer_list.rect_min_size.y, "an empty list is shorter than a full one")
+
+	# The panel asks the wizard before it goes. A clean wizard lets it close; one
+	# holding edits refuses and puts the question up instead.
+	var closer = WIZARD.instance()
+	add_child(closer)
+	closer.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = PATH
+	closer._reload_items()
+	_check(closer.confirm_close(), "a clean wizard may close")
+	closer._on_field_changed()
+	_check(not closer.confirm_close(), "an edited wizard refuses to close")
+	_check(closer.get_node("CloseDialog").visible, "the close question is put up")
+	_check(closer.get_node("CloseDialog").get_ok().text == "Discard", "the question offers to discard")
 
 	print("--- %d failure(s) ---" % failures)
 	if failures > 0:

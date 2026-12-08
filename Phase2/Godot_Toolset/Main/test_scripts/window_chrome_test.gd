@@ -6,6 +6,8 @@
 extends Node
 
 const PANEL = preload("res://user_interface/PersistentWindow.tscn")
+const RefusingContent = preload("res://test_scripts/close_refusing_content.gd")
+const MENU = preload("res://screens/main_menu.tscn")
 
 var failures = 0
 
@@ -101,6 +103,28 @@ func _ready() -> void:
 	_check(abs(panel.anchor_left - 0.25) < 0.001, "left anchor restored")
 	_check(abs(panel.anchor_right - 0.75) < 0.001, "right anchor restored")
 	_check(panel.rect_min_size == Vector2(760, 620), "minimum size restored")
+
+	# A panel asks whatever content it holds before it goes, so content holding
+	# unsaved work can refuse. Without such content the panel closes as before.
+	var guarded = PANEL.instance()
+	add_child(guarded)
+	var content = RefusingContent.new()
+	guarded.add_child(content)
+	_check(not guarded.request_close(), "a panel stays when its content refuses to close")
+	_check(not guarded.is_queued_for_deletion(), "the refusing panel is still here")
+	content.may_close = true
+	_check(guarded.request_close(), "a panel closes once its content agrees")
+	_check(guarded.is_queued_for_deletion(), "the agreed panel frees itself")
+
+	# Closing the app asks the open windows first: one that refuses keeps it open.
+	var menu = MENU.instance()
+	add_child(menu)
+	var quit_panel = PANEL.instance()
+	menu.add_child(quit_panel)
+	var quit_content = RefusingContent.new()
+	quit_panel.add_child(quit_content)
+	menu.quit_if_clear()
+	_check(menu.is_inside_tree() and quit_panel.is_inside_tree(), "a window holding work keeps the app open")
 
 	print("--- %d failure(s) ---" % failures)
 	if failures > 0:
