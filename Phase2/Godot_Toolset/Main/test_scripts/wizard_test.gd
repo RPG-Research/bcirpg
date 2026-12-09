@@ -564,6 +564,30 @@ func _ready() -> void:
 	preview_panel.free()
 	viewer.json_preview = null
 
+	# The window the wizard opens is the wizard's own. It is a sibling of the panel
+	# the wizard sits in rather than a child of it - the title bar drags the panel
+	# it belongs to - so it does not ride the panel down, and it is closed when the
+	# wizard goes. Driven through the panel's own close button, because that is one
+	# of the ways the panel goes.
+	var owner_panel = PANEL.instance()
+	add_child(owner_panel)
+	var owner_wizard = WIZARD.instance()
+	owner_panel.add_child(owner_wizard)
+	owner_wizard.get_node(PATH_EDIT).text = PATH
+	owner_wizard._reload_items()
+	owner_wizard._on_view_json()
+	var owned_window = owner_wizard.json_window
+	_check(owned_window != null and owned_window.get_parent() == get_tree().current_scene,
+		"the JSON window lands in the app's scene, beside the wizard's panel")
+	_check(owned_window.is_a_parent_of(owner_wizard.json_preview) and owned_window.get_child_count() > 1,
+		"the window it opened holds the view it fills, past the panel's own chrome")
+	owner_panel.get_node("Row/close window").emit_signal("button_up")
+	_check(owner_panel.is_queued_for_deletion(), "the panel's close button closes the panel")
+	yield(get_tree(), "idle_frame")
+	_check(not is_instance_valid(owner_wizard), "the wizard goes with its panel")
+	_check(not is_instance_valid(owned_window) or owned_window.is_queued_for_deletion(),
+		"and the JSON window goes with the wizard")
+
 	# A file that cannot be read is reported, not mistaken for an empty one, and
 	# Save refuses rather than overwriting it. The form is cleared, so the
 	# previous file's item cannot be carried into this one.

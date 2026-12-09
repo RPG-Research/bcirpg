@@ -45,8 +45,8 @@ const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
 const OverrideCard = preload("res://screens/wizards/item_creation/genre_override_card.tscn")
 const UseCard = preload("res://screens/wizards/item_creation/use_card.tscn")
 const JsonPreview = preload("res://screens/wizards/item_creation/json_preview.tscn")
-const PersistentWindow = preload("res://user_interface/PersistentWindow.tscn")
 const UserPath = preload("res://user_interface/user_path.gd")
+const WindowOpener = preload("res://user_interface/window_opener.gd")
 
 # What the panel would like to open at, the smallest it can be dragged to before
 # the form starts scrolling instead, and the room the panel's own chrome (the
@@ -69,8 +69,10 @@ var problems = []
 var problems_title = "Problems"
 # Edits live in memory until Save, so the bar says so.
 var modified = false
-# The preview window this wizard opened, so a second press refreshes that window
-# instead of stacking another.
+# The preview window this wizard opened, and the view inside it, so a second
+# press refreshes that window instead of stacking another. The window is the
+# wizard's own and closes with it.
+var json_window = null
 var json_preview = null
 
 onready var list = get_node("Scroll/VBox/Master/Rows/ItemsList")
@@ -180,6 +182,16 @@ func _free_window() -> void:
 		window.queue_free()
 
 
+# The window the wizard opened is a sibling of the panel the wizard sits in, not
+# a child of it, so it does not ride the panel down: it is closed here instead.
+# Whichever way the panel goes - its close button, the question it asks first, the
+# app quitting - the read-only view of a file that is no longer in memory goes
+# with it.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(json_window):
+		json_window.queue_free()
+
+
 #FUNCTION: Modified mark
 #Notes: The form says when a field is touched, and keeps its own fills from
 #	reading as edits. The mark stays up once an edit has been made, even if it is
@@ -248,19 +260,15 @@ func _on_view_json() -> void:
 	if is_instance_valid(json_preview):
 		json_preview.show_json(text, note)
 		return
-	var preview = JsonPreview.instance()
-	var panel = PersistentWindow.instance()
-	panel.add_child(preview)
-	panel.set_window_title("Items file - current JSON")
+	json_preview = JsonPreview.instance()
+	json_window = WindowOpener.open(get_tree().current_scene, json_preview, "Items file - current JSON")
 	# Sit off the wizard's own panel, so the form and its JSON can be read side
 	# by side.
-	panel.anchor_left = 0.45
-	panel.anchor_top = 0.3
-	panel.anchor_right = 0.95
-	panel.anchor_bottom = 0.9
-	get_tree().current_scene.add_child(panel)
-	preview.show_json(text, note)
-	json_preview = preview
+	json_window.anchor_left = 0.45
+	json_window.anchor_top = 0.3
+	json_window.anchor_right = 0.95
+	json_window.anchor_bottom = 0.9
+	json_preview.show_json(text, note)
 
 
 func _reload_items(select_id = "") -> void:

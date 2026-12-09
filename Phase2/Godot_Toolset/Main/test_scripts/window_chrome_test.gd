@@ -127,6 +127,18 @@ func _ready() -> void:
 	_check(module_button.scene_path == "res://screens/wizards/module_creation/module_creation_wizard.tscn",
 		"the module button opens the module editor")
 	_check(module_button.has_method("_on_button_up"), "the module button opens in a panel")
+	# And it opens through the app's one window opener: a panel in the app's scene,
+	# holding the scene the button names, with the title the button gives it.
+	var opener_host = get_tree().current_scene
+	var windows_before = opener_host.get_child_count()
+	module_button.emit_signal("button_up")
+	_check(opener_host.get_child_count() == windows_before + 1, "pressing the button opens a window")
+	var opened = opener_host.get_child(opener_host.get_child_count() - 1)
+	_check(opened.has_method("window_title") and opened.window_title() == "Module Editor",
+		"the window carries the title the menu gives it")
+	_check(opened.get_node_or_null("module_creation_wizard") != null,
+		"the window holds the scene the button opens, past the panel's own chrome")
+	opened.queue_free()
 	var quit_panel = PANEL.instance()
 	menu.add_child(quit_panel)
 	var quit_content = RefusingContent.new()
