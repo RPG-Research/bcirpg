@@ -156,8 +156,9 @@ func _validate_text(value, path: String) -> Array:
 				if typeof(override) != TYPE_DICTIONARY:
 					errors.append(opath + ": not an object")
 					continue
-				if not override.has("genre") or typeof(override["genre"]) != TYPE_ARRAY:
-					errors.append(opath + ".genre: missing or not an array")
+				if not override.has("genre") or typeof(override["genre"]) != TYPE_STRING \
+						or override["genre"] == "":
+					errors.append(opath + ".genre: missing or empty")
 				if not override.has("value") or typeof(override["value"]) != TYPE_STRING:
 					errors.append(opath + ".value: missing or not a string")
 	return errors

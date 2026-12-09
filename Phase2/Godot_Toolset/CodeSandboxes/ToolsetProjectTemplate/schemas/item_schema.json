@@ -9,7 +9,7 @@
   ],
   "version": "item-schema-draft-1",
   "grammar": {
-    "text": { "default": "string", "overrides": [ { "genre": ["string"], "value": "string" } ] },
+    "text": { "default": "string", "overrides": [ { "genre": "string", "value": "string" } ] },
     "level": { "raw": "string", "backend": "int | null" }
   },
   "rows": [

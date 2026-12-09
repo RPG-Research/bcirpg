@@ -113,28 +113,31 @@ func populate(definition: Dictionary) -> void:
 	desc_edit.text = str(description.get("default", ""))
 
 	# Fold the two override arrays into one record per genre, one record each.
+	# A genre is a string. A file written before that was settled has a list of
+	# them, and reading that as a name would write the list back as a genre
+	# called "[SCIENCE_FICTION]": the override comes in with no genre instead, so
+	# the author picks one and Save refuses until then.
 	var records = []
 	for entry in name.get("overrides", []):
-		for genre in entry.get("genre", []):
-			records.append({
-				"genre": str(genre),
-				"name": str(entry.get("value", "")),
-				"description": ""
-			})
+		records.append({
+			"genre": _genre_of(entry),
+			"name": str(entry.get("value", "")),
+			"description": ""
+		})
 	for entry in description.get("overrides", []):
-		for genre in entry.get("genre", []):
-			var found = false
-			for record in records:
-				if record["genre"] == str(genre):
-					record["description"] = str(entry.get("value", ""))
-					found = true
-					break
-			if not found:
-				records.append({
-					"genre": str(genre),
-					"name": "",
-					"description": str(entry.get("value", ""))
-				})
+		var genre = _genre_of(entry)
+		var found = false
+		for record in records:
+			if record["genre"] == genre:
+				record["description"] = str(entry.get("value", ""))
+				found = true
+				break
+		if not found:
+			records.append({
+				"genre": genre,
+				"name": "",
+				"description": str(entry.get("value", ""))
+			})
 
 	extra_genres = []
 	for record in records:
@@ -203,6 +206,13 @@ func clear() -> void:
 	charges_spin.value = 1
 	_refresh_aspect_rows()
 	populating = false
+
+
+func _genre_of(override: Dictionary) -> String:
+	var genre = override.get("genre", "")
+	if typeof(genre) != TYPE_STRING:
+		return ""
+	return str(genre)
 
 
 func _genre_names() -> Array:
@@ -342,9 +352,9 @@ func _build_definition(id, display_name, overrides, uses, max_range, slots, char
 	for record in overrides:
 		var genre = str(record.get("genre", ""))
 		if str(record.get("name", "")) != "":
-			name_overrides.append({"genre": [genre], "value": str(record.get("name", ""))})
+			name_overrides.append({"genre": genre, "value": str(record.get("name", ""))})
 		if str(record.get("description", "")) != "":
-			description_overrides.append({"genre": [genre], "value": str(record.get("description", ""))})
+			description_overrides.append({"genre": genre, "value": str(record.get("description", ""))})
 
 	var name = {"default": display_name}
 	if not name_overrides.empty():

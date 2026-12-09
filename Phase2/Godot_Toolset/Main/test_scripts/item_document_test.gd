@@ -102,6 +102,26 @@ func _run() -> void:
 	bad_charges["definitions"].append(uncharged)
 	_check(not api.validate(bad_charges, true).empty(), "charge consumption requires a charges aspect")
 
+	# A genre is one genre: the shape the design note writes, and the only one
+	# the wizard can author. A list of them is refused rather than half read.
+	var listed = api.empty_document()
+	var listed_wand = _wand()
+	listed_wand["name"]["overrides"] = [{"genre": ["SCIENCE_FICTION"], "value": "Wand"}]
+	listed["definitions"].append(listed_wand)
+	_check(not api.validate(listed, true).empty(), "a list of genres is refused")
+
+	var empty_genre = api.empty_document()
+	var unnamed_wand = _wand()
+	unnamed_wand["name"]["overrides"] = [{"genre": "", "value": "Wand"}]
+	empty_genre["definitions"].append(unnamed_wand)
+	_check(not api.validate(empty_genre, true).empty(), "an override with no genre is refused")
+
+	var strung = api.empty_document()
+	var strung_wand = _wand()
+	strung_wand["name"]["overrides"] = [{"genre": "SCIENCE_FICTION", "value": "Wand"}]
+	strung["definitions"].append(strung_wand)
+	_check(api.validate(strung, true).empty(), "one genre as a string validates")
+
 	var duplicate = api.empty_document()
 	duplicate["definitions"].append(_wand())
 	duplicate["definitions"].append(_wand())

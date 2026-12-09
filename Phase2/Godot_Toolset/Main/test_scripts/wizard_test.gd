@@ -238,7 +238,7 @@ func _ready() -> void:
 	_check(definition["name"]["default"] == "Test Wand", "default name written")
 	_check(definition["description"]["default"] == "A stub of ash.", "default description written")
 	_check(definition["name"]["overrides"].size() == 1, "one genre name written")
-	_check(definition["name"]["overrides"][0]["genre"][0] == "SCIENCE_FICTION", "override genre written")
+	_check(definition["name"]["overrides"][0]["genre"] == "SCIENCE_FICTION", "override genre written")
 	_check(definition["name"]["overrides"][0]["value"] == "Arc Pistol", "override name written")
 	_check(definition["description"]["overrides"].size() == 1, "one genre description written")
 	_check(definition["aspects"]["weapon"]["damage"]["raw"] == "2D", "damage written")
@@ -377,11 +377,11 @@ func _ready() -> void:
 			"system": "D6POOL",
 			"name": {
 				"default": "Runed Sword",
-				"overrides": [{"genre": ["MYSTERY"], "value": "Cipher Blade"}]
+				"overrides": [{"genre": "MYSTERY", "value": "Cipher Blade"}]
 			},
 			"description": {
 				"default": "A blade with a script.",
-				"overrides": [{"genre": ["MYSTERY"], "value": "Marks in the dark."}]
+				"overrides": [{"genre": "MYSTERY", "value": "Marks in the dark."}]
 			},
 			"stackable": true,
 			"skill_gate": {"skill": "Lore", "required_level": {"raw": "2"}},
@@ -413,6 +413,8 @@ func _ready() -> void:
 	var rt_definition = rt_loaded.doc["definitions"][0]
 	_check(rt_definition["name"]["default"] == "Runed Blade", "the edited field is written")
 	_check(rt_definition["name"]["overrides"][0]["value"] == "Cipher Blade", "the genre name override survives")
+	_check(rt_definition["name"]["overrides"][0]["genre"] == "MYSTERY",
+		"the override still names one genre, as a string")
 	_check(rt_definition["description"]["overrides"][0]["value"] == "Marks in the dark.",
 		"the genre description override survives")
 	_check(rt_definition["system"] == "D6POOL", "the system the item was authored in survives")
@@ -434,6 +436,36 @@ func _ready() -> void:
 	_check(not rt_cleared["aspects"].has("weapon"), "clearing a drawn field takes it out of the record")
 	_check(rt_cleared["aspects"].has("plot"), "clearing one aspect leaves the others")
 	_check(rt_cleared.has("stackable"), "clearing a drawn field leaves the undrawn ones")
+
+	# A file from before the shape changed lists its genres. The override comes
+	# in with no genre rather than a genre named after the list, so Save is
+	# refused and the author picks one: nothing is silently renamed on the way
+	# through.
+	var old_shape_path = "user://wizard_test/old_shape.json"
+	var old_shape_doc = {
+		"_notes": [], "version": "item-schema-draft-1", "module": "",
+		"definitions": [{
+			"id": "old_wand", "system": "OPEND6",
+			"name": {"default": "Old Wand",
+				"overrides": [{"genre": ["SCIENCE_FICTION"], "value": "Wand"}]}
+		}],
+		"provisions": []
+	}
+	var old_writer = File.new()
+	old_writer.open(old_shape_path, File.WRITE)
+	old_writer.store_string(JSON.print(old_shape_doc, "  "))
+	old_writer.close()
+	var shaped = WIZARD.instance()
+	add_child(shaped)
+	shaped.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = old_shape_path
+	shaped._reload_items()
+	var shaped_card = shaped.get_node(CARDS).get_child(0)
+	_check(shaped.form.overrides_container.get_child_count() == 1, "the old override is shown")
+	_check(shaped.form.overrides_container.get_child(0).genre() == "",
+		"a list of genres comes in as no genre")
+	_check(not shaped._on_save(), "the old shape is refused rather than renamed")
+	_check(shaped.get_node("StatusBar/CommitRow/StatusLabel").text.find("genre") >= 0,
+		"the refusal names the genre")
 
 	# The list grows with its rows, stops at five, and says so when empty.
 	var sizer = WIZARD.instance()
