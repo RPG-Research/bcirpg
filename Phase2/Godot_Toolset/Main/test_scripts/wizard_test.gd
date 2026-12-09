@@ -13,8 +13,20 @@ const PANEL = preload("res://user_interface/PersistentWindow.tscn")
 const PATH := "user://wizard_test/items.json"
 # A file seeded with everything the form cannot draw, for the round trip.
 const RICH_PATH := "user://wizard_test/rich.json"
+# The node paths this test names over and over, as constants: a node renamed in
+# the scene is then one line here instead of forty through the test. The paths
+# used five times or more are named; the rest are used once or twice and read
+# better where they stand, next to what they check.
+const PATH_ROW := "Scroll/VBox/Master/Rows/PathRow"
+const PATH_EDIT := PATH_ROW + "/PathEdit"
+const ITEMS := "Scroll/VBox/Master/Rows/ItemsList"
+const STATUS := "StatusBar/CommitRow/StatusLabel"
+const MODIFIED := "StatusBar/CommitRow/ModifiedLabel"
 const CARDS := "Scroll/VBox/Form/Rows/OverridesContainer"
 const USES := "Scroll/VBox/Form/Rows/UsesContainer"
+const ID_EDIT := "Scroll/VBox/Form/Rows/IdRow/IdEdit"
+const NAME_EDIT := "Scroll/VBox/Form/Rows/NameRow/NameEdit"
+const WEAPON_CHECK := "Scroll/VBox/Form/Rows/WeaponCheck"
 
 var failures = 0
 
@@ -31,15 +43,14 @@ func _ready() -> void:
 	var wizard = WIZARD.instance()
 	add_child(wizard)
 
-	wizard.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = PATH
+	wizard.get_node(PATH_EDIT).text = PATH
 	wizard._reload_items()
-	_check(not wizard.get_node("StatusBar/CommitRow/ModifiedLabel").visible,
+	_check(not wizard.get_node(MODIFIED).visible,
 		"a freshly loaded file is not marked modified")
 
 	# The path row offers a picker, built on Godot's runtime FileDialog. A pick
 	# comes back as a system path and is shown as user:// under the user dir.
-	var path_row = "Scroll/VBox/Master/Rows/PathRow"
-	_check(wizard.get_node(path_row + "/BrowseButton") is Button, "the path row offers a file picker")
+	_check(wizard.get_node(PATH_ROW + "/BrowseButton") is Button, "the path row offers a file picker")
 	var dialog = wizard.get_node("FileDialog")
 	_check(dialog is FileDialog, "the picker is Godot's FileDialog")
 	_check(dialog.mode == FileDialog.MODE_OPEN_FILE, "the picker opens existing files")
@@ -48,15 +59,15 @@ func _ready() -> void:
 	# FileDialog resets its title when mode is set, so the scene sets mode first
 	# and the title after it.
 	_check(dialog.window_title == "Open the items file", "the picker says which file it picks")
-	wizard.get_node(path_row + "/PathEdit").text = "user://somewhere_else.json"
+	wizard.get_node(PATH_EDIT).text = "user://somewhere_else.json"
 	wizard._on_file_dialog_file_selected(ProjectSettings.globalize_path(PATH))
-	_check(wizard.get_node(path_row + "/PathEdit").text == PATH,
+	_check(wizard.get_node(PATH_EDIT).text == PATH,
 		"a picked file becomes the path, shown under user://")
 	_check(wizard.loaded_path == PATH, "a pick reloads that file")
-	wizard.get_node("Scroll/VBox/Form/Rows/IdRow/IdEdit").text = "test_wand"
-	wizard.get_node("Scroll/VBox/Form/Rows/NameRow/NameEdit").text = "Test Wand"
+	wizard.get_node(ID_EDIT).text = "test_wand"
+	wizard.get_node(NAME_EDIT).text = "Test Wand"
 	wizard.get_node("Scroll/VBox/Form/Rows/DescRow/DescEdit").text = "A stub of ash."
-	wizard.get_node("Scroll/VBox/Form/Rows/WeaponCheck").pressed = true
+	wizard.get_node(WEAPON_CHECK).pressed = true
 	wizard.get_node("Scroll/VBox/Form/Rows/WeaponFields/DamageEdit").text = "2D"
 	# Max range is a second-level gate: it stays uneditable and dimmed until
 	# Ranged? is on, the way the weapon fields wait for Weapon?.
@@ -87,7 +98,7 @@ func _ready() -> void:
 	# Programmatic text does not fire text_changed, so drive the handler the
 	# field's signal drives.
 	wizard._on_field_changed()
-	_check(wizard.get_node("StatusBar/CommitRow/ModifiedLabel").visible,
+	_check(wizard.get_node(MODIFIED).visible,
 		"an edit marks the file modified")
 
 	# One genre override.
@@ -125,9 +136,9 @@ func _ready() -> void:
 	# draws a \n as a real line break.
 	_check(wizard.get_node("Scroll/VBox/Form/Rows/IdRow/Label").hint_tooltip != "",
 		"a label carries its explanation")
-	_check(wizard.get_node("Scroll/VBox/Form/Rows/WeaponCheck").hint_tooltip != "",
+	_check(wizard.get_node(WEAPON_CHECK).hint_tooltip != "",
 		"a checkbox carries its explanation")
-	_check(wizard.get_node("Scroll/VBox/Form/Rows/WeaponCheck").hint_tooltip.find("\n") >= 0,
+	_check(wizard.get_node(WEAPON_CHECK).hint_tooltip.find("\n") >= 0,
 		"a checkbox tooltip may run to two lines")
 	_check(wizard.get_node("Scroll/VBox/Form/Rows/ChargesFields/ChargesLabel").hint_tooltip != "",
 		"a field's label carries its explanation")
@@ -140,8 +151,8 @@ func _ready() -> void:
 	_check(wizard.get_node("Scroll/VBox/Form/Rows/UsesContainer").get_child(0).get_node("VBox/VerbRow/Label").hint_tooltip != "",
 		"a use card's label carries its explanation")
 	for field in [
-		wizard.get_node("Scroll/VBox/Form/Rows/IdRow/IdEdit"),
-		wizard.get_node("Scroll/VBox/Form/Rows/NameRow/NameEdit"),
+		wizard.get_node(ID_EDIT),
+		wizard.get_node(NAME_EDIT),
 		wizard.get_node("Scroll/VBox/Form/Rows/WeaponFields/DamageEdit"),
 		wizard.get_node("Scroll/VBox/Form/Rows/EquipFields/SlotOption"),
 		wizard.get_node("Scroll/VBox/Form/Rows/ChargesFields/ChargesSpin")
@@ -149,16 +160,16 @@ func _ready() -> void:
 		_check(field.hint_tooltip == "", "a field carries no hover text over its value")
 
 	var first_saved = wizard._on_save()
-	var status = wizard.get_node("StatusBar/CommitRow/StatusLabel").text
+	var status = wizard.get_node(STATUS).text
 	_check(status.find("Saved") >= 0, "wizard reports saved: " + status)
 	_check(first_saved, "save reports that it saved")
-	_check(not wizard.get_node("StatusBar/CommitRow/ModifiedLabel").visible,
+	_check(not wizard.get_node(MODIFIED).visible,
 		"saving clears the modified mark")
 
 	# The commit row is one line tall, whatever the status says.
 	var commit_row = wizard.get_node("StatusBar/CommitRow")
 	var save_button = wizard.get_node("StatusBar/CommitRow/SaveButton")
-	var status_label = wizard.get_node("StatusBar/CommitRow/StatusLabel")
+	var status_label = wizard.get_node(STATUS)
 	_check(commit_row.margin_bottom - commit_row.margin_top <= save_button.get_combined_minimum_size().y,
 		"the commit row is no taller than a button")
 	_check(save_button.size_flags_vertical == Control.SIZE_SHRINK_CENTER, "Save keeps the theme's height")
@@ -249,7 +260,7 @@ func _ready() -> void:
 	_check(definition["uses"][0]["description"]["success"]["default"].find("bolt") >= 0, "use success text written")
 
 	# Saving the same id again updates in place and keeps the cards' contents.
-	wizard.get_node("Scroll/VBox/Form/Rows/NameRow/NameEdit").text = "Test Wand II"
+	wizard.get_node(NAME_EDIT).text = "Test Wand II"
 	wizard._on_save()
 	var reloaded = api.load_path(PATH)
 	_check(reloaded.doc["definitions"].size() == 1, "second save updates by id")
@@ -260,14 +271,14 @@ func _ready() -> void:
 	# A fresh wizard must draw the cards.
 	var reopened = WIZARD.instance()
 	add_child(reopened)
-	reopened.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = PATH
+	reopened.get_node(PATH_EDIT).text = PATH
 	reopened._reload_items()
 	_check(_row_count(reopened) == 1, "reopened list shows the item")
-	var list_root = reopened.get_node("Scroll/VBox/Master/Rows/ItemsList").get_root()
+	var list_root = reopened.get_node(ITEMS).get_root()
 	_check(list_root.get_children().get_text(0) == "test_wand", "the list shows the item's tag")
 	_check(list_root.get_children().get_text(1).find("Test Wand") >= 0, "the list shows its default name")
 	# The list is as tall as the rows it holds, not a fixed strip.
-	var reopened_list = reopened.get_node("Scroll/VBox/Master/Rows/ItemsList")
+	var reopened_list = reopened.get_node(ITEMS)
 	_check(reopened_list.rect_min_size.y == reopened.list.fitting.fit_height(1),
 		"the list is exactly as tall as its header and one row")
 	_check(not reopened.get_node("Scroll/VBox/Master/Rows/EmptyLabel").visible,
@@ -275,31 +286,31 @@ func _ready() -> void:
 
 	# Add clears the form for a new item, and Save writes every item in memory.
 	reopened._on_add_item()
-	_check(reopened.get_node("Scroll/VBox/Form/Rows/IdRow/IdEdit").text == "", "add clears the form for a new item")
+	_check(reopened.get_node(ID_EDIT).text == "", "add clears the form for a new item")
 	_check(_row_count(reopened) == 1, "a new item is not listed until it is saved")
-	reopened.get_node("Scroll/VBox/Form/Rows/IdRow/IdEdit").text = "second_wand"
-	reopened.get_node("Scroll/VBox/Form/Rows/NameRow/NameEdit").text = "Second Wand"
+	reopened.get_node(ID_EDIT).text = "second_wand"
+	reopened.get_node(NAME_EDIT).text = "Second Wand"
 	reopened._on_save()
-	var add_status = reopened.get_node("StatusBar/CommitRow/StatusLabel").text
+	var add_status = reopened.get_node(STATUS).text
 	_check(add_status.find("Saved") >= 0, "adding an item saves: " + add_status)
 	_check(_row_count(reopened) == 2, "the list shows both items")
 	_check(api.load_path(PATH).doc["definitions"].size() == 2, "both items are written")
 
 	# Remove works on the file in memory; Save is what takes it away.
-	reopened.get_node("Scroll/VBox/Master/Rows/ItemsList").get_root().get_children().get_next().select(0)
+	reopened.get_node(ITEMS).get_root().get_children().get_next().select(0)
 	# TreeItem.select() does not fire item_selected the way a click does, so call
 	# the handler the list's signal lands on.
 	reopened._on_row_selected("second_wand")
-	var edit_status = reopened.get_node("StatusBar/CommitRow/StatusLabel").text
+	var edit_status = reopened.get_node(STATUS).text
 	_check(edit_status == "Editing second_wand",
 		"selecting an item says which one is being edited: " + edit_status)
 	reopened._on_remove_item()
 	_check(_row_count(reopened) == 1, "the removed item leaves the list")
-	_check(reopened.get_node("StatusBar/CommitRow/ModifiedLabel").visible,
+	_check(reopened.get_node(MODIFIED).visible,
 		"a removal marks the file modified")
 	_check(api.load_path(PATH).doc["definitions"].size() == 2, "the file still holds it until Save")
 	reopened._on_save()
-	_check(not reopened.get_node("StatusBar/CommitRow/ModifiedLabel").visible,
+	_check(not reopened.get_node(MODIFIED).visible,
 		"the removal's Save clears the mark")
 	var kept = api.load_path(PATH)
 	_check(kept.doc["definitions"].size() == 1, "Save writes the removal")
@@ -313,7 +324,7 @@ func _ready() -> void:
 	var reopened_use = reopened.get_node(USES).get_child(0)
 	_check(reopened_use.verb_edit.text == "zap", "reopened use card shows the verb")
 	_check(reopened_use.success_edit.text.find("bolt") >= 0, "reopened use card shows the success text")
-	_check(reopened.get_node("Scroll/VBox/Form/Rows/WeaponCheck").pressed, "reopened form shows the weapon aspect")
+	_check(reopened.get_node(WEAPON_CHECK).pressed, "reopened form shows the weapon aspect")
 	_check(reopened.get_node("Scroll/VBox/Form/Rows/WeaponFields/MaxRangeSpin").value == 30, "reopened form shows the range")
 
 	# A second use.
@@ -332,10 +343,10 @@ func _ready() -> void:
 	var clash_card = reopened.get_node(USES).get_child(1)
 	clash_card.verb_edit.text = "zap"
 	var clash_saved = reopened._on_save()
-	var clash_status = reopened.get_node("StatusBar/CommitRow/StatusLabel").text
+	var clash_status = reopened.get_node(STATUS).text
 	_check(not clash_saved, "a refused save reports that it failed")
 	_check(clash_status.find("Not saved") >= 0, "duplicate verb is refused: " + clash_status.replace("\n", " / "))
-	_check(reopened.get_node("StatusBar/CommitRow/StatusLabel").hint_tooltip == clash_status,
+	_check(reopened.get_node(STATUS).hint_tooltip == clash_status,
 		"a refused save keeps its whole message for the tooltip")
 	clash_card.verb_edit.text = "fire"
 
@@ -351,7 +362,7 @@ func _ready() -> void:
 
 	var preserver = WIZARD.instance()
 	add_child(preserver)
-	preserver.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = PATH
+	preserver.get_node(PATH_EDIT).text = PATH
 	preserver._reload_items()
 	var preserve_use = preserver.get_node(USES).get_child(1)
 	preserve_use.success_edit.text = "The coil spits flame and sparks."
@@ -403,10 +414,10 @@ func _ready() -> void:
 		"a rich item is seeded")
 	var rt_editor = WIZARD.instance()
 	add_child(rt_editor)
-	rt_editor.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = rt_path
+	rt_editor.get_node(PATH_EDIT).text = rt_path
 	rt_editor._reload_items()
 	# Edit something the form draws, so the save has work to do.
-	rt_editor.get_node("Scroll/VBox/Form/Rows/NameRow/NameEdit").text = "Runed Blade"
+	rt_editor.get_node(NAME_EDIT).text = "Runed Blade"
 	rt_editor._on_save()
 	var rt_loaded = api.load_path(rt_path)
 	_check(rt_loaded.ok, "the edited item loads back")
@@ -430,12 +441,48 @@ func _ready() -> void:
 
 	# A field the form draws but has been cleared comes out of the record, and
 	# takes nothing else with it.
-	rt_editor.get_node("Scroll/VBox/Form/Rows/WeaponCheck").pressed = false
+	rt_editor.get_node(WEAPON_CHECK).pressed = false
 	rt_editor._on_save()
 	var rt_cleared = api.load_path(rt_path).doc["definitions"][0]
 	_check(not rt_cleared["aspects"].has("weapon"), "clearing a drawn field takes it out of the record")
 	_check(rt_cleared["aspects"].has("plot"), "clearing one aspect leaves the others")
 	_check(rt_cleared.has("stackable"), "clearing a drawn field leaves the undrawn ones")
+
+	# A definition a provision places can be neither removed nor renamed: either
+	# one leaves the file pointing at a tag nothing defines, which is a file that
+	# will not load. Both are refused, in the same sentence, and both are answered
+	# by the walk the validator itself uses - so the author is told what the
+	# validator would have said, in the author's words instead of in paths.
+	rt_editor._on_remove_item()
+	var placed_status = rt_editor.get_node(STATUS).text
+	_check(placed_status == "Cannot remove runed_sword: 1 placement(s) still place it",
+		"removing a placed item is refused: " + placed_status)
+	_check(_row_count(rt_editor) == 1, "the refused removal leaves the item in the list")
+	_check(api.load_path(rt_path).doc["definitions"].size() == 1, "the refused removal wrote nothing")
+
+	rt_editor.get_node(ID_EDIT).text = "runed_blade"
+	rt_editor.get_node(NAME_EDIT).text = "Runed Blade Renamed"
+	_check(not rt_editor._on_save(), "renaming a placed item is refused")
+	var rename_status = rt_editor.get_node(STATUS).text
+	_check(rename_status.find("Cannot rename runed_sword: 1 placement(s) still place it") >= 0,
+		"the rename is refused in the same words as the removal: " + rename_status)
+	_check(rename_status.find("references unknown definition") < 0,
+		"the refusal is the author's sentence, not the validator's raw path")
+	_check(rt_editor.base["definitions"][0]["id"] == "runed_sword",
+		"the refused rename keeps the record under the tag the file defines")
+	_check(rt_editor.base["definitions"][0]["name"]["default"] == "Runed Blade Renamed",
+		"and keeps the rest of the edit, so only the tag is held back")
+	_check(rt_editor.get_node(ID_EDIT).text == "runed_blade",
+		"the typed tag stays in the form, where it can be seen and changed back")
+	_check(api.load_path(rt_path).doc["definitions"][0]["id"] == "runed_sword",
+		"the refused rename wrote nothing")
+
+	# Held back, not lost: the same edit goes through once the tag matches the
+	# file again, so the refusal is not a dead end.
+	rt_editor.get_node(ID_EDIT).text = "runed_sword"
+	_check(rt_editor._on_save(), "the same edit saves once the tag matches the file")
+	_check(api.load_path(rt_path).doc["definitions"][0]["name"]["default"] == "Runed Blade Renamed",
+		"the edit that was held back is written")
 
 	# A file from before the shape changed lists its genres. The override comes
 	# in with no genre rather than a genre named after the list, so Save is
@@ -457,22 +504,22 @@ func _ready() -> void:
 	old_writer.close()
 	var shaped = WIZARD.instance()
 	add_child(shaped)
-	shaped.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = old_shape_path
+	shaped.get_node(PATH_EDIT).text = old_shape_path
 	shaped._reload_items()
 	var shaped_card = shaped.get_node(CARDS).get_child(0)
 	_check(shaped.form.overrides_container.get_child_count() == 1, "the old override is shown")
 	_check(shaped.form.overrides_container.get_child(0).genre() == "",
 		"a list of genres comes in as no genre")
 	_check(not shaped._on_save(), "the old shape is refused rather than renamed")
-	_check(shaped.get_node("StatusBar/CommitRow/StatusLabel").text.find("genre") >= 0,
+	_check(shaped.get_node(STATUS).text.find("genre") >= 0,
 		"the refusal names the genre")
 
 	# The list grows with its rows, stops at five, and says so when empty.
 	var sizer = WIZARD.instance()
 	add_child(sizer)
-	sizer.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = PATH
+	sizer.get_node(PATH_EDIT).text = PATH
 	sizer._reload_items()
-	var sizer_list = sizer.get_node("Scroll/VBox/Master/Rows/ItemsList")
+	var sizer_list = sizer.get_node(ITEMS)
 	var definitions = sizer.base["definitions"]
 	while definitions.size() < 7:
 		definitions.append(definitions[0].duplicate(true))
@@ -484,9 +531,9 @@ func _ready() -> void:
 
 	var blank = WIZARD.instance()
 	add_child(blank)
-	blank.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = "user://wizard_test/none.json"
+	blank.get_node(PATH_EDIT).text = "user://wizard_test/none.json"
 	blank._reload_items()
-	var blank_list = blank.get_node("Scroll/VBox/Master/Rows/ItemsList")
+	var blank_list = blank.get_node(ITEMS)
 	_check(blank.get_node("Scroll/VBox/Master/Rows/EmptyLabel").visible,
 		"an empty file says there are no items")
 	_check(blank_list.rect_min_size.y == blank.list.fitting.fit_height(0),
@@ -498,7 +545,7 @@ func _ready() -> void:
 	# of stacking another.
 	var viewer = WIZARD.instance()
 	add_child(viewer)
-	viewer.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = PATH
+	viewer.get_node(PATH_EDIT).text = PATH
 	viewer._reload_items()
 	var json_button = viewer.get_node("Scroll/VBox/Master/Rows/PathRow/ViewJSONButton")
 	_check(json_button is Button and json_button.text == "Show JSON", "the path row offers the JSON view")
@@ -527,14 +574,14 @@ func _ready() -> void:
 	broken_file.close()
 	var broken = WIZARD.instance()
 	add_child(broken)
-	broken.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = broken_path
+	broken.get_node(PATH_EDIT).text = broken_path
 	broken._reload_items()
-	var broken_status = broken.get_node("StatusBar/CommitRow/StatusLabel").text
+	var broken_status = broken.get_node(STATUS).text
 	_check(broken_status.find("Not loaded") >= 0, "a corrupt file is reported as a load failure: " + broken_status)
 	var broken_hint = broken.get_node("Scroll/VBox/Master/Rows/EmptyLabel")
 	_check(broken_hint.visible and broken_hint.text.find("could not be read") >= 0,
 		"the list says the file could not be read")
-	_check(broken.get_node("Scroll/VBox/Form/Rows/IdRow/IdEdit").text == "", "a failed load clears the form")
+	_check(broken.get_node(ID_EDIT).text == "", "a failed load clears the form")
 	_check(broken.get_node("Scroll/VBox/Master/Rows/ItemsHeader/RemoveItemButton").disabled,
 		"a failed load disables Remove")
 	broken._on_view_json()
@@ -546,10 +593,10 @@ func _ready() -> void:
 		"the JSON view says the file did not load")
 	broken.json_preview.get_parent().free()
 	broken.json_preview = null
-	broken.get_node("Scroll/VBox/Form/Rows/IdRow/IdEdit").text = "rescue"
-	broken.get_node("Scroll/VBox/Form/Rows/NameRow/NameEdit").text = "Rescue"
+	broken.get_node(ID_EDIT).text = "rescue"
+	broken.get_node(NAME_EDIT).text = "Rescue"
 	_check(not broken._on_save(), "Save refuses over a corrupt file")
-	_check(broken.get_node("StatusBar/CommitRow/StatusLabel").text.find("Not saved") >= 0,
+	_check(broken.get_node(STATUS).text.find("Not saved") >= 0,
 		"the refusal is reported as not saved")
 	var broken_check = File.new()
 	broken_check.open(broken_path, File.READ)
@@ -561,7 +608,7 @@ func _ready() -> void:
 	# holding edits refuses and puts the question up instead.
 	var closer = WIZARD.instance()
 	add_child(closer)
-	closer.get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit").text = PATH
+	closer.get_node(PATH_EDIT).text = PATH
 	closer._reload_items()
 	_check(closer.confirm_close(), "a clean wizard may close")
 	closer._on_field_changed()
@@ -577,7 +624,7 @@ func _ready() -> void:
 
 # how many rows the item list is showing
 func _row_count(wizard) -> int:
-	var tree = wizard.get_node("Scroll/VBox/Master/Rows/ItemsList")
+	var tree = wizard.get_node(ITEMS)
 	var root = tree.get_root()
 	if root == null:
 		return 0

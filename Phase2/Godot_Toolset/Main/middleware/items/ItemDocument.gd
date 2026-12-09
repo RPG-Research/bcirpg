@@ -328,12 +328,59 @@ func _validate_provisions(doc: Dictionary, ids: Dictionary) -> Array:
 	return errors
 
 
-func _validate_placements(items: Array, path: String, ids: Dictionary) -> Array:
-	var errors = []
+#FUNCTION: Placements
+#Params: a document, and the tag a definition is known by
+#Returns: the placement objects that name that tag, in the order they are written
+#Notes: The editor refuses a removal or a rename that would leave a placement
+#	pointing at a tag nothing defines, so it asks the document rather than
+#	walking the provisions itself. The walk is the one the validator uses, so
+#	the refusal and the validator's complaint about the same tag cannot end up
+#	disagreeing about what the document places.
+func placements_of(doc: Dictionary, id: String) -> Array:
+	var found = []
+	if not doc.has("provisions") or typeof(doc["provisions"]) != TYPE_ARRAY:
+		return found
+	var walk = []
+	for i in range(doc["provisions"].size()):
+		var provision = doc["provisions"][i]
+		if typeof(provision) != TYPE_DICTIONARY:
+			continue
+		if not provision.has("items") or typeof(provision["items"]) != TYPE_ARRAY:
+			continue
+		_walk_placements(provision["items"], "provisions[%d].items" % i, walk)
+	for entry in walk:
+		if entry["node"] != null and str(entry["node"].get("id", "")) == id:
+			found.append(entry["node"])
+	return found
+
+
+#FUNCTION: Placement walk
+#Params: one items array, its path, and the list to add to
+#Returns: nothing; `found` gains a {path, node} entry per placement, depth first
+#Notes: A placement may hold placements of its own, so the walk is the recursion
+#	both callers need: the validator reports the path, the editor counts the
+#	nodes. An entry that is not an object is kept with a null node, so the walk
+#	covers the whole shape of the document and a caller can tell the two apart.
+func _walk_placements(items: Array, path: String, found: Array) -> void:
 	for i in range(items.size()):
 		var item = items[i]
 		var ipath = path + ("[%d]" % i)
 		if typeof(item) != TYPE_DICTIONARY:
+			found.append({"path": ipath, "node": null})
+			continue
+		found.append({"path": ipath, "node": item})
+		if item.has("contents") and typeof(item["contents"]) == TYPE_ARRAY:
+			_walk_placements(item["contents"], ipath + ".contents", found)
+
+
+func _validate_placements(items: Array, path: String, ids: Dictionary) -> Array:
+	var errors = []
+	var found = []
+	_walk_placements(items, path, found)
+	for entry in found:
+		var ipath = entry["path"]
+		var item = entry["node"]
+		if item == null:
 			errors.append(ipath + ": not an object")
 			continue
 		if not item.has("id") or typeof(item["id"]) != TYPE_STRING:
@@ -342,11 +389,8 @@ func _validate_placements(items: Array, path: String, ids: Dictionary) -> Array:
 			errors.append(ipath + ".id: references unknown definition " + str(item["id"]))
 		if item.has("quantity") and not _is_int(item["quantity"]):
 			errors.append(ipath + ".quantity: not an int")
-		if item.has("contents"):
-			if typeof(item["contents"]) != TYPE_ARRAY:
-				errors.append(ipath + ".contents: not an array")
-			else:
-				errors.append_array(_validate_placements(item["contents"], ipath + ".contents", ids))
+		if item.has("contents") and typeof(item["contents"]) != TYPE_ARRAY:
+			errors.append(ipath + ".contents: not an array")
 	return errors
 
 

@@ -132,6 +132,62 @@ func _run() -> void:
 	dangling["provisions"] = [{"space": "River_001", "items": [{"id": "nowhere", "quantity": 1}]}]
 	_check(not api.validate(dangling, false).empty(), "dangling provision is rejected on load")
 
+	# A placement sits on a provision, and a placement may hold placements of its
+	# own. What the validator says about a document full of them is pinned here,
+	# word for word and in order: the editor's refusal to remove or rename a
+	# placed tag is answered by the same walk, so this list is the contract
+	# between the two rather than a detail free to drift.
+	var wrong = {
+		"version": "item-schema-draft-1",
+		"definitions": [{"id": "sword", "system": "OPEND6", "name": {"default": "Sword"}}],
+		"provisions": [
+			{"space": "the world", "items": [
+				"not an object",
+				{"id": "ghost", "quantity": 1.5},
+				{"id": "sword", "contents": [
+					{"id": "ghost2", "contents": "nope"},
+					{"id": "sword", "quantity": 2},
+				]},
+				{"quantity": "two"},
+				{"id": 7},
+			]},
+			{"space": "elsewhere", "items": [
+				{"id": "sword", "contents": [{"id": "ghost3"}]},
+			]},
+		],
+	}
+	var expected = [
+		"provisions[0].items[0]: not an object",
+		"provisions[0].items[1].id: references unknown definition ghost",
+		"provisions[0].items[1].quantity: not an int",
+		"provisions[0].items[2].contents[0].id: references unknown definition ghost2",
+		"provisions[0].items[2].contents[0].contents: not an array",
+		"provisions[0].items[3].id: missing or not a string",
+		"provisions[0].items[3].quantity: not an int",
+		"provisions[0].items[4].id: missing or not a string",
+		"provisions[1].items[0].contents[0].id: references unknown definition ghost3",
+	]
+	var reported = api.validate(wrong, true)
+	_check(_same(reported, expected), "every placement problem is reported, in the order the walk finds them")
+	if not _same(reported, expected):
+		print("   expected: ", expected)
+		print("   reported: ", reported)
+
+	# What the editor asks before it refuses a removal or a rename.
+	var placed = api.empty_document()
+	placed["definitions"].append(_wand())
+	placed["provisions"] = [{"space": "River_001", "items": [
+		{"id": "wand_of_sparking", "quantity": 1},
+		{"id": "wand_of_sparking", "contents": [{"id": "wand_of_sparking", "quantity": 3}]},
+	]}]
+	var found = api.placements_of(placed, "wand_of_sparking")
+	_check(found.size() == 3, "a tag is counted as often as it is placed, nested ones included")
+	_check(found[0].get("quantity") == 1 and found[2].get("quantity") == 3,
+		"the placements come back in the order the document writes them, depth first")
+	_check(api.placements_of(placed, "arrow").empty(), "a tag nothing places is not counted")
+	_check(api.placements_of(api.empty_document(), "wand_of_sparking").empty(),
+		"a document with no provisions places nothing")
+
 	# Legal shapes still validate
 	var legal = api.empty_document()
 	legal["definitions"].append(_wand())
@@ -181,6 +237,17 @@ func _check(condition: bool, label: String) -> void:
 	else:
 		failures += 1
 		print("FAIL  " + label)
+
+
+# Element by element and in order: the validator's messages are a sequence, and
+# two lists that hold the same lines in a different order are a different report.
+func _same(lines: Array, expected: Array) -> bool:
+	if lines.size() != expected.size():
+		return false
+	for i in range(lines.size()):
+		if str(lines[i]) != str(expected[i]):
+			return false
+	return true
 
 
 func _contains(lines: Array, needle: String) -> bool:

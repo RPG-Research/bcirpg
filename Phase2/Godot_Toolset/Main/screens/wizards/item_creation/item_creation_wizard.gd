@@ -227,11 +227,13 @@ func _show_record(id: String) -> void:
 #	it, then show it read-only in a window of its own. Pressing the button again
 #	refreshes that window instead of stacking another.
 func _on_view_json() -> void:
-	_commit_form(form.record([]))
+	var refusal = _commit_form(form.record([]))
 	var text = JSON.print(base, "  ")
 	var note = "Read-only - this is what Save would write"
 	if not load_errors.empty():
 		note = "Read-only - the file did not load; Save will refuse it"
+	elif refusal != "":
+		note = "Read-only - " + refusal
 	if is_instance_valid(json_preview):
 		json_preview.show_json(text, note)
 		return
@@ -291,8 +293,11 @@ func _definition_for(id: String) -> Dictionary:
 
 
 func _on_row_selected(id: String) -> void:
-	_commit_form(form.record([]))
+	var refusal = _commit_form(form.record([]))
 	_show_record(id)
+	if refusal != "":
+		_set_status(refusal)
+		return
 	if id != "":
 		_set_status("Editing " + id)
 
@@ -301,53 +306,66 @@ func _on_row_selected(id: String) -> void:
 #Notes: Both work on the file held in memory; Save is what writes it, so an
 #	item removed by mistake is still there until the commit row is used.
 func _on_add_item() -> void:
-	_commit_form(form.record([]))
+	var refusal = _commit_form(form.record([]))
 	form.clear()
 	list.select_none()
 	list.remove_enabled(false)
 	loaded_id = ""
 	form.focus_tag()
-	_set_status("New item - give it a tag and a name, then Save")
+	# A refused rename is worth more to the author than the hint it replaces: it
+	# says why the tag they typed is not the one the file now holds.
+	_set_status(refusal if refusal != "" else "New item - give it a tag and a name, then Save")
 
 
 func _on_remove_item() -> void:
 	var id = list.selected_id()
 	if id == "":
 		return
-	var placements = _placements_of(id)
-	if not placements.empty():
-		_set_status("Cannot remove %s: %d placement(s) still place it" % [id, placements.size()])
+	var refusal = _refusal_for(id, "remove")
+	if refusal != "":
+		_set_status(refusal)
 		return
 	var definitions = base.get("definitions", [])
-	for i in range(definitions.size()):
-		if str(definitions[i].get("id", "")) == id:
-			definitions.remove(i)
-			break
+	var at = _index_of(definitions, id)
+	if at >= 0:
+		definitions.remove(at)
 	loaded_id = ""
 	_show_document()
 	_mark_modified()
 	_set_status("Removed %s - press Save to write it" % id)
 
 
-#FUNCTION: Placements
-#Notes: A provision places an item by tag, so removing or renaming the last
-#	definition with that tag would leave the file unable to load. The list of
-#	placements is walked first and the change is refused while any exist.
-func _placements_of(id: String) -> Array:
-	var found = []
-	for provision in base.get("provisions", []):
-		if typeof(provision) == TYPE_DICTIONARY:
-			_collect_placements(provision.get("items", []), id, found)
-	return found
+#FUNCTION: Placement guard
+#Params: the tag a change is about, and the word for the change
+#Returns: the sentence refusing the change, or "" when the change is allowed
+#Notes: A provision places an item by tag, so removing the definition - or
+#	renaming it, which drops the old tag just as surely - would leave the file
+#	unable to load. Both are refused here, in the same words, and both ask the
+#	document rather than walking the provisions themselves: the walk behind the
+#	answer is the validator's, so the refusal and the validator's complaint
+#	about the same tag cannot end up disagreeing.
+func _refusal_for(id: String, verb: String) -> String:
+	if id == "":
+		return ""
+	var placed = api.placements_of(base, id).size()
+	if placed == 0:
+		return ""
+	return "Cannot %s %s: %d placement(s) still place it" % [verb, id, placed]
 
 
-func _collect_placements(items: Array, id: String, found: Array) -> void:
-	for item in items:
-		if typeof(item) != TYPE_DICTIONARY:
-			continue
-		if str(item.get("id", "")) == id:
-			found.append(item)
-		_collect_placements(item.get("contents", []), id, found)
+func _index_of(definitions: Array, id: String) -> int:
+	for i in range(definitions.size()):
+		if typeof(definitions[i]) == TYPE_DICTIONARY and str(definitions[i].get("id", "")) == id:
+			return i
+	return -1
+
+
+func _store_record(definitions: Array, id: String, definition: Dictionary) -> void:
+	var at = _index_of(definitions, id)
+	if at >= 0:
+		definitions[at] = definition
+	else:
+		definitions.append(definition)
 
 
 #FUNCTION: Save
@@ -369,7 +387,10 @@ func _on_save() -> bool:
 		_show_errors(errors)
 		return false
 
-	_commit_form(definition)
+	var refusal = _commit_form(definition)
+	if refusal != "":
+		_show_errors([refusal])
+		return false
 
 	var doc = base.duplicate(true)
 	var saved = api.save_path(loaded_path, base, revision, doc, ["definitions"])
@@ -384,28 +405,37 @@ func _on_save() -> bool:
 
 
 #FUNCTION: Commit
+#Returns: the sentence refusing the change, or "" when the record was kept
 #Notes: Keeps the form's record in the document held in memory, replacing by
 #	tag. A tag that was changed on a loaded item is a rename: the old record
-#	goes with it. Nothing here touches the file; that is Save's job.
-func _commit_form(definition: Dictionary) -> void:
+#	goes with it. A rename the file still places is refused the way a removal
+#	is - it would leave the file unable to load - and the record is kept under
+#	the tag the file still defines, so the rest of the edit survives and the
+#	tag the author sees is the tag that was kept. Nothing here touches the
+#	file; that is Save's job.
+func _commit_form(definition: Dictionary) -> String:
 	var id = str(definition.get("id", ""))
 	if id == "" or str(definition.get("name", {}).get("default", "")) == "":
-		return
+		return ""
 	var definitions = base.get("definitions", [])
 	if typeof(definitions) != TYPE_ARRAY:
-		return
-	for i in range(definitions.size()):
-		if typeof(definitions[i]) == TYPE_DICTIONARY and str(definitions[i].get("id", "")) == id:
-			definitions[i] = definition
-			loaded_id = id
-			return
+		return ""
+	if _index_of(definitions, id) >= 0:
+		_store_record(definitions, id, definition)
+		loaded_id = id
+		return ""
 	if loaded_id != "" and loaded_id != id:
-		for i in range(definitions.size()):
-			if str(definitions[i].get("id", "")) == loaded_id:
-				definitions.remove(i)
-				break
+		var refusal = _refusal_for(loaded_id, "rename")
+		if refusal != "":
+			definition["id"] = loaded_id
+			_store_record(definitions, loaded_id, definition)
+			return refusal
+		var at = _index_of(definitions, loaded_id)
+		if at >= 0:
+			definitions.remove(at)
 	definitions.append(definition)
 	loaded_id = id
+	return ""
 
 
 #FUNCTION: Definition
