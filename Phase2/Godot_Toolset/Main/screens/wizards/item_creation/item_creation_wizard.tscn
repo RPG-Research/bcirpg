@@ -1,6 +1,9 @@
-[gd_scene load_steps=4 format=2]
+[gd_scene load_steps=6 format=2]
+
 
 [ext_resource path="res://screens/wizards/item_creation/item_creation_wizard.gd" type="Script" id=1]
+[ext_resource path="res://screens/wizards/item_creation/item_form.gd" type="Script" id=5]
+[ext_resource path="res://screens/wizards/item_creation/item_list.gd" type="Script" id=6]
 
 [sub_resource type="StyleBoxFlat" id=1]
 bg_color = Color( 0.85, 0.85, 0.85, 1 )
@@ -79,6 +82,7 @@ text = "Remove"
 rect_min_size = Vector2( 0, 56 )
 size_flags_horizontal = 3
 column_titles_visible = true
+script = ExtResource( 6 )
 
 [node name="EmptyLabel" type="Label" parent="Scroll/VBox/Master/Rows"]
 visible = false
@@ -92,6 +96,7 @@ custom_styles/separator = SubResource( 2 )
 size_flags_horizontal = 3
 custom_constants/margin_left = 16
 custom_constants/margin_right = 16
+script = ExtResource( 5 )
 
 [node name="Rows" type="VBoxContainer" parent="Scroll/VBox/Form"]
 size_flags_horizontal = 3

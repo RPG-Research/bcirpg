@@ -91,7 +91,7 @@ func _ready() -> void:
 		"an edit marks the file modified")
 
 	# One genre override.
-	wizard._on_add_override()
+	wizard.form._on_add_override()
 	_check(wizard.get_node(CARDS).get_child_count() == 1, "add creates a genre override")
 	var card = wizard.get_node(CARDS).get_child(0)
 	card.select_genre("SCIENCE_FICTION")
@@ -99,7 +99,7 @@ func _ready() -> void:
 	card.desc_edit.text = "A pulsewand."
 
 	# One use.
-	wizard._on_add_use()
+	wizard.form._on_add_use()
 	_check(wizard.get_node(USES).get_child_count() == 1, "add creates a use")
 	var use_card = wizard.get_node(USES).get_child(0)
 	use_card.verb_edit.text = "zap"
@@ -109,12 +109,12 @@ func _ready() -> void:
 	# card is still in the signal call. The card has to be queued, not freed at
 	# once: Godot refuses to free the emitting object, and a refused free leaves
 	# the whole card orphaned outside the tree.
-	wizard._on_add_override()
+	wizard.form._on_add_override()
 	var spare_override = wizard.get_node(CARDS).get_child(wizard.get_node(CARDS).get_child_count() - 1)
 	spare_override.get_node("VBox/GenreRow/RemoveButton").emit_signal("pressed")
 	_check(wizard.get_node(CARDS).get_child_count() == 1, "a removed override leaves the form")
 	_check(spare_override.is_queued_for_deletion(), "a removed override is freed, not orphaned")
-	wizard._on_add_use()
+	wizard.form._on_add_use()
 	var spare_use = wizard.get_node(USES).get_child(wizard.get_node(USES).get_child_count() - 1)
 	spare_use.get_node("VBox/VerbRow/RemoveButton").emit_signal("pressed")
 	_check(wizard.get_node(USES).get_child_count() == 1, "a removed use leaves the form")
@@ -268,7 +268,7 @@ func _ready() -> void:
 	_check(list_root.get_children().get_text(1).find("Test Wand") >= 0, "the list shows its default name")
 	# The list is as tall as the rows it holds, not a fixed strip.
 	var reopened_list = reopened.get_node("Scroll/VBox/Master/Rows/ItemsList")
-	_check(reopened_list.rect_min_size.y == reopened.list_bg_offset + reopened.list_vseparation + reopened.list_row_pitch + reopened.list_title_height + reopened.LIST_SCROLLBAR_ROOM,
+	_check(reopened_list.rect_min_size.y == reopened.list.fitting.fit_height(1),
 		"the list is exactly as tall as its header and one row")
 	_check(not reopened.get_node("Scroll/VBox/Master/Rows/EmptyLabel").visible,
 		"a file with items shows no empty hint")
@@ -286,11 +286,10 @@ func _ready() -> void:
 	_check(api.load_path(PATH).doc["definitions"].size() == 2, "both items are written")
 
 	# Remove works on the file in memory; Save is what takes it away.
-	var second_row = reopened.get_node("Scroll/VBox/Master/Rows/ItemsList").get_root().get_children().get_next()
-	second_row.select(0)
-	# TreeItem.select() does not fire item_selected the way a click does, so run
-	# the handler the signal runs.
-	reopened._on_item_selected()
+	reopened.get_node("Scroll/VBox/Master/Rows/ItemsList").get_root().get_children().get_next().select(0)
+	# TreeItem.select() does not fire item_selected the way a click does, so call
+	# the handler the list's signal lands on.
+	reopened._on_row_selected("second_wand")
 	var edit_status = reopened.get_node("StatusBar/CommitRow/StatusLabel").text
 	_check(edit_status == "Editing second_wand",
 		"selecting an item says which one is being edited: " + edit_status)
@@ -318,7 +317,7 @@ func _ready() -> void:
 	_check(reopened.get_node("Scroll/VBox/Form/Rows/WeaponFields/MaxRangeSpin").value == 30, "reopened form shows the range")
 
 	# A second use.
-	reopened._on_add_use()
+	reopened.form._on_add_use()
 	_check(reopened.get_node(USES).get_child_count() == 2, "second use added")
 	var second_use = reopened.get_node(USES).get_child(1)
 	second_use.verb_edit.text = "fire"
@@ -445,8 +444,8 @@ func _ready() -> void:
 	var definitions = sizer.base["definitions"]
 	while definitions.size() < 7:
 		definitions.append(definitions[0].duplicate(true))
-	sizer._fill_list()
-	_check(sizer_list.rect_min_size.y == sizer.list_title_height + sizer.list_row_pitch * 5,
+	sizer.list.show_definitions(definitions, "")
+	_check(sizer_list.rect_min_size.y == sizer.list.fitting.window_height(5),
 		"the list stops growing after five rows")
 	_check(not sizer.get_node("Scroll/VBox/Master/Rows/EmptyLabel").visible,
 		"a full list shows no empty hint")
@@ -458,7 +457,7 @@ func _ready() -> void:
 	var blank_list = blank.get_node("Scroll/VBox/Master/Rows/ItemsList")
 	_check(blank.get_node("Scroll/VBox/Master/Rows/EmptyLabel").visible,
 		"an empty file says there are no items")
-	_check(blank_list.rect_min_size.y == blank.list_bg_offset + blank.list_vseparation + blank.list_title_height + blank.LIST_SCROLLBAR_ROOM,
+	_check(blank_list.rect_min_size.y == blank.list.fitting.fit_height(0),
 		"an empty file's list shrinks to its header")
 	_check(blank_list.rect_min_size.y < sizer_list.rect_min_size.y, "an empty list is shorter than a full one")
 
