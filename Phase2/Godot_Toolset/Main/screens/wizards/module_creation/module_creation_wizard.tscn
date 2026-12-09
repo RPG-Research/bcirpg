@@ -107,6 +107,7 @@ margin_bottom = 134.75
 [node name="RightClickPopupMenu" type="PopupMenu" parent="."]
 margin_right = 44.0
 margin_bottom = 20.0
+mouse_filter = 1
 
 [node name="VBoxContainer" type="VBoxContainer" parent="RightClickPopupMenu"]
 margin_right = 40.0
@@ -118,12 +119,12 @@ margin_bottom = 20.0
 size_flags_horizontal = 3
 text = "New Space"
 
-[node name="NewSpaceButton2" type="Button" parent="RightClickPopupMenu/VBoxContainer"]
+[node name="SetSpaceStartButton" type="Button" parent="RightClickPopupMenu/VBoxContainer"]
 margin_top = 24.0
 margin_right = 81.0
 margin_bottom = 44.0
 size_flags_horizontal = 3
-text = "Option 2"
+text = "Set As Start"
 
 [node name="NewSpaceConfirmationDialogID" type="ConfirmationDialog" parent="."]
 margin_right = 320.0
@@ -161,5 +162,6 @@ size_flags_vertical = 3
 [connection signal="pressed" from="VBoxContainer/HBoxContainer/ButtonNew" to="." method="_on_ButtonNew_pressed"]
 [connection signal="item_selected" from="VBoxContainer/ZoomContainer/RegionTreePanel/RegionTree" to="." method="_on_RegionTree_item_selected"]
 [connection signal="pressed" from="RightClickPopupMenu/VBoxContainer/NewSpaceButton" to="." method="_on_NewSpaceButton_pressed"]
+[connection signal="pressed" from="RightClickPopupMenu/VBoxContainer/SetSpaceStartButton" to="." method="_on_SetSpaceStartButton_pressed"]
 [connection signal="confirmed" from="NewSpaceConfirmationDialogID" to="." method="_on_NewSpaceConfirmationDialogID_confirmed"]
 [connection signal="confirmed" from="NewSpaceConfirmationDialogLocation" to="." method="_on_NewSpaceConfirmationDialogLocation_confirmed"]
