@@ -340,6 +340,16 @@ func record(errors: Array) -> Dictionary:
 	return _build_definition(id, display_name, overrides, uses, max_range, slots, charges, loaded_record)
 
 
+#FUNCTION: Definition
+#Params: the form's values, and the record the form was filled from
+#Returns: the record to keep in the file
+#Notes: The form draws part of a definition, so an edit is merged onto the record
+#	it was filled from rather than built from the widgets. The tag, the default
+#	name and description, the four aspects the form owns and the use groups are
+#	replaced; the system the item was authored in and every key the form does not
+#	draw are left as they were, so editing an item cannot quietly drop them. A
+#	field the form shows but has been cleared comes out of the record, and a new
+#	item, which has nothing to merge onto, starts from the toolset's system.
 func _build_definition(id, display_name, overrides, uses, max_range, slots, charges, base_record: Dictionary) -> Dictionary:
 	var definition = base_record.duplicate(true)
 	if not definition.has("system"):

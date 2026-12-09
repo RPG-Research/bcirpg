@@ -280,6 +280,11 @@ clip_text = true
 custom_colors/font_color = Color( 0, 0, 0, 1 )
 valign = 1
 
+[node name="ProblemsButton" type="Button" parent="StatusBar/CommitRow"]
+visible = false
+size_flags_vertical = 4
+text = "Problems"
+
 [node name="ModifiedLabel" type="Label" parent="StatusBar/CommitRow"]
 visible = false
 size_flags_vertical = 4
@@ -310,6 +315,20 @@ margin_bottom = 200.0
 popup_exclusive = true
 window_title = "Close the wizard"
 dialog_text = "This items file has unsaved changes."
+
+[node name="ProblemsDialog" type="AcceptDialog" parent="."]
+margin_right = 560.0
+margin_bottom = 260.0
+popup_exclusive = true
+window_title = "Problems"
+
+[node name="List" type="TextEdit" parent="ProblemsDialog"]
+margin_left = 8.0
+margin_top = 8.0
+margin_right = 552.0
+margin_bottom = 200.0
+rect_min_size = Vector2( 520, 200 )
+readonly = true
 
 [connection signal="file_selected" from="FileDialog" to="." method="_on_file_dialog_file_selected"]
 [connection signal="confirmed" from="CloseDialog" to="." method="_on_close_discard"]

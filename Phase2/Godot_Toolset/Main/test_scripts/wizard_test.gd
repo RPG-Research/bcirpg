@@ -604,6 +604,67 @@ func _ready() -> void:
 	broken_check.close()
 	_check(broken_text == "{ \"definitions\": [", "the corrupt file is left as it was")
 
+	# A refusal that is a list and not a sentence: the line carries the first
+	# problem and says how many there are, and the button opens the rest, because
+	# a file with four problems is not read in a line that clips.
+	var many_path = "user://wizard_test/many_problems.json"
+	var many_doc = {
+		"_notes": [],
+		"version": "item-schema-draft-1",
+		"module": "",
+		"definitions": [
+			{"id": "sword", "system": "OPEND6", "name": {"default": "Sword"}},
+			{"id": "sword", "system": "OPEND6", "name": {"default": "Twice"}},
+			{"system": "OPEND6", "name": {"default": "No tag"}},
+			{"id": "no_name", "system": "OPEND6"},
+		],
+		"provisions": [{"space": "Shore_001", "items": [
+			{"id": "nowhere", "quantity": 1},
+			{"id": "sword", "contents": [{"id": "also_nowhere"}]},
+		]}],
+	}
+	var many_writer = File.new()
+	many_writer.open(many_path, File.WRITE)
+	many_writer.store_string(JSON.print(many_doc, "  "))
+	many_writer.close()
+	var listed = WIZARD.instance()
+	add_child(listed)
+	listed.get_node(PATH_EDIT).text = many_path
+	listed._reload_items()
+	var listed_status = listed.get_node(STATUS).text
+	_check(listed_status == "Not loaded: definitions[1].id: duplicate sword",
+		"the line carries the first problem only: " + listed_status)
+	var problems_button = listed.get_node("StatusBar/CommitRow/ProblemsButton")
+	_check(problems_button.visible, "more than one problem puts the button up")
+	_check(problems_button.text == "4 problems",
+		"the button says how many there are: " + problems_button.text)
+	_check(listed.get_node(STATUS).hint_tooltip.split("\n").size() == 4,
+		"the tooltip keeps the whole list")
+	problems_button.emit_signal("pressed")
+	var problems_dialog = listed.get_node("ProblemsDialog")
+	_check(problems_dialog.visible, "the button opens the problems list")
+	_check(problems_dialog.window_title == "Problems - not loaded",
+		"the list says what it is a list of: " + problems_dialog.window_title)
+	var problems = problems_dialog.get_node("List").text.split("\n")
+	_check(problems.size() == 4, "the dialog lists every problem: " + str(problems.size()))
+	_check(problems[0] == "definitions[1].id: duplicate sword" and problems[3].find("also_nowhere") >= 0,
+		"the list is the line's problem and the rest, in the order they were found")
+	_check(problems_dialog.get_node("List").readonly, "the list cannot be edited")
+	problems_dialog.get_ok().emit_signal("pressed")
+	_check(not problems_dialog.visible, "the list can be dismissed")
+
+	# One problem is not a list, and a status that is not a refusal - Editing,
+	# Loaded, Saved - takes the button and the list away with it.
+	listed._show_errors(["one thing is wrong"])
+	_check(not problems_button.visible, "one problem needs no button")
+	_check(listed.get_node(STATUS).hint_tooltip == listed.get_node(STATUS).text,
+		"one problem is the whole message")
+	_check(listed.get_node(STATUS).text == "Not saved: one thing is wrong",
+		"a single problem is written out in full")
+	listed._set_status("Editing test_wand")
+	_check(not problems_button.visible and listed.problems.empty(),
+		"a status that is not a refusal forgets the list")
+
 	# The panel asks the wizard before it goes. A clean wizard lets it close; one
 	# holding edits refuses and puts the question up instead.
 	var closer = WIZARD.instance()

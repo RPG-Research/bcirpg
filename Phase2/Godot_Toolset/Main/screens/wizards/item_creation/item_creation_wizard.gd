@@ -13,7 +13,9 @@
 #	The commit row and the status line sit outside the scrolling form, so Save is
 #	always reachable. The row is one line tall: the buttons keep the height the
 #	theme gives them and the status is a single line that clips rather than
-#	wrapping, with the whole message kept as its tooltip.
+#	wrapping, with the whole message kept as its tooltip. A refusal with more than
+#	one problem says how many beside the line, and that button opens the list:
+#	a file with twelve problems is read there, not squeezed into the line.
 #	Aspect rows stay in place and grey out rather than vanish,
 #	and the numeric fields are spin boxes of one fixed width, room for six
 #	digits, so a bad number cannot be typed and the row does not stretch.
@@ -61,6 +63,10 @@ var loaded_path = ""
 var load_errors = []
 # The tag the form was filled from, so a changed tag can be treated as a rename.
 var loaded_id = ""
+# What the last refusal was about, so the list the button opens can be shown
+# again without the status line being read to find out.
+var problems = []
+var problems_title = "Problems"
 # Edits live in memory until Save, so the bar says so.
 var modified = false
 # The preview window this wizard opened, so a second press refreshes that window
@@ -76,9 +82,12 @@ onready var file_dialog = get_node("FileDialog")
 onready var close_dialog = get_node("CloseDialog")
 onready var form = get_node("Scroll/VBox/Form")
 onready var status_label = get_node("StatusBar/CommitRow/StatusLabel")
+onready var problems_button = get_node("StatusBar/CommitRow/ProblemsButton")
 onready var modified_label = get_node("StatusBar/CommitRow/ModifiedLabel")
 onready var save_button = get_node("StatusBar/CommitRow/SaveButton")
 onready var close_button = get_node("StatusBar/CommitRow/CloseButton")
+onready var problems_dialog = get_node("ProblemsDialog")
+onready var problems_list = get_node("ProblemsDialog/List")
 
 
 func _ready() -> void:
@@ -88,6 +97,8 @@ func _ready() -> void:
 	reload_button.connect("pressed", self, "_reload_items")
 	browse_button.connect("pressed", self, "_on_browse")
 	view_json_button.connect("pressed", self, "_on_view_json")
+	problems_button.connect("pressed", self, "_on_problems_pressed")
+	problems_dialog.get_ok().text = "Close"
 	close_dialog.get_ok().text = "Discard"
 	close_dialog.add_button("Save and close", true, "save")
 	list.connect("row_selected", self, "_on_row_selected")
@@ -266,7 +277,7 @@ func _reload_items(select_id = "") -> void:
 		load_errors = loaded.errors
 		list.show_unreadable()
 		form.clear()
-		_show_errors(loaded.errors, "Not loaded: ")
+		_show_errors(loaded.errors, "Not loaded: ", "Problems - not loaded")
 		return
 	load_errors = []
 	_show_document(select_id)
@@ -438,25 +449,57 @@ func _commit_form(definition: Dictionary) -> String:
 	return ""
 
 
-#FUNCTION: Definition
-#Params: the form's values, and the record the form was filled from
-#Returns: the record to keep in the file
-#Notes: The form draws part of a definition, so an edit is merged onto the record
-#	it was filled from rather than built from the widgets. The tag, the default
-#	name and description, the four aspects the form owns and the use groups are
-#	replaced; the system the item was authored in and every key the form does not
-#	draw are left as they were, so editing an item cannot quietly drop them. A
-#	field the form shows but has been cleared comes out of the record, and a new
-#	item, which has nothing to merge onto, starts from the toolset's system.
-func _show_errors(errors: Array, prefix := "Not saved: ") -> void:
+#FUNCTION: Problems
+#Params: the messages, the word for what was refused, and a title for the list
+#Notes: The bar is one line tall and clips, so it carries the first problem and,
+#	when there is more than one, a button that says how many there are and opens
+#	the whole list: a file with twelve problems is a list, not a sentence, and it
+#	has to be readable without hovering a tooltip. One problem needs no button -
+#	the line already says it.
+func _show_errors(errors: Array, prefix := "Not saved: ", title := "Problems - not saved") -> void:
 	var parts = []
 	for line in errors:
 		parts.append(str(line))
-	_write_status(prefix + PoolStringArray(parts).join(" | "))
+	var line = prefix
+	if not parts.empty():
+		line += parts[0]
+	_write_status(line)
+	problems = parts
+	problems_title = title
+	problems_button.visible = parts.size() > 1
+	problems_button.text = "%d problems" % parts.size()
+	if parts.size() < 2:
+		status_label.hint_tooltip = line
+	else:
+		status_label.hint_tooltip = PoolStringArray(parts).join("\n")
+	if problems_dialog.visible:
+		_fill_problems()
 
 
 func _set_status(text: String) -> void:
 	_write_status(text)
+	_clear_problems()
+
+
+#FUNCTION: The list of problems
+#Notes: The dialog is a snapshot of the last refusal, so a second one while it is
+#	open refreshes it rather than stacking, and a status that is not a refusal
+#	takes both the button and the dialog away with it.
+func _on_problems_pressed() -> void:
+	_fill_problems()
+	problems_dialog.popup_centered()
+
+
+func _fill_problems() -> void:
+	problems_dialog.window_title = problems_title
+	problems_list.text = PoolStringArray(problems).join("\n")
+
+
+func _clear_problems() -> void:
+	problems = []
+	problems_button.visible = false
+	if problems_dialog.visible:
+		problems_dialog.hide()
 
 
 #FUNCTION: Status line
