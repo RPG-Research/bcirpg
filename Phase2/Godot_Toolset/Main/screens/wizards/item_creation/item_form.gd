@@ -14,6 +14,7 @@ signal changed
 
 const OverrideCard = preload("res://screens/wizards/item_creation/genre_override_card.tscn")
 const UseCard = preload("res://screens/wizards/item_creation/use_card.tscn")
+const CardGroup = preload("res://user_interface/card_group.gd")
 
 const SYSTEM := "OPEND6"
 # The aspects the form draws and therefore owns: an edit replaces these and
@@ -34,6 +35,11 @@ var extra_genres = []
 var loaded_record = {}
 # Set while the form is being filled, so a fill is not read as an edit.
 var populating = false
+# The two columns of cards. Which cards are there, and what a card going does, is
+# the group's; what one is filled with, and which of its fields is an edit, is the
+# form's, because the genres it offers are the form's to know.
+var override_cards = null
+var use_cards = null
 
 onready var id_edit = get_node("Rows/IdRow/IdEdit")
 onready var name_edit = get_node("Rows/NameRow/NameEdit")
@@ -71,6 +77,10 @@ func _ready() -> void:
 	slot_option.select(0)
 	add_override_button.connect("pressed", self, "_on_add_override")
 	add_use_button.connect("pressed", self, "_on_add_use")
+	override_cards = CardGroup.new(OverrideCard, overrides_container)
+	override_cards.connect("removed", self, "_on_changed")
+	use_cards = CardGroup.new(UseCard, uses_container)
+	use_cards.connect("removed", self, "_on_changed")
 	for field in [id_edit, name_edit, desc_edit, damage_edit]:
 		field.connect("text_changed", self, "_on_changed")
 	max_range_spin.connect("value_changed", self, "_on_changed")
@@ -144,11 +154,11 @@ func populate(definition: Dictionary) -> void:
 		if not GENRES.has(record["genre"]) and not extra_genres.has(record["genre"]):
 			extra_genres.append(record["genre"])
 
-	_clear_cards()
+	override_cards.clear()
 	for record in records:
-		_add_card(record)
+		_add_override_card(record)
 
-	_clear_use_cards()
+	use_cards.clear()
 	for use in definition.get("uses", []):
 		if typeof(use) == TYPE_DICTIONARY:
 			_add_use_card(use)
@@ -192,8 +202,8 @@ func clear() -> void:
 	name_edit.text = ""
 	desc_edit.text = ""
 	extra_genres = []
-	_clear_cards()
-	_clear_use_cards()
+	override_cards.clear()
+	use_cards.clear()
 	weapon_check.pressed = false
 	damage_edit.text = ""
 	ranged_check.pressed = false
@@ -225,16 +235,12 @@ func _genre_names() -> Array:
 	return names
 
 
-func _clear_cards() -> void:
-	for card in overrides_container.get_children():
-		overrides_container.remove_child(card)
-		card.queue_free()
-
-
-func _add_card(record: Dictionary) -> void:
-	var card = OverrideCard.instance()
-	overrides_container.add_child(card)
-	card.connect("remove_requested", self, "_on_card_remove")
+#FUNCTION: The two kinds of card
+#Notes: A card is made, cleared and taken out by its group; what one is filled
+#	with, and which of its fields counts as an edit, is the form's to say. The
+#	genre list is the form's too, so a new override card offers it.
+func _add_override_card(record: Dictionary) -> void:
+	var card = override_cards.add()
 	card.genre_option.connect("item_selected", self, "_on_changed")
 	card.name_edit.connect("text_changed", self, "_on_changed")
 	card.desc_edit.connect("text_changed", self, "_on_changed")
@@ -242,40 +248,20 @@ func _add_card(record: Dictionary) -> void:
 	card.load_record(record)
 
 
-func _on_add_override() -> void:
-	_add_card({"genre": "", "name": "", "description": ""})
-	_on_changed()
-
-
-func _on_card_remove(card) -> void:
-	overrides_container.remove_child(card)
-	card.queue_free()
-	_on_changed()
-
-
-func _clear_use_cards() -> void:
-	for card in uses_container.get_children():
-		uses_container.remove_child(card)
-		card.queue_free()
-
-
 func _add_use_card(use: Dictionary) -> void:
-	var card = UseCard.instance()
-	uses_container.add_child(card)
-	card.connect("remove_requested", self, "_on_use_card_remove")
+	var card = use_cards.add()
 	card.verb_edit.connect("text_changed", self, "_on_changed")
 	card.success_edit.connect("text_changed", self, "_on_changed")
 	card.load_use(use)
 
 
-func _on_add_use() -> void:
-	_add_use_card({})
+func _on_add_override() -> void:
+	_add_override_card({"genre": "", "name": "", "description": ""})
 	_on_changed()
 
 
-func _on_use_card_remove(card) -> void:
-	uses_container.remove_child(card)
-	card.queue_free()
+func _on_add_use() -> void:
+	_add_use_card({})
 	_on_changed()
 
 
@@ -289,7 +275,7 @@ func _select_slot(slot: String) -> void:
 func _collect_overrides(errors: Array) -> Array:
 	var records = []
 	var seen = {}
-	for card in overrides_container.get_children():
+	for card in override_cards.cards():
 		var record = card.record()
 		var genre = record["genre"]
 		if genre == "":
@@ -309,7 +295,7 @@ func _collect_overrides(errors: Array) -> Array:
 func _collect_uses(errors: Array) -> Array:
 	var uses = []
 	var seen = {}
-	for card in uses_container.get_children():
+	for card in use_cards.cards():
 		var use = card.record()
 		var verb = str(use.get("id", ""))
 		if verb == "":
