@@ -9,6 +9,10 @@
 #	first run, or after the remembered directory has been moved away. The
 #	wizards do not ask: an author who is inside a module is not looking for a
 #	directory.
+#	Choosing is a FileDialog, as every picker in the app is: picking a file or a
+#	directory is the operating system's dialog, and the app's own resizable
+#	windows are for wizards. Godot 3.5 cannot mount a window inside a panel, so a
+#	dialog can never wear the panel's chrome.
 #	The app's own actions are the menu row across the top, on the app's own bar.
 #	The menus are nodes in the scene, so the row is there to be seen and
 #	rearranged in the editor, and their items are one list in APP_ACTIONS below,
