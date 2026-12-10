@@ -210,6 +210,10 @@ func _on_NewSpaceConfirmationDialogLocation_confirmed():
 
 func _on_ButtonLoad_pressed():
 	file_dialog.set_mode(FileDialog.MODE_OPEN_FILE)
+	# The author's files are in the workspace, so that is where the picker
+	# opens before anything else has been picked in it.
+	if Workspace.has_root():
+		file_dialog.current_dir = Workspace.root()
 	file_dialog.popup_centered()
 
 func _on_ButtonSave_pressed():

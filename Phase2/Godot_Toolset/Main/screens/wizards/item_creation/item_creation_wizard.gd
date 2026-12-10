@@ -36,6 +36,11 @@
 #	edits held in memory asks whether to save them, discard them or stay, and so
 #	does closing the app. A Show JSON button opens a read-only window printed
 #	the way Save writes the file, and refreshes it in place if pressed again.
+#	The items file is a workspace file: the field opens on the workspace's own
+#	items.json when the app has a workspace, a relative path in it is inside
+#	that workspace, and a file picked inside it reads back as the short
+#	relative path it was written as. Without a workspace the field keeps the
+#	app's own user:// default, which is where it opened before there was one.
 #	Deliberately absent in v1: per-use gates, resolution beyond auto, failure and
 #	empty texts, skill gates, economy, and placement.
 
@@ -47,6 +52,10 @@ const UseCard = preload("res://screens/wizards/item_creation/use_card.tscn")
 const JsonPreview = preload("res://screens/wizards/item_creation/json_preview.tscn")
 const UserPath = preload("res://user_interface/user_path.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
+# The items file a workspace is opened on. How the directories inside the
+# workspace are arranged is the author's to say - a module each, or one file -
+# so the app names this one and the field is free to say otherwise.
+const WORKSPACE_FILE := "items.json"
 
 # What the panel would like to open at, the smallest it can be dragged to before
 # the form starts scrolling instead, and the room the panel's own chrome (the
@@ -109,6 +118,8 @@ func _ready() -> void:
 	path_edit.connect("text_entered", self, "_on_path_entered")
 	_size_window()
 	_set_window_title("Items")
+	if Workspace.has_root():
+		path_edit.text = WORKSPACE_FILE
 	_reload_items()
 
 
@@ -215,20 +226,35 @@ func _on_path_entered(_text: String) -> void:
 
 
 #FUNCTION: Items file picker
-#Notes: The dialog knows filesystem paths only, so the field's user:// path is
-#	resolved before the dialog opens, and a pick inside the project's user
-#	directory is shown back under user://, which is how it reads everywhere else.
-#	Picking a file is an opening of it, so the list reloads.
+#Notes: The dialog knows filesystem paths only, so the field's path is resolved
+#	before the dialog opens - out of the workspace when it is written relative
+#	to it, out of user:// or a filesystem path otherwise - and a pick inside
+#	the workspace or the app's own directory is shown back the short way, which
+#	is how the field reads. A field with no file in it opens the picker in the
+#	workspace, which is where an author's files are. Picking a file is an
+#	opening of it, so the list reloads.
 func _on_browse() -> void:
-	var path = UserPath.globalize(path_edit.text.strip_edges())
+	var path = UserPath.globalize(Workspace.resolve(path_edit.text.strip_edges()))
 	if path != "":
 		file_dialog.current_path = path
+	elif Workspace.has_root():
+		file_dialog.current_dir = Workspace.root()
 	file_dialog.popup_centered()
 
 
 func _on_file_dialog_file_selected(path: String) -> void:
-	path_edit.text = UserPath.display(path)
+	path_edit.text = _spelling(path)
 	_reload_items()
+
+
+#FUNCTION: How a path reads in the field
+#Params: a filesystem path, as the picker gives it
+#Returns: the short spelling the field shows and writes
+#Notes: Inside the workspace it reads relative to it - a module's items file is
+#	just items.json - and inside the app's own directory it reads as user://;
+#	anywhere else it is a path and reads as one.
+func _spelling(path: String) -> String:
+	return UserPath.display(Workspace.display(path))
 
 
 #FUNCTION: The form's record
@@ -273,10 +299,14 @@ func _on_view_json() -> void:
 
 func _reload_items(select_id = "") -> void:
 	_clear_modified()
-	var path = path_edit.text.strip_edges()
-	if path == "":
+	var written = path_edit.text.strip_edges()
+	if written == "":
 		_set_status("")
 		return
+	# The field holds the path in the author's own spelling; the file the wizard
+	# works on is the resolved one, so changing the workspace under an open
+	# wizard cannot move the file out from under it.
+	var path = Workspace.resolve(written)
 	var loaded = api.load_path(path)
 	base = loaded.doc
 	revision = loaded.revision
@@ -289,7 +319,7 @@ func _reload_items(select_id = "") -> void:
 		return
 	load_errors = []
 	_show_document(select_id)
-	_set_status("Loaded %d item(s) from %s" % [base["definitions"].size(), path])
+	_set_status("Loaded %d item(s) from %s" % [base["definitions"].size(), written])
 
 
 #FUNCTION: List
@@ -393,10 +423,10 @@ func _store_record(definitions: Array, id: String, definition: Dictionary) -> vo
 func _on_save() -> bool:
 	var errors = []
 
-	var path = path_edit.text.strip_edges()
-	if path == "":
+	var written = path_edit.text.strip_edges()
+	if written == "":
 		errors.append("the items file path is required")
-	elif path != loaded_path:
+	elif Workspace.resolve(written) != loaded_path:
 		errors.append("the path changed - press Reload before saving")
 
 	var definition = form.record(errors)
@@ -419,7 +449,7 @@ func _on_save() -> bool:
 
 	_reload_items(id)
 	var note = " (merged with another writer)" if saved.merged else ""
-	_set_status("Saved %s - %d definition(s)%s" % [loaded_path, base["definitions"].size(), note])
+	_set_status("Saved %s - %d definition(s)%s" % [written, base["definitions"].size(), note])
 	return true
 
 

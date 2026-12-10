@@ -33,6 +33,13 @@ var failures = 0
 
 func _ready() -> void:
 	print("--- item creation wizard test ---")
+	# The workspace is the author's directory, remembered in the author's app
+	# directory. A run of the tests keeps its own, so what the wizard opens on
+	# does not depend on which module the author happened to be working in.
+	Workspace.settings_path = "user://wizard_test/toolset.cfg"
+	var workspace_settings = Directory.new()
+	workspace_settings.remove(Workspace.settings_path)
+	Workspace.start([])
 	var dir = Directory.new()
 	if dir.dir_exists("user://wizard_test"):
 		dir.remove(PATH)
@@ -750,6 +757,48 @@ func _ready() -> void:
 	_check(not closer.confirm_close(), "an edited wizard refuses to close")
 	_check(closer.get_node("CloseDialog").visible, "the close question is put up")
 	_check(closer.get_node("CloseDialog").get_ok().text == "Discard", "the question offers to discard")
+
+	# The workspace is what the wizard opens on: the field reads the short way
+	# inside it, a relative path is a file in it, and a file picked inside it
+	# reads back short. The picker itself is not driven here - it hands its
+	# choice to the wizard, and that is what these call.
+	var workspace_dirs = Directory.new()
+	workspace_dirs.make_dir_recursive("user://wizard_test/ashwood")
+	var ashwood = ProjectSettings.globalize_path("user://wizard_test/ashwood").rstrip("/")
+	Workspace.set_root(ashwood)
+	var in_workspace = WIZARD.instance()
+	add_child(in_workspace)
+	_check(in_workspace.get_node(PATH_EDIT).text == "items.json",
+		"the field opens on the workspace's own items file")
+	_check(in_workspace.loaded_path == ashwood + "/items.json",
+		"and the file the wizard works on is inside the workspace")
+	in_workspace.get_node(ID_EDIT).text = "first_relic"
+	in_workspace.get_node(NAME_EDIT).text = "First Relic"
+	_check(in_workspace._on_save(), "a first item saves into the workspace")
+	_check(workspace_dirs.file_exists(ashwood + "/items.json"), "which writes the module's items file")
+	_check(api.load_path(ashwood + "/items.json").doc["definitions"].size() == 1,
+		"and what it writes is an items file")
+	var saved_status = in_workspace.get_node(STATUS).text
+	_check(saved_status.find("Saved items.json") >= 0,
+		"the status says so in the spelling the field uses: " + saved_status)
+
+	in_workspace._on_file_dialog_file_selected(ashwood + "/other.json")
+	_check(in_workspace.get_node(PATH_EDIT).text == "other.json",
+		"a file picked inside the workspace reads back short")
+	in_workspace._on_file_dialog_file_selected("user://wizard_test/elsewhere.json")
+	_check(in_workspace.get_node(PATH_EDIT).text == "user://wizard_test/elsewhere.json",
+		"a file in the app's own directory reads as user://")
+	in_workspace.queue_free()
+
+	# With no workspace the field keeps the app's own default, which is where it
+	# opened before there was a workspace at all.
+	workspace_dirs.remove(Workspace.settings_path)
+	Workspace.start([])
+	var no_workspace = WIZARD.instance()
+	add_child(no_workspace)
+	_check(no_workspace.get_node(PATH_EDIT).text == "user://items.json",
+		"with no workspace the field keeps the app's own default")
+	no_workspace.queue_free()
 
 	print("--- %d failure(s) ---" % failures)
 	if failures > 0:
