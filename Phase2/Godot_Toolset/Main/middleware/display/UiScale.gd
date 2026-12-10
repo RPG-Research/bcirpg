@@ -98,10 +98,13 @@ func make_theme() -> Theme:
 	return built
 
 
-# The frame a dialog draws around itself: a light band at its top for the title,
+# The frame a dialog draws around itself: a light band above the dialog's rect,
 # as tall as the title asks, over the dark the app's panels draw in, with the
-# one-pixel edge the default frame has around the body. The dialog's own content
-# is placed from the "Dialogs" margin, which is set to clear the band.
+# one-pixel edge the default frame has around the body. The band is drawn above
+# the rect because that is where the engine draws the title - the default
+# frame's own band is there the same way, drawn with its expand margin. The
+# dialog's own content is placed from the "Dialogs" margin, which is set to
+# clear the band.
 func make_dialog_frame(title: int) -> StyleBoxFlat:
 	var frame = StyleBoxFlat.new()
 	frame.bg_color = DIALOG_BODY
@@ -110,7 +113,8 @@ func make_dialog_frame(title: int) -> StyleBoxFlat:
 	frame.border_width_left = 1
 	frame.border_width_right = 1
 	frame.border_width_bottom = 1
-	frame.content_margin_top = float(title)
+	frame.expand_margin_top = float(title)
+	frame.content_margin_top = DIALOG_MARGIN
 	frame.content_margin_left = DIALOG_MARGIN
 	frame.content_margin_right = DIALOG_MARGIN
 	frame.content_margin_bottom = DIALOG_MARGIN
