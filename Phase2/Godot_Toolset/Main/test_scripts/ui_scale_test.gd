@@ -49,6 +49,15 @@ func _ready() -> void:
 	drawn.theme = built
 	_check(drawn.get_font("font") == built.default_font, "and a control in it draws with that font")
 
+	# Dialogs draw a title bar of their own, and its height, its title's font and
+	# the close button's offset are theme items too, so they follow the type.
+	_check(built.get_font("title_font", "WindowDialog") == built.default_font,
+		"a dialog's title draws with the app's font")
+	_check(built.get_constant("title_height", "WindowDialog") == 20,
+		"its title bar is the built-in height at the built-in size")
+	_check(built.get_constant("close_v_ofs", "WindowDialog") == 18,
+		"and its close button sits where the default theme puts it")
+
 	# The scale moves in the declared steps and stays at the ends.
 	UiScale.step_up()
 	_check(UiScale.scale == 1.25, "a step out is the next step")
@@ -56,6 +65,10 @@ func _ready() -> void:
 	_check(UiScale.scale == 1.5, "and the one after")
 	UiScale.step_up()
 	_check(UiScale.scale == 2.0 and UiScale.scaled_size() == 28, "to the largest, drawn at the size it names")
+	var large_title = UiScale.make_theme()
+	_check(large_title.get_constant("title_height", "WindowDialog") == 40 and
+		large_title.get_constant("close_v_ofs", "WindowDialog") == 36,
+		"and a dialog's title bar and close button grow with more than the title's type")
 	UiScale.step_up()
 	_check(UiScale.scale == 2.0, "and stays there")
 	UiScale.step_down()

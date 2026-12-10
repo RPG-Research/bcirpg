@@ -91,6 +91,33 @@ func _ready() -> void:
 	UiScale.set_scale(1.5)
 	sized._size_window()
 	_check(sized_panel.rect_size.x == 1020, "and asks for a wider panel when the type is drawn larger")
+
+	# The status bar follows the theme's buttons the way the panel's title bar
+	# does: a bigger type gets a taller bar rather than the buttons overflowing a
+	# fixed band, and the form stops above it.
+	var tall_panel = PANEL.instance()
+	tall_panel.theme = UiScale.make_theme()
+	host.add_child(tall_panel)
+	var tall = WIZARD.instance()
+	tall_panel.add_child(tall)
+	var tall_bar = tall.get_node("StatusBar")
+	var tall_button = tall.get_node("StatusBar/CommitRow/SaveButton").get_combined_minimum_size().y
+	_check(tall_button == 31, "a larger type makes the status buttons taller")
+	_check(tall_bar.margin_top == tall_bar.margin_bottom - (tall_button + 6.0),
+		"the status bar grows to hold them")
+	_check(tall.get_node("Scroll").margin_bottom == tall_bar.margin_top - 6.0,
+		"and the form stops above the taller bar")
+
+	# And a theme put on the screen above a wizard refits the bar, one frame
+	# later, the way the panel's chrome is refitted.
+	UiScale.set_scale(2.0)
+	tall_panel.theme = UiScale.make_theme()
+	yield(get_tree(), "idle_frame")
+	var tallest_button = tall.get_node("StatusBar/CommitRow/SaveButton").get_combined_minimum_size().y
+	_check(tallest_button == 39 and tall_bar.margin_top == tall_bar.margin_bottom - (tallest_button + 6.0),
+		"and a theme put on the screen above refits it")
+
+	tall_panel.queue_free()
 	sized_panel.queue_free()
 	host.queue_free()
 	UiScale.set_scale(1.0)

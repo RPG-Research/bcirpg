@@ -233,6 +233,10 @@ func _ready() -> void:
 	theme_font = app_theme.default_font if app_theme != null else null
 	_check(theme_font != null and theme_font.size == 21,
 		"and a new scale puts a theme drawn at the new size on the screen")
+	_check(theme_font != null and app_theme.get_font("title_font", "WindowDialog") == theme_font,
+		"and a dialog's own title bar draws with it")
+	_check(theme_font != null and app_menu.workspace_dialog.get_constant("title_height", "WindowDialog") == 30,
+		"and the dialog's title bar is as tall as the size asks")
 	UiScale.set_scale(1.0)
 
 	# Chosen before the frame turns, which is what keeps the deferred ask from

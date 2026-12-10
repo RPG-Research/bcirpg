@@ -63,6 +63,10 @@ const WORKSPACE_FILE := "items.json"
 const OPEN_SIZE := Vector2(760, 620)
 const MIN_SIZE := Vector2(430, 320)
 const FRAME_ALLOWANCE := Vector2(30, 40)
+# The status bar keeps 3px above and below its row, and the form above it stops
+# 6px before the bar. The row is as tall as the theme's buttons.
+const STATUS_BAR_MARGIN := 3.0
+const STATUS_BAR_GAP := 6.0
 var api = ItemDocument.new()
 var base = {}
 var revision = ""
@@ -116,6 +120,7 @@ func _ready() -> void:
 	list.connect("add_requested", self, "_on_add_item")
 	list.connect("remove_requested", self, "_on_remove_item")
 	path_edit.connect("text_entered", self, "_on_path_entered")
+	fit_status_bar()
 	_size_window()
 	_set_window_title("Items")
 	if Workspace.has_root():
@@ -145,6 +150,21 @@ func _size_window() -> void:
 	var wanted = OPEN_SIZE * UiScale.scale
 	window.margin_right = max(0.0, min(wanted.x, fits.x) - share.x * room.x)
 	window.margin_bottom = max(0.0, min(wanted.y, fits.y) - share.y * room.y)
+
+
+#FUNCTION: Fit the status bar to the theme
+#Params: nothing
+#Returns: nothing
+#Notes: The bar is a band as tall as its row plus the 3px it keeps above and
+#	below, and the form stops 6px before the band - the panel's title bar
+#	follows its buttons the same way. A fixed band would let a bigger type's
+#	buttons overflow it. A wizard standing alone - a test's - draws with the
+#	default theme's 20px buttons and keeps the layout it had.
+func fit_status_bar() -> void:
+	var height = save_button.get_combined_minimum_size().y
+	var bar = get_node("StatusBar")
+	bar.margin_top = bar.margin_bottom - (height + STATUS_BAR_MARGIN * 2.0)
+	get_node("Scroll").margin_bottom = bar.margin_top - STATUS_BAR_GAP
 
 
 func _set_window_title(text: String) -> void:
@@ -204,6 +224,12 @@ func _free_window() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(json_window):
 		json_window.queue_free()
+	# The status bar follows the theme's buttons, so a theme put on the wizard or
+	# on the screen above it is fitted again, one frame later: the notification
+	# reaches the controls in tree order and the buttons have not measured their
+	# new size when the wizard is told.
+	if what == NOTIFICATION_THEME_CHANGED and is_inside_tree():
+		call_deferred("fit_status_bar")
 
 
 #FUNCTION: Modified mark

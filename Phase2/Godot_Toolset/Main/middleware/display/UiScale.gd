@@ -29,6 +29,11 @@ const FONT_PATH := "res://assets/fonts/DejaVuSans.ttf"
 const SETTINGS_PATH := "user://toolset.cfg"
 const SETTINGS_SECTION := "display"
 const SETTINGS_KEY := "scale"
+# The title bar a dialog draws is the default theme's 20px at the size the app
+# was built at, with the close button 18px in from the frame's corner. Both
+# follow the scale with everything else.
+const TITLE_HEIGHT := 20.0
+const TITLE_CLOSE_OFFSET := 18.0
 
 # Where the remembered scale is kept. A test points this at a file of its own,
 # so a run never reads or rewrites the author's.
@@ -64,9 +69,20 @@ func font() -> DynamicFont:
 
 
 # The theme the app's own screen hands to everything in it.
+#	The default font reaches every control that asks for a font. Dialogs draw a
+#	title bar of their own, and its height, its title's font and the close
+#	button's offset are theme items too - the WindowDialog type's - so they are
+#	set here with the same font, or the bar would stay the built-in 20px while
+#	the type grew around it.
 func make_theme() -> Theme:
 	var built = Theme.new()
-	built.set_default_font(font())
+	var face = font()
+	built.set_default_font(face)
+	built.set_font("title_font", "WindowDialog", face)
+	built.set_constant("title_height", "WindowDialog", round(TITLE_HEIGHT * scale))
+	var close_offset = round(TITLE_CLOSE_OFFSET * scale)
+	built.set_constant("close_h_ofs", "WindowDialog", close_offset)
+	built.set_constant("close_v_ofs", "WindowDialog", close_offset)
 	return built
 
 
