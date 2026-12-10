@@ -58,11 +58,12 @@ func _mouse_exited_resize_area():
 
 
 func _input(event):
-	if event is InputEventMouseButton:
-		if event.is_pressed():
-			is_dragging = true
-		elif not event.is_pressed():
-			is_dragging = false
+	# Only the left button, and only where it landed: any press used to arm the
+	# resize, so a right press on the border moved it. The hover flag is the
+	# tie-breaker - the borders overlap the strip at the corners - not the thing
+	# that says whether there is a drag at all.
+	if event is InputEventMouseButton and event.button_index == BUTTON_LEFT:
+		is_dragging = event.pressed and get_global_rect().has_point(event.position)
 
 	if mouse_in_resize_area && event is InputEventMouseMotion:
 		if is_dragging:

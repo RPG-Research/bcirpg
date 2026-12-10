@@ -1,6 +1,9 @@
 #MAXIMIZE WINDOW BUTTON:
 #	Toggles the panel it sits in between its normal place and the whole app
-#	window. The panel owns the state; this only asks it and shows the result.
+#	window. The panel owns the state; this only asks it and shows the result, and
+#	the panel says when the state changes, so the arrow turns over whatever
+#	maximized it. Keeping the face here instead left the arrow lying whenever the
+#	title bar's double-click did the work.
 #	The button sits in the title bar's row rather than directly in the panel, so
 #	the panel is found by walking up rather than by taking the parent.
 #	The face is an arrow rather than a word: up to fill the app window, down to
@@ -21,14 +24,20 @@ func _ready():
 	up_arrow = _triangle(true)
 	down_arrow = _triangle(false)
 	text = ""
-	icon = up_arrow
+	var panel = _find_panel()
+	if panel != null and panel.has_signal("maximize_changed"):
+		panel.connect("maximize_changed", self, "_on_maximize_changed")
+		_on_maximize_changed(panel.is_maximized())
 
 
 func _on_maximize_button_up():
 	var panel = _find_panel()
 	if panel == null:
 		return
-	var maximized = panel.toggle_maximize()
+	panel.toggle_maximize()
+
+
+func _on_maximize_changed(maximized: bool) -> void:
 	icon = down_arrow if maximized else up_arrow
 
 

@@ -1,6 +1,8 @@
 #PERSISTENT WINDOW TEST:
 #	Checks the panel chrome: the maximize button exists, toggling fills the app
-#	window, and toggling again restores where it was.
+#	window, and toggling again restores where it was. It also drives the strip
+#	and the borders with mouse events, because the press that starts a drag is
+#	the only thing that says whether the window should have moved.
 #	Run: godot3 --no-window --path Main res://test_scripts/window_chrome_test.tscn
 
 extends Node
@@ -10,10 +12,109 @@ const RefusingContent = preload("res://test_scripts/close_refusing_content.gd")
 const MENU = preload("res://screens/main_menu.tscn")
 
 var failures = 0
+# The pointer's place and the buttons held down, so each synthetic event carries
+# the movement and the button state the engine takes from a real one.
+var pointer = Vector2()
+var pointer_buttons = 0
 
 
 func _ready() -> void:
 	print("--- persistent window test ---")
+	# The chrome's own input, first, while this is the only panel in the scene:
+	# the events are fed to the engine rather than set on the flags, because the
+	# flags are what went wrong - every press, whatever the button, armed a grab,
+	# and where the press landed was never asked, so a right press anywhere on
+	# the title bar armed the same drag the left button is for.
+	var drag_panel = PANEL.instance()
+	drag_panel.anchor_left = 0.0
+	drag_panel.anchor_top = 0.0
+	drag_panel.anchor_right = 0.0
+	drag_panel.anchor_bottom = 0.0
+	drag_panel.margin_left = 200.0
+	drag_panel.margin_top = 150.0
+	drag_panel.margin_right = 600.0
+	drag_panel.margin_bottom = 450.0
+	add_child(drag_panel)
+	yield(get_tree(), "idle_frame")
+	var home = drag_panel.rect_position
+	var rect = drag_panel.get_global_rect()
+	var body = rect.position + rect.size / 2
+	var strip_point = rect.position + Vector2(rect.size.x / 2, -12)
+	var border_point = rect.position + Vector2(-10, rect.size.y / 2)
+	var drag_move = drag_panel.get_node("move")
+	var drag_border = drag_panel.get_node("resize left")
+
+	# The strip and the borders overlap, and the hover flag is what tells them
+	# apart, so the pointer over the title bar has to read as hovering it.
+	yield(_move_to(body), "completed")
+	yield(_move_to(strip_point), "completed")
+	_check(drag_move.mouse_in_move_area, "the pointer over the title bar reads as hovering it")
+
+	# What the press lands on is what arms a drag, so a press in the form arms
+	# nothing, however the pointer got there.
+	yield(_press_at(body), "completed")
+	_check(not drag_move.is_dragging, "a press in the form does not arm the title bar")
+	_check(not drag_border.is_dragging, "a press in the form does not arm the border")
+	yield(_release_at(body), "completed")
+
+	# The drag the strip is for: a left press on it moves the panel by the drag,
+	# and stops when the button comes up.
+	yield(_move_to(strip_point), "completed")
+	yield(_press_at(strip_point), "completed")
+	_check(drag_move.is_dragging, "a left press on the title bar arms the drag")
+	yield(_move_to(strip_point + Vector2(12, 9)), "completed")
+	_check(drag_panel.rect_position == home + Vector2(12, 9), "the strip follows the pointer while it is held")
+	yield(_release_at(strip_point + Vector2(12, 9)), "completed")
+	yield(_move_to(strip_point + Vector2(24, 18)), "completed")
+	_check(drag_panel.rect_position == home + Vector2(12, 9), "the drag ends when the button comes up")
+
+	# The buttons that are not the left one are not drags: right-dragging the
+	# title bar used to move the window, because the right press armed the grab.
+	var dragged_to = drag_panel.rect_position
+	yield(_move_to(body), "completed")
+	yield(_move_to(strip_point), "completed")
+	yield(_press_at(strip_point, BUTTON_RIGHT), "completed")
+	_check(not drag_move.is_dragging, "the right button does not arm the title bar")
+	yield(_move_to(strip_point + Vector2(12, 9)), "completed")
+	_check(drag_panel.rect_position == dragged_to, "and right-dragging it does not move the panel")
+	yield(_release_at(strip_point + Vector2(12, 9), BUTTON_RIGHT), "completed")
+
+	# The borders are the same rule, one strip at a time.
+	rect = drag_panel.get_global_rect()
+	border_point = rect.position + Vector2(-10, rect.size.y / 2)
+	var border_before = drag_panel.margin_left
+	yield(_move_to(border_point), "completed")
+	yield(_press_at(border_point, BUTTON_RIGHT), "completed")
+	_check(not drag_border.is_dragging, "the right button does not arm the border")
+	yield(_move_to(border_point + Vector2(-12, 0)), "completed")
+	_check(drag_panel.margin_left == border_before, "and right-dragging it does not resize the panel")
+	yield(_release_at(border_point + Vector2(-12, 0), BUTTON_RIGHT), "completed")
+
+	rect = drag_panel.get_global_rect()
+	border_point = rect.position + Vector2(-10, rect.size.y / 2)
+	border_before = drag_panel.margin_left
+	yield(_move_to(border_point), "completed")
+	yield(_press_at(border_point), "completed")
+	_check(drag_border.is_dragging, "a left press on the border arms the resize")
+	yield(_move_to(border_point + Vector2(-12, 0)), "completed")
+	_check(abs(drag_panel.margin_left - (border_before - 12)) < 0.001, "and dragging it resizes the panel")
+	yield(_release_at(border_point + Vector2(-12, 0)), "completed")
+
+	# A double-click on the title bar maximizes the panel, and the window button's
+	# arrow follows the panel rather than the button that last showed it.
+	rect = drag_panel.get_global_rect()
+	strip_point = rect.position + Vector2(rect.size.x / 2, -12)
+	var strip_max = drag_panel.get_node("Row/maximize window")
+	var strip_up_face = strip_max.icon
+	yield(_move_to(strip_point), "completed")
+	yield(_press_at(strip_point), "completed")
+	yield(_release_at(strip_point), "completed")
+	yield(_press_at(strip_point, BUTTON_LEFT, true), "completed")
+	_check(drag_panel.is_maximized(), "a double-click on the strip maximizes the panel")
+	_check(strip_max.icon != strip_up_face, "and the window button's arrow turns over with it")
+	yield(_release_at(strip_point), "completed")
+	drag_panel.queue_free()
+
 	var panel = PANEL.instance()
 	add_child(panel)
 
@@ -158,3 +259,41 @@ func _check(condition: bool, label: String) -> void:
 	else:
 		failures += 1
 		print("FAIL  " + label)
+
+
+# The engine takes the movement and the button state from the event itself, so a
+# synthetic one has to carry them; one frame between events lets the hover and
+# the input pass reach where they are going.
+func _move_to(point: Vector2) -> void:
+	var event = InputEventMouseMotion.new()
+	event.position = point
+	event.relative = point - pointer
+	pointer = point
+	event.button_mask = pointer_buttons
+	Input.parse_input_event(event)
+	yield(get_tree(), "idle_frame")
+
+
+func _press_at(point: Vector2, button := BUTTON_LEFT, doubleclick := false) -> void:
+	pointer = point
+	pointer_buttons |= button
+	var event = InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = true
+	event.doubleclick = doubleclick
+	event.position = point
+	event.button_mask = pointer_buttons
+	Input.parse_input_event(event)
+	yield(get_tree(), "idle_frame")
+
+
+func _release_at(point: Vector2, button := BUTTON_LEFT) -> void:
+	pointer = point
+	pointer_buttons &= ~button
+	var event = InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = false
+	event.position = point
+	event.button_mask = pointer_buttons
+	Input.parse_input_event(event)
+	yield(get_tree(), "idle_frame")

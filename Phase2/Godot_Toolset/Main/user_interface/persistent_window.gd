@@ -3,8 +3,14 @@
 #	resize edges and the window buttons.
 #	Maximising is remembered, so the toggle restores where the panel was, and any
 #	minimum size a hosted scene asked for is put back on restore.
+#	The panel says when the state changes, so the window button's arrow turns over
+#	however the panel was maximized - its own button, or a double-click on the
+#	title bar.
 
 extends Control
+
+# Emitted when the panel goes between its place and the whole app window.
+signal maximize_changed(maximized)
 
 # The drag strip and the window buttons are drawn outside this panel's rect, so a
 # maximise flush against the app window would hide the controls needed to restore
@@ -88,4 +94,6 @@ func toggle_maximize() -> bool:
 		margin_bottom = normal_state["margin_bottom"]
 		rect_min_size = normal_state["min_size"]
 		normal_state = null
-	return is_maximized()
+	var maximized = is_maximized()
+	emit_signal("maximize_changed", maximized)
+	return maximized

@@ -1,5 +1,14 @@
-extends Control
+#MOVE STRIP:
+#	The title bar of the panel it belongs to. A left press that lands on the
+#	strip drags the panel until the button comes up, and a double-click on it
+#	toggles the panel between its place and the whole app window.
+#	The press is what arms the drag, so a press that landed anywhere else - in
+#	the form, on a border, with a button that is not the left one - is not a
+#	grab. The hover flag is the tie-breaker only: the strip and the resize
+#	borders overlap at the corners, and which of the two the pointer is over is
+#	what says which of them the drag is.
 
+extends Control
 
 var mouse_in_move_area = false
 var is_dragging = false
@@ -16,15 +25,12 @@ func _mouse_exited_move_area():
 	mouse_in_move_area = false
 
 func _input(event):
-	if event is InputEventMouseButton:
-		if event.doubleclick and mouse_in_move_area:
+	if event is InputEventMouseButton and event.button_index == BUTTON_LEFT:
+		if event.doubleclick and get_global_rect().has_point(event.position):
 			is_dragging = false
 			_toggle_maximize()
 			return
-		if event.is_pressed():
-			is_dragging = true
-		elif not event.is_pressed():
-			is_dragging = false
+		is_dragging = event.pressed and get_global_rect().has_point(event.position)
 
 	if mouse_in_move_area && event is InputEventMouseMotion:
 		if is_dragging:
