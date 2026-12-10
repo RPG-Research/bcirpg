@@ -144,6 +144,11 @@ func _ready() -> void:
 	_check(bar_style.border_width_bottom == 1 and bar_style.bg_color.get_luminance() > 0.5,
 		"and the bar reads light with an edge along its bottom")
 	_check(bar.anchor_right == 1.0, "the bar spans the app's window")
+	# The default theme's text is white, which is the title bar's problem the
+	# other way round: the bar is light, so the menus have to carry their own
+	# dark text or the row is unreadable.
+	var menu_text = file_menu.get_color("font_color")
+	_check(menu_text.get_luminance() < 0.5, "and the menu names read dark on it")
 	_check(bar.get_node_or_null("MenuRow") != null, "and holds the row")
 
 	# The row answers to the keyboard the way a desktop menu bar does. The keys
