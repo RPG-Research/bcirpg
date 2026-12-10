@@ -225,11 +225,17 @@ func _show_workspace() -> void:
 		workspace_path.hint_tooltip = "No workspace directory is chosen"
 
 
-# Reports whether this menu has to ask for a workspace. Only the app's own
-# screen asks, which is the menu the tree is running rather than a menu inside
-# another scene, so nothing puts a directory picker up in the middle of a test.
+# Reports whether this menu is the app's own screen: the menu the tree is
+# running, rather than one held inside another scene. Only that one asks for a
+# workspace and answers the app's keys, so a menu inside a panel, were there
+# ever one, would leave both alone.
+func is_apps_own_screen() -> bool:
+	return get_parent() == get_tree().root
+
+
+# Reports whether this menu has to ask for a workspace.
 func wants_workspace() -> bool:
-	return Workspace.needs_choice() and get_parent() == get_tree().root
+	return Workspace.needs_choice() and is_apps_own_screen()
 
 
 func _ask_if_no_workspace() -> void:

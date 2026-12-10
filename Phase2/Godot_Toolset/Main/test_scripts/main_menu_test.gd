@@ -38,16 +38,6 @@ func _ready() -> void:
 	_check(menu.workspace_dialog.mode == FileDialog.MODE_OPEN_DIR, "and the picker chooses a directory")
 	_check(not menu.wants_workspace(), "a menu held inside another scene does not ask for one")
 
-	# The menu the tree is running is the app's own screen, and that one asks.
-	var app_menu = MENU.instance()
-	get_tree().root.add_child(app_menu)
-	_check(app_menu.wants_workspace(), "the app's own screen asks for a workspace when it has none")
-	# Chosen before the frame turns, which is what keeps the deferred ask from
-	# putting a picker up in the middle of a test run.
-	Workspace.set_root(ashwood)
-	_check(not app_menu.wants_workspace(), "and stops asking once it has one")
-	app_menu.queue_free()
-
 	# Change, and a directory arriving from the picker.
 	menu._on_workspace_dir_selected(ashwood)
 	_check(menu.workspace_path.text == ashwood, "a chosen workspace is shown in the row")
@@ -191,6 +181,25 @@ func _ready() -> void:
 	menu._unhandled_input(_key_event(KEY_Q, true))
 	yield(get_tree(), "idle_frame")
 	_check(not file_items.visible and not help_items.visible, "a letter no menu answers to opens nothing")
+
+	# The app's own screen - the menu the tree is running - is the one that asks
+	# for a workspace, and that is checked last: a second menu instance under the
+	# tree root answers the same keys as the app's, and it has no windows of its
+	# own to ask, so a Quit pressed while it is alive closes the app under the
+	# checks above.
+	# The menu the tree is running is the app's own screen, and that one asks.
+	# Nothing is remembered for it to find, so it does ask.
+	Directory.new().remove(Workspace.settings_path)
+	Workspace.start([])
+	var app_menu = MENU.instance()
+	get_tree().root.add_child(app_menu)
+	_check(app_menu.wants_workspace(), "the app's own screen asks for a workspace when it has none")
+	# Chosen before the frame turns, which is what keeps the deferred ask from
+	# putting a picker up in the middle of a test run.
+	Workspace.set_root(ashwood)
+	_check(not app_menu.wants_workspace(), "and stops asking once it has one")
+	app_menu.queue_free()
+
 
 	print("--- %d failure(s) ---" % failures)
 	if failures > 0:
