@@ -1,8 +1,9 @@
 #UI SCALE TEST:
 #	Checks how large the app draws its type: the font is built from the font
 #	file the app carries, at a size that follows the scale; the scale moves in
-#	steps, stays at the ends, and takes any number to its nearest step; and it
-#	is remembered in the app's own settings file beside the workspace, with
+#	steps, stays at the ends, and takes any number to its nearest step; Ctrl
+#	and the wheel walk it and Ctrl+0 goes back to the start; and it is
+#	remembered in the app's own settings file beside the workspace, with
 #	neither section dropping the other.
 #	Run: godot3 --no-window --path Main res://test_scripts/ui_scale_test.tscn
 
@@ -102,6 +103,77 @@ func _ready() -> void:
 	broken.save(settings)
 	UiScale.start()
 	_check(UiScale.scale == 1.25, "a scale written by hand is taken as its nearest step")
+
+	# The keys go through the engine, which is what pins that the scale hears
+	# them at all: they have to before a scroll container takes the wheel, so
+	# the check is that rolling the wheel reached the scale.
+	UiScale.set_scale(1.0)
+	var wheel = InputEventMouseButton.new()
+	wheel.button_index = BUTTON_WHEEL_UP
+	wheel.pressed = true
+	Input.parse_input_event(wheel)
+	yield(get_tree(), "idle_frame")
+	_check(UiScale.scale == 1.0, "a wheel rolled without Ctrl is not a zoom")
+
+	wheel = InputEventMouseButton.new()
+	wheel.button_index = BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.control = true
+	Input.parse_input_event(wheel)
+	yield(get_tree(), "idle_frame")
+	_check(UiScale.scale == 1.25, "Ctrl and the wheel out is the next size")
+	_check(UiScale.load_scale(settings) == 1.25, "and the size is remembered at once")
+
+	wheel = InputEventMouseButton.new()
+	wheel.button_index = BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	wheel.control = true
+	Input.parse_input_event(wheel)
+	yield(get_tree(), "idle_frame")
+	_check(UiScale.scale == 1.0, "Ctrl and the wheel in is the one before")
+
+	UiScale.set_scale(1.5)
+	var zero = InputEventKey.new()
+	zero.scancode = KEY_0
+	zero.pressed = true
+	zero.control = true
+	Input.parse_input_event(zero)
+	yield(get_tree(), "idle_frame")
+	_check(UiScale.scale == 1.0, "Ctrl+0 goes back to the size the app was built at")
+	_check(UiScale.load_scale(settings) == 1.0, "and is remembered there")
+
+	# A scroll container under the pointer does not scroll when the wheel was a
+	# zoom: the scale takes the wheel before the interface does. The same wheel
+	# without Ctrl scrolls it, which shows the container could hear the wheel,
+	# so the first check pins the zoom taking it rather than the container
+	# being deaf to the pointer.
+	var scroll = ScrollContainer.new()
+	scroll.rect_position = Vector2(10, 10)
+	scroll.rect_size = Vector2(200, 100)
+	var tall = Control.new()
+	tall.rect_min_size = Vector2(200, 1000)
+	scroll.add_child(tall)
+	add_child(scroll)
+	yield(get_tree(), "idle_frame")
+
+	var over = Vector2(50, 50)
+	wheel = InputEventMouseButton.new()
+	wheel.button_index = BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	wheel.control = true
+	wheel.position = over
+	Input.parse_input_event(wheel)
+	yield(get_tree(), "idle_frame")
+	_check(scroll.scroll_vertical == 0, "the wheel a zoom takes does not scroll what is under the pointer")
+
+	wheel = InputEventMouseButton.new()
+	wheel.button_index = BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	wheel.position = over
+	Input.parse_input_event(wheel)
+	yield(get_tree(), "idle_frame")
+	_check(scroll.scroll_vertical > 0, "while a wheel without Ctrl scrolls it")
+	scroll.queue_free()
 
 	print("--- %d failure(s) ---" % failures)
 	get_tree().quit(1 if failures > 0 else 0)

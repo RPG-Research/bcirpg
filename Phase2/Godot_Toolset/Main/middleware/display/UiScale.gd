@@ -1,7 +1,9 @@
 #UI SCALE:
 #	How large the toolset draws its type. The app's own screen passes the
 #	answer to everything in front of the author as one theme, so the menu, the
-#	panels and the dialogs embedded in them all follow.
+#	panels and the dialogs embedded in them all follow. Ctrl+wheel asks for
+#	the next size out or in, and Ctrl+0 goes back to the size the app was
+#	built at.
 #	The type is drawn larger rather than stretched: the font is built at a
 #	bigger pixel size, and the panels reflow around the type. Stretching what
 #	was drawn small is what the app used to do when the window was resized, and
@@ -66,6 +68,40 @@ func make_theme() -> Theme:
 	var built = Theme.new()
 	built.set_default_font(font())
 	return built
+
+
+#FUNCTION: The keys
+#Params: an input event
+#Returns: nothing
+#Notes: Ctrl+wheel asks for the next size, and Ctrl+0 for the size the app was
+#	built at. Both are taken here rather than in _unhandled_input: a scroll
+#	container or a text box handles the wheel before unhandled input sees it,
+#	so zooming with the pointer over one would never be heard. _input runs
+#	before the interface handles anything, and a wheel the zoom did take is
+#	marked handled, so the thing under the pointer does not scroll as well.
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		_zoom_with_wheel(event)
+	elif event is InputEventKey:
+		_reset_with_key(event)
+
+
+func _zoom_with_wheel(event: InputEventMouseButton) -> void:
+	if not event.pressed or not event.control:
+		return
+	if event.button_index == BUTTON_WHEEL_UP:
+		get_tree().set_input_as_handled()
+		step_up()
+	elif event.button_index == BUTTON_WHEEL_DOWN:
+		get_tree().set_input_as_handled()
+		step_down()
+
+
+func _reset_with_key(event: InputEventKey) -> void:
+	if not event.pressed or event.echo or not event.control or event.scancode != KEY_0:
+		return
+	get_tree().set_input_as_handled()
+	set_scale(1.0)
 
 
 #FUNCTION: The scale
