@@ -214,7 +214,9 @@ func _on_ButtonLoad_pressed():
 	# opens before anything else has been picked in it.
 	if Workspace.has_root():
 		file_dialog.current_dir = Workspace.root()
-	file_dialog.popup_centered()
+	# Sized from the app window rather than a fixed rectangle: the app's type can
+	# be drawn larger, and a file list that stayed 1024x600 would crowd itself.
+	file_dialog.popup_centered(get_viewport().size * 0.9)
 
 func _on_ButtonSave_pressed():
 	pass # Replace with function body.

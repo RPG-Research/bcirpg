@@ -124,5 +124,6 @@ margin_right = 520.0
 margin_bottom = 200.0
 popup_exclusive = true
 window_title = "About"
+dialog_autowrap = true
 
 [connection signal="dir_selected" from="WorkspaceDialog" to="." method="_on_workspace_dir_selected"]

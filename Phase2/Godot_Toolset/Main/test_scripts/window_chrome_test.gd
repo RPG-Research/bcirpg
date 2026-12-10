@@ -20,6 +20,13 @@ var pointer_buttons = 0
 
 func _ready() -> void:
 	print("--- persistent window test ---")
+	# The chrome is checked at the app's built-in size and at a larger one; a run
+	# keeps its own remembered scale, so the author's is never read or written.
+	var dirs = Directory.new()
+	dirs.make_dir_recursive("user://window_chrome_test")
+	UiScale.settings_path = "user://window_chrome_test/toolset.cfg"
+	dirs.remove(UiScale.settings_path)
+	UiScale.start()
 	# The chrome's own input, first, while this is the only panel in the scene:
 	# the events are fed to the engine rather than set on the flags, because the
 	# flags are what went wrong - every press, whatever the button, armed a grab,
@@ -182,6 +189,57 @@ func _ready() -> void:
 	# up unable to light up or be clicked: the top right corner sat on top of it.
 	_check(panel.get_node("Row").get_index() > panel.get_node("resize top right").get_index(),
 		"the window buttons are drawn above the resize borders")
+
+	# The chrome follows the theme: the app's type can be drawn larger, and the
+	# bar a panel had at the default size would cut the window buttons off. A
+	# panel drawing with a larger type gets a taller bar, the row stays exactly
+	# one button tall, and the arrow is drawn bigger rather than staying nine
+	# pixels wide in a button half again as large.
+	UiScale.set_scale(1.5)
+	var large = PANEL.instance()
+	large.theme = UiScale.make_theme()
+	add_child(large)
+	yield(get_tree(), "idle_frame")
+	var large_button_height = large.get_node("Row/close window").get_combined_minimum_size().y
+	_check(large_button_height == 31, "a larger type makes the window buttons taller")
+	var large_strip = large.get_node("move")
+	var large_strip_height = large_strip.margin_bottom - large_strip.margin_top
+	_check(large_strip_height >= large_button_height, "the title bar grows to fit them")
+	var large_row = large.get_node("Row")
+	var large_row_top = large_row.anchor_top * large_strip_height + large_row.margin_top
+	var large_row_bottom = large_row.anchor_bottom * large_strip_height + large_row.margin_bottom
+	_check(large_row_bottom - large_row_top == large_button_height,
+		"and the buttons' row is still exactly one button tall")
+	_check(large.get_node("Panel").margin_top == large_strip.margin_top,
+		"and the form begins where the bar begins")
+	var large_arrow = large.get_node("Row/maximize window").icon
+	_check(large_arrow.get_width() == 15 and large_arrow.get_height() == 8,
+		"and the arrow is drawn bigger to fit the button")
+	large.rect_min_size = Vector2(760, 620)
+	large.toggle_maximize()
+	_check(large.margin_top == 39, "a maximised panel keeps the taller bar's room above it")
+	large.queue_free()
+	UiScale.set_scale(1.0)
+
+	# A theme put on a screen above a panel reaches it, and the chrome is fitted
+	# again: this is what happens when the app's own screen puts on the theme for
+	# a new text size while a window is open.
+	var host = Control.new()
+	host.theme = UiScale.make_theme()
+	add_child(host)
+	var live = PANEL.instance()
+	host.add_child(live)
+	yield(get_tree(), "idle_frame")
+	var live_strip = live.get_node("move")
+	var live_before = live_strip.margin_top
+	UiScale.set_scale(1.5)
+	host.theme = UiScale.make_theme()
+	yield(get_tree(), "idle_frame")
+	_check(live_strip.margin_top < live_before, "a theme put on the screen above a panel refits its chrome")
+	_check(live.get_node("Row/maximize window").icon.get_width() == 15,
+		"and the arrow is drawn again for the larger button")
+	UiScale.set_scale(1.0)
+	host.queue_free()
 
 	# The opener sets the title before the panel joins the tree, so that order
 	# has to work too.

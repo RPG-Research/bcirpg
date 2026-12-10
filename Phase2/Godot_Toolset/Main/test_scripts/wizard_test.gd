@@ -40,6 +40,10 @@ func _ready() -> void:
 	var workspace_settings = Directory.new()
 	workspace_settings.remove(Workspace.settings_path)
 	Workspace.start([])
+	# The text scale is remembered in a file too; a run keeps its own.
+	UiScale.settings_path = "user://wizard_test/ui_scale.cfg"
+	workspace_settings.remove(UiScale.settings_path)
+	UiScale.start()
 	var dir = Directory.new()
 	if dir.dir_exists("user://wizard_test"):
 		dir.remove(PATH)
@@ -66,6 +70,30 @@ func _ready() -> void:
 	# FileDialog resets its title when mode is set, so the scene sets mode first
 	# and the title after it.
 	_check(dialog.window_title == "Open the items file", "the picker says which file it picks")
+	# The dialog is sized from the app window rather than a fixed rectangle: the
+	# app's type can be drawn larger, and the fixed 1024x600 would crowd itself.
+	wizard._on_browse()
+	_check(dialog.rect_size == (wizard.get_viewport().size * 0.9).floor(),
+		"and is sized from the app window rather than a fixed rectangle")
+	dialog.hide()
+
+	# The panel a wizard opens in asks for the room the type wants: the built-in
+	# size keeps the opening it always had, and a bigger type asks for a wider
+	# panel, with the app window's room setting the cap.
+	var host = Control.new()
+	host.rect_size = Vector2(1400, 900)
+	add_child(host)
+	var sized_panel = PANEL.instance()
+	host.add_child(sized_panel)
+	var sized = WIZARD.instance()
+	sized_panel.add_child(sized)
+	_check(sized_panel.rect_size.x == 760, "a wizard opens its panel at the size it always did")
+	UiScale.set_scale(1.5)
+	sized._size_window()
+	_check(sized_panel.rect_size.x == 1020, "and asks for a wider panel when the type is drawn larger")
+	sized_panel.queue_free()
+	host.queue_free()
+	UiScale.set_scale(1.0)
 	wizard.get_node(PATH_EDIT).text = "user://somewhere_else.json"
 	wizard._on_file_dialog_file_selected(ProjectSettings.globalize_path(PATH))
 	_check(wizard.get_node(PATH_EDIT).text == PATH,

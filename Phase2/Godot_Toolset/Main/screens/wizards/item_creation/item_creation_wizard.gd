@@ -125,11 +125,13 @@ func _ready() -> void:
 
 func _size_window() -> void:
 	# The persistent window panel opens at half the app window, which leaves most
-	# of this form below the fold. Ask for as much room as the form wants, but no
-	# more than the app window has to give: a panel wider than the window puts its
-	# own resize borders off the edge, where they cannot be grabbed to shrink it
-	# back. Whatever it opens at, the floor stays low, so the panel can be dragged
-	# down until the form scrolls rather than the panel refusing to shrink.
+	# of this form below the fold. Ask for as much room as the form wants at the
+	# size the type is drawn - a bigger type wants a bigger panel - but no more
+	# than the app window has to give: a panel wider than the window puts its own
+	# resize borders off the edge, where they cannot be grabbed to shrink it
+	# back. Whatever it opens at, the floor stays low, so the panel can be
+	# dragged down until the form scrolls rather than the panel refusing to
+	# shrink.
 	var window = get_parent()
 	if not (window is Control):
 		return
@@ -140,8 +142,9 @@ func _size_window() -> void:
 	var room = Vector2(host.rect_size.x, host.rect_size.y)
 	var share = Vector2(window.anchor_right - window.anchor_left, window.anchor_bottom - window.anchor_top)
 	var fits = room - Vector2(window.anchor_left, window.anchor_top) * room - FRAME_ALLOWANCE
-	window.margin_right = max(0.0, min(OPEN_SIZE.x, fits.x) - share.x * room.x)
-	window.margin_bottom = max(0.0, min(OPEN_SIZE.y, fits.y) - share.y * room.y)
+	var wanted = OPEN_SIZE * UiScale.scale
+	window.margin_right = max(0.0, min(wanted.x, fits.x) - share.x * room.x)
+	window.margin_bottom = max(0.0, min(wanted.y, fits.y) - share.y * room.y)
 
 
 func _set_window_title(text: String) -> void:
@@ -239,7 +242,9 @@ func _on_browse() -> void:
 		file_dialog.current_path = path
 	elif Workspace.has_root():
 		file_dialog.current_dir = Workspace.root()
-	file_dialog.popup_centered()
+	# Sized from the app window rather than a fixed rectangle: the app's type can
+	# be drawn larger, and a file list that stayed 1024x600 would crowd itself.
+	file_dialog.popup_centered(get_viewport().size * 0.9)
 
 
 func _on_file_dialog_file_selected(path: String) -> void:

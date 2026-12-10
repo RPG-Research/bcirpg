@@ -43,6 +43,10 @@ const APP_ACTIONS := [
 # on a popup item answers while that popup is open, and Ctrl+Q has to work with
 # no menu in sight.
 const QUIT_ACTION := "app_quit"
+# The room About asks for at the size the app was built at. The type can be
+# drawn larger, so the room grows with it - and the text wraps, because a
+# workspace path can be long enough to run past any dialog at a larger size.
+const ABOUT_SIZE := Vector2(520, 200)
 
 onready var menu_row = get_node("MenuBar/MenuRow")
 onready var workspace_path = get_node("VBoxContainer/WorkspaceRow/WorkspacePath")
@@ -185,7 +189,9 @@ func _on_app_action(id: int) -> void:
 			quit_if_clear()
 		ACTION_ABOUT:
 			about_dialog.dialog_text = about_text()
-			about_dialog.popup_centered()
+			var wanted = ABOUT_SIZE * UiScale.scale
+			var room = _dialog_size()
+			about_dialog.popup_centered(Vector2(min(wanted.x, room.x), min(wanted.y, room.y)))
 
 
 func _on_change_workspace_pressed() -> void:
@@ -278,7 +284,14 @@ func prompt_for_workspace() -> void:
 		workspace_dialog.current_dir = Workspace.root()
 	else:
 		workspace_dialog.current_dir = Workspace.globalize("user://")
-	workspace_dialog.popup_centered()
+	workspace_dialog.popup_centered(_dialog_size())
+
+
+# Dialogs are sized from the app window rather than a fixed rectangle: the type
+# can be drawn larger, and a file list that stayed 1024x600 would crowd itself
+# once the type outgrew it.
+func _dialog_size() -> Vector2:
+	return get_viewport().size * 0.9
 
 
 func _on_workspace_dir_selected(directory: String) -> void:

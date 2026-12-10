@@ -57,6 +57,8 @@ func _ready() -> void:
 	menu.prompt_for_workspace()
 	_check(menu.workspace_dialog.visible, "Change puts the directory picker up")
 	_check(menu.workspace_dialog.current_dir.rstrip("/") == ashwood, "and starts where the app is working")
+	_check(menu.workspace_dialog.rect_size == (menu.get_viewport().size * 0.9).floor(),
+		"and is sized from the app window rather than a fixed rectangle")
 	menu.workspace_dialog.hide()
 
 	# With no workspace at all it starts in the app's own directory. One is
@@ -128,7 +130,19 @@ func _ready() -> void:
 	_check(about.find(ashwood) >= 0, "and the workspace it is working in")
 	menu._on_app_action(menu.ACTION_ABOUT)
 	_check(menu.about_dialog.visible, "and About puts itself up")
+	_check(menu.about_dialog.rect_size == menu.ABOUT_SIZE, "at the room it takes at the built-in size")
 	menu.about_dialog.hide()
+	# The type can be drawn larger, so About asks for more room, and its text
+	# wraps: a workspace path can run past any dialog at a larger size.
+	_check(menu.about_dialog.dialog_autowrap, "About wraps its text")
+	UiScale.set_scale(2.0)
+	var about_room = menu.get_viewport().size * 0.9
+	var about_wanted = Vector2(min(menu.ABOUT_SIZE.x * 2.0, about_room.x), min(menu.ABOUT_SIZE.y * 2.0, about_room.y))
+	menu._on_app_action(menu.ACTION_ABOUT)
+	_check(menu.about_dialog.rect_size == about_wanted,
+		"and a larger type asks for a larger dialog, no larger than the window")
+	menu.about_dialog.hide()
+	UiScale.set_scale(1.0)
 
 	# The bar the row sits on carries its own contrast and its own edge, the way
 	# the title bar does, rather than borrowing one from a theme the toolset
