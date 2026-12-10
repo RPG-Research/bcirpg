@@ -8,6 +8,8 @@
 extends Node
 
 const MENU = preload("res://screens/main_menu.tscn")
+const PANEL = preload("res://user_interface/PersistentWindow.tscn")
+const RefusingContent = preload("res://test_scripts/close_refusing_content.gd")
 
 var failures = 0
 var home = ""
@@ -72,6 +74,66 @@ func _ready() -> void:
 	_check(menu.workspace_dialog.current_dir.rstrip("/") == Workspace.globalize("user://"),
 		"and the picker starts in the app's own directory")
 	menu.workspace_dialog.hide()
+
+	# The app's own actions are a menu row, and the items are the popup's own
+	# rather than buttons inside it: they take the keyboard, and their ids are
+	# what a test presses.
+	var file_menu = menu.get_node_or_null("MenuRow/File")
+	var help_menu = menu.get_node_or_null("MenuRow/Help")
+	_check(file_menu is MenuButton and help_menu is MenuButton, "the app has a menu row")
+	_check(file_menu.text == "File" and help_menu.text == "Help", "with the app's own menus on it")
+	var file_items = file_menu.get_popup()
+	_check(file_items.get_item_count() == 2, "the File menu holds the actions declared for it")
+	_check(file_items.get_item_text(0) == "Change workspace..." and
+		file_items.get_item_text(1) == "Quit", "and says what they are")
+	_check(file_items.get_item_id(0) == menu.ACTION_CHANGE_WORKSPACE and
+		file_items.get_item_id(1) == menu.ACTION_QUIT, "and answers with the ids they were given")
+	_check(file_items.get_item_accelerator(1) == (KEY_MASK_CTRL | KEY_Q), "Quit shows the key that answers for it")
+	var help_items = help_menu.get_popup()
+	_check(help_items.get_item_count() == 1 and help_items.get_item_text(0) == "About", "the Help menu holds About")
+
+	# Pressing an item runs the action it names, the same way the row's button
+	# does, because both go through the one handler.
+	file_items.emit_signal("id_pressed", menu.ACTION_CHANGE_WORKSPACE)
+	_check(menu.workspace_dialog.visible, "the File menu's Change opens the directory picker")
+	menu.workspace_dialog.hide()
+	_check(not file_items.is_item_disabled(0), "and the item is there to be pressed")
+
+	# Quit is the app's, not the tree's: with a window holding work, the app
+	# stays and the window is asked. Quitting straight through get_tree().quit()
+	# would close it without the question.
+	var work = PANEL.instance()
+	menu.add_child(work)
+	var content = RefusingContent.new()
+	work.add_child(content)
+	file_items.emit_signal("id_pressed", menu.ACTION_QUIT)
+	_check(content.asked, "the menu's Quit asks the window holding work before it goes")
+	_check(menu.is_inside_tree() and work.is_inside_tree(), "and the app stays for the answer")
+
+	# The key that answers for Quit works with no menu open, which is why it is
+	# an input action rather than only an accelerator drawn on the item.
+	content.asked = false
+	var quit_key = InputEventKey.new()
+	quit_key.scancode = KEY_Q
+	quit_key.control = true
+	quit_key.pressed = true
+	Input.parse_input_event(quit_key)
+	yield(get_tree(), "idle_frame")
+	_check(content.asked, "and Ctrl+Q asks it too")
+
+	content.may_close = true
+	work.queue_free()
+
+	# About says what the app is, what it runs on, and where it works.
+	Workspace.set_root(ashwood)
+	menu._show_workspace()
+	var about = menu.about_text()
+	_check(about.find("bcirpg_toolset") >= 0, "About names the app")
+	_check(about.find(Engine.get_version_info()["string"]) >= 0, "and the engine it runs on")
+	_check(about.find(ashwood) >= 0, "and the workspace it is working in")
+	menu._on_app_action(menu.ACTION_ABOUT)
+	_check(menu.about_dialog.visible, "and About puts itself up")
+	menu.about_dialog.hide()
 
 	print("--- %d failure(s) ---" % failures)
 	if failures > 0:
