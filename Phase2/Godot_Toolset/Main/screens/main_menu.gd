@@ -4,11 +4,15 @@
 #	to close the app is turned into a request to close each window first: a
 #	window whose content refuses keeps the app open. Godot accepts the window
 #	close on its own by default, which would skip that question entirely.
-#	The workspace is the author's own directory. The menu says which one is
-#	current and is the one place that asks for one when there is none - on a
-#	first run, or after the remembered directory has been moved away. The
-#	wizards do not ask: an author who is inside a module is not looking for a
-#	directory.
+#	The workspace is the author's own directory. The menu is the one place that
+#	asks for one when there is none - on a first run, or after the remembered
+#	directory has been moved away - and File > Change workspace... asks for
+#	another. The wizards do not ask: an author who is inside a module is not
+#	looking for a directory.
+#	The workspace itself is not carried on the form: a row saying where the app
+#	works and a button beside it took room from the screen the author works on,
+#	and where the app works is a thing to look up - About says it - rather than
+#	to keep in front of whoever is editing.
 #	Choosing is a FileDialog, as every picker in the app is: picking a file or a
 #	directory is the operating system's dialog, and the app's own resizable
 #	windows are for wizards. Godot 3.5 cannot mount a window inside a panel, so a
@@ -51,8 +55,6 @@ const ABOUT_SIZE := Vector2(520, 200)
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 
 onready var menu_row = get_node("MenuBar/MenuRow")
-onready var workspace_path = get_node("VBoxContainer/WorkspaceRow/WorkspacePath")
-onready var workspace_button = get_node("VBoxContainer/WorkspaceRow/ChangeWorkspaceButton")
 onready var workspace_dialog = get_node("WorkspaceDialog")
 onready var about_dialog = get_node("AboutDialog")
 
@@ -62,9 +64,7 @@ func _ready() -> void:
 	_build_menu()
 	_ensure_quit_shortcut()
 	_follow_scale()
-	workspace_button.connect("pressed", self, "_on_change_workspace_pressed")
 	about_dialog.get_ok().text = "Close"
-	_show_workspace()
 	# Whether this menu is the app's own screen is asked once the frame turns,
 	# because a menu inside a scene that is still being built - a test's - has
 	# to be left alone.
@@ -196,10 +196,6 @@ func _on_app_action(id: int) -> void:
 			about_dialog.popup_centered(Vector2(min(wanted.x, room.x), min(wanted.y, room.y)))
 
 
-func _on_change_workspace_pressed() -> void:
-	_on_app_action(ACTION_CHANGE_WORKSPACE)
-
-
 func _ensure_quit_shortcut() -> void:
 	if InputMap.has_action(QUIT_ACTION):
 		return
@@ -227,18 +223,11 @@ func about_text() -> String:
 
 
 #FUNCTION: The workspace
-#Notes: The row says where the app is working; Change asks for another
-#	directory and remembers it, which is where the next run starts. Changing it
-#	seeds the screens opened after it - a wizard already open goes on working
-#	on the file it holds - so the row is the app's own place for actions of
-#	this kind.
-func _show_workspace() -> void:
-	if Workspace.has_root():
-		workspace_path.text = Workspace.root()
-		workspace_path.hint_tooltip = "The author's directory\nA relative path in a wizard is inside it"
-	else:
-		workspace_path.text = "none chosen"
-		workspace_path.hint_tooltip = "No workspace directory is chosen"
+#Notes: Change asks for another directory and remembers it, which is where the
+#	next run starts. Changing it seeds the screens opened after it - a wizard
+#	already open goes on working on the file it holds.
+func _on_workspace_dir_selected(directory: String) -> void:
+	Workspace.set_root(directory)
 
 
 #FUNCTION: The theme
@@ -298,11 +287,6 @@ func prompt_for_workspace() -> void:
 # once the type outgrew it.
 func _dialog_size() -> Vector2:
 	return get_viewport().size * 0.9
-
-
-func _on_workspace_dir_selected(directory: String) -> void:
-	if Workspace.set_root(directory):
-		_show_workspace()
 
 
 func _notification(what: int) -> void:

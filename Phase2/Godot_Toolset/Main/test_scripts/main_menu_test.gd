@@ -1,8 +1,8 @@
 #MAIN MENU TEST:
-#	Checks the app's entry screen: it says which workspace the app is working
-#	in, asks for one when it has none, remembers the one that is chosen, refuses
-#	a directory that is not there, and does not ask at all when it is a menu
-#	held inside another scene.
+#	Checks the app's entry screen: it asks for a workspace when it has none,
+#	remembers the one that is chosen, refuses a directory that is not there, and
+#	does not ask at all when it is a menu held inside another scene. The form
+#	carries the app's actions and the launcher, and no workspace row.
 #	Run: godot3 --no-window --path Main res://test_scripts/main_menu_test.tscn
 
 extends Node
@@ -36,23 +36,21 @@ func _ready() -> void:
 	var menu = MENU.instance()
 	add_child(menu)
 	yield(get_tree(), "idle_frame")
-	_check(menu.get_node_or_null("VBoxContainer/WorkspaceRow/WorkspacePath") != null,
-		"the menu says which workspace the app is working in")
-	_check(menu.workspace_path.text == "none chosen", "and says so plainly when there is none")
+	_check(menu.get_node_or_null("VBoxContainer/WorkspaceRow") == null,
+		"the menu does not carry the workspace on its form")
 	_check(menu.get_node_or_null("WorkspaceDialog") != null, "the menu holds the directory picker")
 	_check(menu.workspace_dialog.mode == FileDialog.MODE_OPEN_DIR, "and the picker chooses a directory")
 	_check(not menu.wants_workspace(), "a menu held inside another scene does not ask for one")
 
-	# Change, and a directory arriving from the picker.
+	# A directory arriving from the picker is where the app works, and is what
+	# the next run starts in.
 	menu._on_workspace_dir_selected(ashwood)
-	_check(menu.workspace_path.text == ashwood, "a chosen workspace is shown in the row")
-	_check(Workspace.root() == ashwood, "and is where the app works")
+	_check(Workspace.root() == ashwood, "a chosen workspace is where the app works")
 	_check(Workspace.load_root(Workspace.settings_path) == ashwood,
 		"and is what the next run starts in")
 
 	menu._on_workspace_dir_selected(home + "/gone")
 	_check(Workspace.root() == ashwood, "a directory that is not there is not taken")
-	_check(menu.workspace_path.text == ashwood, "and the row goes on saying where the app works")
 
 	menu.prompt_for_workspace()
 	_check(menu.workspace_dialog.visible, "Change puts the directory picker up")
@@ -65,8 +63,6 @@ func _ready() -> void:
 	# remembered now, so the remembering is taken away first.
 	dirs.remove(Workspace.settings_path)
 	Workspace.start([])
-	menu._show_workspace()
-	_check(menu.workspace_path.text == "none chosen", "the row says so again when the workspace is cleared")
 	menu.prompt_for_workspace()
 	_check(menu.workspace_dialog.current_dir.rstrip("/") == Workspace.globalize("user://"),
 		"and the picker starts in the app's own directory")
@@ -123,7 +119,6 @@ func _ready() -> void:
 
 	# About says what the app is, what it runs on, and where it works.
 	Workspace.set_root(ashwood)
-	menu._show_workspace()
 	var about = menu.about_text()
 	_check(about.find("bcirpg_toolset") >= 0, "About names the app")
 	_check(about.find(Engine.get_version_info()["string"]) >= 0, "and the engine it runs on")
@@ -224,7 +219,7 @@ func _ready() -> void:
 	var app_theme = app_menu.theme
 	var theme_font = app_theme.default_font if app_theme != null else null
 	_check(theme_font != null, "the app's own screen carries the theme the app draws with")
-	_check(theme_font != null and app_menu.workspace_path.get_font("font") == theme_font,
+	_check(theme_font != null and app_menu.get_node("MenuBar/MenuRow/File").get_font("font") == theme_font,
 		"and what the menu holds draws with it")
 	_check(theme_font != null and app_menu.workspace_dialog.get_ok().get_font("font") == theme_font,
 		"and so does the dialog embedded in it")

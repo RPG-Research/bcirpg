@@ -80,36 +80,6 @@ script = ExtResource( 2 )
 scene_path = "res://screens/wizards/module_creation/module_creation_wizard.tscn"
 window_title = "Module Editor"
 
-[node name="Spacer" type="Control" parent="VBoxContainer"]
-margin_right = 340.0
-margin_bottom = 20.0
-size_flags_vertical = 3
-mouse_filter = 2
-
-[node name="WorkspaceRow" type="HBoxContainer" parent="VBoxContainer"]
-margin_right = 340.0
-margin_bottom = 20.0
-
-[node name="WorkspaceLabel" type="Label" parent="VBoxContainer/WorkspaceRow"]
-margin_right = 62.0
-margin_bottom = 14.0
-text = "Workspace"
-mouse_filter = 2
-
-[node name="WorkspacePath" type="Label" parent="VBoxContainer/WorkspaceRow"]
-margin_left = 66.0
-margin_right = 275.0
-margin_bottom = 14.0
-size_flags_horizontal = 3
-clip_text = true
-mouse_filter = 2
-
-[node name="ChangeWorkspaceButton" type="Button" parent="VBoxContainer/WorkspaceRow"]
-margin_left = 279.0
-margin_right = 340.0
-margin_bottom = 20.0
-text = "Change..."
-
 [node name="WorkspaceDialog" type="FileDialog" parent="."]
 margin_right = 1024.0
 margin_bottom = 600.0
