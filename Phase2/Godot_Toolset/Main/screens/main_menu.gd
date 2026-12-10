@@ -9,11 +9,15 @@
 #	first run, or after the remembered directory has been moved away. The
 #	wizards do not ask: an author who is inside a module is not looking for a
 #	directory.
-#	The app's own actions are the menu row across the top. The menus are nodes
-#	in the scene, so the row is there to be seen and rearranged in the editor,
-#	and their items are one list in APP_ACTIONS below, so adding an action is a
-#	line there rather than a button somewhere. An item that acts on the open
-#	windows asks them first, exactly as closing the app does.
+#	The app's own actions are the menu row across the top, on the app's own bar.
+#	The menus are nodes in the scene, so the row is there to be seen and
+#	rearranged in the editor, and their items are one list in APP_ACTIONS below,
+#	so adding an action is a line there rather than a button somewhere. An item
+#	that acts on the open windows asks them first, exactly as closing the app
+#	does.
+#	The row answers to the keyboard the way a desktop menu bar does - Alt and a
+#	menu's first letter opens it, Left and Right move along the row - because
+#	Godot 3.5's MenuButton gives neither: it is a button that pops its popup.
 
 extends Control
 
@@ -33,7 +37,7 @@ const APP_ACTIONS := [
 # no menu in sight.
 const QUIT_ACTION := "app_quit"
 
-onready var menu_row = get_node("MenuRow")
+onready var menu_row = get_node("MenuBar/MenuRow")
 onready var workspace_path = get_node("VBoxContainer/WorkspaceRow/WorkspacePath")
 onready var workspace_button = get_node("VBoxContainer/WorkspaceRow/ChangeWorkspaceButton")
 onready var workspace_dialog = get_node("WorkspaceDialog")
@@ -58,9 +62,7 @@ func _ready() -> void:
 #	that name it. The items are the popup's own, so they take the keyboard, show
 #	their keys, and can be disabled rather than taken away as the app grows.
 func _build_menu() -> void:
-	for child in menu_row.get_children():
-		if not (child is MenuButton):
-			continue
+	for child in _menus():
 		var popup = child.get_popup()
 		popup.clear()
 		for action in APP_ACTIONS:
@@ -70,6 +72,94 @@ func _build_menu() -> void:
 			# call returns nothing, so it is not an index to set it on after.
 			popup.add_item(action["label"], action["id"], action["accel"])
 		popup.connect("id_pressed", self, "_on_app_action")
+
+
+# The row's menus, left to right, which is the order the row draws them in.
+func _menus() -> Array:
+	var menus = []
+	for child in menu_row.get_children():
+		if child is MenuButton:
+			menus.append(child)
+	return menus
+
+
+#FUNCTION: The row from the keyboard
+#Params: an unhandled key
+#Returns: nothing
+#Notes: Alt and a menu's first letter opens it and opens it again to put it
+#	away, and Left and Right while a menu is open move along the row, wrapping
+#	at the ends, the way a desktop menu bar does. Godot 3.5 gives neither, so
+#	the row answers for the keys its buttons do not. A menu is opened by
+#	pressing its button - the click the pointer makes - so the engine places and
+#	focuses the popup rather than this code saying where it goes.
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(QUIT_ACTION):
+		get_tree().set_input_as_handled()
+		quit_if_clear()
+		return
+	if not (event is InputEventKey):
+		return
+	var key = event as InputEventKey
+	if not key.pressed or key.echo:
+		return
+	if key.alt and not key.shift and not key.control and key.scancode != 0:
+		var named = _menu_starting_with(key.scancode)
+		if named != null:
+			get_tree().set_input_as_handled()
+			_press_menu(named)
+			return
+	if key.scancode != KEY_LEFT and key.scancode != KEY_RIGHT:
+		return
+	var opened = _open_menu()
+	if opened == null:
+		return
+	get_tree().set_input_as_handled()
+	_hop(opened, 1 if key.scancode == KEY_RIGHT else -1)
+
+
+# The menu whose first letter is this key, or null when no menu answers to it.
+func _menu_starting_with(scancode: int) -> MenuButton:
+	for menu in _menus():
+		var letter = str(menu.text).strip_edges().substr(0, 1).to_upper()
+		if letter != "" and OS.find_scancode_from_string(letter) == scancode:
+			return menu
+	return null
+
+
+# The menu that is open, if one is.
+func _open_menu() -> MenuButton:
+	for menu in _menus():
+		if menu.get_popup().visible:
+			return menu
+	return null
+
+
+# Opens a menu by pressing its button, or puts it away when it is the one
+# already open. A menu that is open takes a click for itself - that is how a
+# popup closes when the pointer goes elsewhere - so it is put away first and the
+# button pressed with nothing in the way.
+func _press_menu(menu: MenuButton, toggle := true) -> void:
+	if toggle and menu.get_popup().visible:
+		menu.get_popup().hide()
+		return
+	var open = _open_menu()
+	if open != null and open != menu:
+		open.get_popup().hide()
+	var point = menu.rect_global_position + menu.rect_size / 2
+	for pressed in [true, false]:
+		var click = InputEventMouseButton.new()
+		click.button_index = BUTTON_LEFT
+		click.pressed = pressed
+		click.position = point
+		Input.parse_input_event(click)
+
+
+func _hop(open_menu: MenuButton, step: int) -> void:
+	var menus = _menus()
+	var index = menus.find(open_menu)
+	if index < 0:
+		return
+	_press_menu(menus[(index + step + menus.size()) % menus.size()], false)
 
 
 #FUNCTION: The app's actions
@@ -102,11 +192,6 @@ func _ensure_quit_shortcut() -> void:
 	key.scancode = KEY_Q
 	key.control = true
 	InputMap.action_add_event(QUIT_ACTION, key)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(QUIT_ACTION):
-		quit_if_clear()
 
 
 #FUNCTION: About

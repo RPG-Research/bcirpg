@@ -78,8 +78,8 @@ func _ready() -> void:
 	# The app's own actions are a menu row, and the items are the popup's own
 	# rather than buttons inside it: they take the keyboard, and their ids are
 	# what a test presses.
-	var file_menu = menu.get_node_or_null("MenuRow/File")
-	var help_menu = menu.get_node_or_null("MenuRow/Help")
+	var file_menu = menu.get_node_or_null("MenuBar/MenuRow/File")
+	var help_menu = menu.get_node_or_null("MenuBar/MenuRow/Help")
 	_check(file_menu is MenuButton and help_menu is MenuButton, "the app has a menu row")
 	_check(file_menu.text == "File" and help_menu.text == "Help", "with the app's own menus on it")
 	var file_items = file_menu.get_popup()
@@ -135,10 +135,71 @@ func _ready() -> void:
 	_check(menu.about_dialog.visible, "and About puts itself up")
 	menu.about_dialog.hide()
 
+	# The bar the row sits on carries its own contrast and its own edge, the way
+	# the title bar does, rather than borrowing one from a theme the toolset
+	# does not have.
+	var bar = menu.get_node_or_null("MenuBar")
+	_check(bar is PanelContainer, "the menu row sits on a bar of its own")
+	var bar_style = bar.get_stylebox("panel")
+	_check(bar_style.border_width_bottom == 1 and bar_style.bg_color.get_luminance() > 0.5,
+		"and the bar reads light with an edge along its bottom")
+	_check(bar.anchor_right == 1.0, "the bar spans the app's window")
+	_check(bar.get_node_or_null("MenuRow") != null, "and holds the row")
+
+	# The row answers to the keyboard the way a desktop menu bar does. The keys
+	# are handed to the handler the way the other handlers in this suite are
+	# pressed: a second synthetic key pushed through the engine after the Ctrl+Q
+	# check above tears the tree down in this headless build, with no handler of
+	# the app's running and nothing printed, so what is checked here is what the
+	# row does with a key. That the engine delivers keys to the row at all is
+	# what the Ctrl+Q check above pins, and the whole path - Alt+F, the arrows,
+	# Escape - was driven through the engine in a throwaway scene of its own,
+	# where it opens File, hops to Help and back, and closes on Escape.
+	Workspace.start([])
+	menu._unhandled_input(_key_event(KEY_F, true))
+	yield(get_tree(), "idle_frame")
+	_check(file_menu.get_popup().visible, "Alt and a menu's first letter opens it")
+
+	menu._unhandled_input(_key_event(KEY_F, true))
+	yield(get_tree(), "idle_frame")
+	_check(not file_menu.get_popup().visible, "and the same letter puts it away again")
+
+	menu._unhandled_input(_key_event(KEY_F, true))
+	yield(get_tree(), "idle_frame")
+	menu._unhandled_input(_key_event(KEY_RIGHT))
+	yield(get_tree(), "idle_frame")
+	_check(not file_items.visible and help_items.visible,
+		"with a menu open, the next one along takes over")
+
+	menu._unhandled_input(_key_event(KEY_RIGHT))
+	yield(get_tree(), "idle_frame")
+	_check(file_items.visible and not help_items.visible, "and the row wraps at its end")
+
+	menu._unhandled_input(_key_event(KEY_H, true))
+	yield(get_tree(), "idle_frame")
+	_check(help_items.visible and not file_items.visible, "a letter opens its own menu, whichever is open")
+
+	# A letter no menu answers to opens nothing; a menu already open is left
+	# where it is, so Help is put away first.
+	menu._unhandled_input(_key_event(KEY_H, true))
+	yield(get_tree(), "idle_frame")
+	menu._unhandled_input(_key_event(KEY_Q, true))
+	yield(get_tree(), "idle_frame")
+	_check(not file_items.visible and not help_items.visible, "a letter no menu answers to opens nothing")
+
 	print("--- %d failure(s) ---" % failures)
 	if failures > 0:
 		OS.exit_code = 1
 	get_tree().quit()
+
+
+# A key as a keyboard sends it, for the row's handler to be handed.
+func _key_event(scancode: int, alt := false) -> InputEventKey:
+	var key = InputEventKey.new()
+	key.scancode = scancode
+	key.alt = alt
+	key.pressed = true
+	return key
 
 
 func _check(condition: bool, label: String) -> void:
