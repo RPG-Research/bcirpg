@@ -120,7 +120,9 @@ func display(path: String) -> String:
 #Params: where the app keeps it, and the directory to remember
 #Returns: the remembered directory, or "" when there is none
 #Notes: A small config file in the app's own directory, so remembering where
-#	the author works never writes beside the author's files.
+#	the author works never writes beside the author's files. The app keeps more
+#	than the workspace in it, so saving reads the file first and writes it back
+#	whole: a fresh ConfigFile would drop the other sections' settings.
 static func load_root(path: String) -> String:
 	var config = ConfigFile.new()
 	if config.load(path) != OK:
@@ -130,6 +132,7 @@ static func load_root(path: String) -> String:
 
 static func save_root(path: String, directory: String) -> void:
 	var config = ConfigFile.new()
+	config.load(path)
 	config.set_value(SETTINGS_SECTION, SETTINGS_KEY, directory)
 	config.save(path)
 

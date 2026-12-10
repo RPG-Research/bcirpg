@@ -34,6 +34,7 @@ config/icon="res://icon.png"
 
 SpecialAbility="*res://middleware/specialabliities/SpecialAbility.gd"
 Workspace="*res://middleware/workspace/Workspace.gd"
+UiScale="*res://middleware/display/UiScale.gd"
 
 [display]
 

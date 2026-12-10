@@ -22,6 +22,9 @@
 #	The row answers to the keyboard the way a desktop menu bar does - Alt and a
 #	menu's first letter opens it, Left and Right move along the row - because
 #	Godot 3.5's MenuButton gives neither: it is a button that pops its popup.
+#	The app's own screen also carries the theme the app draws with - the one
+#	UiScale builds - which is how one assignment reaches the panels opened from
+#	the menu and the dialogs embedded in them.
 
 extends Control
 
@@ -52,6 +55,7 @@ func _ready() -> void:
 	get_tree().set_auto_accept_quit(false)
 	_build_menu()
 	_ensure_quit_shortcut()
+	_follow_scale()
 	workspace_button.connect("pressed", self, "_on_change_workspace_pressed")
 	about_dialog.get_ok().text = "Close"
 	_show_workspace()
@@ -227,6 +231,28 @@ func _show_workspace() -> void:
 	else:
 		workspace_path.text = "none chosen"
 		workspace_path.hint_tooltip = "No workspace directory is chosen"
+
+
+#FUNCTION: The theme
+#Notes: The app's own screen carries the theme everything in front of the
+#	author draws with: the panels opened from it are its children, and a
+#	dialog embedded in the app window draws with the theme of the control it
+#	was put in. So a new text size is one theme put on one screen, rather than
+#	a walk over every control, and a menu held inside another scene is left
+#	without one, the way it is left not asking for a workspace.
+func _follow_scale() -> void:
+	if not is_apps_own_screen():
+		return
+	UiScale.connect("scale_changed", self, "_on_scale_changed")
+	_apply_theme()
+
+
+func _on_scale_changed(_scale: float) -> void:
+	_apply_theme()
+
+
+func _apply_theme() -> void:
+	theme = UiScale.make_theme()
 
 
 # Reports whether this menu is the app's own screen: the menu the tree is

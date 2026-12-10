@@ -1,0 +1,119 @@
+#UI SCALE TEST:
+#	Checks how large the app draws its type: the font is built from the font
+#	file the app carries, at a size that follows the scale; the scale moves in
+#	steps, stays at the ends, and takes any number to its nearest step; and it
+#	is remembered in the app's own settings file beside the workspace, with
+#	neither section dropping the other.
+#	Run: godot3 --no-window --path Main res://test_scripts/ui_scale_test.tscn
+
+extends Node
+
+var failures = 0
+var home = ""
+var settings = ""
+var changes = []
+
+
+func _ready() -> void:
+	print("--- ui scale test ---")
+	var dirs = Directory.new()
+	dirs.make_dir_recursive("user://ui_scale_test/ashwood")
+	home = ProjectSettings.globalize_path("user://ui_scale_test").rstrip("/")
+	settings = "user://ui_scale_test/toolset.cfg"
+	_check(UiScale != null, "the app has a text scale")
+
+	# A run of the tests keeps its own remembered scale, so it never reads or
+	# writes the size the author's app was left at.
+	UiScale.settings_path = settings
+	dirs.remove(settings)
+	UiScale.start()
+	_check(UiScale.scale == 1.0, "an app with no remembered scale draws at the size it was built at")
+	_check(UiScale.scaled_size() == 14, "which is the 14px the default theme drew")
+	_check(UiScale.STEPS.has(1.25) and UiScale.STEPS.has(1.5) and UiScale.STEPS.has(2.0),
+		"and the steps out are declared with it")
+
+	# The font is a DynamicFont built from the font file the app carries, drawn
+	# fresh at the current step rather than stretched.
+	var face = UiScale.font()
+	_check(face is DynamicFont and face.font_data != null and face.font_data.font_path == UiScale.FONT_PATH,
+		"the type is built from the font file the app carries")
+	_check(face.size == 14 and face.get_height() > 0, "at the current step, and the file really draws")
+
+	# The default font is all a theme needs: the engine falls back to it for
+	# every control that asks for a font, including an embedded dialog's.
+	var built = UiScale.make_theme()
+	_check(built.default_font != null and built.default_font == built.get_default_font(),
+		"the app's theme sets its default font - the only item it needs")
+	var drawn = Label.new()
+	drawn.theme = built
+	_check(drawn.get_font("font") == built.default_font, "and a control in it draws with that font")
+
+	# The scale moves in the declared steps and stays at the ends.
+	UiScale.step_up()
+	_check(UiScale.scale == 1.25, "a step out is the next step")
+	UiScale.step_up()
+	_check(UiScale.scale == 1.5, "and the one after")
+	UiScale.step_up()
+	_check(UiScale.scale == 2.0 and UiScale.scaled_size() == 28, "to the largest, drawn at the size it names")
+	UiScale.step_up()
+	_check(UiScale.scale == 2.0, "and stays there")
+	UiScale.step_down()
+	_check(UiScale.scale == 1.5, "a step in goes back down the steps")
+	UiScale.step_down()
+	UiScale.step_down()
+	UiScale.step_down()
+	_check(UiScale.scale == 1.0, "and stays at the smallest")
+	_check(UiScale.nearest_step(1.37) == 1.25 and UiScale.nearest_step(1.9) == 2.0 and
+		UiScale.nearest_step(0.5) == 1.0 and UiScale.nearest_step(3.0) == 2.0,
+		"a scale that is not a step is taken as the nearest")
+
+	# A scale that does change says so once; one that does not changes nothing.
+	changes.clear()
+	UiScale.connect("scale_changed", self, "_on_scale_changed")
+	UiScale.set_scale(1.5)
+	UiScale.set_scale(1.5)
+	_check(changes == [1.5], "a change is announced once, and a repeat of the same scale is not a change")
+
+	# The scale is remembered in the app's own file, and the next run starts at
+	# it. The remembered scale is a step, even one written by hand.
+	_check(UiScale.load_scale(settings) == 1.5, "the scale is remembered where the app keeps its settings")
+	UiScale.start()
+	_check(UiScale.scale == 1.5, "and the next run starts at it")
+	var config = ConfigFile.new()
+	config.load(settings)
+	_check(float(config.get_value("display", "scale", 0.0)) == 1.5, "kept as the display section's scale")
+
+	# The workspace is remembered in the same file, so saving either must keep
+	# the other: a fresh ConfigFile would drop whatever the other section says.
+	var ashwood = home + "/ashwood"
+	Workspace.save_root(settings, ashwood)
+	_check(UiScale.load_scale(settings) == 1.5, "saving the workspace keeps the scale")
+	UiScale.save_scale(settings, 2.0)
+	_check(Workspace.load_root(settings) == ashwood, "and saving the scale keeps the workspace")
+	_check(UiScale.load_scale(settings) == 2.0, "while the scale is the one that was saved")
+
+	# The theme follows the scale: one built after a change is drawn at the new
+	# size, which is what the app's own screen puts on when it hears of it.
+	_check(UiScale.make_theme().default_font.size == UiScale.scaled_size(),
+		"the theme built for a step draws the type at that step's size")
+
+	var broken = ConfigFile.new()
+	broken.set_value("display", "scale", 1.37)
+	broken.save(settings)
+	UiScale.start()
+	_check(UiScale.scale == 1.25, "a scale written by hand is taken as its nearest step")
+
+	print("--- %d failure(s) ---" % failures)
+	get_tree().quit(1 if failures > 0 else 0)
+
+
+func _on_scale_changed(scale: float) -> void:
+	changes.append(scale)
+
+
+func _check(condition: bool, what: String) -> void:
+	if condition:
+		print("PASS  %s" % what)
+	else:
+		failures += 1
+		print("FAIL  %s" % what)

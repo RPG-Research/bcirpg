@@ -27,6 +27,11 @@ func _ready() -> void:
 	Workspace.settings_path = "user://menu_test/toolset.cfg"
 	dirs.remove(Workspace.settings_path)
 	Workspace.start([])
+	# The text scale is remembered in a file too; a run of the tests keeps its
+	# own, so the size the author's app was left at never reaches a check.
+	UiScale.settings_path = "user://menu_test/ui_scale.cfg"
+	dirs.remove(UiScale.settings_path)
+	UiScale.start()
 
 	var menu = MENU.instance()
 	add_child(menu)
@@ -194,6 +199,28 @@ func _ready() -> void:
 	var app_menu = MENU.instance()
 	get_tree().root.add_child(app_menu)
 	_check(app_menu.wants_workspace(), "the app's own screen asks for a workspace when it has none")
+
+	# The app's own screen carries the theme the app draws with. It is set on
+	# this one screen, and everything put in it draws with it - the panels
+	# opened from here are children of the menu, and a dialog embedded in the
+	# app window falls back to the theme of the control it was put in. The
+	# theme and its font are taken once and each check says whether it found
+	# them, so a screen without them fails every check rather than crashing
+	# the run on the first one.
+	var app_theme = app_menu.theme
+	var theme_font = app_theme.default_font if app_theme != null else null
+	_check(theme_font != null, "the app's own screen carries the theme the app draws with")
+	_check(theme_font != null and app_menu.workspace_path.get_font("font") == theme_font,
+		"and what the menu holds draws with it")
+	_check(theme_font != null and app_menu.workspace_dialog.get_ok().get_font("font") == theme_font,
+		"and so does the dialog embedded in it")
+	UiScale.set_scale(1.5)
+	app_theme = app_menu.theme
+	theme_font = app_theme.default_font if app_theme != null else null
+	_check(theme_font != null and theme_font.size == 21,
+		"and a new scale puts a theme drawn at the new size on the screen")
+	UiScale.set_scale(1.0)
+
 	# Chosen before the frame turns, which is what keeps the deferred ask from
 	# putting a picker up in the middle of a test run.
 	Workspace.set_root(ashwood)
