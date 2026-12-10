@@ -107,6 +107,8 @@ func _ready() -> void:
 		"the status bar grows to hold them")
 	_check(tall.get_node("Scroll").margin_bottom == tall_bar.margin_top - 6.0,
 		"and the form stops above the taller bar")
+	_check(tall.get_node("CloseDialog").get_label().margin_top == 42,
+		"and the wizard's dialogs keep their text below the theme's title band")
 
 	# And a theme put on the screen above a wizard refits the bar, one frame
 	# later, the way the panel's chrome is refitted.
@@ -116,6 +118,8 @@ func _ready() -> void:
 	var tallest_button = tall.get_node("StatusBar/CommitRow/SaveButton").get_combined_minimum_size().y
 	_check(tallest_button == 39 and tall_bar.margin_top == tall_bar.margin_bottom - (tallest_button + 6.0),
 		"and a theme put on the screen above refits it")
+	_check(tall.get_node("CloseDialog").get_label().margin_top == 56,
+		"and its dialogs' text moves below the taller title band")
 
 	tall_panel.queue_free()
 	sized_panel.queue_free()

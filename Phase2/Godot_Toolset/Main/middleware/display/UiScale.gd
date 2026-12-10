@@ -34,6 +34,14 @@ const SETTINGS_KEY := "scale"
 # follow the scale with everything else.
 const TITLE_HEIGHT := 20.0
 const TITLE_CLOSE_OFFSET := 18.0
+# The default theme's dialog frame is one bitmap: its band keeps one height
+# whatever the type, which is what crowds a title drawn larger. The app's theme
+# draws the frame instead - a light band over the dark the panels draw in - and
+# its content margins follow the scale with the band.
+const DIALOG_BODY := Color(0.24, 0.23, 0.27)
+const DIALOG_EDGE := Color(0.85, 0.85, 0.85)
+const DIALOG_MARGIN := 8.0
+const DIALOG_BUTTON_MARGIN := 32.0
 
 # Where the remembered scale is kept. A test points this at a file of its own,
 # so a run never reads or rewrites the author's.
@@ -77,13 +85,36 @@ func font() -> DynamicFont:
 func make_theme() -> Theme:
 	var built = Theme.new()
 	var face = font()
+	var title = int(round(TITLE_HEIGHT * scale))
 	built.set_default_font(face)
 	built.set_font("title_font", "WindowDialog", face)
-	built.set_constant("title_height", "WindowDialog", round(TITLE_HEIGHT * scale))
+	built.set_constant("title_height", "WindowDialog", title)
 	var close_offset = round(TITLE_CLOSE_OFFSET * scale)
 	built.set_constant("close_h_ofs", "WindowDialog", close_offset)
 	built.set_constant("close_v_ofs", "WindowDialog", close_offset)
+	built.set_constant("margin", "Dialogs", title + int(round(DIALOG_MARGIN * scale)))
+	built.set_constant("button_margin", "Dialogs", int(round(DIALOG_BUTTON_MARGIN * scale)))
+	built.set_stylebox("panel", "WindowDialog", make_dialog_frame(title))
 	return built
+
+
+# The frame a dialog draws around itself: a light band at its top for the title,
+# as tall as the title asks, over the dark the app's panels draw in, with the
+# one-pixel edge the default frame has around the body. The dialog's own content
+# is placed from the "Dialogs" margin, which is set to clear the band.
+func make_dialog_frame(title: int) -> StyleBoxFlat:
+	var frame = StyleBoxFlat.new()
+	frame.bg_color = DIALOG_BODY
+	frame.border_color = DIALOG_EDGE
+	frame.border_width_top = title
+	frame.border_width_left = 1
+	frame.border_width_right = 1
+	frame.border_width_bottom = 1
+	frame.content_margin_top = float(title)
+	frame.content_margin_left = DIALOG_MARGIN
+	frame.content_margin_right = DIALOG_MARGIN
+	frame.content_margin_bottom = DIALOG_MARGIN
+	return frame
 
 
 #FUNCTION: The keys

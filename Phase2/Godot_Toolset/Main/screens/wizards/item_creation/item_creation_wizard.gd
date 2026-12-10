@@ -52,6 +52,7 @@ const UseCard = preload("res://screens/wizards/item_creation/use_card.tscn")
 const JsonPreview = preload("res://screens/wizards/item_creation/json_preview.tscn")
 const UserPath = preload("res://user_interface/user_path.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
+const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 # The items file a workspace is opened on. How the directories inside the
 # workspace are arranged is the author's to say - a module each, or one file -
 # so the app names this one and the field is free to say otherwise.
@@ -120,6 +121,7 @@ func _ready() -> void:
 	list.connect("add_requested", self, "_on_add_item")
 	list.connect("remove_requested", self, "_on_remove_item")
 	path_edit.connect("text_entered", self, "_on_path_entered")
+	fit_dialogs()
 	fit_status_bar()
 	_size_window()
 	_set_window_title("Items")
@@ -165,6 +167,14 @@ func fit_status_bar() -> void:
 	var bar = get_node("StatusBar")
 	bar.margin_top = bar.margin_bottom - (height + STATUS_BAR_MARGIN * 2.0)
 	get_node("Scroll").margin_bottom = bar.margin_top - STATUS_BAR_GAP
+
+
+# The dialogs in this scene take their text's place from the theme, since the
+# engine places it only when a dialog is built - before it has one.
+func fit_dialogs() -> void:
+	DialogLayout.fit(file_dialog)
+	DialogLayout.fit(close_dialog)
+	DialogLayout.fit(problems_dialog)
 
 
 func _set_window_title(text: String) -> void:
@@ -224,12 +234,17 @@ func _free_window() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(json_window):
 		json_window.queue_free()
-	# The status bar follows the theme's buttons, so a theme put on the wizard or
-	# on the screen above it is fitted again, one frame later: the notification
-	# reaches the controls in tree order and the buttons have not measured their
-	# new size when the wizard is told.
+	# The status bar and the dialogs follow the theme, so a theme put on the
+	# wizard or on the screen above it is fitted again, one frame later: the
+	# notification reaches the controls in tree order and the buttons have not
+	# measured their new size when the wizard is told.
 	if what == NOTIFICATION_THEME_CHANGED and is_inside_tree():
-		call_deferred("fit_status_bar")
+		call_deferred("_fit_theme")
+
+
+func _fit_theme() -> void:
+	fit_dialogs()
+	fit_status_bar()
 
 
 #FUNCTION: Modified mark

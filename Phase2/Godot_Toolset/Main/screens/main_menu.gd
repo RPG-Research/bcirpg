@@ -48,6 +48,8 @@ const QUIT_ACTION := "app_quit"
 # workspace path can be long enough to run past any dialog at a larger size.
 const ABOUT_SIZE := Vector2(520, 200)
 
+const DialogLayout = preload("res://user_interface/dialog_layout.gd")
+
 onready var menu_row = get_node("MenuBar/MenuRow")
 onready var workspace_path = get_node("VBoxContainer/WorkspaceRow/WorkspacePath")
 onready var workspace_button = get_node("VBoxContainer/WorkspaceRow/ChangeWorkspaceButton")
@@ -246,6 +248,8 @@ func _show_workspace() -> void:
 #	was put in. So a new text size is one theme put on one screen, rather than
 #	a walk over every control, and a menu held inside another scene is left
 #	without one, the way it is left not asking for a workspace.
+#	The dialogs in the scene take their text's place from the theme too, since
+#	the engine places it only when the dialog is built - before it has one.
 func _follow_scale() -> void:
 	if not is_apps_own_screen():
 		return
@@ -259,6 +263,8 @@ func _on_scale_changed(_scale: float) -> void:
 
 func _apply_theme() -> void:
 	theme = UiScale.make_theme()
+	DialogLayout.fit(workspace_dialog)
+	DialogLayout.fit(about_dialog)
 
 
 # Reports whether this menu is the app's own screen: the menu the tree is

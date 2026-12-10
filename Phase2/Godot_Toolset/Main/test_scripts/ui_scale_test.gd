@@ -57,6 +57,13 @@ func _ready() -> void:
 		"its title bar is the built-in height at the built-in size")
 	_check(built.get_constant("close_v_ofs", "WindowDialog") == 18,
 		"and its close button sits where the default theme puts it")
+	# The default frame is one bitmap whose band keeps one height; the app's theme
+	# draws the frame instead, so the band can be as tall as the title asks.
+	var frame = built.get_stylebox("panel", "WindowDialog")
+	_check(frame is StyleBoxFlat and frame.border_width_top == 20,
+		"and the app draws the frame, with the title's band as tall as the title")
+	_check(built.get_constant("margin", "Dialogs") == 28,
+		"and the dialog's content starts below the band")
 
 	# The scale moves in the declared steps and stays at the ends.
 	UiScale.step_up()
@@ -69,6 +76,9 @@ func _ready() -> void:
 	_check(large_title.get_constant("title_height", "WindowDialog") == 40 and
 		large_title.get_constant("close_v_ofs", "WindowDialog") == 36,
 		"and a dialog's title bar and close button grow with more than the title's type")
+	_check(large_title.get_stylebox("panel", "WindowDialog").border_width_top == 40 and
+		large_title.get_constant("margin", "Dialogs") == 56,
+		"and the band the frame draws is as tall as the title the type asks for")
 	UiScale.step_up()
 	_check(UiScale.scale == 2.0, "and stays there")
 	UiScale.step_down()

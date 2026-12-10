@@ -237,6 +237,10 @@ func _ready() -> void:
 		"and a dialog's own title bar draws with it")
 	_check(theme_font != null and app_menu.workspace_dialog.get_constant("title_height", "WindowDialog") == 30,
 		"and the dialog's title bar is as tall as the size asks")
+	_check(theme_font != null and app_menu.workspace_dialog.get_stylebox("panel", "WindowDialog").border_width_top == 30,
+		"and the band its frame draws is as tall as the title")
+	_check(theme_font != null and app_menu.about_dialog.get_label().margin_top == 42,
+		"and the dialog's text sits below the band")
 	UiScale.set_scale(1.0)
 
 	# Chosen before the frame turns, which is what keeps the deferred ask from
