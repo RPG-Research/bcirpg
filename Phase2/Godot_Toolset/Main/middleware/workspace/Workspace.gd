@@ -14,6 +14,8 @@
 
 extends Node
 
+const Store = preload("res://middleware/settings/SettingsStore.gd")
+
 const SETTINGS_PATH := "user://toolset.cfg"
 const SETTINGS_SECTION := "workspace"
 const SETTINGS_KEY := "root"
@@ -119,22 +121,16 @@ func display(path: String) -> String:
 #FUNCTION: The remembered workspace
 #Params: where the app keeps it, and the directory to remember
 #Returns: the remembered directory, or "" when there is none
-#Notes: A small config file in the app's own directory, so remembering where
-#	the author works never writes beside the author's files. The app keeps more
-#	than the workspace in it, so saving reads the file first and writes it back
-#	whole: a fresh ConfigFile would drop the other sections' settings.
+#Notes: Kept in the app's settings file, which the one store owns and which
+#	holds the other sections the app keeps too - so remembering where the
+#	author works never writes beside the author's files, and never drops what
+#	another section keeps.
 static func load_root(path: String) -> String:
-	var config = ConfigFile.new()
-	if config.load(path) != OK:
-		return ""
-	return str(config.get_value(SETTINGS_SECTION, SETTINGS_KEY, ""))
+	return str(Store.load_value(path, SETTINGS_SECTION, SETTINGS_KEY, ""))
 
 
 static func save_root(path: String, directory: String) -> void:
-	var config = ConfigFile.new()
-	config.load(path)
-	config.set_value(SETTINGS_SECTION, SETTINGS_KEY, directory)
-	config.save(path)
+	Store.save_value(path, SETTINGS_SECTION, SETTINGS_KEY, directory)
 
 
 # The filesystem path behind a user:// or res:// one; anything else, a picked

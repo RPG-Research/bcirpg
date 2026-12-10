@@ -18,6 +18,8 @@
 
 extends Node
 
+const Store = preload("res://middleware/settings/SettingsStore.gd")
+
 # Emitted with the new scale whenever the scale changes.
 signal scale_changed(scale)
 
@@ -200,17 +202,12 @@ static func nearest_step(value: float) -> float:
 #FUNCTION: The remembered scale
 #Params: where the app keeps it, and the scale to remember
 #Returns: the remembered scale, or 1.0 when there is none
-#Notes: Kept in the same file as the workspace, so the file is read before it
-#	is written back: a fresh ConfigFile would drop the workspace directory.
+#Notes: Kept in the app's settings file, which the one store owns and which
+#	holds the other sections the app keeps too, so saving the scale never
+#	drops the workspace.
 static func load_scale(path: String) -> float:
-	var config = ConfigFile.new()
-	if config.load(path) != OK:
-		return 1.0
-	return float(config.get_value(SETTINGS_SECTION, SETTINGS_KEY, 1.0))
+	return float(Store.load_value(path, SETTINGS_SECTION, SETTINGS_KEY, 1.0))
 
 
 static func save_scale(path: String, value: float) -> void:
-	var config = ConfigFile.new()
-	config.load(path)
-	config.set_value(SETTINGS_SECTION, SETTINGS_KEY, value)
-	config.save(path)
+	Store.save_value(path, SETTINGS_SECTION, SETTINGS_KEY, value)

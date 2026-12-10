@@ -31,7 +31,6 @@ func _get_data_as_json():
 	
 func _load_data_from_json(json_text):
 	var parsed_json = parse_json(json_text)
-	print(parsed_json)
 	var replacements_dict = parsed_json.get("REPLACEMENTS")
 	#genre_array = parsed_json.get("GENRES")
 	_refresh_tree()
@@ -133,8 +132,6 @@ func _on_FileDialog_file_selected(path):
 		
 		#_fill_tree()
 	elif file_dialog.get_mode() == FileDialog.MODE_SAVE_FILE:
-		if file.file_exists(path):
-			print("existing file; just fyi it's gonna overwrite")
 		file.open(path, File.WRITE)
 		file.store_string(_get_data_as_json())
 	file.close()
@@ -152,11 +149,9 @@ func _on_tree_button_pressed(button_tree_item, column, id):
 		button_tree_item.free()
 	elif button_texture == add_button_texture:
 		if button_tree_item.get_parent() == display_tree.get_root():
-			print("adding genre")
 			var new_genre_node = _add_genre("")
 			_add_replacement_button(new_genre_node)
 		else:
-			print("adding replacement")
 			_add_replacement(button_tree_item.get_parent(), "", "")
 		button_tree_item.move_to_bottom()
 	else:
