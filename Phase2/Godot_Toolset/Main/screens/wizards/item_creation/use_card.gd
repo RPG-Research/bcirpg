@@ -1,9 +1,11 @@
 #USE:
 #	One use of an item: the verb and the text shown when it works, plus the
 #	button that removes this use.
-#	The card authors a subset for now. Anything else the use already carried -
-#	resolution, consumes, effect, failure and empty texts - is held and written
-#	back untouched, so editing a use never loses what the form cannot show.
+#	The card authors a subset for now: the verb, and the default text of the
+#	success message. The genre overrides that message also carries, and
+#	anything else the use already had - resolution, consumes, effect, failure
+#	and empty texts - are held and written back untouched, so editing a use
+#	never loses what the form cannot show.
 
 extends PanelContainer
 
@@ -43,9 +45,21 @@ func record() -> Dictionary:
 		description = {}
 	else:
 		description = description.duplicate(true)
+	var message = description.get("success", {})
+	var held_more = false
+	if typeof(message) == TYPE_DICTIONARY:
+		for key in message.keys():
+			if key != "default":
+				held_more = true
+	else:
+		message = {}
 	var success = success_edit.text.strip_edges()
-	if success != "":
-		description["success"] = {"default": success}
+	# The drawn field is the message's default, so only that is written; a
+	# message that also carries text the form does not show stays in the record
+	# even when the default is left empty.
+	if success != "" or held_more:
+		message["default"] = success
+		description["success"] = message
 	elif description.has("success"):
 		description.erase("success")
 	if description.empty():

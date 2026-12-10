@@ -394,17 +394,30 @@ func _ready() -> void:
 				"default": "A blade with a script.",
 				"overrides": [{"genre": "MYSTERY", "value": "Marks in the dark."}]
 			},
+			"economy": {"cost": 15, "weight": 3, "resale_value": 7},
 			"stackable": true,
 			"skill_gate": {"skill": "Lore", "required_level": {"raw": "2"}},
+			# Every key inside the aspects the form draws that the form has no
+			# widget for, plus a range type and a slot it cannot express: the
+			# design note's promise is that none of them is rewritten by an edit.
 			"aspects": {
-				"weapon": {"damage": {"raw": "2D+1"}, "range": {"type": "ranged", "max_range": 12}},
+				"weapon": {
+					"damage": {"raw": "2D+1", "backend": 1},
+					"damage_modifier": 0,
+					"range": {"type": "thrown", "max_range": 12}
+				},
+				"equip": {"slot": "neck", "defense": {"raw": "+1", "backend": 1}},
+				"charges": {"max": 5, "recharge": "at dawn"},
 				"plot": true,
 				"scripts": ["on_use_zap"]
 			},
 			"uses": [{
 				"id": "zap",
 				"resolution": {"kind": "check", "skill": "Athletics"},
-				"description": {"success": {"default": "It crackles."}},
+				"description": {"success": {
+					"default": "It crackles.",
+					"overrides": [{"genre": "MYSTERY", "value": "It hums with a secret."}]
+				}},
 				"effect": {"stats": ["Health"], "amount": {"raw": "-1D"}}
 			}]
 		}],
@@ -416,6 +429,8 @@ func _ready() -> void:
 	add_child(rt_editor)
 	rt_editor.get_node(PATH_EDIT).text = rt_path
 	rt_editor._reload_items()
+	_check(rt_editor.form.slot_option.get_item_text(rt_editor.form.slot_option.get_selected()) == "neck",
+		"the form offers the slot the record was written with")
 	# Edit something the form draws, so the save has work to do.
 	rt_editor.get_node(NAME_EDIT).text = "Runed Blade"
 	rt_editor._on_save()
@@ -438,6 +453,41 @@ func _ready() -> void:
 	_check(rt_loaded.doc["provisions"][0]["items"][0]["id"] == "runed_sword",
 		"the provision still places the item")
 	_check(rt_loaded.doc["_notes"] == ["seeded by the wizard test"], "the file's own notes stay")
+	# The keys inside the aspects the form draws, which have no widget:
+	_check(rt_definition["aspects"]["weapon"]["damage"].has("backend")
+		and rt_definition["aspects"]["weapon"]["damage"]["backend"] == 1,
+		"a damage backend the form cannot show survives")
+	_check(rt_definition["aspects"]["weapon"].has("damage_modifier")
+		and rt_definition["aspects"]["weapon"]["damage_modifier"] == 0,
+		"the damage modifier survives")
+	_check(rt_definition["aspects"]["weapon"]["range"]["type"] == "thrown",
+		"a range type the form cannot choose stays what it was")
+	_check(rt_definition["aspects"]["equip"]["slot"] == "neck",
+		"an equip slot the form's list does not know is kept")
+	_check(rt_definition["aspects"]["equip"].has("defense")
+		and rt_definition["aspects"]["equip"]["defense"]["raw"] == "+1",
+		"a defence the form cannot show survives")
+	_check(rt_definition["aspects"]["charges"].has("recharge")
+		and rt_definition["aspects"]["charges"]["recharge"] == "at dawn",
+		"a recharge the form cannot show survives")
+	_check(rt_definition.has("economy") and rt_definition["economy"]["cost"] == 15,
+		"an economy the form cannot show survives")
+	var rt_success = rt_definition["uses"][0]["description"]["success"]
+	_check(rt_success["default"] == "It crackles.", "the use's success text is written")
+	_check(rt_success.has("overrides") and rt_success["overrides"][0]["value"] == "It hums with a secret.",
+		"the use's success text keeps its genre overrides")
+
+	# The form's Ranged? switch is the drawn part of the range, so switching it
+	# off takes the range and nothing else: the rest of the weapon stays.
+	rt_editor.get_node("Scroll/VBox/Form/Rows/WeaponFields/RangedCheck").pressed = false
+	rt_editor._on_save()
+	var rt_ranged = api.load_path(rt_path).doc["definitions"][0]
+	_check(not rt_ranged["aspects"]["weapon"].has("range"),
+		"switching the range off takes the range out of the record")
+	_check(rt_ranged["aspects"]["weapon"].has("damage_modifier")
+		and rt_ranged["aspects"]["weapon"]["damage_modifier"] == 0,
+		"and leaves the rest of the weapon alone")
+	rt_editor.get_node("Scroll/VBox/Form/Rows/WeaponFields/RangedCheck").pressed = true
 
 	# A field the form draws but has been cleared comes out of the record, and
 	# takes nothing else with it.

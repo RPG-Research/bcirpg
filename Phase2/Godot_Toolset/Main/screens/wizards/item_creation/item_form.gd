@@ -3,9 +3,10 @@
 #	in groups that stay in place and grey out rather than vanish.
 #	The form draws part of a definition, so it keeps the record it was filled
 #	from and merges the fields it owns onto it: the system the item was authored
-#	in and every key the form has no widget for survive an edit, and a field the
-#	author clears comes out of the record. It says when a field changes; the
-#	wizard owns the document, the list and the file.
+#	in and every key the form has no widget for survive an edit - including the
+#	parts of a drawn aspect the form does not show, such as a damage backend or
+#	a defence - and a field the author clears comes out of the record. It says
+#	when a field changes; the wizard owns the document, the list and the file.
 
 extends MarginContainer
 
@@ -17,9 +18,6 @@ const UseCard = preload("res://screens/wizards/item_creation/use_card.tscn")
 const CardGroup = preload("res://user_interface/card_group.gd")
 
 const SYSTEM := "OPEND6"
-# The aspects the form draws and therefore owns: an edit replaces these and
-# leaves any other aspect the record carries as it was.
-const FORM_ASPECTS := ["weapon", "equip", "container", "charges"]
 # Snapshot of GENRES in the game's _userFiles/GAL_test.json. The toolset has no
 # copy of that file, so this is the canonical list at the time of writing.
 const GENRES := ["FANTASY", "SCIENCE_FICTION", "MYSTERY"]
@@ -72,9 +70,7 @@ onready var add_use_button = get_node("Rows/UsesHeader/AddUseButton")
 
 
 func _ready() -> void:
-	for slot in SLOTS:
-		slot_option.add_item(slot)
-	slot_option.select(0)
+	_set_slots("")
 	add_override_button.connect("pressed", self, "_on_add_override")
 	add_use_button.connect("pressed", self, "_on_add_use")
 	override_cards = CardGroup.new(OverrideCard, overrides_container)
@@ -177,9 +173,10 @@ func populate(definition: Dictionary) -> void:
 				max_range_spin.value = int(weapon["range"]["max_range"])
 
 	equip_check.pressed = aspects.has("equip")
-	slot_option.select(0)
+	var loaded_slot = ""
 	if aspects.has("equip"):
-		_select_slot(str(aspects["equip"].get("slot", "")))
+		loaded_slot = str(aspects["equip"].get("slot", ""))
+	_set_slots(loaded_slot)
 
 	container_check.pressed = aspects.has("container")
 	slots_spin.value = 1
@@ -209,7 +206,7 @@ func clear() -> void:
 	ranged_check.pressed = false
 	max_range_spin.value = 0
 	equip_check.pressed = false
-	slot_option.select(0)
+	_set_slots("")
 	container_check.pressed = false
 	slots_spin.value = 1
 	charges_check.pressed = false
@@ -265,11 +262,22 @@ func _on_add_use() -> void:
 	_on_changed()
 
 
-func _select_slot(slot: String) -> void:
-	for i in range(slot_option.get_item_count()):
-		if slot_option.get_item_text(i) == slot:
-			slot_option.select(i)
-			return
+#FUNCTION: The slot list
+#Params: the slot the record was written with, or "" for a blank form
+#Returns: nothing
+#Notes: The list offers the slots the form knows plus the record's own, so an
+#	item authored in a slot the list does not name is shown as it was written
+#	and saved back unchanged, rather than quietly moved to the first slot.
+func _set_slots(loaded_slot: String) -> void:
+	var names = []
+	for slot in SLOTS:
+		names.append(slot)
+	if loaded_slot != "" and not names.has(loaded_slot):
+		names.append(loaded_slot)
+	slot_option.clear()
+	for slot in names:
+		slot_option.add_item(slot)
+	slot_option.select(names.find(loaded_slot) if loaded_slot != "" else 0)
 
 
 func _collect_overrides(errors: Array) -> Array:
@@ -332,10 +340,12 @@ func record(errors: Array) -> Dictionary:
 #Notes: The form draws part of a definition, so an edit is merged onto the record
 #	it was filled from rather than built from the widgets. The tag, the default
 #	name and description, the four aspects the form owns and the use groups are
-#	replaced; the system the item was authored in and every key the form does not
-#	draw are left as they were, so editing an item cannot quietly drop them. A
-#	field the form shows but has been cleared comes out of the record, and a new
-#	item, which has nothing to merge onto, starts from the toolset's system.
+#	written onto it; inside an owned aspect the merge is by key, so the parts of
+#	it the form does not draw - a damage backend, a defence, a recharge - stay
+#	as they were. The system the item was authored in and every key the form
+#	does not draw are left alone. A field the form shows but has been cleared
+#	comes out of the record, and a new item, which has nothing to merge onto,
+#	starts from the toolset's system.
 func _build_definition(id, display_name, overrides, uses, max_range, slots, charges, base_record: Dictionary) -> Dictionary:
 	var definition = base_record.duplicate(true)
 	if not definition.has("system"):
@@ -367,34 +377,53 @@ func _build_definition(id, display_name, overrides, uses, max_range, slots, char
 		# Cleared in the form, so it does not stay behind in the record.
 		definition.erase("description")
 
-	# The form owns these four. Replacing them in place keeps the order the
-	# record had, and any other aspect - plot, scripts - is untouched.
-	var aspect_values = {}
-	if weapon_check.pressed:
-		var weapon = {
-			"damage": {"raw": damage_edit.text.strip_edges(), "backend": null}
-		}
-		if ranged_check.pressed:
-			var reach = {"type": "ranged"}
-			if max_range > 0:
-				reach["max_range"] = max_range
-			weapon["range"] = reach
-		aspect_values["weapon"] = weapon
-	if equip_check.pressed:
-		aspect_values["equip"] = {"slot": slot_option.get_item_text(slot_option.get_selected())}
-	if container_check.pressed:
-		aspect_values["container"] = {"slots": slots}
-	if charges_check.pressed:
-		aspect_values["charges"] = {"max": charges}
-
+	# The form owns these four aspects, and only part of each: a weapon's
+	# damage is drawn, but its backend and damage modifier are not, and the
+	# range type is chosen only by the Ranged? switch. Each owned aspect is
+	# merged key by key onto the record, so a drawn field is written and the
+	# rest of the aspect is left as the author wrote it. Turning an aspect off
+	# is the one thing that takes the whole of it out.
 	var aspects = definition.get("aspects", {})
 	if typeof(aspects) != TYPE_DICTIONARY:
 		aspects = {}
-	for key in FORM_ASPECTS:
-		if aspect_values.has(key):
-			aspects[key] = aspect_values[key]
+	if weapon_check.pressed:
+		var weapon = _object_at(aspects, "weapon")
+		var damage = _object_at(weapon, "damage")
+		damage["raw"] = damage_edit.text.strip_edges()
+		if not damage.has("backend"):
+			damage["backend"] = null
+		if ranged_check.pressed:
+			var reach = _object_at(weapon, "range")
+			if not reach.has("type"):
+				reach["type"] = "ranged"
+			if max_range > 0:
+				reach["max_range"] = max_range
+			else:
+				reach.erase("max_range")
 		else:
-			aspects.erase(key)
+			# The switch is the drawn part of the range; off takes the range.
+			weapon.erase("range")
+		aspects["weapon"] = weapon
+	else:
+		aspects.erase("weapon")
+	if equip_check.pressed:
+		var equip = _object_at(aspects, "equip")
+		equip["slot"] = slot_option.get_item_text(slot_option.get_selected())
+		aspects["equip"] = equip
+	else:
+		aspects.erase("equip")
+	if container_check.pressed:
+		var container = _object_at(aspects, "container")
+		container["slots"] = slots
+		aspects["container"] = container
+	else:
+		aspects.erase("container")
+	if charges_check.pressed:
+		var charges_aspect = _object_at(aspects, "charges")
+		charges_aspect["max"] = charges
+		aspects["charges"] = charges_aspect
+	else:
+		aspects.erase("charges")
 	if aspects.empty():
 		definition.erase("aspects")
 	else:
@@ -406,6 +435,19 @@ func _build_definition(id, display_name, overrides, uses, max_range, slots, char
 		definition["uses"] = uses
 
 	return definition
+
+
+#FUNCTION: Object at
+#Params: a dictionary, and a key it may hold
+#Returns: the object under that key, made and stored if the key is missing or
+#	holds something that is not an object
+#Notes: The aspect merge reads the record's own object before writing to it, so
+#	a key the form does not draw keeps its value. Merging onto a value that is
+#	not an object is not possible, so a record shaped that way is replaced.
+func _object_at(parent: Dictionary, key: String) -> Dictionary:
+	if not parent.has(key) or typeof(parent[key]) != TYPE_DICTIONARY:
+		parent[key] = {}
+	return parent[key]
 
 
 func _refresh_aspect_rows() -> void:
