@@ -11,8 +11,9 @@
 #	looking for a directory.
 #	The workspace itself is not carried on the form: a row saying where the app
 #	works and a button beside it took room from the screen the author works on,
-#	and where the app works is a thing to look up - About says it - rather than
-#	to keep in front of whoever is editing.
+#	and where the app works is one of the app's own settings, kept in the file
+#	they are read from, rather than something to keep in front of whoever is
+#	editing.
 #	Choosing is a FileDialog, as every picker in the app is: picking a file or a
 #	directory is the operating system's dialog, and the app's own resizable
 #	windows are for wizards. Godot 3.5 cannot mount a window inside a panel, so a
@@ -47,10 +48,23 @@ const APP_ACTIONS := [
 # on a popup item answers while that popup is open, and Ctrl+Q has to work with
 # no menu in sight.
 const QUIT_ACTION := "app_quit"
-# The room About asks for at the size the app was built at. The type can be
-# drawn larger, so the room grows with it - and the text wraps, because a
-# workspace path can be long enough to run past any dialog at a larger size.
+# The room About asks for at the size the app was built at: how wide the text
+# is read in, and the most height it is given. The height itself is whatever
+# the text needs - two lines do not want the room a page of paths did - and
+# the type can be drawn larger, so the width grows with it.
 const ABOUT_SIZE := Vector2(520, 200)
+# Where the game this app belongs to lives, and where its source does. About
+# offers these to be opened: Godot 3.5's dialog text is a plain Label with no
+# links in it, so a link is a button that opens the browser rather than a word
+# to click.
+const GAME_URL := "https://www.bcirpg.com/"
+const SOURCE_URL := "https://github.com/RPG-Research/bcirpg/"
+const LINK_GAME := "about_game"
+const LINK_SOURCE := "about_source"
+const ABOUT_LINKS := [
+	{"action": LINK_GAME, "label": "About the game", "url": GAME_URL},
+	{"action": LINK_SOURCE, "label": "Source code", "url": SOURCE_URL},
+]
 
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 
@@ -65,6 +79,7 @@ func _ready() -> void:
 	_ensure_quit_shortcut()
 	_follow_scale()
 	about_dialog.get_ok().text = "Close"
+	_build_about_links()
 	# Whether this menu is the app's own screen is asked once the frame turns,
 	# because a menu inside a scene that is still being built - a test's - has
 	# to be left alone.
@@ -191,9 +206,12 @@ func _on_app_action(id: int) -> void:
 			quit_if_clear()
 		ACTION_ABOUT:
 			about_dialog.dialog_text = about_text()
-			var wanted = ABOUT_SIZE * UiScale.scale
 			var room = _dialog_size()
-			about_dialog.popup_centered(Vector2(min(wanted.x, room.x), min(wanted.y, room.y)))
+			# The width is asked for; the height is what the text needs, up to
+			# the room About is allowed.
+			var width = min(ABOUT_SIZE.x * UiScale.scale, room.x)
+			var height = min(about_dialog.get_combined_minimum_size().y, room.y)
+			about_dialog.popup_centered(Vector2(width, height))
 
 
 func _ensure_quit_shortcut() -> void:
@@ -207,19 +225,43 @@ func _ensure_quit_shortcut() -> void:
 
 
 #FUNCTION: About
-#Returns: what the app says about itself
-#Notes: What it is, what it is running on, and where it is working - the three
-#	things wanted when something has gone wrong. The toolset carries no version
-#	of its own yet, so the engine's stands in, and where the workspace is
-#	remembered is worth saying because it is the app's own file, not the
-#	author's.
+#Returns: what the app says about itself, and where its links go
+#Notes: What it is and what it is running on - the two things wanted when
+#	something has gone wrong. The toolset carries no version of its own yet, so
+#	the engine's stands in. Where the app works is not said here: the workspace
+#	is the author's own directory, chosen once and kept in the app's own
+#	settings file, not something to read off a dialog.
+#	The links are one list, so a link is a line there rather than a button
+#	somewhere: each is added to the dialog in ABOUT_LINKS order, on the left
+#	of the row, and answers by its action name.
 func about_text() -> String:
-	var where = Workspace.root() if Workspace.has_root() else "none chosen"
-	return "%s\nGodot %s\n\nWorkspace: %s\nRemembered in: %s" % [
+	return "%s\nGodot %s" % [
 		str(ProjectSettings.get_setting("application/config/name")),
-		str(Engine.get_version_info()["string"]),
-		where,
-		ProjectSettings.globalize_path(Workspace.settings_path)]
+		str(Engine.get_version_info()["string"])]
+
+
+func _build_about_links() -> void:
+	# The row is built from its end: a button placed on the left of the dialog's
+	# own row goes to the front of it, so adding the links backwards leaves them
+	# in the order ABOUT_LINKS reads.
+	for i in range(ABOUT_LINKS.size() - 1, -1, -1):
+		var link = ABOUT_LINKS[i]
+		about_dialog.add_button(link["label"], false, link["action"])
+	about_dialog.connect("custom_action", self, "_on_about_link")
+
+
+func _on_about_link(action: String) -> void:
+	var url = link_url(action)
+	if url != "":
+		OS.shell_open(url)
+
+
+# The URL a link's action opens, or "" for an action that names no link.
+func link_url(action: String) -> String:
+	for link in ABOUT_LINKS:
+		if link["action"] == action:
+			return link["url"]
+	return ""
 
 
 #FUNCTION: The workspace

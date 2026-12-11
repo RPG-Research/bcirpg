@@ -117,25 +117,51 @@ func _ready() -> void:
 	content.may_close = true
 	work.queue_free()
 
-	# About says what the app is, what it runs on, and where it works.
+	# About says what the app is, and what it runs on. It does not say where the
+	# app works: that is a thing to look up, not to keep in front of whoever is
+	# editing, and a workspace path would have been most of the text.
 	Workspace.set_root(ashwood)
 	var about = menu.about_text()
 	_check(about.find("bcirpg_toolset") >= 0, "About names the app")
 	_check(about.find(Engine.get_version_info()["string"]) >= 0, "and the engine it runs on")
-	_check(about.find(ashwood) >= 0, "and the workspace it is working in")
+	_check(about.find(ashwood) < 0, "and does not carry the workspace around it")
 	menu._on_app_action(menu.ACTION_ABOUT)
 	_check(menu.about_dialog.visible, "and About puts itself up")
-	_check(menu.about_dialog.rect_size == menu.ABOUT_SIZE, "at the room it takes at the built-in size")
+	# The width is asked for; the height is whatever the text needs, so two lines
+	# are not given the room a page of paths was.
+	_check(menu.about_dialog.rect_size.x == menu.ABOUT_SIZE.x, "at the width it was built for")
+	_check(menu.about_dialog.rect_size.y <= menu.ABOUT_SIZE.y, "and only as tall as its text needs")
 	menu.about_dialog.hide()
+	# A link in an About box is a button: Godot 3.5's dialog text is a plain
+	# Label with nothing clickable in it. Where a link goes is a lookup, so the
+	# mapping is checked here rather than by opening a browser.
+	var link_labels = []
+	for link in menu.ABOUT_LINKS:
+		link_labels.append(link["label"])
+		_check(menu.link_url(link["action"]) == link["url"],
+			"About's %s link has its URL" % link["label"])
+	_check(menu.link_url(menu.LINK_SOURCE).begins_with("https://"),
+		"and it is a URL to open")
+	_check(menu.link_url("no_such_link") == "", "while an action that names no link opens nothing")
+	var buttons = []
+	for child in menu.about_dialog.get_children():
+		if child is HBoxContainer:
+			for button in child.get_children():
+				if button is Button:
+					buttons.append(button.text)
+	var carried = true
+	for label in link_labels:
+		carried = carried and buttons.has(label)
+	_check(carried, "and About carries those links as buttons")
 	# The type can be drawn larger, so About asks for more room, and its text
-	# wraps: a workspace path can run past any dialog at a larger size.
+	# wraps: it is read at whatever size the app is drawn.
 	_check(menu.about_dialog.dialog_autowrap, "About wraps its text")
 	UiScale.set_scale(2.0)
 	var about_room = menu.get_viewport().size * 0.9
-	var about_wanted = Vector2(min(menu.ABOUT_SIZE.x * 2.0, about_room.x), min(menu.ABOUT_SIZE.y * 2.0, about_room.y))
+	var about_width = min(menu.ABOUT_SIZE.x * 2.0, about_room.x)
 	menu._on_app_action(menu.ACTION_ABOUT)
-	_check(menu.about_dialog.rect_size == about_wanted,
-		"and a larger type asks for a larger dialog, no larger than the window")
+	_check(menu.about_dialog.rect_size.x == about_width and menu.about_dialog.rect_size.y <= about_room.y,
+		"and a larger type asks for a wider dialog, no larger than the window")
 	menu.about_dialog.hide()
 	UiScale.set_scale(1.0)
 
