@@ -48,6 +48,11 @@ const APP_ACTIONS := [
 # on a popup item answers while that popup is open, and Ctrl+Q has to work with
 # no menu in sight.
 const QUIT_ACTION := "app_quit"
+# What the app is called, and which version of itself this build is. Both are
+# the project file's, kept beside each other there, so a version is changed in
+# the file the engine already reads rather than in the app.
+const NAME_SETTING := "application/config/name"
+const VERSION_SETTING := "application/config/version"
 # The room About asks for at the size the app was built at: how wide the text
 # is read in, and the most height it is given. The height itself is whatever
 # the text needs - two lines do not want the room a page of paths did - and
@@ -226,18 +231,34 @@ func _ensure_quit_shortcut() -> void:
 
 #FUNCTION: About
 #Returns: what the app says about itself, and where its links go
-#Notes: What it is and what it is running on - the two things wanted when
-#	something has gone wrong. The toolset carries no version of its own yet, so
-#	the engine's stands in. Where the app works is not said here: the workspace
-#	is the author's own directory, chosen once and kept in the app's own
-#	settings file, not something to read off a dialog.
+#Notes: What it is, which build of it, and what it is running on - the things
+#	wanted when something has gone wrong, and what a bug report needs to be
+#	about a particular build. The toolset's own version comes from the project
+#	file, which is the file the engine reads and the one an export carries, so
+#	About and the build cannot disagree. Where the app works is not said here:
+#	the workspace is the author's own directory, chosen once and kept in the
+#	app's own settings file, not something to read off a dialog.
 #	The links are one list, so a link is a line there rather than a button
 #	somewhere: each is added to the dialog in ABOUT_LINKS order, on the left
 #	of the row, and answers by its action name.
 func about_text() -> String:
-	return "%s\nGodot %s" % [
-		str(ProjectSettings.get_setting("application/config/name")),
-		str(Engine.get_version_info()["string"])]
+	var version = app_version()
+	var itself = str(ProjectSettings.get_setting(NAME_SETTING))
+	if version != "":
+		itself = "%s %s" % [itself, version]
+	return "%s\nGodot %s" % [itself, str(Engine.get_version_info()["string"])]
+
+
+# The version this build of the toolset carries, as the project file gives it,
+# or "" when it gives none. Godot 3.5 has no version setting of its own, so the
+# key is the project's; a build without one says nothing about a version rather
+# than showing an empty number.
+func app_version() -> String:
+	# Asked before it is read: Godot 3.5's get_setting takes no default, and
+	# reading a key a project does not define is an error rather than null.
+	if not ProjectSettings.has_setting(VERSION_SETTING):
+		return ""
+	return str(ProjectSettings.get_setting(VERSION_SETTING))
 
 
 func _build_about_links() -> void:

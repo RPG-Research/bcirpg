@@ -29,6 +29,12 @@ _global_script_class_icons={
 config/name="bcirpg_toolset"
 run/main_scene="res://screens/main_menu.tscn"
 config/icon="res://icon.png"
+; The toolset's own version, shown in About. Godot 3.5 has no version setting of
+; its own, so this key is the project's - which is why it is not in the editor's
+; project settings. It lives here rather than in a file beside the project
+; because an export always carries project.godot and would not carry a plain
+; file unless the export preset filtered it in (#113).
+config/version="0.1.0"
 
 [autoload]
 

@@ -124,6 +124,18 @@ func _ready() -> void:
 	var about = menu.about_text()
 	_check(about.find("bcirpg_toolset") >= 0, "About names the app")
 	_check(about.find(Engine.get_version_info()["string"]) >= 0, "and the engine it runs on")
+	# The toolset's own version comes from the project file, so what the app says
+	# and what the build is cannot drift apart; a project carrying none says
+	# nothing about a version rather than showing an empty number.
+	var version = menu.app_version()
+	_check(version != "" and about.find(version) >= 0,
+		"and the version this build of the toolset carries")
+	ProjectSettings.set_setting(menu.VERSION_SETTING, "")
+	_check(menu.about_text() == "%s\nGodot %s" % [
+		str(ProjectSettings.get_setting(menu.NAME_SETTING)),
+		str(Engine.get_version_info()["string"])],
+		"while a build carrying no version says nothing about one")
+	ProjectSettings.set_setting(menu.VERSION_SETTING, version)
 	_check(about.find(ashwood) < 0, "and does not carry the workspace around it")
 	menu._on_app_action(menu.ACTION_ABOUT)
 	_check(menu.about_dialog.visible, "and About puts itself up")
