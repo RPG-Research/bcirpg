@@ -36,11 +36,15 @@
 #	edits held in memory asks whether to save them, discard them or stay, and so
 #	does closing the app. A Show JSON button opens a read-only window printed
 #	the way Save writes the file, and refreshes it in place if pressed again.
-#	The items file is a workspace file: the field opens on the workspace's own
-#	items.json when the app has a workspace, a relative path in it is inside
-#	that workspace, and a file picked inside it reads back as the short
-#	relative path it was written as. Without a workspace the field keeps the
-#	app's own user:// default, which is where it opened before there was one.
+#	The items file is a workspace file: the field opens on the file the wizard
+#	was last working on in that workspace, and on the workspace's own items.json
+#	only when there is none to remember - an author works on one module's items
+#	for a while, and a name that was a placeholder every run is not a place to
+#	come back to. A relative path in it is inside that workspace, and a file
+#	picked inside it reads back as the short relative path it was written as.
+#	Without a workspace the field keeps the app's own user:// default, which is
+#	where it opened before there was one, and nothing is remembered: the name is
+#	relative to a workspace, so a memory of it belongs to one.
 #	Deliberately absent in v1: per-use gates, resolution beyond auto, failure and
 #	empty texts, skill gates, economy, and placement.
 
@@ -53,10 +57,18 @@ const JsonPreview = preload("res://screens/wizards/item_creation/json_preview.ts
 const UserPath = preload("res://user_interface/user_path.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
-# The items file a workspace is opened on. How the directories inside the
-# workspace are arranged is the author's to say - a module each, or one file -
-# so the app names this one and the field is free to say otherwise.
+# The items file a workspace is opened on when there is nothing remembered. How
+# the directories inside the workspace are arranged is the author's to say - a
+# module each, or one file - so the app names this one and the field is free to
+# say otherwise.
 const WORKSPACE_FILE := "items.json"
+# Where the file the wizard was working on is remembered, kept beside the
+# workspace it was opened in: a name written for one project means nothing in
+# another, so the workspace it was made in is part of the memory rather than a
+# separate one to keep in step.
+const SETTINGS_SECTION := "items"
+const FILE_KEY := "file"
+const OPENED_IN_KEY := "opened_in"
 
 # What the panel would like to open at, the smallest it can be dragged to before
 # the form starts scrolling instead, and the room the panel's own chrome (the
@@ -125,9 +137,39 @@ func _ready() -> void:
 	fit_status_bar()
 	_size_window()
 	_set_window_title("Items")
+	# Only a workspace changes what the field opens on. Without one it keeps the
+	# default the scene gives it, which is where it opened before there was a
+	# workspace at all.
 	if Workspace.has_root():
-		path_edit.text = WORKSPACE_FILE
+		path_edit.text = _opening_path()
 	_reload_items()
+
+
+#FUNCTION: The file to open on
+#Returns: the path the field starts with inside a workspace
+#Notes: The file the wizard was last working on here, so a run opens the
+#	module's items file rather than a name that was only ever a placeholder. A
+#	memory made in another workspace is not used: the name was written for the
+#	files of that one.
+func _opening_path() -> String:
+	var remembered = str(Settings.get_value(SETTINGS_SECTION, FILE_KEY, ""))
+	var opened_in = str(Settings.get_value(SETTINGS_SECTION, OPENED_IN_KEY, ""))
+	if remembered != "" and opened_in == Workspace.root():
+		return remembered
+	return WORKSPACE_FILE
+
+
+#FUNCTION: Remembering the file the wizard is working on
+#Params: the path as the field spells it
+#Returns: nothing
+#Notes: Written only for a file that is there - a path typed and not saved
+#	names nothing to come back to - and only inside a workspace, since that is
+#	what the name is relative to. The two keys go in together, in one pass over
+#	the settings file, because they are one fact.
+func _remember_file(written: String) -> void:
+	if not Workspace.has_root():
+		return
+	Settings.set_values(SETTINGS_SECTION, {FILE_KEY: written, OPENED_IN_KEY: Workspace.root()})
 
 
 func _size_window() -> void:
@@ -357,6 +399,10 @@ func _reload_items(select_id = "") -> void:
 	base = loaded.doc
 	revision = loaded.revision
 	loaded_path = path
+	# A file that is there is the one to come back to, whether or not it could be
+	# read: an author who opened a file it refused is working on that file.
+	if loaded.exists:
+		_remember_file(written)
 	if not loaded.ok:
 		load_errors = loaded.errors
 		list.show_unreadable()

@@ -44,6 +44,11 @@ func _ready() -> void:
 	UiScale.settings_path = "user://wizard_test/ui_scale.cfg"
 	workspace_settings.remove(UiScale.settings_path)
 	UiScale.start()
+	# The items file the wizard was working on is remembered in the app's own
+	# settings, which a run keeps to itself for the same reason: a wizard opened
+	# here must not read the file the author left open.
+	Settings.path = "user://wizard_test/settings.cfg"
+	workspace_settings.remove(Settings.path)
 	var dir = Directory.new()
 	if dir.dir_exists("user://wizard_test"):
 		dir.remove(PATH)
@@ -848,6 +853,39 @@ func _ready() -> void:
 	_check(in_workspace.get_node(PATH_EDIT).text == "user://wizard_test/elsewhere.json",
 		"a file in the app's own directory reads as user://")
 	in_workspace.queue_free()
+
+	# The file the author is working on is remembered, so the next wizard opens
+	# the module's items file rather than a name that was only ever a
+	# placeholder. A path that names no file is not remembered - there is
+	# nothing to come back to - which is why the two picks above left nothing.
+	var second_file = File.new()
+	second_file.open(ashwood + "/second.json", File.WRITE)
+	second_file.store_string(JSON.print(api.empty_document()))
+	second_file.close()
+	var second_wizard = WIZARD.instance()
+	add_child(second_wizard)
+	second_wizard.get_node(PATH_EDIT).text = "second.json"
+	second_wizard._reload_items()
+	var reopening = WIZARD.instance()
+	add_child(reopening)
+	_check(reopening.get_node(PATH_EDIT).text == "second.json",
+		"a wizard opens on the items file the last one was working on here")
+	_check(reopening.loaded_path == ashwood + "/second.json",
+		"which is the file it was left on, inside this workspace")
+	second_wizard.queue_free()
+	reopening.queue_free()
+
+	# The memory is kept with the workspace it was made in: a name written for
+	# the files of one project names nothing in another.
+	workspace_dirs.make_dir_recursive("user://wizard_test/oakwood")
+	var oakwood = ProjectSettings.globalize_path("user://wizard_test/oakwood").rstrip("/")
+	Workspace.set_root(oakwood)
+	var elsewhere = WIZARD.instance()
+	add_child(elsewhere)
+	_check(elsewhere.get_node(PATH_EDIT).text == "items.json",
+		"and another workspace opens on its own items.json, not that name")
+	elsewhere.queue_free()
+	Workspace.set_root(ashwood)
 
 	# With no workspace the field keeps the app's own default, which is where it
 	# opened before there was a workspace at all.

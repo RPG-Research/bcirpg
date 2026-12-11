@@ -1,6 +1,7 @@
 #SETTINGS:
 #	The toolset's own preferences: where the workspace is, how large the type
-#	is drawn, and where the app's window sits and how big it is. They are kept
+#	is drawn, where the app's window sits and how big it is, and which items
+#	file the item wizard was last working on in that workspace. They are kept
 #	in one small config file under user:// - the directory the app owns, never
 #	the author's workspace and never the app's own res:// code, which is
 #	read-only once exported.
@@ -42,12 +43,18 @@ func set_value(section: String, key: String, value) -> void:
 	Store.save_value(path, section, key, value)
 
 
+# Writes several keys of one section together, in one pass over the file, for
+# the settings that are one fact about the app and want to be kept as one.
+func set_values(section: String, values: Dictionary) -> void:
+	Store.save_values(path, section, values)
+
+
 #FUNCTION: The app's window
 #Notes: Where the window sits and how big it is, kept with the rest of the
 #	app's preferences. The three keys are written together, in one pass over
 #	the file, since they are one fact about the window.
 func save_window() -> void:
-	Store.save_values(path, WINDOW_SECTION, {
+	set_values(WINDOW_SECTION, {
 		SIZE_KEY: OS.window_size,
 		POSITION_KEY: OS.window_position,
 		MAXIMIZED_KEY: OS.window_maximized,
