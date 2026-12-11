@@ -3,8 +3,12 @@
 Design note for how an item is described by the toolset's item creation wizard and stored
 for the game to use.
 
-**Status:** proposal, not implemented and not yet agreed. Everything in "Open questions" is
-undecided; the parts marked *decided here* are proposals that need sign-off.
+**Status:** proposal, not yet agreed. Nothing on the runtime side exists — see §12 and §13 — and no
+module writes or reads an items file. The definition half is implemented on the branch
+`ccady/120-item-creation-wizard` (PR #123, draft): the wizard edits item definitions, and
+`ItemDocument.gd` loads, validates and saves the per-module items file, stamping
+`item-schema-draft-1` into every one it writes. Everything in "Open questions" is undecided; the
+parts marked *decided here* are proposals that need sign-off.
 
 Related:
 
@@ -17,6 +21,8 @@ Related:
 - `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/_userFiles/Module_Demo_001.json` — a module in
   the one-file shape §9's direction describes, and the game's unused JSON builder beside it
 - `Phase2/Godot_Toolset/Documentation/GenreDatabaseSchemas.md` — an earlier, thinner sketch
+- `Phase2/Godot_Toolset/Documentation/item_schema.json` — the field registry of §10 as data: one
+  row per field, with its shape, its consumers, and whether an engine consumer exists yet
 
 ## 1. Three naming axes
 
@@ -652,6 +658,13 @@ collapses, because a name row already carries its genre — "an item belongs to 
 means "it has a name in several genres". No notation table is needed under §6: the raw
 notation and the backend value live on the item, in its one system. If per-system variants are
 ever wanted, they become `item_variants(id, system, ...)`, not per-field lists.
+
+`item_schema.json`, beside this note, is the field set above as data: one row per field with its
+shape, the consumers that interpret it (`loader`, `engine`, `wizard`), whether a consumer exists
+in the checked-in code today or is only planned, the issue that owes it, and the example item that
+demonstrates it. It is the contract this note gives the reasoning for — `ItemDocument.gd` stamps
+its `version` (`item-schema-draft-1`) into every items file it writes — but no code loads the file
+yet, so the shapes in `ItemDocument.gd` and the rows here are kept in step by hand.
 
 ## 11. Open questions
 
