@@ -14,6 +14,8 @@ Related:
 - `Phase2/Documentation/Wireframes/ItemCreationWizard/` — the wireframe this is derived from
 - `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/globalScripts/Char_Capability.gd` — the only
   runtime model for anything item-like today
+- `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/_userFiles/Module_Demo_001.json` — a module in
+  the one-file shape §9's direction describes, and the game's unused JSON builder beside it
 - `Phase2/Godot_Toolset/Documentation/GenreDatabaseSchemas.md` — an earlier, thinner sketch
 
 ## 1. Three naming axes
@@ -296,8 +298,9 @@ says is not what a spent flask says.
 ## 8. Worked example
 
 The items file for `Module_Demo_003_Loc`. The module XML is unchanged; this file holds the
-definitions and where they start. The `_notes` entries are author comments stored as data,
-because the JSON parser rejects comment syntax and a wizard round-trip would strip it.
+definitions and where they start — a companion file now, and under the direction in §9 the
+same two sections inside the module document. The `_notes` entries are author comments stored
+as data, because the JSON parser rejects comment syntax and a wizard round-trip would strip it.
 
 ```json
 {
@@ -499,7 +502,8 @@ What the example is showing:
   sword would become 60 — 60 damage against a 0–100 Health pool, which is the argument for a
   separate damage scale (#122). Note also that D6 weapon damage is often `STR+1D`:
   attribute plus dice, which `FUNC_1()` cannot parse because it slices on `D` and `+`.
-- `module` is a proposed key pending #129, since module files cannot declare an id yet.
+- `module` is a proposed key pending #129, since module files cannot declare an id yet. Under
+  the direction in §9 it is redundant: the document is already inside the module it names.
 
 **Use actions.** Each `uses[]` entry is action-scoped: its own verb id, resolution, use
 descriptions, cost and effect, so the potion heals when drunk and burns when thrown, and a wand
@@ -558,6 +562,9 @@ defines any of those verbs today: the module actions are `ShowText`, `ChangeLoca
 the same base name as the module — `Module_Demo_003_Loc.xml` pairs with
 `Module_Demo_003_Loc_items.json`. The module XML itself is unchanged.
 
+This is the interim shape, what the wizard can write while a module is still XML. *The
+direction* at the end of this section replaces it, and the pairing below goes with it.
+
 Why a separate items file rather than the module XML:
 
 - The module format is flat (`Region → Location → Space → Id/Start/Action/A_Params/Text/
@@ -594,6 +601,33 @@ file. A shared catalogue for items common to several modules can sit under the i
 later, resolved local-first; the per-module items file is the first step. The database remains
 a later backend, not the initial format.
 
+**The direction: one file per module.** The module definition is expected to become a single
+JSON file, with the items inside it. `definitions` and `provisions` are then sections of the
+module document rather than a companion file, and none of the pairing machinery proposed above
+is needed: no base-name convention to keep in step, no companion that can go missing, and no
+`module` key, since the document is already inside the module it belongs to. The separate
+items file is the interim shape the wizard has today, not the destination — recorded here so
+it is not built on as though it were.
+
+The toolset's own code was written for this: `ItemDocument` takes its path from the caller,
+and its header says the document "can later live inside a module JSON without changing the
+callers". The game is half-ported to it — `Game.gd`'s `module_file_path` is typed
+`*.json` and `runJSON_NodeBuilder()` exists and is not called, while the live path is the XML
+builder (#129 calls the export "a leftover from the JSON era") — and
+`_userFiles/Module_Demo_001.json` is a module already in that shape.
+
+The reasons above for a separate file are reasons against **XML**, not against one file: the
+flat tag format, definitions nesting, and `_notes` surviving a round trip are all satisfied by
+a JSON module. So the parts of #129 that assume the companion file go with it — a file that
+declares its owner, and a pairing that fails loudly — while the module id itself is wanted
+either way.
+
+What getting there costs, none of it in the item document: the module wizard reads XML and
+writes nothing at all, so a JSON module needs a writer and a module model that is not the
+XML-shaped dictionary it walks today; the existing XML modules need converting; and one file
+means the module wizard's regions and locations and the items wizard's `definitions` are two
+writers on one document, which the section ownership above is already built for.
+
 ## 10. Schema shape
 
 The genre-substitution prototype is item-centric and already carries the tuple list:
@@ -623,7 +657,7 @@ ever wanted, they become `item_variants(id, system, ...)`, not per-field lists.
 
 | # | question | issue |
 | --- | --- | --- |
-| 1 | Accept the per-module items file and the `GrantItem` / `RemoveItem` action triggers proposed in §9. | #120 |
+| 1 | Accept the per-module items document and the `GrantItem` / `RemoveItem` action triggers proposed in §9 — the document as a companion file now, and as sections of the module document under the direction in §9. | #120 |
 | 2 | What is the canonical damage (and defence) value, per system? | #122 |
 | 3 | Does `equip.slot` replace both `Is Equippable?` and `Is Wearable?`, or is there a real distinction? | #120 |
 | 4 | Is `skill_gate.required_level` a hard gate or a penalty below threshold? A `refusal` message implies a soft gate — the use is offered and then refused, not hidden — but the wizard could do either. And what is compared: the capability's `score`, or `score + modifier` as `make_player_check()` does? | #120 |
@@ -640,10 +674,12 @@ ever wanted, they become `item_variants(id, system, ...)`, not per-field lists.
 | 15 | Should a use entry carry its own requirements and target? A per-use `skill_gate` is now proposed for the requirement half; who a `contested` use rolls against is still unspecified. | #120 |
 | 16 | `empty` is the message for a use that cannot be attempted. Does it cover only exhaustion, or also still-recharging and unloaded states — and does each want its own message? | #128 |
 | 17 | When do provisions materialise into instances: module load, first entry to the space, or first interaction? The save has to record which have (#127). | #125, #127 |
-| 18 | A per-module items file duplicates items used by several modules (arrow, coin). Add a shared catalogue resolved local-first, or accept the duplication? | #120 |
+| 18 | A per-module items file duplicates items used by several modules (arrow, coin). Add a shared catalogue resolved local-first, or accept the duplication? Under one file per module this becomes the only remaining reference between files, so it is the question the direction does not answer. | #120 |
 | 19 | Does a failed use consume its charge or quantity — a thrown flask that misses is still gone, while a wand that fails may keep its charge — and does the effect scale with the roll margin? | #122, #128 |
 | 20 | A `check` maps onto `make_player_check()`, which rolls d100 and compares roll-under to `score + modifier`; a `contested` use would need `contested_roll()`, which is d20 and margin-based and lives inside the conflict system. Nothing outside a conflict uses the second. Does the item's `system` choose the resolver — and should `to_beat`, never passed by any caller and inverted relative to the other branch, be repaired or dropped? | #122 |
 | 21 | Which operations are item verbs and which are inventory verbs? `drop`, `take`, `equip`, `give` and `sell` apply to every item, need quantity and container semantics, and belong to #126; an item vetoes them through aspects. | #126 |
+| 22 | A single-file module is written by two wizards: regions and locations by the module wizard, `definitions` by the items wizard. Section ownership rebases them (§9), but the module wizard's parser is XML-shaped and read-only — what has to be built before both can write one JSON module? Which parts of #129 survive the direction, and which go with the companion file? | #120, #129 |
+| 23 | Converting the existing modules: `Module_Demo_002.xml` and `Module_Demo_003_Loc.xml` to the one-file shape `Module_Demo_001.json` already has. A scripted migration, or hand-authored? The flat XML tags (`Option_Labels_001`, repeated `Location`) and the JSON module's arrays (`Option_Labels`, spaces keyed by node id) are not the same shape. | #120 |
 
 ## 12. There is no runtime inventory
 
