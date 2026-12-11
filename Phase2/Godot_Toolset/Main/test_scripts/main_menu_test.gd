@@ -122,7 +122,18 @@ func _ready() -> void:
 	# editing, and a workspace path would have been most of the text.
 	Workspace.set_root(ashwood)
 	var about = menu.about_text()
-	_check(about.find("bcirpg_toolset") >= 0, "About names the app")
+	# Two names, doing different jobs: the project's name is what the app is kept
+	# under - Godot names its settings directory after it - and the display name
+	# is what About shows, so a name shown to the author can change without
+	# moving what the app remembers. A project naming the app once is enough.
+	var shown = str(ProjectSettings.get_setting(menu.DISPLAY_NAME_SETTING))
+	_check(shown != "" and about.find(shown) >= 0, "About names the app as the project shows it")
+	_check(about.find(str(ProjectSettings.get_setting(menu.NAME_SETTING))) < 0,
+		"and not by the name the app is kept under")
+	ProjectSettings.set_setting(menu.DISPLAY_NAME_SETTING, "")
+	_check(menu.about_text().find(str(ProjectSettings.get_setting(menu.NAME_SETTING))) >= 0,
+		"while a project with no display name falls back to that name")
+	ProjectSettings.set_setting(menu.DISPLAY_NAME_SETTING, shown)
 	_check(about.find(Engine.get_version_info()["string"]) >= 0, "and the engine it runs on")
 	# The toolset's own version comes from the project file, so what the app says
 	# and what the build is cannot drift apart; a project carrying none says
@@ -131,9 +142,7 @@ func _ready() -> void:
 	_check(version != "" and about.find(version) >= 0,
 		"and the version this build of the toolset carries")
 	ProjectSettings.set_setting(menu.VERSION_SETTING, "")
-	_check(menu.about_text() == "%s\nGodot %s" % [
-		str(ProjectSettings.get_setting(menu.NAME_SETTING)),
-		str(Engine.get_version_info()["string"])],
+	_check(menu.about_text() == "%s\nGodot %s" % [shown, str(Engine.get_version_info()["string"])],
 		"while a build carrying no version says nothing about one")
 	ProjectSettings.set_setting(menu.VERSION_SETTING, version)
 	_check(about.find(ashwood) < 0, "and does not carry the workspace around it")

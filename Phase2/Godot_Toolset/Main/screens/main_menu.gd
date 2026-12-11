@@ -48,10 +48,15 @@ const APP_ACTIONS := [
 # on a popup item answers while that popup is open, and Ctrl+Q has to work with
 # no menu in sight.
 const QUIT_ACTION := "app_quit"
-# What the app is called, and which version of itself this build is. Both are
-# the project file's, kept beside each other there, so a version is changed in
-# the file the engine already reads rather than in the app.
+# What the app is called, what it is shown as, and which version of itself this
+# build is. All three are the project file's, kept beside each other there, so a
+# name is changed in the file the engine already reads rather than in the app.
+# They are two names because they do different jobs: the project's own name is
+# the one the app is kept under - Godot names the directory its settings live in
+# after it - so the name shown to the author can change without moving
+# everything the app remembers.
 const NAME_SETTING := "application/config/name"
+const DISPLAY_NAME_SETTING := "application/config/display_name"
 const VERSION_SETTING := "application/config/version"
 # The room About asks for at the size the app was built at: how wide the text
 # is read in, and the most height it is given. The height itself is whatever
@@ -233,9 +238,12 @@ func _ensure_quit_shortcut() -> void:
 #Returns: what the app says about itself, and where its links go
 #Notes: What it is, which build of it, and what it is running on - the things
 #	wanted when something has gone wrong, and what a bug report needs to be
-#	about a particular build. The toolset's own version comes from the project
-#	file, which is the file the engine reads and the one an export carries, so
-#	About and the build cannot disagree. Where the app works is not said here:
+#	about a particular build. The name it shows and the version it shows come
+#	from the project file, which is the file the engine reads and the one an
+#	export carries, so About and the build cannot disagree. The name shown is
+#	the display name the project carries, falling back to the name it is kept
+#	under - which is the one Godot names the app's own directory after. Where
+#	the app works is not said here:
 #	the workspace is the author's own directory, chosen once and kept in the
 #	app's own settings file, not something to read off a dialog.
 #	The links are one list, so a link is a line there rather than a button
@@ -243,10 +251,21 @@ func _ensure_quit_shortcut() -> void:
 #	of the row, and answers by its action name.
 func about_text() -> String:
 	var version = app_version()
-	var itself = str(ProjectSettings.get_setting(NAME_SETTING))
+	var itself = app_name()
 	if version != "":
 		itself = "%s %s" % [itself, version]
 	return "%s\nGodot %s" % [itself, str(Engine.get_version_info()["string"])]
+
+
+# What the app is called on screen: the display name the project carries, or the
+# name the project is kept under when it carries none - so a project that names
+# the app once is enough, and a display name is only needed where the two differ.
+func app_name() -> String:
+	if ProjectSettings.has_setting(DISPLAY_NAME_SETTING):
+		var shown = str(ProjectSettings.get_setting(DISPLAY_NAME_SETTING))
+		if shown != "":
+			return shown
+	return str(ProjectSettings.get_setting(NAME_SETTING))
 
 
 # The version this build of the toolset carries, as the project file gives it,
