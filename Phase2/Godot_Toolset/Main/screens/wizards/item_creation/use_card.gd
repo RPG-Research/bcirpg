@@ -27,7 +27,10 @@ func load_use(use: Dictionary) -> void:
 	for key in use.keys():
 		if key == "id":
 			continue
-		preserved[key] = use[key].duplicate(true) if typeof(use[key]) == TYPE_DICTIONARY or typeof(use[key]) == TYPE_ARRAY else use[key]
+		preserved[key] = (
+			use[key].duplicate(true)
+			if typeof(use[key]) == TYPE_DICTIONARY or typeof(use[key]) == TYPE_ARRAY
+			else use[key])
 	verb_edit.text = str(use.get("id", ""))
 	var description = preserved.get("description", {})
 	var success = description.get("success", {})

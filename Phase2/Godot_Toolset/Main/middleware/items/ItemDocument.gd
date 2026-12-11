@@ -401,7 +401,8 @@ func _validate_placements(items: Array, path: String, ids: Dictionary) -> Array:
 #Notes: If the file changed since the base was loaded, only sections untouched
 #	by the other writer are taken from the caller. A section changed on both
 #	sides is a conflict, never a silent overwrite.
-func save_path(path: String, base: Dictionary, expected_revision: String, doc: Dictionary, changed_sections: Array) -> Dictionary:
+func save_path(path: String, base: Dictionary, expected_revision: String, doc: Dictionary,
+		changed_sections: Array) -> Dictionary:
 	var out = {"ok": true, "revision": "", "merged": false, "errors": []}
 	var errors = validate(doc, true)
 	if not errors.empty():

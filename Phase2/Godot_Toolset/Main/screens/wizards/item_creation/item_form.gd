@@ -346,7 +346,8 @@ func record(errors: Array) -> Dictionary:
 #	does not draw are left alone. A field the form shows but has been cleared
 #	comes out of the record, and a new item, which has nothing to merge onto,
 #	starts from the toolset's system.
-func _build_definition(id, display_name, overrides, uses, max_range, slots, charges, base_record: Dictionary) -> Dictionary:
+func _build_definition(id, display_name, overrides, uses, max_range, slots, charges,
+		base_record: Dictionary) -> Dictionary:
 	var definition = base_record.duplicate(true)
 	if not definition.has("system"):
 		definition["system"] = SYSTEM

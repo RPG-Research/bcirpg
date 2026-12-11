@@ -255,9 +255,11 @@ func _ready() -> void:
 		"a tooltip may run to two lines")
 	_check(wizard.get_node("Scroll/VBox/Form/Rows/OverridesHeader/Label").mouse_filter == Control.MOUSE_FILTER_STOP,
 		"the label takes the mouse so its tooltip can appear")
-	_check(wizard.get_node("Scroll/VBox/Form/Rows/OverridesContainer").get_child(0).get_node("VBox/GenreRow/Label").hint_tooltip != "",
+	var first_override = wizard.get_node("Scroll/VBox/Form/Rows/OverridesContainer").get_child(0)
+	_check(first_override.get_node("VBox/GenreRow/Label").hint_tooltip != "",
 		"a genre card's label carries its explanation")
-	_check(wizard.get_node("Scroll/VBox/Form/Rows/UsesContainer").get_child(0).get_node("VBox/VerbRow/Label").hint_tooltip != "",
+	var first_use = wizard.get_node("Scroll/VBox/Form/Rows/UsesContainer").get_child(0)
+	_check(first_use.get_node("VBox/VerbRow/Label").hint_tooltip != "",
 		"a use card's label carries its explanation")
 	for field in [
 		wizard.get_node(ID_EDIT),
@@ -434,7 +436,8 @@ func _ready() -> void:
 	_check(reopened_use.verb_edit.text == "zap", "reopened use card shows the verb")
 	_check(reopened_use.success_edit.text.find("bolt") >= 0, "reopened use card shows the success text")
 	_check(reopened.get_node(WEAPON_CHECK).pressed, "reopened form shows the weapon aspect")
-	_check(reopened.get_node("Scroll/VBox/Form/Rows/WeaponFields/MaxRangeSpin").value == 30, "reopened form shows the range")
+	var reopened_range = reopened.get_node("Scroll/VBox/Form/Rows/WeaponFields/MaxRangeSpin")
+	_check(reopened_range.value == 30, "reopened form shows the range")
 
 	# A second use.
 	reopened.form._on_add_use()

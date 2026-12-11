@@ -144,7 +144,9 @@ func _ready() -> void:
 	var theme_height = panel.get_node("Row/maximize window").get_combined_minimum_size().y
 	_check(strip_height >= theme_height, "the strip fits a theme-sized window button")
 	var row = panel.get_node("Row")
-	var row_height = (row.anchor_bottom * strip_height + row.margin_bottom) - (row.anchor_top * strip_height + row.margin_top)
+	var row_top = row.anchor_top * strip_height + row.margin_top
+	var row_bottom = row.anchor_bottom * strip_height + row.margin_bottom
+	var row_height = row_bottom - row_top
 	_check(row_height == theme_height, "the window buttons' row is exactly one button tall")
 	for button_name in ["Row/maximize window", "Row/close window"]:
 		_check(panel.get_node(button_name).rect_scale == Vector2(1, 1), "%s is not scaled" % button_name)
