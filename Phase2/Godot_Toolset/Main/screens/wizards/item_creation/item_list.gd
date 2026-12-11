@@ -3,8 +3,10 @@
 #	default name, with Add and Remove beside the heading. The rows are the file
 #	as it stands in memory, so a removal shows up here before it is written, and
 #	the same list is what Save writes.
-#	The list is as tall as the rows it holds, up to a limit, and scrolls within
-#	itself beyond that. An empty file says so; a file that could not be read says
+#	The list is as tall as the rows it holds at the type it is drawn with, up to
+#	a limit, and scrolls within itself beyond that; a new theme re-measures it,
+#	since a larger type draws a taller row. An empty file says so; a file that
+#	could not be read says
 #	that instead, because it may well hold items and Add is not the way to fix
 #	it. The list draws the document and reports what was pressed - the wizard
 #	owns the document itself.
@@ -103,6 +105,41 @@ func selected_id() -> String:
 
 func remove_enabled(enabled: bool) -> void:
 	remove_button.disabled = not enabled
+
+
+#FUNCTION: Following the type
+#Returns: nothing
+#Notes: The type can be drawn larger under an open list, which redraws it with
+#	another theme and a taller row: the height it was sized for belongs to the
+#	old one, and the rows are then drawn past the box or behind a scrollbar that
+#	has no business being there. Measured on a tree of its own that is never
+#	shown, rather than on this one - measuring means adding rows of its own, and
+#	the rows the list is showing are what this height is for. The probe is a
+#	child of the list so it is drawn with the same theme, and hidden ones measure
+#	the same as shown ones.
+func refit() -> void:
+	var probe = Tree.new()
+	probe.visible = false
+	probe.hide_root = true
+	add_child(probe)
+	fitting.measure(probe)
+	probe.queue_free()
+	_size(_row_count())
+
+
+# The rows the list is showing, asked of the tree itself, so a re-fit does not
+# have to be told what is on screen. A tree walks its items as a list - the first
+# child and then each next one - rather than holding an array of them.
+func _row_count() -> int:
+	var root = get_root()
+	if root == null:
+		return 0
+	var count = 0
+	var row = root.get_children()
+	while row != null:
+		count += 1
+		row = row.get_next()
+	return count
 
 
 func _size(count: int) -> void:

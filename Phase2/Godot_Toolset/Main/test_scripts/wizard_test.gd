@@ -9,6 +9,7 @@ extends Node
 const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
 const WIZARD = preload("res://screens/wizards/item_creation/item_creation_wizard.tscn")
 const PANEL = preload("res://user_interface/PersistentWindow.tscn")
+const FittingTree = preload("res://user_interface/fitting_tree.gd")
 
 const PATH := "user://wizard_test/items.json"
 # A file seeded with everything the form cannot draw, for the round trip.
@@ -55,6 +56,7 @@ func _ready() -> void:
 		# Left behind by an earlier run, it would be refused as a stale revision
 		# rather than seeded, and the round trip below would test nothing.
 		dir.remove(RICH_PATH)
+		dir.remove("user://wizard_test/two.json")
 
 	var wizard = WIZARD.instance()
 	add_child(wizard)
@@ -125,6 +127,42 @@ func _ready() -> void:
 		"and a theme put on the screen above refits it")
 	_check(tall.get_node("CloseDialog").get_label().margin_top == 56,
 		"and its dialogs' text moves below the taller title band")
+
+	# The list is sized to its rows at the type it is drawn with, so a theme with
+	# a taller row gives it a taller box - and does so without disturbing the
+	# rows, which are what the height is for. A list left at the height measured
+	# for the smaller type draws them past the box, behind a scrollbar that has
+	# no business being there.
+	var two_file = File.new()
+	two_file.open("user://wizard_test/two.json", File.WRITE)
+	two_file.store_string(JSON.print({
+		"version": "item-schema-draft-1",
+		"module": "",
+		"definitions": [
+			{"id": "a_first", "name": {"default": "First"}, "description": {"default": ""}},
+			{"id": "b_second", "name": {"default": "Second"}, "description": {"default": ""}}],
+		"provisions": []}))
+	two_file.close()
+	var growing_panel = PANEL.instance()
+	host.add_child(growing_panel)
+	UiScale.set_scale(1.0)
+	growing_panel.theme = UiScale.make_theme()
+	var growing = WIZARD.instance()
+	growing_panel.add_child(growing)
+	growing.get_node(PATH_EDIT).text = "user://wizard_test/two.json"
+	growing._reload_items()
+	var growing_list = growing.get_node(ITEMS)
+	var small_height = growing_list.rect_min_size.y
+	UiScale.set_scale(2.0)
+	growing_panel.theme = UiScale.make_theme()
+	yield(get_tree(), "idle_frame")
+	yield(get_tree(), "idle_frame")
+	_check(growing_list.rect_min_size.y > small_height,
+		"the list is sized again when the type is drawn larger under it")
+	_check(growing_list.rect_min_size.y == _list_height_for(growing_panel, 2),
+		"and is as tall as its rows at that type")
+	_check(_row_count(growing) == 2, "with the rows it was showing still there")
+	growing_panel.queue_free()
 
 	tall_panel.queue_free()
 	sized_panel.queue_free()
@@ -901,6 +939,21 @@ func _ready() -> void:
 	if failures > 0:
 		OS.exit_code = 1
 	get_tree().quit()
+
+
+# What a list holding `rows` should be as tall as, measured here from the same
+# theme on a tree of the test's own: the check is then of the list's size rather
+# than of the list's own arithmetic.
+func _list_height_for(host: Control, rows: int) -> int:
+	var peer = Tree.new()
+	peer.visible = false
+	peer.hide_root = true
+	host.add_child(peer)
+	var fitting = FittingTree.new()
+	fitting.measure(peer)
+	var height = fitting.fit_height(rows)
+	peer.queue_free()
+	return height
 
 
 # how many rows the item list is showing

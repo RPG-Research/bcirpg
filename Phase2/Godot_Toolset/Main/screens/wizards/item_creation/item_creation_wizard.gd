@@ -276,8 +276,8 @@ func _free_window() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(json_window):
 		json_window.queue_free()
-	# The status bar and the dialogs follow the theme, so a theme put on the
-	# wizard or on the screen above it is fitted again, one frame later: the
+	# The status bar, the dialogs and the list follow the theme, so a theme put on
+	# the wizard or on the screen above it is fitted again, one frame later: the
 	# notification reaches the controls in tree order and the buttons have not
 	# measured their new size when the wizard is told.
 	if what == NOTIFICATION_THEME_CHANGED and is_inside_tree():
@@ -287,6 +287,10 @@ func _notification(what: int) -> void:
 func _fit_theme() -> void:
 	fit_dialogs()
 	fit_status_bar()
+	# The list is as tall as its rows at the type it is drawn with, so a new theme
+	# gives it a new height along with the rest of the chrome: left at the old
+	# one, its rows are drawn past the box or behind a scrollbar.
+	list.refit()
 
 
 #FUNCTION: Modified mark
