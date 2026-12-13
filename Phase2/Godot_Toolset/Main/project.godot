@@ -38,13 +38,14 @@ config/version="0.1.0"
 ; The name the toolset is shown by, in About. It is kept apart from the name
 ; above, which is the one the app is *kept* under: Godot names the directory of
 ; the app's own settings (user://) after the project's name, so a displayed name
-; changed here does not move the workspace, the type size, the window or the
-; items file the app remembers. Missing or empty, About falls back to the name.
+; changed here does not move the type size, the window or the module the app
+; remembers. Missing or empty, About falls back to the name.
 config/display_name="BCIRPG Toolset"
 
 [autoload]
 
 SpecialAbility="*res://middleware/specialabliities/SpecialAbility.gd"
+CurrentModule="*res://middleware/module/CurrentModule.gd"
 Workspace="*res://middleware/workspace/Workspace.gd"
 UiScale="*res://middleware/display/UiScale.gd"
 Settings="*res://middleware/settings/Settings.gd"

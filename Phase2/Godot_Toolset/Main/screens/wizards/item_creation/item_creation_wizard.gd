@@ -2,10 +2,9 @@
 #	Authoring screen for the items of a module. The file it works on is the module
 #	document (ModuleSchemas.md): its "items" subschema is what this wizard reads and
 #	writes through ItemDocument, and its regions are carried through untouched. A
-#	file started here is therefore a new module document with an empty items section,
-#	and a file begun before the module document held the items - the old companion
-#	file - is read as one, so nothing the author was working on is lost. The record
-#	is validated and a stale revision cannot clobber another writer's section. This
+#	file begun before the module document held the items - the old companion file -
+#	is read as one, so nothing the author was working on is lost. The record is
+#	validated and a stale revision cannot clobber another writer's section. This
 #	file holds the document, the file, the status line and the window; the list and
 #	the form are nodes with scripts of their own (item_list.gd, item_form.gd).
 #	An item has no genre field. It has a default name and description, plus any
@@ -16,8 +15,9 @@
 #	The file carries what belongs to the module rather than to an item, edited
 #	above the list and written with the items: which module it is, which game
 #	system its numbers are written in, and the author's own notes. The module is
-#	the file's name without the suffix that says it holds items, so the name a
-#	file claims and the name it is written under cannot drift apart. The system
+#	the file's name, without the extension (and, for an old companion file, the
+#	suffix that says it holds items), so the name a file claims and the name it
+#	is written under cannot drift apart. The system
 #	is chosen from the toolset's list of the systems it knows, and a file that
 #	names one the list does not carry keeps it in the picker rather than being
 #	rewritten behind the author's back.
@@ -35,27 +35,24 @@
 #	Above the form, every definition in the file is listed by tag and default
 #	name, with Add and Remove beside the heading. Selecting a row fills the form
 #	with that item; switching away keeps what was typed, in memory, so a session
-#	can work through the whole file and Save writes all of it at once. The file
-#	is read on open and when Reload is pressed, and a picked file becomes the
-#	items file path. A file that cannot be read is not shown as an empty one:
-#	the list says so, the form is cleared, and Save refuses rather than
-#	overwriting what it could not parse. The list is as tall as the rows
-#	it holds, up to five, and scrolls within itself beyond that; an empty one
+#	can work through the whole file and Save writes all of it at once. The file is
+#	read on open and when Reload is pressed. A file that cannot be read is not
+#	shown as an empty one: the list says so, the form is cleared, and Save refuses
+#	rather than overwriting what it could not parse. The list is as tall as the
+#	rows it holds, up to five, and scrolls within itself beyond that; an empty one
 #	says so. A line divides the list from the form and runs to the panel's edges,
 #	and the status bar carries a "* Modified" mark while the edits held in memory
 #	have not been written; Save and Reload clear it. Closing the wizard with
 #	edits held in memory asks whether to save them, discard them or stay, and so
 #	does closing the app. A Show JSON button opens a read-only window printed
 #	the way Save writes the file, and refreshes it in place if pressed again.
-#	The items file is a workspace file: the field opens on the file the wizard
-#	was last working on in that workspace, and on the workspace's own items.json
-#	only when there is none to remember - an author works on one module's items
-#	for a while, and a name that was a placeholder every run is not a place to
-#	come back to. A relative path in it is inside that workspace, and a file
-#	picked inside it reads back as the short relative path it was written as.
-#	Without a workspace the field keeps the app's own user:// default, which is
-#	where it opened before there was one, and nothing is remembered: the name is
-#	relative to a workspace, so a memory of it belongs to one.
+#	The wizard edits the current module (CurrentModule), the module document the
+#	app is working on: its items section. Opening a module is the frame's job -
+#	File > Open module... on the app's menu - so the wizard carries no path field
+#	and no picker of its own. It opens on the module that is current when it is
+#	opened and Reload reads the current one again; a wizard already open goes on
+#	working on the file it holds, so an edit is never written over a module
+#	opened after it. With no module open it says so and Save refuses.
 #	Deliberately absent in v1: per-use gates, resolution beyond auto, failure and
 #	empty texts, skill gates, economy, and placement.
 
@@ -69,22 +66,10 @@ const JsonPreview = preload("res://screens/wizards/item_creation/json_preview.ts
 const UserPath = preload("res://user_interface/user_path.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
-# The items file a workspace is opened on when there is nothing remembered. How
-# the directories inside the workspace are arranged is the author's to say - a
-# module each, or one file - so the app names this one and the field is free to
-# say otherwise.
-const WORKSPACE_FILE := "items.json"
 # What a file named for a module's items ends in. The module's name is what is
 # left of it, so the wizard can say which module a file belongs to without the
 # author typing it twice.
 const ITEMS_SUFFIX := "_items.json"
-# Where the file the wizard was working on is remembered, kept beside the
-# workspace it was opened in: a name written for one project means nothing in
-# another, so the workspace it was made in is part of the memory rather than a
-# separate one to keep in step.
-const SETTINGS_SECTION := "items"
-const FILE_KEY := "file"
-const OPENED_IN_KEY := "opened_in"
 
 # What the panel would like to open at, the smallest it can be dragged to before
 # the form starts scrolling instead, and the room the panel's own chrome (the
@@ -118,14 +103,11 @@ var json_window = null
 var json_preview = null
 
 onready var list = get_node("Scroll/VBox/Master/Rows/ItemsList")
-onready var reload_button = get_node("Scroll/VBox/Master/Rows/PathRow/ReloadButton")
-onready var browse_button = get_node("Scroll/VBox/Master/Rows/PathRow/BrowseButton")
-onready var view_json_button = get_node("Scroll/VBox/Master/Rows/PathRow/ViewJSONButton")
-onready var path_edit = get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit")
+onready var reload_button = get_node("Scroll/VBox/Master/Rows/ModuleRow/ReloadButton")
+onready var view_json_button = get_node("Scroll/VBox/Master/Rows/ModuleRow/ViewJSONButton")
 onready var module_value = get_node("Scroll/VBox/Master/Rows/ModuleRow/ModuleValue")
 onready var system_option = get_node("Scroll/VBox/Master/Rows/SystemRow/SystemOption")
 onready var notes_edit = get_node("Scroll/VBox/Master/Rows/NotesRow/NotesEdit")
-onready var file_dialog = get_node("FileDialog")
 onready var close_dialog = get_node("CloseDialog")
 onready var form = get_node("Scroll/VBox/Form")
 onready var status_label = get_node("StatusBar/CommitRow/StatusLabel")
@@ -142,7 +124,6 @@ func _ready() -> void:
 	save_button.connect("pressed", self, "_on_save")
 	close_button.connect("pressed", self, "_on_close")
 	reload_button.connect("pressed", self, "_reload_items")
-	browse_button.connect("pressed", self, "_on_browse")
 	view_json_button.connect("pressed", self, "_on_view_json")
 	problems_button.connect("pressed", self, "_on_problems_pressed")
 	problems_dialog.get_ok().text = "Close"
@@ -151,7 +132,6 @@ func _ready() -> void:
 	list.connect("row_selected", self, "_on_row_selected")
 	list.connect("add_requested", self, "_on_add_item")
 	list.connect("remove_requested", self, "_on_remove_item")
-	path_edit.connect("text_entered", self, "_on_path_entered")
 	system_option.connect("item_selected", self, "_on_field_changed")
 	notes_edit.connect("text_changed", self, "_on_field_changed")
 	_fill_systems("")
@@ -159,39 +139,7 @@ func _ready() -> void:
 	fit_status_bar()
 	_size_window()
 	_set_window_title("Items")
-	# Only a workspace changes what the field opens on. Without one it keeps the
-	# default the scene gives it, which is where it opened before there was a
-	# workspace at all.
-	if Workspace.has_root():
-		path_edit.text = _opening_path()
 	_reload_items()
-
-
-#FUNCTION: The file to open on
-#Returns: the path the field starts with inside a workspace
-#Notes: The file the wizard was last working on here, so a run opens the
-#	module's items file rather than a name that was only ever a placeholder. A
-#	memory made in another workspace is not used: the name was written for the
-#	files of that one.
-func _opening_path() -> String:
-	var remembered = str(Settings.get_value(SETTINGS_SECTION, FILE_KEY, ""))
-	var opened_in = str(Settings.get_value(SETTINGS_SECTION, OPENED_IN_KEY, ""))
-	if remembered != "" and opened_in == Workspace.root():
-		return remembered
-	return WORKSPACE_FILE
-
-
-#FUNCTION: Remembering the file the wizard is working on
-#Params: the path as the field spells it
-#Returns: nothing
-#Notes: Written only for a file that is there - a path typed and not saved
-#	names nothing to come back to - and only inside a workspace, since that is
-#	what the name is relative to. The two keys go in together, in one pass over
-#	the settings file, because they are one fact.
-func _remember_file(written: String) -> void:
-	if not Workspace.has_root():
-		return
-	Settings.set_values(SETTINGS_SECTION, {FILE_KEY: written, OPENED_IN_KEY: Workspace.root()})
 
 
 func _size_window() -> void:
@@ -236,7 +184,6 @@ func fit_status_bar() -> void:
 # The dialogs in this scene take their text's place from the theme, since the
 # engine places it only when a dialog is built - before it has one.
 func fit_dialogs() -> void:
-	DialogLayout.fit(file_dialog)
 	DialogLayout.fit(close_dialog)
 	DialogLayout.fit(problems_dialog)
 
@@ -333,40 +280,14 @@ func _clear_modified() -> void:
 	modified_label.visible = false
 
 
-func _on_path_entered(_text: String) -> void:
-	_reload_items()
-
-
-#FUNCTION: Items file picker
-#Notes: The dialog knows filesystem paths only, so the field's path is resolved
-#	before the dialog opens - out of the workspace when it is written relative
-#	to it, out of user:// or a filesystem path otherwise - and a pick inside
-#	the workspace or the app's own directory is shown back the short way, which
-#	is how the field reads. A field with no file in it opens the picker in the
-#	workspace, which is where an author's files are. Picking a file is an
-#	opening of it, so the list reloads.
-func _on_browse() -> void:
-	var path = UserPath.globalize(Workspace.resolve(path_edit.text.strip_edges()))
-	if path != "":
-		file_dialog.current_path = path
-	elif Workspace.has_root():
-		file_dialog.current_dir = Workspace.root()
-	# Sized from the app window rather than a fixed rectangle: the app's type can
-	# be drawn larger, and a file list that stayed 1024x600 would crowd itself.
-	file_dialog.popup_centered(get_viewport().size * 0.9)
-
-
-func _on_file_dialog_file_selected(path: String) -> void:
-	path_edit.text = _spelling(path)
-	_reload_items()
-
-
-#FUNCTION: How a path reads in the field
-#Params: a filesystem path, as the picker gives it
-#Returns: the short spelling the field shows and writes
-#Notes: Inside the workspace it reads relative to it - a module's items file is
-#	just items.json - and inside the app's own directory it reads as user://;
-#	anywhere else it is a path and reads as one.
+#FUNCTION: How a path reads in the status bar
+#Params: a filesystem path, as the module gives it
+#Returns: the short spelling
+#Notes: Inside the module's directory it reads relative to it - the module's own
+#	file is just its name - and inside the app's own directory it reads as
+#	user://; anywhere else it is a path and reads as one. Only what the status
+#	bar says uses this now: opening a module is the frame's job, so the wizard
+#	carries no field for the path.
 func _spelling(path: String) -> String:
 	return UserPath.display(Workspace.display(path))
 
@@ -393,7 +314,9 @@ func _on_view_json() -> void:
 	var refusal = _commit_form(form.record([]))
 	var text = JSON.print(base, "  ")
 	var note = "Read-only - this is what Save would write"
-	if not load_errors.empty():
+	if loaded_path == "":
+		note = "Read-only - no module is open; there is nothing to save"
+	elif not load_errors.empty():
 		note = "Read-only - the file did not load; Save will refuse it"
 	elif refusal != "":
 		note = "Read-only - " + refusal
@@ -401,7 +324,7 @@ func _on_view_json() -> void:
 		json_preview.show_json(text, note)
 		return
 	json_preview = JsonPreview.instance()
-	json_window = WindowOpener.open(get_tree().current_scene, json_preview, "Items file - current JSON")
+	json_window = WindowOpener.open(get_tree().current_scene, json_preview, "Module - current JSON")
 	# Sit off the wizard's own panel, so the form and its JSON can be read side
 	# by side.
 	json_window.anchor_left = 0.45
@@ -411,40 +334,66 @@ func _on_view_json() -> void:
 	json_preview.show_json(text, note)
 
 
-func _reload_items(select_id = "") -> void:
-	var written = path_edit.text.strip_edges()
-	if written == "":
-		_clear_modified()
-		_set_status("")
+#FUNCTION: Reload
+#Notes: Reads the current module, whose items section this wizard edits. With no
+#	module open there is nothing to read, and the wizard says so rather than
+#	showing an empty file that Save would then refuse: opening a module is the
+#	frame's job. A module opened after this wizard is just as good a one on
+#	Reload - it is the current module now - while a wizard that is held open
+#	keeps the file it loaded until then.
+func _reload_items() -> void:
+	if CurrentModule.path == "":
+		_show_no_module()
 		return
-	# The field holds the path in the author's own spelling; the file the wizard
-	# works on is the resolved one, so changing the workspace under an open
-	# wizard cannot move the file out from under it.
-	var path = Workspace.resolve(written)
+	_load_module(CurrentModule.path)
+
+
+#FUNCTION: Read a module
+#Params: the document's path and the tag to show after the list is filled
+#Returns: nothing
+#Notes: The reading itself, so Reload reads what is current while Save rereads
+#	the file it just wrote rather than a module opened under it. A file that
+#	cannot be read is not shown as an empty one: the list says so, the form is
+#	cleared, and Save refuses rather than overwriting what it could not parse.
+func _load_module(path: String, select_id = "") -> void:
+	var shown = _spelling(path)
 	var loaded = api.load_path(path)
 	base = loaded.doc
 	revision = loaded.revision
 	loaded_path = path
-	# A file that is there is the one to come back to, whether or not it could be
-	# read: an author who opened a file it refused is working on that file.
-	if loaded.exists:
-		_remember_file(written)
 	if not loaded.ok:
 		load_errors = loaded.errors
-		_show_file_fields(written)
+		_show_file_fields(path)
 		_clear_modified()
 		list.show_unreadable()
 		form.clear()
 		_show_errors(loaded.errors, "Not loaded: ", "Problems - not loaded")
 		return
 	load_errors = []
-	_show_file_fields(written)
+	_show_file_fields(path)
 	# The file's own fields are set the way a hand on them sets them - the notes
 	# by a text edit that reports every change - so the flag is cleared after
 	# them, not before: a file just read is not an edit.
 	_clear_modified()
 	_show_document(select_id)
-	_set_status("Loaded %d item(s) from %s" % [api.definitions_of(base).size(), written])
+	_set_status("Loaded %d item(s) from %s" % [api.definitions_of(base).size(), shown])
+
+
+#FUNCTION: No module
+#Notes: The app works on one module at a time, opened from the frame's File menu.
+#	Until one is open the wizard has nothing to edit, so it says what to do
+#	rather than showing an empty file that Save would refuse, and the form is
+#	cleared so no other module's record can be typed into this state.
+func _show_no_module() -> void:
+	base = api.empty_document()
+	revision = ""
+	loaded_path = ""
+	load_errors = []
+	_clear_modified()
+	_show_file_fields("")
+	list.show_definitions([], "")
+	form.clear()
+	_set_status("No module open - open one from File > Open module...")
 
 
 #FUNCTION: List
@@ -459,16 +408,16 @@ func _show_document(select_id := "") -> void:
 	_show_record(list.selected_id())
 
 
-#FUNCTION: The file's own fields
-#Params: the items file's path as the field spells it
+#FUNCTION: The module's own fields
+#Params: the module document's path, as the wizard holds it
 #Returns: nothing
-#Notes: What the file says about the module rather than about one of its items.
-#	The module is read off the file's name rather than typed, so the name it
-#	claims and the name it is written under cannot drift apart. The system is
-#	the file's - or, for a file written before the system belonged to the module,
-#	the one its items agree on - falling back to the list's default when the file
-#	says nothing, which is what a new file is written with. Notes are one per
-#	line, since the file keeps them as a list the JSON parser cannot comment.
+#Notes: What the document says about the module rather than about one of its
+#	items. The module is read off the file's name rather than typed, so the name
+#	it claims and the name it is written under cannot drift apart. The system is
+#	the module's - or, for a file written before the system belonged to the
+#	module, the one its items agree on - falling back to the list's default when
+#	the file says nothing. Notes are one per line, since the file keeps them as a
+#	list the JSON parser cannot comment.
 func _show_file_fields(written: String) -> void:
 	module_value.text = _module_name_for(written)
 	_fill_systems(api.system_of(base))
@@ -499,11 +448,11 @@ func _fill_systems(file_system: String) -> void:
 
 
 #FUNCTION: The module a file names
-#Params: the items file's path as the field spells it
-#Returns: the module's name: the file's, without the suffix that says it holds items
-#Notes: Derived rather than typed. A file named for something else keeps its own
-#	name with the extension off: the wizard can be pointed at any path, and a name
-#	is worth showing for a file that was not named the way this one expects.
+#Params: the module document's path
+#Returns: the module's name: the file's, without the extension
+#Notes: Derived rather than typed. An old companion file still carries the
+#	suffix that said it holds items, which is taken off too; any other name
+#	keeps its own with the extension off.
 func _module_name_for(written: String) -> String:
 	var name = written.get_file()
 	if name.ends_with(ITEMS_SUFFIX):
@@ -550,6 +499,12 @@ func _on_row_selected(id: String) -> void:
 #Notes: Both work on the file held in memory; Save is what writes it, so an
 #	item removed by mistake is still there until the commit row is used.
 func _on_add_item() -> void:
+	# Nothing can be authored before a module is open: the record would have no
+	# document to go into, and Save would refuse it. Say so rather than let the
+	# author type into a form that cannot be written.
+	if loaded_path == "":
+		_set_status("No module open - open one from File > Open module...")
+		return
 	var refusal = _commit_form(form.record([]))
 	form.clear()
 	list.select_none()
@@ -613,19 +568,19 @@ func _store_record(definitions: Array, id: String, definition: Dictionary) -> vo
 
 
 #FUNCTION: Save
-#Notes: Writes the file held in memory. The form's own errors are collected
+#Notes: Writes the module the wizard loaded. The form's own errors are collected
 #	first, so a form that is not ready is refused rather than half written. The
-#	file's own fields are written with the items, and what this run changed is
-#	worked out from the file as it was loaded: naming a section this run left
-#	alone would turn another writer's edit to it into a conflict.
+#	module's own fields are written with the items, and what this run changed is
+#	worked out from the document as it was loaded: naming a section this run left
+#	alone would turn another writer's edit to it into a conflict. Save writes the
+#	file the wizard holds, not whichever module is current now: a module opened
+#	after this one was not read by this editor and must not be written over.
 func _on_save() -> bool:
 	var errors = []
 
-	var written = path_edit.text.strip_edges()
-	if written == "":
-		errors.append("the items file path is required")
-	elif Workspace.resolve(written) != loaded_path:
-		errors.append("the path changed - press Reload before saving")
+	var shown = _spelling(loaded_path)
+	if loaded_path == "":
+		errors.append("no module is open - open one from File > Open module...")
 
 	var definition = form.record(errors)
 	var id = str(definition.get("id", ""))
@@ -649,9 +604,9 @@ func _on_save() -> bool:
 		_show_errors(saved.errors)
 		return false
 
-	_reload_items(id)
+	_load_module(loaded_path, id)
 	var note = " (merged with another writer)" if saved.merged else ""
-	_set_status("Saved %s - %d definition(s)%s" % [written, api.definitions_of(base).size(), note])
+	_set_status("Saved %s - %d definition(s)%s" % [shown, api.definitions_of(base).size(), note])
 	return true
 
 

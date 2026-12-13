@@ -1,8 +1,8 @@
 #MAIN MENU TEST:
-#	Checks the app's entry screen: it asks for a workspace when it has none,
-#	remembers the one that is chosen, refuses a directory that is not there, and
+#	Checks the app's entry screen: it asks for a module when it has none,
+#	remembers the one that is opened, refuses a module that is not there, and
 #	does not ask at all when it is a menu held inside another scene. The form
-#	carries the app's actions and the launcher, and no workspace row.
+#	carries the app's actions and the launcher, and no module row.
 #	Run: godot3 --no-window --path Main res://test_scripts/main_menu_test.tscn
 
 extends Node
@@ -10,10 +10,12 @@ extends Node
 const MENU = preload("res://screens/main_menu.tscn")
 const PANEL = preload("res://user_interface/PersistentWindow.tscn")
 const RefusingContent = preload("res://test_scripts/close_refusing_content.gd")
+const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
 
 var failures = 0
 var home = ""
 var ashwood = ""
+var module = ""
 
 
 func _ready() -> void:
@@ -22,11 +24,13 @@ func _ready() -> void:
 	dirs.make_dir_recursive("user://menu_test/ashwood")
 	home = ProjectSettings.globalize_path("user://menu_test").rstrip("/")
 	ashwood = home + "/ashwood"
-	# The app remembers its workspace in a file of its own; a run of the tests
+	module = ashwood + "/Module_A.json"
+	_write(module, "{}")
+	# The app remembers its module in a file of its own; a run of the tests
 	# keeps its own, so it never reads or writes the author's.
-	Workspace.settings_path = "user://menu_test/toolset.cfg"
-	dirs.remove(Workspace.settings_path)
-	Workspace.start([])
+	CurrentModule.settings_path = "user://menu_test/toolset.cfg"
+	dirs.remove(CurrentModule.settings_path)
+	CurrentModule.start([])
 	# The text scale is remembered in a file too; a run of the tests keeps its
 	# own, so the size the author's app was left at never reaches a check.
 	UiScale.settings_path = "user://menu_test/ui_scale.cfg"
@@ -36,37 +40,84 @@ func _ready() -> void:
 	var menu = MENU.instance()
 	add_child(menu)
 	yield(get_tree(), "idle_frame")
-	_check(menu.get_node_or_null("VBoxContainer/WorkspaceRow") == null,
-		"the menu does not carry the workspace on its form")
-	_check(menu.get_node_or_null("WorkspaceDialog") != null, "the menu holds the directory picker")
-	_check(menu.workspace_dialog.mode == FileDialog.MODE_OPEN_DIR, "and the picker chooses a directory")
-	_check(not menu.wants_workspace(), "a menu held inside another scene does not ask for one")
+	_check(menu.get_node_or_null("VBoxContainer/ModuleRow") == null,
+		"the menu does not carry the module on its form")
+	_check(menu.get_node_or_null("ModuleDialog") != null, "the menu holds the module picker")
+	_check(menu.module_dialog.mode == FileDialog.MODE_OPEN_FILE, "and the picker chooses a file")
+	_check(not menu.wants_module(), "a menu held inside another scene does not ask for one")
 
-	# A directory arriving from the picker is where the app works, and is what
-	# the next run starts in.
-	menu._on_workspace_dir_selected(ashwood)
-	_check(Workspace.root() == ashwood, "a chosen workspace is where the app works")
-	_check(Workspace.load_root(Workspace.settings_path) == ashwood,
-		"and is what the next run starts in")
+	# A module arriving from the picker is what the app works on, and is what
+	# the next run starts with.
+	menu.prompt_for_module()
+	menu.module_dialog.hide()
+	menu._on_module_file_selected(module)
+	_check(CurrentModule.path == module, "an opened module is what the app works on")
+	_check(CurrentModule.remembered_module(CurrentModule.settings_path) == module,
+		"and is what the next run starts with")
 
-	menu._on_workspace_dir_selected(home + "/gone")
-	_check(Workspace.root() == ashwood, "a directory that is not there is not taken")
+	menu._on_module_file_selected(home + "/gone.json")
+	_check(CurrentModule.path == module, "a module that is not there is not taken")
 
-	menu.prompt_for_workspace()
-	_check(menu.workspace_dialog.visible, "Change puts the directory picker up")
-	_check(menu.workspace_dialog.current_dir.rstrip("/") == ashwood, "and starts where the app is working")
-	_check(menu.workspace_dialog.rect_size == (menu.get_viewport().size * 0.9).floor(),
+	menu.prompt_for_module()
+	_check(menu.module_dialog.visible, "Open puts the module picker up")
+	_check(menu.module_dialog.current_dir.rstrip("/") == ashwood,
+		"and starts where the current module is")
+	_check(menu.module_dialog.current_file == "Module_A.json", "with the module itself selected")
+	_check(menu.module_dialog.rect_size == (menu.get_viewport().size * 0.9).floor(),
 		"and is sized from the app window rather than a fixed rectangle")
-	menu.workspace_dialog.hide()
+	menu.module_dialog.hide()
 
-	# With no workspace at all it starts in the app's own directory. One is
+	# With no module at all it starts in the app's own directory. One is
 	# remembered now, so the remembering is taken away first.
-	dirs.remove(Workspace.settings_path)
-	Workspace.start([])
-	menu.prompt_for_workspace()
-	_check(menu.workspace_dialog.current_dir.rstrip("/") == Workspace.globalize("user://"),
+	dirs.remove(CurrentModule.settings_path)
+	CurrentModule.start([])
+	menu.prompt_for_module()
+	_check(menu.module_dialog.current_dir.rstrip("/") == CurrentModule.globalize("user://"),
 		"and the picker starts in the app's own directory")
-	menu.workspace_dialog.hide()
+	menu.module_dialog.hide()
+
+	# File > New module... writes a module document where the author names it and
+	# makes it current, so the wizards have something to work on.
+	var new_path = ashwood + "/Fresh_Module.json"
+	menu.prompt_for_new_module()
+	_check(menu.module_dialog.visible, "New module puts the module picker up")
+	_check(menu.module_dialog.mode == FileDialog.MODE_SAVE_FILE,
+		"in the mode that names a new file")
+	_check(menu.module_dialog.window_title == "New module", "and says what it is for")
+	_check(menu.module_dialog.current_file == "New_Module.json", "with a name to be replaced")
+	menu.module_dialog.hide()
+	dirs.remove(new_path)
+	menu._on_module_file_selected(new_path)
+	_check(CurrentModule.path == new_path, "a named new module is made current")
+	_check(File.new().file_exists(new_path), "and written")
+	var fresh = ItemDocument.new().load_path(new_path)
+	_check(fresh.ok, "as a module document that loads")
+	_check(fresh.doc["module"] == "Fresh_Module", "named for its file")
+	_check(fresh.doc["items"]["item_definitions"].empty() and fresh.doc["regions"].empty(),
+		"with an empty items section and no regions")
+
+	# A name already used is not written over: that would destroy a module the
+	# author already has.
+	var before_file = File.new()
+	before_file.open(new_path, File.READ)
+	var before = before_file.get_as_text()
+	before_file.close()
+	menu.prompt_for_new_module()
+	menu._on_module_file_selected(new_path)
+	_check(menu.notice_dialog.visible, "a name already used puts up a notice")
+	before_file = File.new()
+	before_file.open(new_path, File.READ)
+	_check(before_file.get_as_text() == before, "and leaves that module as it was")
+	before_file.close()
+	menu.notice_dialog.hide()
+
+	# Open puts the one picker back to opening, so the two actions cannot be
+	# confused by whichever was used last.
+	menu.prompt_for_module()
+	_check(menu.module_dialog.mode == FileDialog.MODE_OPEN_FILE and
+		menu.module_dialog.window_title == "Open a module",
+		"and Open puts the picker back to opening")
+	menu.module_dialog.hide()
 
 	# The app's own actions are a menu row, and the items are the popup's own
 	# rather than buttons inside it: they take the keyboard, and their ids are
@@ -76,20 +127,27 @@ func _ready() -> void:
 	_check(file_menu is MenuButton and help_menu is MenuButton, "the app has a menu row")
 	_check(file_menu.text == "File" and help_menu.text == "Help", "with the app's own menus on it")
 	var file_items = file_menu.get_popup()
-	_check(file_items.get_item_count() == 2, "the File menu holds the actions declared for it")
-	_check(file_items.get_item_text(0) == "Change workspace..." and
-		file_items.get_item_text(1) == "Quit", "and says what they are")
-	_check(file_items.get_item_id(0) == menu.ACTION_CHANGE_WORKSPACE and
-		file_items.get_item_id(1) == menu.ACTION_QUIT, "and answers with the ids they were given")
-	_check(file_items.get_item_accelerator(1) == (KEY_MASK_CTRL | KEY_Q), "Quit shows the key that answers for it")
+	_check(file_items.get_item_count() == 3, "the File menu holds the actions declared for it")
+	_check(file_items.get_item_text(0) == "New module..." and
+		file_items.get_item_text(1) == "Open module..." and
+		file_items.get_item_text(2) == "Quit", "and says what they are")
+	_check(file_items.get_item_id(0) == menu.ACTION_NEW_MODULE and
+		file_items.get_item_id(1) == menu.ACTION_OPEN_MODULE and
+		file_items.get_item_id(2) == menu.ACTION_QUIT, "and answers with the ids they were given")
+	_check(file_items.get_item_accelerator(2) == (KEY_MASK_CTRL | KEY_Q), "Quit shows the key that answers for it")
 	var help_items = help_menu.get_popup()
 	_check(help_items.get_item_count() == 1 and help_items.get_item_text(0) == "About", "the Help menu holds About")
 
 	# Pressing an item runs the action it names, the same way the row's button
 	# does, because both go through the one handler.
-	file_items.emit_signal("id_pressed", menu.ACTION_CHANGE_WORKSPACE)
-	_check(menu.workspace_dialog.visible, "the File menu's Change opens the directory picker")
-	menu.workspace_dialog.hide()
+	file_items.emit_signal("id_pressed", menu.ACTION_NEW_MODULE)
+	_check(menu.module_dialog.visible and menu.module_dialog.mode == FileDialog.MODE_SAVE_FILE,
+		"the File menu's New module opens the picker for a new file")
+	menu.module_dialog.hide()
+	file_items.emit_signal("id_pressed", menu.ACTION_OPEN_MODULE)
+	_check(menu.module_dialog.visible and menu.module_dialog.mode == FileDialog.MODE_OPEN_FILE,
+		"and Open module opens it for a module that is there")
+	menu.module_dialog.hide()
 	_check(not file_items.is_item_disabled(0), "and the item is there to be pressed")
 
 	# Quit is the app's, not the tree's: with a window holding work, the app
@@ -117,10 +175,10 @@ func _ready() -> void:
 	content.may_close = true
 	work.queue_free()
 
-	# About says what the app is, and what it runs on. It does not say where the
-	# app works: that is a thing to look up, not to keep in front of whoever is
-	# editing, and a workspace path would have been most of the text.
-	Workspace.set_root(ashwood)
+	# About says what the app is, and what it runs on. It does not say which module
+	# is open: that is a thing to look up, not to keep in front of whoever is
+	# editing, and a module path would have been most of the text.
+	CurrentModule.open(module)
 	var about = menu.about_text()
 	# Two names, doing different jobs: the project's name is what the app is kept
 	# under - Godot names its settings directory after it - and the display name
@@ -145,7 +203,7 @@ func _ready() -> void:
 	_check(menu.about_text() == "%s\nGodot %s" % [shown, str(Engine.get_version_info()["string"])],
 		"while a build carrying no version says nothing about one")
 	ProjectSettings.set_setting(menu.VERSION_SETTING, version)
-	_check(about.find(ashwood) < 0, "and does not carry the workspace around it")
+	_check(about.find(ashwood) < 0, "and does not carry the module's path around it")
 	menu._on_app_action(menu.ACTION_ABOUT)
 	_check(menu.about_dialog.visible, "and About puts itself up")
 	# The width is asked for; the height is whatever the text needs, so two lines
@@ -211,7 +269,7 @@ func _ready() -> void:
 	# what the Ctrl+Q check above pins, and the whole path - Alt+F, the arrows,
 	# Escape - was driven through the engine in a throwaway scene of its own,
 	# where it opens File, hops to Help and back, and closes on Escape.
-	Workspace.start([])
+	CurrentModule.start([])
 	menu._unhandled_input(_key_event(KEY_F, true))
 	yield(get_tree(), "idle_frame")
 	_check(file_menu.get_popup().visible, "Alt and a menu's first letter opens it")
@@ -244,17 +302,17 @@ func _ready() -> void:
 	_check(not file_items.visible and not help_items.visible, "a letter no menu answers to opens nothing")
 
 	# The app's own screen - the menu the tree is running - is the one that asks
-	# for a workspace, and that is checked last: a second menu instance under the
+	# for a module, and that is checked last: a second menu instance under the
 	# tree root answers the same keys as the app's, and it has no windows of its
 	# own to ask, so a Quit pressed while it is alive closes the app under the
 	# checks above.
 	# The menu the tree is running is the app's own screen, and that one asks.
 	# Nothing is remembered for it to find, so it does ask.
-	Directory.new().remove(Workspace.settings_path)
-	Workspace.start([])
+	Directory.new().remove(CurrentModule.settings_path)
+	CurrentModule.start([])
 	var app_menu = MENU.instance()
 	get_tree().root.add_child(app_menu)
-	_check(app_menu.wants_workspace(), "the app's own screen asks for a workspace when it has none")
+	_check(app_menu.wants_module(), "the app's own screen asks for a module when it has none")
 
 	# The app's own screen carries the theme the app draws with. It is set on
 	# this one screen, and everything put in it draws with it - the panels
@@ -268,7 +326,7 @@ func _ready() -> void:
 	_check(theme_font != null, "the app's own screen carries the theme the app draws with")
 	_check(theme_font != null and app_menu.get_node("MenuBar/MenuRow/File").get_font("font") == theme_font,
 		"and what the menu holds draws with it")
-	_check(theme_font != null and app_menu.workspace_dialog.get_ok().get_font("font") == theme_font,
+	_check(theme_font != null and app_menu.module_dialog.get_ok().get_font("font") == theme_font,
 		"and so does the dialog embedded in it")
 	UiScale.set_scale(1.5)
 	app_theme = app_menu.theme
@@ -277,9 +335,9 @@ func _ready() -> void:
 		"and a new scale puts a theme drawn at the new size on the screen")
 	_check(theme_font != null and app_theme.get_font("title_font", "WindowDialog") == theme_font,
 		"and a dialog's own title bar draws with it")
-	_check(theme_font != null and app_menu.workspace_dialog.get_constant("title_height", "WindowDialog") == 30,
+	_check(theme_font != null and app_menu.module_dialog.get_constant("title_height", "WindowDialog") == 30,
 		"and the dialog's title bar is as tall as the size asks")
-	var panel_style = app_menu.workspace_dialog.get_stylebox("panel", "WindowDialog")
+	var panel_style = app_menu.module_dialog.get_stylebox("panel", "WindowDialog")
 	_check(theme_font != null and panel_style.border_width_top == 30 and
 		panel_style.expand_margin_top == 30,
 		"and the band its frame draws is as tall as the title")
@@ -289,8 +347,8 @@ func _ready() -> void:
 
 	# Chosen before the frame turns, which is what keeps the deferred ask from
 	# putting a picker up in the middle of a test run.
-	Workspace.set_root(ashwood)
-	_check(not app_menu.wants_workspace(), "and stops asking once it has one")
+	CurrentModule.open(module)
+	_check(not app_menu.wants_module(), "and stops asking once it has one")
 	app_menu.queue_free()
 
 
@@ -307,6 +365,13 @@ func _key_event(scancode: int, alt := false) -> InputEventKey:
 	key.alt = alt
 	key.pressed = true
 	return key
+
+
+func _write(path: String, text: String) -> void:
+	var file = File.new()
+	file.open(path, File.WRITE)
+	file.store_string(text)
+	file.close()
 
 
 func _check(condition: bool, label: String) -> void:

@@ -5,10 +5,10 @@ start. This is the umbrella the items schema became a part of — `ItemSchemas.m
 subschema, this note is the module around it.
 
 **Status:** proposal, not yet agreed. No engine code reads the document; the game still loads
-the XML (`Game.gd`, `runXML_NodeBuilder()`). The toolset writes it: `ItemDocument.gd` reads and
-writes the items subsection of a module document, a file the items wizard starts is a new module
-document with an empty items section, and an old companion items file is read as one and
-written back in this shape. What exists as a real document is
+the XML (`Game.gd`, `runXML_NodeBuilder()`). The toolset writes it: the frame writes a new
+module document from File > New module... or opens one from File > Open module..., and the items
+wizard edits its items subsection, and an old companion items file is read as one and written
+back in this shape. What exists as a real document is
 `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/_userFiles/Module_Demo_003_Loc.json`, transformed
 from that module's XML and verified equal to it, with the two field registries beside it.
 

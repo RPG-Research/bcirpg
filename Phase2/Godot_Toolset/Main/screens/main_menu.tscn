@@ -80,14 +80,22 @@ script = ExtResource( 2 )
 scene_path = "res://screens/wizards/module_creation/module_creation_wizard.tscn"
 window_title = "Module Editor"
 
-[node name="WorkspaceDialog" type="FileDialog" parent="."]
+[node name="ModuleDialog" type="FileDialog" parent="."]
 margin_right = 1024.0
 margin_bottom = 600.0
 popup_exclusive = true
 resizable = true
-mode = 2
-window_title = "Choose the workspace directory"
+mode = 0
+window_title = "Open a module"
 access = 2
+filters = PoolStringArray( "*.json ; Module documents" )
+
+[node name="NoticeDialog" type="AcceptDialog" parent="."]
+margin_right = 520.0
+margin_bottom = 160.0
+popup_exclusive = true
+window_title = "New module"
+dialog_autowrap = true
 
 [node name="AboutDialog" type="AcceptDialog" parent="."]
 margin_right = 520.0
@@ -96,4 +104,4 @@ popup_exclusive = true
 window_title = "About"
 dialog_autowrap = true
 
-[connection signal="dir_selected" from="WorkspaceDialog" to="." method="_on_workspace_dir_selected"]
+[connection signal="file_selected" from="ModuleDialog" to="." method="_on_module_file_selected"]

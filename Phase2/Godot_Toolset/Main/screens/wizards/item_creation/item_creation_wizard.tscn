@@ -40,41 +40,25 @@ custom_constants/margin_right = 16
 [node name="Rows" type="VBoxContainer" parent="Scroll/VBox/Master"]
 size_flags_horizontal = 3
 
-[node name="PathRow" type="HBoxContainer" parent="Scroll/VBox/Master/Rows"]
-size_flags_horizontal = 3
-
-[node name="Label" type="Label" parent="Scroll/VBox/Master/Rows/PathRow"]
-rect_min_size = Vector2( 180, 0 )
-text = "Items file"
-hint_tooltip = "The list of items for this module\nRead on opening, written on Save"
-mouse_filter = 0
-
-[node name="PathEdit" type="LineEdit" parent="Scroll/VBox/Master/Rows/PathRow"]
-size_flags_horizontal = 3
-text = "user://items.json"
-
-[node name="BrowseButton" type="Button" parent="Scroll/VBox/Master/Rows/PathRow"]
-text = "Browse..."
-
-[node name="ReloadButton" type="Button" parent="Scroll/VBox/Master/Rows/PathRow"]
-text = "Reload"
-
-[node name="ViewJSONButton" type="Button" parent="Scroll/VBox/Master/Rows/PathRow"]
-text = "Show JSON"
-
 [node name="ModuleRow" type="HBoxContainer" parent="Scroll/VBox/Master/Rows"]
 size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Scroll/VBox/Master/Rows/ModuleRow"]
 rect_min_size = Vector2( 180, 0 )
 text = "Module"
-hint_tooltip = "The module this file belongs to: the file's name without _items.json\nRename the file to change it"
+hint_tooltip = "The module this wizard edits, opened from the app's File menu\nIts items section is written on Save"
 mouse_filter = 0
 
 [node name="ModuleValue" type="Label" parent="Scroll/VBox/Master/Rows/ModuleRow"]
 size_flags_horizontal = 3
-hint_tooltip = "Read from the file's name, so the name it claims and the name it is written under cannot drift apart"
+hint_tooltip = "The module document's own name, read from its file's name"
 mouse_filter = 0
+
+[node name="ReloadButton" type="Button" parent="Scroll/VBox/Master/Rows/ModuleRow"]
+text = "Reload"
+
+[node name="ViewJSONButton" type="Button" parent="Scroll/VBox/Master/Rows/ModuleRow"]
+text = "Show JSON"
 
 [node name="SystemRow" type="HBoxContainer" parent="Scroll/VBox/Master/Rows"]
 size_flags_horizontal = 3
@@ -340,16 +324,6 @@ text = "Save"
 size_flags_vertical = 4
 text = "Close"
 
-[node name="FileDialog" type="FileDialog" parent="."]
-margin_right = 1024.0
-margin_bottom = 600.0
-popup_exclusive = true
-resizable = true
-mode = 0
-window_title = "Open the items file"
-access = 2
-filters = PoolStringArray( "*.json ; Item list" )
-
 [node name="CloseDialog" type="ConfirmationDialog" parent="."]
 margin_right = 420.0
 margin_bottom = 200.0
@@ -371,6 +345,5 @@ margin_bottom = 200.0
 rect_min_size = Vector2( 520, 200 )
 readonly = true
 
-[connection signal="file_selected" from="FileDialog" to="." method="_on_file_dialog_file_selected"]
 [connection signal="confirmed" from="CloseDialog" to="." method="_on_close_discard"]
 [connection signal="custom_action" from="CloseDialog" to="." method="_on_close_action"]

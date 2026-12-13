@@ -1,23 +1,24 @@
 #MAIN MENU:
 #	The toolset's entry screen: the wizards, the app's own actions, and the
-#	workspace the app is working in. Its windows hold unsaved work, so a request
+#	module the app is working on. Its windows hold unsaved work, so a request
 #	to close the app is turned into a request to close each window first: a
 #	window whose content refuses keeps the app open. Godot accepts the window
 #	close on its own by default, which would skip that question entirely.
-#	The workspace is the author's own directory. The menu is the one place that
-#	asks for one when there is none - on a first run, or after the remembered
-#	directory has been moved away - and File > Change workspace... asks for
-#	another. The wizards do not ask: an author who is inside a module is not
-#	looking for a directory.
-#	The workspace itself is not carried on the form: a row saying where the app
-#	works and a button beside it took room from the screen the author works on,
-#	and where the app works is one of the app's own settings, kept in the file
+#	The module is the one the author is working in, one at a time, which is how
+#	the Aurora toolset works. The menu is the one place that asks for a module
+#	when there is none - on a first run, or after the remembered module has been
+#	moved away - and File > New module... writes one where the author names it
+#	while File > Open module... opens one that is there. The wizards do not ask:
+#	an author who is inside a module is not looking for a file.
+#	The module itself is not carried on the form: a row saying which module is
+#	open and a button beside it took room from the screen the author works on,
+#	and which module is open is one of the app's own settings, kept in the file
 #	they are read from, rather than something to keep in front of whoever is
 #	editing.
-#	Choosing is a FileDialog, as every picker in the app is: picking a file or a
-#	directory is the operating system's dialog, and the app's own resizable
-#	windows are for wizards. Godot 3.5 cannot mount a window inside a panel, so a
-#	dialog can never wear the panel's chrome.
+#	Opening one is a FileDialog, as every picker in the app is: picking a file
+#	is the operating system's dialog, and the app's own resizable windows are
+#	for wizards. Godot 3.5 cannot mount a window inside a panel, so a dialog can
+#	never wear the panel's chrome.
 #	The app's own actions are the menu row across the top, on the app's own bar.
 #	The menus are nodes in the scene, so the row is there to be seen and
 #	rearranged in the editor, and their items are one list in APP_ACTIONS below,
@@ -36,11 +37,13 @@ extends Control
 # The app's actions, in one place: the menu they belong to - the name of a
 # MenuButton in the row - the id the popup reports, what the item says, and the
 # key that answers for it, if any.
-const ACTION_CHANGE_WORKSPACE := 1
-const ACTION_QUIT := 2
-const ACTION_ABOUT := 3
+const ACTION_NEW_MODULE := 1
+const ACTION_OPEN_MODULE := 2
+const ACTION_QUIT := 3
+const ACTION_ABOUT := 4
 const APP_ACTIONS := [
-	{"menu": "File", "id": ACTION_CHANGE_WORKSPACE, "label": "Change workspace...", "accel": 0},
+	{"menu": "File", "id": ACTION_NEW_MODULE, "label": "New module...", "accel": 0},
+	{"menu": "File", "id": ACTION_OPEN_MODULE, "label": "Open module...", "accel": 0},
 	{"menu": "File", "id": ACTION_QUIT, "label": "Quit", "accel": KEY_MASK_CTRL | KEY_Q},
 	{"menu": "Help", "id": ACTION_ABOUT, "label": "About", "accel": 0},
 ]
@@ -77,10 +80,25 @@ const ABOUT_LINKS := [
 ]
 
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
+const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
+
+# The two things the module picker does. It is one dialog, and its mode is what
+# it is for: opened on a module that is there, or on a name for a new one. Godot
+# resets a FileDialog's title when its mode is set, so a prompt sets the mode
+# first and the title after it.
+const TITLE_OPEN := "Open a module"
+const TITLE_NEW := "New module"
+# The name the new-module picker starts on: a name to be replaced, not one the
+# author is likely to accept unread.
+const NEW_MODULE_FILE := "New_Module.json"
 
 onready var menu_row = get_node("MenuBar/MenuRow")
-onready var workspace_dialog = get_node("WorkspaceDialog")
+onready var module_dialog = get_node("ModuleDialog")
+onready var notice_dialog = get_node("NoticeDialog")
 onready var about_dialog = get_node("AboutDialog")
+
+# The document reader and writer, for the new module the frame itself creates.
+var api = ItemDocument.new()
 
 
 func _ready() -> void:
@@ -89,11 +107,12 @@ func _ready() -> void:
 	_ensure_quit_shortcut()
 	_follow_scale()
 	about_dialog.get_ok().text = "Close"
+	notice_dialog.get_ok().text = "Close"
 	_build_about_links()
 	# Whether this menu is the app's own screen is asked once the frame turns,
 	# because a menu inside a scene that is still being built - a test's - has
 	# to be left alone.
-	call_deferred("_ask_if_no_workspace")
+	call_deferred("_ask_if_no_module")
 
 
 #FUNCTION: The menu row
@@ -210,8 +229,10 @@ func _hop(open_menu: MenuButton, step: int) -> void:
 #	holding unsaved work would be closed without the question.
 func _on_app_action(id: int) -> void:
 	match id:
-		ACTION_CHANGE_WORKSPACE:
-			prompt_for_workspace()
+		ACTION_NEW_MODULE:
+			prompt_for_new_module()
+		ACTION_OPEN_MODULE:
+			prompt_for_module()
 		ACTION_QUIT:
 			quit_if_clear()
 		ACTION_ABOUT:
@@ -242,10 +263,9 @@ func _ensure_quit_shortcut() -> void:
 #	from the project file, which is the file the engine reads and the one an
 #	export carries, so About and the build cannot disagree. The name shown is
 #	the display name the project carries, falling back to the name it is kept
-#	under - which is the one Godot names the app's own directory after. Where
-#	the app works is not said here:
-#	the workspace is the author's own directory, chosen once and kept in the
-#	app's own settings file, not something to read off a dialog.
+#	under - which is the one Godot names the app's own directory after. Which
+#	module is open is not said here: it is one of the app's own settings, kept
+#	in the file they are read from, not something to read off a dialog.
 #	The links are one list, so a link is a line there rather than a button
 #	somewhere: each is added to the dialog in ABOUT_LINKS order, on the left
 #	of the row, and answers by its action name.
@@ -304,12 +324,62 @@ func link_url(action: String) -> String:
 	return ""
 
 
-#FUNCTION: The workspace
-#Notes: Change asks for another directory and remembers it, which is where the
-#	next run starts. Changing it seeds the screens opened after it - a wizard
-#	already open goes on working on the file it holds.
-func _on_workspace_dir_selected(directory: String) -> void:
-	Workspace.set_root(directory)
+#FUNCTION: The module
+#Notes: The picker answers two questions, so what a chosen file means is read
+#	off the mode it was opened in: a name is a new module to write, and an
+#	existing file is one to open. Opening one seeds the screens opened after it -
+#	a wizard already open goes on working on the file it holds.
+func _on_module_file_selected(path: String) -> void:
+	if module_dialog.mode == FileDialog.MODE_SAVE_FILE:
+		_new_module(path)
+		return
+	CurrentModule.open(path)
+
+
+#FUNCTION: A new module
+#Params: the path the picker gave
+#Returns: nothing
+#Notes: A new module is a module document with an empty items section and no
+#	regions, written where the author named it and then made current, so the
+#	wizards have a module to work on. An existing file is never written over -
+#	that would destroy a module the author already has, and Open is the way to
+#	work on one that is there - and a document that cannot be written says why
+#	rather than leaving the app looking as though it has a module.
+func _new_module(path: String) -> void:
+	var target = path if path.ends_with(".json") else path + ".json"
+	if File.new().file_exists(target):
+		var taken = "A module document already exists at\n%s" % target
+		notice(taken + "\nChoose another name, or open it from File > Open module...")
+		return
+	var doc = api.empty_document()
+	doc["module"] = _module_name_of(target)
+	var saved = api.save_path(target, {}, "", doc, ItemDocument.SECTIONS)
+	if not saved.ok:
+		notice("The module could not be created:\n" + str(saved.errors[0]))
+		return
+	CurrentModule.open(target)
+
+
+# The module a document names: its file's, without the extension and without
+# the suffix an old items file carried - the same rule CurrentModule reads the
+# current module by, so the name a new document is written with is the one the
+# frame will call it.
+func _module_name_of(path: String) -> String:
+	var name = path.get_file()
+	if name.ends_with(".json"):
+		name = name.substr(0, name.length() - ".json".length())
+	if name.ends_with("_items"):
+		name = name.substr(0, name.length() - "_items".length())
+	return name
+
+
+# A notice about something the app could not do, or would not: the title says
+# what it was about, and the text says what happened.
+func notice(text: String, title := TITLE_NEW) -> void:
+	notice_dialog.window_title = title
+	notice_dialog.dialog_text = text
+	var room = _dialog_size()
+	notice_dialog.popup_centered(Vector2(min(520 * UiScale.scale, room.x), room.y * 0.3))
 
 
 #FUNCTION: The theme
@@ -318,7 +388,7 @@ func _on_workspace_dir_selected(directory: String) -> void:
 #	dialog embedded in the app window draws with the theme of the control it
 #	was put in. So a new text size is one theme put on one screen, rather than
 #	a walk over every control, and a menu held inside another scene is left
-#	without one, the way it is left not asking for a workspace.
+#	without one, the way it is left not asking for a module.
 #	The dialogs in the scene take their text's place from the theme too, since
 #	the engine places it only when the dialog is built - before it has one.
 func _follow_scale() -> void:
@@ -334,34 +404,51 @@ func _on_scale_changed(_scale: float) -> void:
 
 func _apply_theme() -> void:
 	theme = UiScale.make_theme()
-	DialogLayout.fit(workspace_dialog)
+	DialogLayout.fit(module_dialog)
+	DialogLayout.fit(notice_dialog)
 	DialogLayout.fit(about_dialog)
 
 
 # Reports whether this menu is the app's own screen: the menu the tree is
 # running, rather than one held inside another scene. Only that one asks for a
-# workspace and answers the app's keys, so a menu inside a panel, were there
+# module and answers the app's keys, so a menu inside a panel, were there
 # ever one, would leave both alone.
 func is_apps_own_screen() -> bool:
 	return get_parent() == get_tree().root
 
 
-# Reports whether this menu has to ask for a workspace.
-func wants_workspace() -> bool:
-	return Workspace.needs_choice() and is_apps_own_screen()
+# Reports whether this menu has to ask for a module.
+func wants_module() -> bool:
+	return CurrentModule.needs_choice() and is_apps_own_screen()
 
 
-func _ask_if_no_workspace() -> void:
-	if wants_workspace():
-		prompt_for_workspace()
+func _ask_if_no_module() -> void:
+	if wants_module():
+		prompt_for_module()
 
 
-func prompt_for_workspace() -> void:
-	if Workspace.has_root():
-		workspace_dialog.current_dir = Workspace.root()
+func prompt_for_module() -> void:
+	module_dialog.mode = FileDialog.MODE_OPEN_FILE
+	module_dialog.window_title = TITLE_OPEN
+	if CurrentModule.has_module():
+		module_dialog.current_path = CurrentModule.path
 	else:
-		workspace_dialog.current_dir = Workspace.globalize("user://")
-	workspace_dialog.popup_centered(_dialog_size())
+		module_dialog.current_dir = CurrentModule.globalize("user://")
+	module_dialog.popup_centered(_dialog_size())
+
+
+# The same picker, in its other mode: a name for a module that is not written
+# yet. It starts in the current module's directory, since that is where the
+# author's files are, or in the app's own directory with none open.
+func prompt_for_new_module() -> void:
+	module_dialog.mode = FileDialog.MODE_SAVE_FILE
+	module_dialog.window_title = TITLE_NEW
+	if CurrentModule.has_module():
+		module_dialog.current_dir = CurrentModule.directory()
+	else:
+		module_dialog.current_dir = CurrentModule.globalize("user://")
+	module_dialog.current_file = NEW_MODULE_FILE
+	module_dialog.popup_centered(_dialog_size())
 
 
 # Dialogs are sized from the app window rather than a fixed rectangle: the type

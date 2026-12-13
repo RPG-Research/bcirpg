@@ -3,7 +3,7 @@
 #	file the app carries, at a size that follows the scale; the scale moves in
 #	steps, stays at the ends, and takes any number to its nearest step; Ctrl
 #	and the wheel walk it and Ctrl+0 goes back to the start; and it is
-#	remembered in the app's own settings file beside the workspace, with
+#	remembered in the app's own settings file beside the current module, with
 #	neither section dropping the other.
 #	Run: godot3 --no-window --path Main res://test_scripts/ui_scale_test.tscn
 
@@ -108,13 +108,15 @@ func _ready() -> void:
 	config.load(settings)
 	_check(float(config.get_value("display", "scale", 0.0)) == 1.5, "kept as the display section's scale")
 
-	# The workspace is remembered in the same file, so saving either must keep
-	# the other: a fresh ConfigFile would drop whatever the other section says.
-	var ashwood = home + "/ashwood"
-	Workspace.save_root(settings, ashwood)
-	_check(UiScale.load_scale(settings) == 1.5, "saving the workspace keeps the scale")
+	# The current module is remembered in the same file, so saving either must
+	# keep the other: a fresh ConfigFile would drop whatever the other section
+	# says.
+	var ashwood = home + "/ashwood.json"
+	CurrentModule.save_remembered(settings, ashwood)
+	_check(UiScale.load_scale(settings) == 1.5, "saving the module keeps the scale")
 	UiScale.save_scale(settings, 2.0)
-	_check(Workspace.load_root(settings) == ashwood, "and saving the scale keeps the workspace")
+	_check(CurrentModule.remembered_module(settings) == ashwood,
+		"and saving the scale keeps the module")
 	_check(UiScale.load_scale(settings) == 2.0, "while the scale is the one that was saved")
 
 	# The theme follows the scale: one built after a change is drawn at the new

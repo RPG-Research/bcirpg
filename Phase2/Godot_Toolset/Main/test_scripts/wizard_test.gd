@@ -10,6 +10,7 @@ const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
 const WIZARD = preload("res://screens/wizards/item_creation/item_creation_wizard.tscn")
 const PANEL = preload("res://user_interface/PersistentWindow.tscn")
 const FittingTree = preload("res://user_interface/fitting_tree.gd")
+const UserPath = preload("res://user_interface/user_path.gd")
 
 const PATH := "user://wizard_test/items.json"
 # A file seeded with everything the form cannot draw, for the round trip.
@@ -18,8 +19,6 @@ const RICH_PATH := "user://wizard_test/rich.json"
 # the scene is then one line here instead of forty through the test. The paths
 # used five times or more are named; the rest are used once or twice and read
 # better where they stand, next to what they check.
-const PATH_ROW := "Scroll/VBox/Master/Rows/PathRow"
-const PATH_EDIT := PATH_ROW + "/PathEdit"
 const ITEMS := "Scroll/VBox/Master/Rows/ItemsList"
 const STATUS := "StatusBar/CommitRow/StatusLabel"
 const MODIFIED := "StatusBar/CommitRow/ModifiedLabel"
@@ -30,26 +29,28 @@ const NAME_EDIT := "Scroll/VBox/Form/Rows/NameRow/NameEdit"
 const WEAPON_CHECK := "Scroll/VBox/Form/Rows/WeaponCheck"
 
 var failures = 0
+# The document's reader, for the checks that look at what was written and for
+# the empty module a test opens when it needs one that is not there yet.
+var api = ItemDocument.new()
 
 
 func _ready() -> void:
 	print("--- item creation wizard test ---")
-	# The workspace is the author's directory, remembered in the author's app
-	# directory. A run of the tests keeps its own, so what the wizard opens on
-	# does not depend on which module the author happened to be working in.
-	Workspace.settings_path = "user://wizard_test/toolset.cfg"
-	var workspace_settings = Directory.new()
-	workspace_settings.remove(Workspace.settings_path)
-	Workspace.start([])
+	# The current module is remembered in the author's app directory. A run of
+	# the tests keeps its own, so what the wizard opens on does not depend on
+	# which module the author happened to be working in.
+	CurrentModule.settings_path = "user://wizard_test/toolset.cfg"
+	var settings_files = Directory.new()
+	settings_files.remove(CurrentModule.settings_path)
+	CurrentModule.start([])
 	# The text scale is remembered in a file too; a run keeps its own.
 	UiScale.settings_path = "user://wizard_test/ui_scale.cfg"
-	workspace_settings.remove(UiScale.settings_path)
+	settings_files.remove(UiScale.settings_path)
 	UiScale.start()
-	# The items file the wizard was working on is remembered in the app's own
-	# settings, which a run keeps to itself for the same reason: a wizard opened
-	# here must not read the file the author left open.
+	# The app's window is remembered in its settings file, which a run keeps to
+	# itself for the same reason.
 	Settings.path = "user://wizard_test/settings.cfg"
-	workspace_settings.remove(Settings.path)
+	settings_files.remove(Settings.path)
 	var dir = Directory.new()
 	if dir.dir_exists("user://wizard_test"):
 		dir.remove(PATH)
@@ -64,11 +65,12 @@ func _ready() -> void:
 		# before the sections were renamed is a file the wizard refuses to open.
 		dir.remove("user://wizard_test/ashwood/items.json")
 		dir.remove("user://wizard_test/ashwood/second.json")
+		dir.remove("user://wizard_test/ashwood/Module_A.json")
 
 	var wizard = WIZARD.instance()
 	add_child(wizard)
 
-	wizard.get_node(PATH_EDIT).text = PATH
+	_open_module(PATH)
 	wizard._reload_items()
 	_check(not wizard.get_node(MODIFIED).visible,
 		"a freshly loaded file is not marked modified")
@@ -84,23 +86,11 @@ func _ready() -> void:
 	_check(system_option.get_item_count() == 3, "the picker offers the systems the toolset knows")
 	_check(wizard._selected_system() == "OPEND6", "a file that says nothing is written in the default system")
 
-	# The path row offers a picker, built on Godot's runtime FileDialog. A pick
-	# comes back as a system path and is shown as user:// under the user dir.
-	_check(wizard.get_node(PATH_ROW + "/BrowseButton") is Button, "the path row offers a file picker")
-	var dialog = wizard.get_node("FileDialog")
-	_check(dialog is FileDialog, "the picker is Godot's FileDialog")
-	_check(dialog.mode == FileDialog.MODE_OPEN_FILE, "the picker opens existing files")
-	_check(dialog.access == FileDialog.ACCESS_FILESYSTEM, "the picker browses the filesystem")
-	_check(dialog.filters.size() == 1 and dialog.filters[0].find("*.json") >= 0, "the picker lists JSON item files")
-	# FileDialog resets its title when mode is set, so the scene sets mode first
-	# and the title after it.
-	_check(dialog.window_title == "Open the items file", "the picker says which file it picks")
-	# The dialog is sized from the app window rather than a fixed rectangle: the
-	# app's type can be drawn larger, and the fixed 1024x600 would crowd itself.
-	wizard._on_browse()
-	_check(dialog.rect_size == (wizard.get_viewport().size * 0.9).floor(),
-		"and is sized from the app window rather than a fixed rectangle")
-	dialog.hide()
+	# Opening belongs to the frame: the wizard carries no path field and no
+	# picker of its own, so there is nothing here to type a file into.
+	_check(wizard.get_node_or_null("Scroll/VBox/Master/Rows/PathRow") == null,
+		"the wizard carries no path row")
+	_check(wizard.get_node_or_null("FileDialog") == null, "and no picker of its own")
 
 	# The panel a wizard opens in asks for the room the type wants: the built-in
 	# size keeps the opening it always had, and a bigger type asks for a wider
@@ -167,7 +157,7 @@ func _ready() -> void:
 	growing_panel.theme = UiScale.make_theme()
 	var growing = WIZARD.instance()
 	growing_panel.add_child(growing)
-	growing.get_node(PATH_EDIT).text = "user://wizard_test/two.json"
+	_open_module("user://wizard_test/two.json")
 	growing._reload_items()
 	var growing_list = growing.get_node(ITEMS)
 	var small_height = growing_list.rect_min_size.y
@@ -208,7 +198,7 @@ func _ready() -> void:
 	ruler_panel.theme = UiScale.make_theme()
 	var ruler = WIZARD.instance()
 	ruler_panel.add_child(ruler)
-	ruler.get_node(PATH_EDIT).text = "user://wizard_test/ruler.json"
+	_open_module("user://wizard_test/ruler.json")
 	ruler._reload_items()
 	yield(get_tree(), "idle_frame")
 	yield(get_tree(), "idle_frame")
@@ -253,7 +243,7 @@ func _ready() -> void:
 	legacy_file.close()
 	var legacy = WIZARD.instance()
 	add_child(legacy)
-	legacy.get_node(PATH_EDIT).text = legacy_path
+	_open_module(legacy_path)
 	legacy._reload_items()
 	_check(legacy.get_node("Scroll/VBox/Master/Rows/ModuleRow/ModuleValue").text == "Module_Demo_003_Loc",
 		"the module is the file's name with the items suffix taken off")
@@ -286,11 +276,11 @@ func _ready() -> void:
 	_check(legacy.api.definitions_of(legacy_written).size() == 2, "and the items are untouched")
 	legacy.queue_free()
 
-	wizard.get_node(PATH_EDIT).text = "user://somewhere_else.json"
-	wizard._on_file_dialog_file_selected(ProjectSettings.globalize_path(PATH))
-	_check(wizard.get_node(PATH_EDIT).text == PATH,
-		"a picked file becomes the path, shown under user://")
-	_check(wizard.loaded_path == PATH, "a pick reloads that file")
+	# Reload reads the module that is current, which is the one the frame opens.
+	_open_module(PATH)
+	wizard._reload_items()
+	_check(wizard.loaded_path == ProjectSettings.globalize_path(PATH),
+		"Reload reads the module that is current")
 	wizard.get_node(ID_EDIT).text = "test_wand"
 	wizard.get_node(NAME_EDIT).text = "Test Wand"
 	wizard.get_node("Scroll/VBox/Form/Rows/DescRow/DescEdit").text = "A stub of ash."
@@ -484,7 +474,6 @@ func _ready() -> void:
 	_check(status_label.get_combined_minimum_size().x < 100, "a long status cannot widen the row")
 	wizard._reload_items()
 
-	var api = ItemDocument.new()
 	var loaded = api.load_path(PATH)
 	_check(loaded.ok, "wizard output loads")
 	_check(api.definitions_of(loaded.doc).size() == 1, "one definition written")
@@ -516,7 +505,7 @@ func _ready() -> void:
 	# A fresh wizard must draw the cards.
 	var reopened = WIZARD.instance()
 	add_child(reopened)
-	reopened.get_node(PATH_EDIT).text = PATH
+	_open_module(PATH)
 	reopened._reload_items()
 	_check(_row_count(reopened) == 1, "reopened list shows the item")
 	var list_root = reopened.get_node(ITEMS).get_root()
@@ -617,7 +606,7 @@ func _ready() -> void:
 
 	var preserver = WIZARD.instance()
 	add_child(preserver)
-	preserver.get_node(PATH_EDIT).text = PATH
+	_open_module(PATH)
 	preserver._reload_items()
 	var preserve_use = preserver.get_node(USES).get_child(1)
 	preserve_use.success_edit.text = "The coil spits flame and sparks."
@@ -687,7 +676,7 @@ func _ready() -> void:
 		"a rich item is seeded")
 	var rt_editor = WIZARD.instance()
 	add_child(rt_editor)
-	rt_editor.get_node(PATH_EDIT).text = rt_path
+	_open_module(rt_path)
 	rt_editor._reload_items()
 	_check(rt_editor.form.slot_option.get_item_text(rt_editor.form.slot_option.get_selected()) == "wrist",
 		"the form offers the slot the record was written with")
@@ -814,7 +803,7 @@ func _ready() -> void:
 	old_writer.close()
 	var shaped = WIZARD.instance()
 	add_child(shaped)
-	shaped.get_node(PATH_EDIT).text = old_shape_path
+	_open_module(old_shape_path)
 	shaped._reload_items()
 	var shaped_card = shaped.get_node(CARDS).get_child(0)
 	_check(shaped.form.overrides_container.get_child_count() == 1, "the old override is shown")
@@ -827,7 +816,7 @@ func _ready() -> void:
 	# The list grows with its rows, stops at five, and says so when empty.
 	var sizer = WIZARD.instance()
 	add_child(sizer)
-	sizer.get_node(PATH_EDIT).text = PATH
+	_open_module(PATH)
 	sizer._reload_items()
 	var sizer_list = sizer.get_node(ITEMS)
 	var definitions = sizer.api.definitions_of(sizer.base)
@@ -841,7 +830,7 @@ func _ready() -> void:
 
 	var blank = WIZARD.instance()
 	add_child(blank)
-	blank.get_node(PATH_EDIT).text = "user://wizard_test/none.json"
+	_open_module("user://wizard_test/none.json")
 	blank._reload_items()
 	var blank_list = blank.get_node(ITEMS)
 	_check(blank.get_node("Scroll/VBox/Master/Rows/EmptyLabel").visible,
@@ -855,14 +844,14 @@ func _ready() -> void:
 	# of stacking another.
 	var viewer = WIZARD.instance()
 	add_child(viewer)
-	viewer.get_node(PATH_EDIT).text = PATH
+	_open_module(PATH)
 	viewer._reload_items()
-	var json_button = viewer.get_node("Scroll/VBox/Master/Rows/PathRow/ViewJSONButton")
-	_check(json_button is Button and json_button.text == "Show JSON", "the path row offers the JSON view")
+	var json_button = viewer.get_node("Scroll/VBox/Master/Rows/ModuleRow/ViewJSONButton")
+	_check(json_button is Button and json_button.text == "Show JSON", "the module row offers the JSON view")
 	viewer._on_view_json()
 	_check(is_instance_valid(viewer.json_preview), "the JSON view opens in a window of its own")
 	var preview_panel = viewer.json_preview.get_parent()
-	_check(preview_panel.window_title() == "Items file - current JSON",
+	_check(preview_panel.window_title() == "Module - current JSON",
 		"the JSON window says what it shows")
 	var preview_text = viewer.json_preview.get_node("Text")
 	_check(preview_text.readonly, "the JSON view cannot be edited")
@@ -883,7 +872,7 @@ func _ready() -> void:
 	add_child(owner_panel)
 	var owner_wizard = WIZARD.instance()
 	owner_panel.add_child(owner_wizard)
-	owner_wizard.get_node(PATH_EDIT).text = PATH
+	_open_module(PATH)
 	owner_wizard._reload_items()
 	owner_wizard._on_view_json()
 	var owned_window = owner_wizard.json_window
@@ -908,7 +897,7 @@ func _ready() -> void:
 	broken_file.close()
 	var broken = WIZARD.instance()
 	add_child(broken)
-	broken.get_node(PATH_EDIT).text = broken_path
+	_open_module(broken_path)
 	broken._reload_items()
 	var broken_status = broken.get_node(STATUS).text
 	_check(broken_status.find("Not loaded") >= 0, "a corrupt file is reported as a load failure: " + broken_status)
@@ -963,7 +952,7 @@ func _ready() -> void:
 	many_writer.close()
 	var listed = WIZARD.instance()
 	add_child(listed)
-	listed.get_node(PATH_EDIT).text = many_path
+	_open_module(many_path)
 	listed._reload_items()
 	var listed_status = listed.get_node(STATUS).text
 	_check(listed_status == "Not loaded: items.item_definitions[1].id: duplicate sword",
@@ -1003,7 +992,7 @@ func _ready() -> void:
 	# holding edits refuses and puts the question up instead.
 	var closer = WIZARD.instance()
 	add_child(closer)
-	closer.get_node(PATH_EDIT).text = PATH
+	_open_module(PATH)
 	closer._reload_items()
 	_check(closer.confirm_close(), "a clean wizard may close")
 	closer._on_field_changed()
@@ -1011,85 +1000,84 @@ func _ready() -> void:
 	_check(closer.get_node("CloseDialog").visible, "the close question is put up")
 	_check(closer.get_node("CloseDialog").get_ok().text == "Discard", "the question offers to discard")
 
-	# The workspace is what the wizard opens on: the field reads the short way
-	# inside it, a relative path is a file in it, and a file picked inside it
-	# reads back short. The picker itself is not driven here - it hands its
-	# choice to the wizard, and that is what these call.
-	var workspace_dirs = Directory.new()
-	workspace_dirs.make_dir_recursive("user://wizard_test/ashwood")
+	# The current module is what the wizard opens on. Opening is the frame's job,
+	# so the wizard carries no path field and no picker: it reads the module that
+	# is current when it is opened, Reload reads it again, and a module opened
+	# under a wizard leaves that wizard on the file it holds.
+	var module_dirs = Directory.new()
+	module_dirs.make_dir_recursive("user://wizard_test/ashwood")
 	var ashwood = ProjectSettings.globalize_path("user://wizard_test/ashwood").rstrip("/")
-	Workspace.set_root(ashwood)
-	var in_workspace = WIZARD.instance()
-	add_child(in_workspace)
-	_check(in_workspace.get_node(PATH_EDIT).text == "items.json",
-		"the field opens on the workspace's own items file")
-	_check(in_workspace.loaded_path == ashwood + "/items.json",
-		"and the file the wizard works on is inside the workspace")
-	in_workspace.get_node(ID_EDIT).text = "first_relic"
-	in_workspace.get_node(NAME_EDIT).text = "First Relic"
-	_check(in_workspace._on_save(), "a first item saves into the workspace")
-	_check(workspace_dirs.file_exists(ashwood + "/items.json"), "which writes the module's items file")
-	_check(api.definitions_of(api.load_path(ashwood + "/items.json").doc).size() == 1,
-		"and what it writes is an items file")
-	var saved_status = in_workspace.get_node(STATUS).text
-	_check(saved_status.find("Saved items.json") >= 0,
-		"the status says so in the spelling the field uses: " + saved_status)
+	var module_path = ashwood + "/Module_A.json"
+	var module_file = File.new()
+	module_file.open(module_path, File.WRITE)
+	module_file.store_string(JSON.print(api.empty_document()))
+	module_file.close()
+	CurrentModule.open(module_path)
+	var in_module = WIZARD.instance()
+	add_child(in_module)
+	_check(in_module.loaded_path == module_path,
+		"the wizard opens on the current module")
+	_check(in_module.get_node("Scroll/VBox/Master/Rows/ModuleRow/ModuleValue").text == "Module_A",
+		"and shows the module's name")
+	in_module.get_node(ID_EDIT).text = "first_relic"
+	in_module.get_node(NAME_EDIT).text = "First Relic"
+	_check(in_module._on_save(), "a first item saves into the module")
+	_check(module_dirs.file_exists(module_path), "which writes the module's own file")
+	_check(api.definitions_of(api.load_path(module_path).doc).size() == 1,
+		"and what it writes is the items section of a module document")
+	var saved_status = in_module.get_node(STATUS).text
+	_check(saved_status.find("Saved Module_A.json") >= 0,
+		"the status says so in the short spelling: " + saved_status)
 
-	in_workspace._on_file_dialog_file_selected(ashwood + "/other.json")
-	_check(in_workspace.get_node(PATH_EDIT).text == "other.json",
-		"a file picked inside the workspace reads back short")
-	in_workspace._on_file_dialog_file_selected("user://wizard_test/elsewhere.json")
-	_check(in_workspace.get_node(PATH_EDIT).text == "user://wizard_test/elsewhere.json",
-		"a file in the app's own directory reads as user://")
-	in_workspace.queue_free()
+	_open_module("user://wizard_test/other.json")
+	_check(in_module.loaded_path == module_path,
+		"a module opened under the wizard leaves it on the file it holds")
+	in_module._reload_items()
+	_check(in_module.loaded_path == ProjectSettings.globalize_path("user://wizard_test/other.json"),
+		"while Reload reads the current module")
+	in_module.queue_free()
 
-	# The file the author is working on is remembered, so the next wizard opens
-	# the module's items file rather than a name that was only ever a
-	# placeholder. A path that names no file is not remembered - there is
-	# nothing to come back to - which is why the two picks above left nothing.
-	var second_file = File.new()
-	second_file.open(ashwood + "/second.json", File.WRITE)
-	second_file.store_string(JSON.print(api.empty_document()))
-	second_file.close()
-	var second_wizard = WIZARD.instance()
-	add_child(second_wizard)
-	second_wizard.get_node(PATH_EDIT).text = "second.json"
-	second_wizard._reload_items()
+	# A wizard opened after a module is opened seeds on it, since it reads the
+	# current module when it is created.
+	var second_path = ashwood + "/second.json"
+	_open_module(second_path)
 	var reopening = WIZARD.instance()
 	add_child(reopening)
-	_check(reopening.get_node(PATH_EDIT).text == "second.json",
-		"a wizard opens on the items file the last one was working on here")
-	_check(reopening.loaded_path == ashwood + "/second.json",
-		"which is the file it was left on, inside this workspace")
-	second_wizard.queue_free()
+	_check(reopening.loaded_path == second_path,
+		"a wizard opened after a module opens on it")
 	reopening.queue_free()
 
-	# The memory is kept with the workspace it was made in: a name written for
-	# the files of one project names nothing in another.
-	workspace_dirs.make_dir_recursive("user://wizard_test/oakwood")
-	var oakwood = ProjectSettings.globalize_path("user://wizard_test/oakwood").rstrip("/")
-	Workspace.set_root(oakwood)
-	var elsewhere = WIZARD.instance()
-	add_child(elsewhere)
-	_check(elsewhere.get_node(PATH_EDIT).text == "items.json",
-		"and another workspace opens on its own items.json, not that name")
-	elsewhere.queue_free()
-	Workspace.set_root(ashwood)
-
-	# With no workspace the field keeps the app's own default, which is where it
-	# opened before there was a workspace at all.
-	workspace_dirs.remove(Workspace.settings_path)
-	Workspace.start([])
-	var no_workspace = WIZARD.instance()
-	add_child(no_workspace)
-	_check(no_workspace.get_node(PATH_EDIT).text == "user://items.json",
-		"with no workspace the field keeps the app's own default")
-	no_workspace.queue_free()
+	# With no module there is nothing to edit, so the wizard says to open one.
+	module_dirs.remove(CurrentModule.settings_path)
+	CurrentModule.start([])
+	var no_module = WIZARD.instance()
+	add_child(no_module)
+	_check(no_module.loaded_path == "" and no_module.get_node(STATUS).text.find("No module open") == 0,
+		"with no module the wizard says to open one")
+	no_module._on_add_item()
+	_check(no_module.get_node(ID_EDIT).text == "" and _row_count(no_module) == 0,
+		"and nothing can be added until one is open")
+	no_module.queue_free()
 
 	print("--- %d failure(s) ---" % failures)
 	if failures > 0:
 		OS.exit_code = 1
 	get_tree().quit()
+
+
+# Opens a module the way the frame does. A document that is not there yet is
+# written empty first, so the wizard has a module to edit - the wizard no longer
+# carries a path field, and a module that cannot be opened is not one at all.
+# An existing file is left as it is, so a test that seeds a broken or legacy one
+# has the file it wrote read back.
+func _open_module(path: String) -> void:
+	var resolved = UserPath.globalize(Workspace.resolve(path))
+	var file = File.new()
+	if not file.file_exists(resolved):
+		file.open(resolved, File.WRITE)
+		file.store_string(JSON.print(api.empty_document()))
+		file.close()
+	CurrentModule.open(resolved)
 
 
 # What a list holding `rows` should be as tall as, measured here from the same

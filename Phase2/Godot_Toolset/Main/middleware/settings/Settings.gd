@@ -1,9 +1,8 @@
 #SETTINGS:
-#	The toolset's own preferences: where the workspace is, how large the type
-#	is drawn, where the app's window sits and how big it is, and which items
-#	file the item wizard was last working on in that workspace. They are kept
+#	The toolset's own preferences: which module is current, how large the type
+#	is drawn, and where the app's window sits and how big it is. They are kept
 #	in one small config file under user:// - the directory the app owns, never
-#	the author's workspace and never the app's own res:// code, which is
+#	the author's files and never the app's own res:// code, which is
 #	read-only once exported.
 #
 #	One store owns the file: every concern reads and writes its own section

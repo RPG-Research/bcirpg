@@ -1,8 +1,8 @@
 #SETTINGS TEST:
 #	Checks the app's own preferences: the one store keeps every section in one
-#	file, a save by one concern keeps what the others wrote, the workspace and
-#	the text scale both go through it, and a remembered window is only put back
-#	where a screen can show it.
+#	file, a save by one concern keeps what the others wrote, the current module
+#	and the text scale both go through it, and a remembered window is only put
+#	back where a screen can show it.
 #	Run: godot3 --no-window --path Main res://test_scripts/settings_test.tscn
 
 extends Node
@@ -27,17 +27,17 @@ func _ready() -> void:
 	# A missing file, or a missing key in it, answers with the default.
 	_check(Settings.get_value("display", "scale", 1.0) == 1.0,
 		"settings with no file answer the default")
-	Settings.set_value("workspace", "root", "/a/module")
+	Settings.set_value("module", "path", "/a/module")
 	Settings.set_value("window", "size", Vector2(800, 500))
 	_check(Settings.get_value("display", "scale", 1.0) == 1.0,
 		"and a missing key answers the default beside the keys that are there")
 
 	# Every section shares the one file, so a save by one concern has to keep
 	# what the others wrote.
-	_check(Settings.get_value("workspace", "root", "") == "/a/module",
+	_check(Settings.get_value("module", "path", "") == "/a/module",
 		"a setting is kept where the app keeps its preferences")
 	Settings.set_value("display", "scale", 1.5)
-	_check(Settings.get_value("workspace", "root", "") == "/a/module" and
+	_check(Settings.get_value("module", "path", "") == "/a/module" and
 		Settings.get_value("window", "size", Vector2()) == Vector2(800, 500),
 		"and saving one section keeps the others")
 	Settings.set_value("display", "scale", 2.0)
@@ -54,15 +54,15 @@ func _ready() -> void:
 		Settings.get_value("window", "position", Vector2()) == Vector2(120, 60),
 		"the window's keys are written together")
 
-	# The workspace and the text scale go through the same store, so saving one
-	# keeps the other - they used to write the file on their own.
-	Workspace.save_root(settings, "/a/workspace")
-	_check(Settings.get_value("workspace", "root", "") == "/a/workspace",
-		"the workspace is saved through the one store")
+	# The current module and the text scale go through the same store, so saving
+	# one keeps the other - they used to write the file on their own.
+	CurrentModule.save_remembered(settings, "/a/module")
+	_check(CurrentModule.remembered_module(settings) == "/a/module",
+		"the current module is saved through the one store")
 	UiScale.save_scale(settings, 1.25)
 	_check(Settings.get_value("display", "scale", 1.0) == 1.25 and
 		Settings.get_value("window", "size", Vector2()) == Vector2(1600, 900),
-		"and the text scale through it, keeping the workspace and the window")
+		"and the text scale through it, keeping the module and the window")
 
 	# A remembered window is kept where a screen can show it.
 	_check(Store.fit_on_screens(Rect2(100, 100, 800, 500), [screen]) == Rect2(100, 100, 800, 500),

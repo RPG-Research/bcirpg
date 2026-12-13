@@ -202,7 +202,7 @@ run_suite() {
 ITEM_DOCUMENT="-s res://test_scripts/item_document_test.gd"
 
 for suite in settings_test ui_scale_test window_chrome_test wizard_test \
-		workspace_test main_menu_test; do
+		current_module_test main_menu_test; do
 	run_suite "$suite" "res://test_scripts/$suite.tscn"
 done
 # shellcheck disable=SC2086

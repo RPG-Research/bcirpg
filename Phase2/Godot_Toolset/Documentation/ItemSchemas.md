@@ -7,17 +7,18 @@ for the game to use.
 module writes or reads an items file. The definition half is implemented on the branch
 `ccady/120-item-creation-wizard` (PR #123, draft): the wizard edits item definitions, and
 `ItemDocument.gd` loads, validates and saves the per-module items file, stamping
-`item-schema-draft-1` into every one it writes. That branch also edits what the file says
+`module-schema-draft-1` into every one it writes. That branch also edits what the file says
 about the module rather than about one of its items — `module`, `system` and `_notes`, in
 §4 — and is where the system moved from the item to the file.
 
 The items document is now the `items` subschema of the module document — one file per module,
 holding its regions and its items, `ModuleSchemas.md` — and a provision is held by the space it
 starts in rather than listed beside the definitions (§5, §9). The toolset writes that document:
-a file the wizard starts is a new module document, and a companion items file begun before it
-held the items is read as one — its definitions lifted into `items`, its regions empty — and
-written back in the module shape. Everything in "Open questions" is undecided; the parts marked
-*decided here* are proposals that need sign-off.
+the frame writes a new one from File > New module... or opens one from File > Open module..., and
+the items wizard edits its `items` section, and a companion items file begun before it held the
+items is read as one — its definitions lifted into `items`, its regions empty — and written back
+in the module shape. Everything in "Open questions" is undecided; the parts marked *decided
+here* are proposals that need sign-off.
 
 Related:
 
@@ -591,9 +592,9 @@ defines any of those verbs today: the module actions are `ShowText`, `ChangeLoca
 
 *As the schema stands:* definitions live in the module document's `items` subschema, and a
 provision is held by the space it starts in (`ModuleSchemas.md` §4). The toolset writes that
-document — a file started in the items wizard is a new module document — and a companion items
-file begun before the module document held the items is read as one and written back in the
-module shape. The module XML is unchanged. The paragraphs below record why the items first
+document — the frame opens it and the items wizard edits its items section — and a companion
+items file begun before the module document held the items is read as one and written back in
+the module shape. The module XML is unchanged. The paragraphs below record why the items first
 moved to a JSON file of their own, and the one-file direction at the end of the section is now
 the schema's own shape.
 

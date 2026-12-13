@@ -10,8 +10,8 @@
 #	the type looked bad that way.
 #	The size is a step from STEPS rather than any number, so the type is always
 #	drawn at a size the font file draws cleanly, and it is remembered in
-#	user://toolset.cfg beside the workspace, so the next run starts at the size
-#	the last one was left at.
+#	user://toolset.cfg with the app's other settings, so the next run starts at
+#	the size the last one was left at.
 #	The app carries no theme of its own; this built one is the app's. The
 #	default font is all it needs: the engine falls back to it for every control
 #	that asks for a font, embedded dialogs' own buttons and labels included.
@@ -204,7 +204,7 @@ static func nearest_step(value: float) -> float:
 #Returns: the remembered scale, or 1.0 when there is none
 #Notes: Kept in the app's settings file, which the one store owns and which
 #	holds the other sections the app keeps too, so saving the scale never
-#	drops the workspace.
+#	drops the current module.
 static func load_scale(path: String) -> float:
 	return float(Store.load_value(path, SETTINGS_SECTION, SETTINGS_KEY, 1.0))
 

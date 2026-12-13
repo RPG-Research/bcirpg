@@ -1,13 +1,13 @@
 #SETTINGS STORE:
 #	The one reader and writer of the app's settings file. Every concern keeps
-#	its own section - the workspace in [workspace], the text scale in
+#	its own section - the current module in [module], the text scale in
 #	[display], the window's place in [window] - and all of them share the one
 #	file, so a save reads the file first and writes it back whole. A fresh
 #	ConfigFile would drop the sections the saver did not know about, which is
-#	how the workspace was once lost to a scale change.
+#	how the current module was once lost to a scale change.
 #
 #	The file lives under user://, the directory the app owns: never the
-#	author's workspace, and never the app's own res:// code, which is read-only
+#	author's, and never the app's own res:// code, which is read-only
 #	once exported.
 
 extends Reference
