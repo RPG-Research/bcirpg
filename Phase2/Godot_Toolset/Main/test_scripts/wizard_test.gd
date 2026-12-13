@@ -281,9 +281,9 @@ func _ready() -> void:
 	_check(legacy_written["_notes"] == [
 			"Written before the module stated a system.", "Now it states OPEND6."],
 		"and the notes, one line each")
-	_check(legacy_written["item_definitions"][0]["system"] == "D6POOL",
+	_check(legacy.api.definitions_of(legacy_written)[0]["system"] == "D6POOL",
 		"while the system an old record still carries is left where it is")
-	_check(legacy_written["item_definitions"].size() == 2, "and the items are untouched")
+	_check(legacy.api.definitions_of(legacy_written).size() == 2, "and the items are untouched")
 	legacy.queue_free()
 
 	wizard.get_node(PATH_EDIT).text = "user://somewhere_else.json"
@@ -487,8 +487,8 @@ func _ready() -> void:
 	var api = ItemDocument.new()
 	var loaded = api.load_path(PATH)
 	_check(loaded.ok, "wizard output loads")
-	_check(loaded.doc["item_definitions"].size() == 1, "one definition written")
-	var definition = loaded.doc["item_definitions"][0]
+	_check(api.definitions_of(loaded.doc).size() == 1, "one definition written")
+	var definition = api.definitions_of(loaded.doc)[0]
 	_check(not definition.has("genre"), "no genre field on the item")
 	_check(definition["id"] == "test_wand", "id written")
 	_check(definition["name"]["default"] == "Test Wand", "default name written")
@@ -508,10 +508,10 @@ func _ready() -> void:
 	wizard.get_node(NAME_EDIT).text = "Test Wand II"
 	wizard._on_save()
 	var reloaded = api.load_path(PATH)
-	_check(reloaded.doc["item_definitions"].size() == 1, "second save updates by id")
-	_check(reloaded.doc["item_definitions"][0]["name"]["default"] == "Test Wand II", "updated name lands")
-	_check(reloaded.doc["item_definitions"][0]["name"]["overrides"].size() == 1, "override survives the update")
-	_check(reloaded.doc["item_definitions"][0]["uses"].size() == 1, "use survives the update")
+	_check(api.definitions_of(reloaded.doc).size() == 1, "second save updates by id")
+	_check(api.definitions_of(reloaded.doc)[0]["name"]["default"] == "Test Wand II", "updated name lands")
+	_check(api.definitions_of(reloaded.doc)[0]["name"]["overrides"].size() == 1, "override survives the update")
+	_check(api.definitions_of(reloaded.doc)[0]["uses"].size() == 1, "use survives the update")
 
 	# A fresh wizard must draw the cards.
 	var reopened = WIZARD.instance()
@@ -539,7 +539,16 @@ func _ready() -> void:
 	var add_status = reopened.get_node(STATUS).text
 	_check(add_status.find("Saved") >= 0, "adding an item saves: " + add_status)
 	_check(_row_count(reopened) == 2, "the list shows both items")
-	_check(api.load_path(PATH).doc["item_definitions"].size() == 2, "both items are written")
+	_check(api.definitions_of(api.load_path(PATH).doc).size() == 2, "both items are written")
+	# The file started here is the module document, not a document of its own: its
+	# items are the subsection this wizard owns, and the sections it does not own
+	# are carried for whoever does.
+	var written_file = api.load_path(PATH).doc
+	_check(written_file.has("items") and not written_file.has("item_definitions")
+		and written_file["items"]["item_definitions"].size() == 2,
+		"a file started in the items wizard is a module document")
+	_check(written_file.has("regions") and written_file["regions"].empty(),
+		"with an empty regions section, waiting for the module editor")
 
 	# Remove works on the file in memory; Save is what takes it away.
 	reopened.get_node(ITEMS).get_root().get_children().get_next().select(0)
@@ -553,14 +562,14 @@ func _ready() -> void:
 	_check(_row_count(reopened) == 1, "the removed item leaves the list")
 	_check(reopened.get_node(MODIFIED).visible,
 		"a removal marks the file modified")
-	_check(api.load_path(PATH).doc["item_definitions"].size() == 2, "the file still holds it until Save")
+	_check(api.definitions_of(api.load_path(PATH).doc).size() == 2, "the file still holds it until Save")
 	reopened._on_save()
 	_check(not reopened.get_node(MODIFIED).visible,
 		"the removal's Save clears the mark")
 	var kept = api.load_path(PATH)
-	_check(kept.doc["item_definitions"].size() == 1, "Save writes the removal")
-	_check(kept.doc["item_definitions"][0]["id"] == "test_wand",
-		"the item that stays is the right one: " + str(kept.doc["item_definitions"][0].get("id", "")))
+	_check(api.definitions_of(kept.doc).size() == 1, "Save writes the removal")
+	_check(api.definitions_of(kept.doc)[0]["id"] == "test_wand",
+		"the item that stays is the right one: " + str(api.definitions_of(kept.doc)[0].get("id", "")))
 	_check(reopened.get_node(CARDS).get_child_count() == 1, "reopened form draws one genre override")
 	var reopened_card = reopened.get_node(CARDS).get_child(0)
 	_check(reopened_card.genre() == "SCIENCE_FICTION", "reopened genre card shows the genre")
@@ -581,9 +590,9 @@ func _ready() -> void:
 	second_use.success_edit.text = "The coil spits flame."
 	reopened._on_save()
 	var two = api.load_path(PATH)
-	_check(two.doc["item_definitions"][0]["uses"].size() == 2, "second use saved")
-	_check(two.doc["item_definitions"][0]["uses"][0]["id"] == "zap", "first use kept")
-	_check(two.doc["item_definitions"][0]["uses"][1]["id"] == "fire", "second use stored")
+	_check(api.definitions_of(two.doc)[0]["uses"].size() == 2, "second use saved")
+	_check(api.definitions_of(two.doc)[0]["uses"][0]["id"] == "zap", "first use kept")
+	_check(api.definitions_of(two.doc)[0]["uses"][1]["id"] == "fire", "second use stored")
 
 	# Two uses with the same verb are refused.
 	var clash_card = reopened.get_node(USES).get_child(1)
@@ -599,11 +608,11 @@ func _ready() -> void:
 	# A use key the form does not show must survive an edit.
 	var seeded = api.load_path(PATH)
 	var seeded_doc = seeded.doc.duplicate(true)
-	seeded_doc["item_definitions"][0]["uses"][1]["effect"] = {
+	seeded_doc["items"]["item_definitions"][0]["uses"][1]["effect"] = {
 		"stats": ["Health"],
 		"amount": {"raw": "-1D", "backend": null}
 	}
-	var seeded_save = api.save_path(PATH, seeded.doc, seeded.revision, seeded_doc, ["item_definitions"])
+	var seeded_save = api.save_path(PATH, seeded.doc, seeded.revision, seeded_doc, ["items"])
 	_check(seeded_save.ok, "use effect seeded")
 
 	var preserver = WIZARD.instance()
@@ -614,7 +623,7 @@ func _ready() -> void:
 	preserve_use.success_edit.text = "The coil spits flame and sparks."
 	preserver._on_save()
 	var after = api.load_path(PATH)
-	var uses = after.doc["item_definitions"][0]["uses"]
+	var uses = api.definitions_of(after.doc)[0]["uses"]
 	_check(uses.size() == 2, "both uses still there after the edit")
 	_check(uses[1].has("effect"), "unshown use key survives")
 	_check(uses[1]["effect"]["amount"]["raw"] == "-1D", "unshown use key is intact")
@@ -674,7 +683,7 @@ func _ready() -> void:
 		}],
 		"provisions": [{"space": "Shore_001", "items": [{"id": "runed_sword", "quantity": 2}]}]
 	}
-	_check(api.save_path(rt_path, rt_doc, "", rt_doc, ["item_definitions", "provisions"]).ok,
+	_check(api.save_path(rt_path, rt_doc, "", rt_doc, ["items"]).ok,
 		"a rich item is seeded")
 	var rt_editor = WIZARD.instance()
 	add_child(rt_editor)
@@ -687,7 +696,7 @@ func _ready() -> void:
 	rt_editor._on_save()
 	var rt_loaded = api.load_path(rt_path)
 	_check(rt_loaded.ok, "the edited item loads back")
-	var rt_definition = rt_loaded.doc["item_definitions"][0]
+	var rt_definition = api.definitions_of(rt_loaded.doc)[0]
 	_check(rt_definition["name"]["default"] == "Runed Blade", "the edited field is written")
 	_check(rt_definition["name"]["overrides"][0]["value"] == "Cipher Blade", "the genre name override survives")
 	_check(rt_definition["name"]["overrides"][0]["genre"] == "MYSTERY",
@@ -732,7 +741,7 @@ func _ready() -> void:
 	# off takes the range and nothing else: the rest of the weapon stays.
 	rt_editor.get_node("Scroll/VBox/Form/Rows/WeaponFields/RangedCheck").pressed = false
 	rt_editor._on_save()
-	var rt_ranged = api.load_path(rt_path).doc["item_definitions"][0]
+	var rt_ranged = api.definitions_of(api.load_path(rt_path).doc)[0]
 	_check(not rt_ranged["aspects"]["weapon"].has("range"),
 		"switching the range off takes the range out of the record")
 	_check(rt_ranged["aspects"]["weapon"].has("damage_modifier")
@@ -744,7 +753,7 @@ func _ready() -> void:
 	# takes nothing else with it.
 	rt_editor.get_node(WEAPON_CHECK).pressed = false
 	rt_editor._on_save()
-	var rt_cleared = api.load_path(rt_path).doc["item_definitions"][0]
+	var rt_cleared = api.definitions_of(api.load_path(rt_path).doc)[0]
 	_check(not rt_cleared["aspects"].has("weapon"), "clearing a drawn field takes it out of the record")
 	_check(rt_cleared["aspects"].has("plot"), "clearing one aspect leaves the others")
 	_check(rt_cleared.has("stackable"), "clearing a drawn field leaves the undrawn ones")
@@ -759,7 +768,7 @@ func _ready() -> void:
 	_check(placed_status == "Cannot remove runed_sword: 1 placement(s) still place it",
 		"removing a placed item is refused: " + placed_status)
 	_check(_row_count(rt_editor) == 1, "the refused removal leaves the item in the list")
-	_check(api.load_path(rt_path).doc["item_definitions"].size() == 1, "the refused removal wrote nothing")
+	_check(api.definitions_of(api.load_path(rt_path).doc).size() == 1, "the refused removal wrote nothing")
 
 	rt_editor.get_node(ID_EDIT).text = "runed_blade"
 	rt_editor.get_node(NAME_EDIT).text = "Runed Blade Renamed"
@@ -769,20 +778,20 @@ func _ready() -> void:
 		"the rename is refused in the same words as the removal: " + rename_status)
 	_check(rename_status.find("references unknown definition") < 0,
 		"the refusal is the author's sentence, not the validator's raw path")
-	_check(rt_editor.base["item_definitions"][0]["id"] == "runed_sword",
+	_check(rt_editor.api.definitions_of(rt_editor.base)[0]["id"] == "runed_sword",
 		"the refused rename keeps the record under the tag the file defines")
-	_check(rt_editor.base["item_definitions"][0]["name"]["default"] == "Runed Blade Renamed",
+	_check(rt_editor.api.definitions_of(rt_editor.base)[0]["name"]["default"] == "Runed Blade Renamed",
 		"and keeps the rest of the edit, so only the tag is held back")
 	_check(rt_editor.get_node(ID_EDIT).text == "runed_blade",
 		"the typed tag stays in the form, where it can be seen and changed back")
-	_check(api.load_path(rt_path).doc["item_definitions"][0]["id"] == "runed_sword",
+	_check(api.definitions_of(api.load_path(rt_path).doc)[0]["id"] == "runed_sword",
 		"the refused rename wrote nothing")
 
 	# Held back, not lost: the same edit goes through once the tag matches the
 	# file again, so the refusal is not a dead end.
 	rt_editor.get_node(ID_EDIT).text = "runed_sword"
 	_check(rt_editor._on_save(), "the same edit saves once the tag matches the file")
-	_check(api.load_path(rt_path).doc["item_definitions"][0]["name"]["default"] == "Runed Blade Renamed",
+	_check(api.definitions_of(api.load_path(rt_path).doc)[0]["name"]["default"] == "Runed Blade Renamed",
 		"the edit that was held back is written")
 
 	# A file from before the shape changed lists its genres. The override comes
@@ -821,7 +830,7 @@ func _ready() -> void:
 	sizer.get_node(PATH_EDIT).text = PATH
 	sizer._reload_items()
 	var sizer_list = sizer.get_node(ITEMS)
-	var definitions = sizer.base["item_definitions"]
+	var definitions = sizer.api.definitions_of(sizer.base)
 	while definitions.size() < 7:
 		definitions.append(definitions[0].duplicate(true))
 	sizer.list.show_definitions(definitions, "")
@@ -912,7 +921,7 @@ func _ready() -> void:
 	broken._on_view_json()
 	_check(is_instance_valid(broken.json_preview), "the JSON view opens on a failed load")
 	var broken_view = JSON.parse(broken.json_preview.get_node("Text").text)
-	_check(broken_view.error == OK and broken_view.result["item_definitions"].empty(),
+	_check(broken_view.error == OK and broken_view.result["items"]["item_definitions"].empty(),
 		"the JSON view shows the empty document, not the previous item")
 	_check(broken.json_preview.get_node("StatusBar/Label").text.find("did not load") >= 0,
 		"the JSON view says the file did not load")
@@ -957,7 +966,7 @@ func _ready() -> void:
 	listed.get_node(PATH_EDIT).text = many_path
 	listed._reload_items()
 	var listed_status = listed.get_node(STATUS).text
-	_check(listed_status == "Not loaded: item_definitions[1].id: duplicate sword",
+	_check(listed_status == "Not loaded: items.item_definitions[1].id: duplicate sword",
 		"the line carries the first problem only: " + listed_status)
 	var problems_button = listed.get_node("StatusBar/CommitRow/ProblemsButton")
 	_check(problems_button.visible, "more than one problem puts the button up")
@@ -972,7 +981,7 @@ func _ready() -> void:
 		"the list says what it is a list of: " + problems_dialog.window_title)
 	var problems = problems_dialog.get_node("List").text.split("\n")
 	_check(problems.size() == 4, "the dialog lists every problem: " + str(problems.size()))
-	_check(problems[0] == "item_definitions[1].id: duplicate sword" and problems[3].find("also_nowhere") >= 0,
+	_check(problems[0] == "items.item_definitions[1].id: duplicate sword" and problems[3].find("also_nowhere") >= 0,
 		"the list is the line's problem and the rest, in the order they were found")
 	_check(problems_dialog.get_node("List").readonly, "the list cannot be edited")
 	problems_dialog.get_ok().emit_signal("pressed")
@@ -1020,7 +1029,7 @@ func _ready() -> void:
 	in_workspace.get_node(NAME_EDIT).text = "First Relic"
 	_check(in_workspace._on_save(), "a first item saves into the workspace")
 	_check(workspace_dirs.file_exists(ashwood + "/items.json"), "which writes the module's items file")
-	_check(api.load_path(ashwood + "/items.json").doc["item_definitions"].size() == 1,
+	_check(api.definitions_of(api.load_path(ashwood + "/items.json").doc).size() == 1,
 		"and what it writes is an items file")
 	var saved_status = in_workspace.get_node(STATUS).text
 	_check(saved_status.find("Saved items.json") >= 0,

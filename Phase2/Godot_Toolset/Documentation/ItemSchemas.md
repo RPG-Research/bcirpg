@@ -9,22 +9,33 @@ module writes or reads an items file. The definition half is implemented on the 
 `ItemDocument.gd` loads, validates and saves the per-module items file, stamping
 `item-schema-draft-1` into every one it writes. That branch also edits what the file says
 about the module rather than about one of its items — `module`, `system` and `_notes`, in
-§4 — and is where the system moved from the item to the file. Everything in "Open questions"
-is undecided; the parts marked *decided here* are proposals that need sign-off.
+§4 — and is where the system moved from the item to the file.
+
+The items document is now the `items` subschema of the module document — one file per module,
+holding its regions and its items, `ModuleSchemas.md` — and a provision is held by the space it
+starts in rather than listed beside the definitions (§5, §9). The toolset writes that document:
+a file the wizard starts is a new module document, and a companion items file begun before it
+held the items is read as one — its definitions lifted into `items`, its regions empty — and
+written back in the module shape. Everything in "Open questions" is undecided; the parts marked
+*decided here* are proposals that need sign-off.
 
 Related:
 
 - Issue #120 — add an item creation wizard (this is the design it needs)
 - Issue #121 — rename the `OPEND6_FANTASY` game system id to `OPEND6`
 - Issue #122 — decide the damage scale across game systems
+- `Phase2/Godot_Toolset/Documentation/ModuleSchemas.md` — the module document that holds this
+  as its `items` subschema, and the spaces that hold the provisions
 - `Phase2/Documentation/Wireframes/ItemCreationWizard/` — the wireframe this is derived from
 - `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/globalScripts/Char_Capability.gd` — the only
   runtime model for anything item-like today
-- `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/_userFiles/Module_Demo_001.json` — a module in
-  the one-file shape §9's direction describes, and the game's unused JSON builder beside it
+- `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/_userFiles/Module_Demo_001.json` — an early module
+  in the old flat JSON shape (and not valid JSON as written: it ends in a trailing comma), with
+  the game's unused JSON builder beside it
 - `Phase2/Godot_Toolset/Documentation/GenreDatabaseSchemas.md` — an earlier, thinner sketch
-- `Phase2/Godot_Toolset/Documentation/item_schema.json` — the field registry of §10 as data: one
-  row per field, with its shape, its consumers, and whether an engine consumer exists yet
+- `Phase2/Godot_Toolset/Documentation/item_schema.json` — the items subschema's field registry of
+  §10 as data: one row per field, with its shape, its consumers, and whether an engine consumer
+  exists yet. The module document's own rows are in `module_schema.json` beside it
 
 ## 1. Three naming axes
 
@@ -95,24 +106,27 @@ aspect's presence *is* the boolean — there is no `is_weapon` flag, because
 "damage dice with no weapon" would then be a representable state.
 
 ```
-items file
+module document
 ├── module, system, _notes    stated once for the module (§4)
-└── item
-    ├── id, stackable
-    ├── name / description   default + per-genre overrides
-    ├── economy              cost, weight, resale_value
-    ├── skill_gate           skill, required_level, refusal
-    ├── uses                 [ { id, skill_gate, resolution, description, effect, consumes } ]
-    │   ├── skill_gate       optional, same shape as the item's
-    │   ├── resolution       auto | check | contested
-    │   └── description      { success, failure, empty }, each genre-mapped
-    ├── aspects
-    │   ├── weapon           damage, damage_modifier, range
-    │   ├── equip            slot, defense
-    │   ├── container        slots
-    │   ├── charges          max, recharge, reload
-    │   ├── plot             (flag)
-    │   └── scripts          [ids]
+├── regions                   the module tree (ModuleSchemas.md §2)
+└── items
+    └── item_definitions
+        └── item
+            ├── id, stackable
+            ├── name / description   default + per-genre overrides
+            ├── economy              cost, weight, resale_value
+            ├── skill_gate           skill, required_level, refusal
+            ├── uses                 [ { id, skill_gate, resolution, description, effect, consumes } ]
+            │   ├── skill_gate       optional, same shape as the item's
+            │   ├── resolution       auto | check | contested
+            │   └── description      { success, failure, empty }, each genre-mapped
+            ├── aspects
+            │   ├── weapon           damage, damage_modifier, range
+            │   ├── equip            slot, defense
+            │   ├── container        slots
+            │   ├── charges          max, recharge, reload
+            │   ├── plot             (flag)
+            │   └── scripts          [ids]
 ```
 
 This is the wireframe's own layout: each conditional field sits beside the toggle it belongs
@@ -182,13 +196,17 @@ and a record that carries one of them anyway keeps it — see §6.
 
 Five layers. The wizard authors the first two; the game creates the rest at run time.
 
-**Definition** — the record in this document. Shared within the module's items file,
+**Definition** — the record in this document. Shared within the module's items subschema,
 genre-parameterised, no mutable state.
 
-**Provision** — in the items file, keyed by space: `{ space, items: [ { id, quantity,
-contents? } ] }`. It says what *may* exist there. It is not an instance: a room "having" a
-quiver of ten arrows means ten arrows can be found there, not that ten arrow objects exist
-before play begins.
+**Provision** — held by the holder it starts in: a space carries `provisions`, a list of
+`{ id, quantity, contents? }`, and a placement's own `contents` hold what a container starts
+with. It says what *may* exist there. It is not an instance: a room "having" a quiver of ten
+arrows means ten arrows can be found there, not that ten arrow objects exist before play
+begins. A provision is a relation between a holder and a definition, and it is kept with the
+holder rather than with either end: the space, a placed container, or — in time — a character's
+starting kit. Under the module document that means the space (`ModuleSchemas.md` §4); the
+definition holds no placements, and the catalogue knows nothing about places.
 
 **Instance** — created at run time, from a provision or a grant: `{ definition_id, quantity,
 charges_current, equipped, container_contents }`. Mutable. A unique item is one instance; a
@@ -234,14 +252,16 @@ leaves the records' where they were.
 ```json
 {
   "system": "OPEND6",
-  "item_definitions": [{
-    "id": "wand_of_sparking",
-    "aspects": {
-      "weapon": {
-        "damage": { "raw": "STR+1D", "backend": null }
+  "items": {
+    "item_definitions": [{
+      "id": "wand_of_sparking",
+      "aspects": {
+        "weapon": {
+          "damage": { "raw": "STR+1D", "backend": null }
+        }
       }
-    }
-  }]
+    }]
+  }
 }
 ```
 
@@ -325,179 +345,160 @@ says is not what a spent flask says.
 
 ## 8. Worked example
 
-The items file for `Module_Demo_003_Loc`, written as `Module_Demo_003_Loc_items.json`. The
-module XML is unchanged; this file holds the item definitions and where they start — a
-companion file now, and under the direction in §9 the same two sections inside the module
-document. The `_notes` entries are author comments stored as data, because the JSON parser
-rejects comment syntax and a wizard round-trip would strip it. The first three keys are the
-file's own (§4): the module, the one system its numbers are written in, and the author's notes.
+The items subschema for `Module_Demo_003_Loc`: the `items` value of the module document
+(`ModuleSchemas.md` §1), holding its item definitions. The document's header — the module, the
+one system its numbers are written in, the author's notes — is stated once at the top and is not
+repeated here. Where things start is not here either, because a provision is held by its space
+(§5, `ModuleSchemas.md` §4). The header's `_notes` are author comments stored as data, because
+the JSON parser rejects comment syntax and a wizard round-trip would strip it.
 
 ```json
 {
-  "_notes": [
-    "Item list for Module_Demo_003_Loc. The module XML is unchanged.",
-    "Exercise values are illustrative, not D6 rules text.",
-    "backend is null pending #122: no damage or defence scale exists yet.",
-    "Keys beginning with _ are author notes and are ignored by the loader."
-  ],
-  "version": "item-schema-draft-1",
-  "module": "Module_Demo_003_Loc",
-  "system": "OPEND6",
-  "item_definitions": [
-    {
-      "id": "small_shield",
-      "name": {
-        "default": "Small Shield",
-        "overrides": [
-          { "genre": "SCIENCE_FICTION", "value": "Hand-held Force Field" }
-        ]
-      },
-      "description": {
-        "default": "A round buckler of bound planks with a central iron boss.",
-        "overrides": [
-          { "genre": "SCIENCE_FICTION", "value": "A palm-sized emitter that throws a shimmering disc of light." }
-        ]
-      },
-      "economy": { "cost": 15, "weight": 3, "resale_value": 7 },
-      "skill_gate": {
-        "skill": "Melee Combat",
-        "required_level": { "raw": "0D", "backend": 0 }
-      },
-      "aspects": {
-        "weapon": {
-          "damage": { "raw": "STR+1D", "backend": null },
-          "damage_modifier": 0,
-          "range": { "type": "melee" }
-        },
-        "equip": {
-          "slot": "hand",
-          "defense": { "raw": "+1D+2", "backend": null }
-        }
-      }
-    },
-    {
-      "id": "quiver",
-      "name": { "default": "Quiver" },
-      "description": { "default": "A leather tube with a strap." },
-      "aspects": { "container": { "slots": 20 } }
-    },
-    {
-      "id": "arrow",
-      "name": { "default": "Arrow" },
-      "stackable": true,
-      "aspects": {
-        "weapon": {
-          "damage": { "raw": "1D", "backend": null },
-          "range": { "type": "ranged", "max_range": 100 }
-        }
-      }
-    },
-    {
-      "id": "healing_potion",
-      "name": {
-        "default": "Healing Potion",
-        "overrides": [ { "genre": "SCIENCE_FICTION", "value": "Stimpack" } ]
-      },
-      "description": {
-        "default": "A stoppered clay flask of green liquid.",
-        "overrides": [ { "genre": "SCIENCE_FICTION", "value": "A sealed ampoule of amber fluid." } ]
-      },
-      "stackable": true,
-      "uses": [
-        {
-          "id": "drink",
-          "resolution": { "kind": "auto" },
-          "description": {
-            "success": {
-              "default": "You quaff the potion; the wounds close.",
-              "overrides": [ { "genre": "SCIENCE_FICTION", "value": "You press the injector; the pain recedes." } ]
-            },
-            "empty": {
-              "default": "Your last flask is gone.",
-              "overrides": [ { "genre": "SCIENCE_FICTION", "value": "Your last ampoule is spent." } ]
-            }
-          },
-          "consumes": { "quantity": 1 },
-          "effect": {
-            "stats": ["Health"],
-            "amount": { "raw": "+1D", "backend": null }
-          }
-        },
-        {
-          "id": "throw",
-          "resolution": { "kind": "check", "skill": "Ranged Combat", "modifier": 0 },
-          "description": {
-            "success": {
-              "default": "The flask shatters; the acid hisses over the bandit.",
-              "overrides": [ { "genre": "SCIENCE_FICTION", "value": "The ampoule cracks; the acid hisses over the raider." } ]
-            },
-            "failure": {
-              "default": "The flask sails past and bursts against the wall.",
-              "overrides": [ { "genre": "SCIENCE_FICTION", "value": "The ampoule sails past and bursts against the bulkhead." } ]
-            },
-            "empty": {
-              "default": "Your last flask is gone.",
-              "overrides": [ { "genre": "SCIENCE_FICTION", "value": "Your last ampoule is spent." } ]
-            }
-          },
-          "consumes": { "quantity": 1 },
-          "effect": {
-            "stats": ["Health"],
-            "amount": { "raw": "-1D", "backend": null }
-          }
-        }
-      ]
-    },
-    {
-      "id": "scroll_of_warding",
-      "name": { "default": "Scroll of Warding" },
-      "description": { "default": "A brittle roll of vellum covered in close-written runes." },
-      "stackable": true,
-      "skill_gate": {
-        "skill": "Lore",
-        "required_level": { "raw": "2D", "backend": null },
-        "refusal": {
-          "default": "The runes swim before your eyes; you cannot make them out.",
+  "items": {
+    "item_definitions": [
+      {
+        "id": "small_shield",
+        "name": {
+          "default": "Small Shield",
           "overrides": [
-            { "genre": "SCIENCE_FICTION", "value": "The data-slate's cipher refuses your credentials." }
+            { "genre": "SCIENCE_FICTION", "value": "Hand-held Force Field" }
           ]
-        }
-      },
-      "uses": [
-        {
-          "id": "read",
-          "resolution": { "kind": "auto" },
-          "description": {
-            "success": {
-              "default": "The runes flare and a ward settles over you.",
-              "overrides": [ { "genre": "SCIENCE_FICTION", "value": "The slate chirps and a shimmer settles over you." } ]
-            },
-            "empty": {
-              "default": "The vellum crumbles as the last ward is spent.",
-              "overrides": [ { "genre": "SCIENCE_FICTION", "value": "The slate's cell gutters and goes dark." } ]
-            }
+        },
+        "description": {
+          "default": "A round buckler of bound planks with a central iron boss.",
+          "overrides": [
+            { "genre": "SCIENCE_FICTION", "value": "A palm-sized emitter that throws a shimmering disc of light." }
+          ]
+        },
+        "economy": { "cost": 15, "weight": 3, "resale_value": 7 },
+        "skill_gate": {
+          "skill": "Melee Combat",
+          "required_level": { "raw": "0D", "backend": 0 }
+        },
+        "aspects": {
+          "weapon": {
+            "damage": { "raw": "STR+1D", "backend": null },
+            "damage_modifier": 0,
+            "range": { "type": "melee" }
           },
-          "consumes": { "quantity": 1 },
-          "effect": {
-            "stats": ["Defense"],
-            "amount": { "raw": "+1D", "backend": null }
+          "equip": {
+            "slot": "hand",
+            "defense": { "raw": "+1D+2", "backend": null }
           }
         }
-      ]
-    }
-  ],
-  "provisions": [
-    {
-      "space": "River_001",
-      "items": [
-        {
-          "id": "quiver",
-          "quantity": 1,
-          "contents": [ { "id": "arrow", "quantity": 10 } ]
+      },
+      {
+        "id": "quiver",
+        "name": { "default": "Quiver" },
+        "description": { "default": "A leather tube with a strap." },
+        "aspects": { "container": { "slots": 20 } }
+      },
+      {
+        "id": "arrow",
+        "name": { "default": "Arrow" },
+        "stackable": true,
+        "aspects": {
+          "weapon": {
+            "damage": { "raw": "1D", "backend": null },
+            "range": { "type": "ranged", "max_range": 100 }
+          }
         }
-      ]
-    }
-  ]
+      },
+      {
+        "id": "healing_potion",
+        "name": {
+          "default": "Healing Potion",
+          "overrides": [ { "genre": "SCIENCE_FICTION", "value": "Stimpack" } ]
+        },
+        "description": {
+          "default": "A stoppered clay flask of green liquid.",
+          "overrides": [ { "genre": "SCIENCE_FICTION", "value": "A sealed ampoule of amber fluid." } ]
+        },
+        "stackable": true,
+        "uses": [
+          {
+            "id": "drink",
+            "resolution": { "kind": "auto" },
+            "description": {
+              "success": {
+                "default": "You quaff the potion; the wounds close.",
+                "overrides": [ { "genre": "SCIENCE_FICTION", "value": "You press the injector; the pain recedes." } ]
+              },
+              "empty": {
+                "default": "Your last flask is gone.",
+                "overrides": [ { "genre": "SCIENCE_FICTION", "value": "Your last ampoule is spent." } ]
+              }
+            },
+            "consumes": { "quantity": 1 },
+            "effect": {
+              "stats": ["Health"],
+              "amount": { "raw": "+1D", "backend": null }
+            }
+          },
+          {
+            "id": "throw",
+            "resolution": { "kind": "check", "skill": "Ranged Combat", "modifier": 0 },
+            "description": {
+              "success": {
+                "default": "The flask shatters; the acid hisses over the bandit.",
+                "overrides": [ { "genre": "SCIENCE_FICTION", "value": "The ampoule cracks; the acid hisses over the raider." } ]
+              },
+              "failure": {
+                "default": "The flask sails past and bursts against the wall.",
+                "overrides": [ { "genre": "SCIENCE_FICTION", "value": "The ampoule sails past and bursts against the bulkhead." } ]
+              },
+              "empty": {
+                "default": "Your last flask is gone.",
+                "overrides": [ { "genre": "SCIENCE_FICTION", "value": "Your last ampoule is spent." } ]
+              }
+            },
+            "consumes": { "quantity": 1 },
+            "effect": {
+              "stats": ["Health"],
+              "amount": { "raw": "-1D", "backend": null }
+            }
+          }
+        ]
+      },
+      {
+        "id": "scroll_of_warding",
+        "name": { "default": "Scroll of Warding" },
+        "description": { "default": "A brittle roll of vellum covered in close-written runes." },
+        "stackable": true,
+        "skill_gate": {
+          "skill": "Lore",
+          "required_level": { "raw": "2D", "backend": null },
+          "refusal": {
+            "default": "The runes swim before your eyes; you cannot make them out.",
+            "overrides": [
+              { "genre": "SCIENCE_FICTION", "value": "The data-slate's cipher refuses your credentials." }
+            ]
+          }
+        },
+        "uses": [
+          {
+            "id": "read",
+            "resolution": { "kind": "auto" },
+            "description": {
+              "success": {
+                "default": "The runes flare and a ward settles over you.",
+                "overrides": [ { "genre": "SCIENCE_FICTION", "value": "The slate chirps and a shimmer settles over you." } ]
+              },
+              "empty": {
+                "default": "The vellum crumbles as the last ward is spent.",
+                "overrides": [ { "genre": "SCIENCE_FICTION", "value": "The slate's cell gutters and goes dark." } ]
+              }
+            },
+            "consumes": { "quantity": 1 },
+            "effect": {
+              "stats": ["Defense"],
+              "amount": { "raw": "+1D", "backend": null }
+            }
+          }
+        ]
+      }
+    ]
+  }
 }
 ```
 
@@ -523,8 +524,11 @@ What the example is showing:
   `required_level` before the attempt. Too low, and `refusal` prints — the scroll whose runes
   will not resolve. That message is neither `failure` nor `empty`: the attempt never happened,
   the item is intact, and it is the character that falls short.
-- `provisions` nests (a quiver containing arrows), which is the concrete reason this is a
-  JSON items file rather than an XML element under `Space`.
+- `provisions` are not in this example because they are not part of the items subschema: a
+  provision is held by its space, and a placement nests — a quiver containing arrows — so it
+  shares the shape a placement has wherever it is held (`ModuleSchemas.md` §4). That nesting is
+  the concrete reason the module document is JSON rather than the XML, whose `Space` carries one
+  flat list of tags.
 - `backend` is null rather than guessed. If the *ability* formula were reused, a `3D+1`
   sword would become 60 — 60 damage against a 0–100 Health pool, which is the argument for a
   separate damage scale (#122). Note also that D6 weapon damage is often `STR+1D`:
@@ -585,12 +589,13 @@ defines any of those verbs today: the module actions are `ShowText`, `ChangeLoca
 
 ## 9. Where an item lives, and how it reaches a module
 
-*Proposed here:* definitions and provisions live in a **per-module items file (JSON)** with
-the same base name as the module — `Module_Demo_003_Loc.xml` pairs with
-`Module_Demo_003_Loc_items.json`. The module XML itself is unchanged.
-
-This is the interim shape, what the wizard can write while a module is still XML. *The
-direction* at the end of this section replaces it, and the pairing below goes with it.
+*As the schema stands:* definitions live in the module document's `items` subschema, and a
+provision is held by the space it starts in (`ModuleSchemas.md` §4). The toolset writes that
+document — a file started in the items wizard is a new module document — and a companion items
+file begun before the module document held the items is read as one and written back in the
+module shape. The module XML is unchanged. The paragraphs below record why the items first
+moved to a JSON file of their own, and the one-file direction at the end of the section is now
+the schema's own shape.
 
 Why a separate items file rather than the module XML:
 
@@ -613,7 +618,7 @@ Why a separate items file rather than the module XML:
 
 What the module side still needs:
 
-- **Nothing new to load the items file** if provisions are applied from it at module load.
+- **Nothing new to load the module** if provisions are applied from the spaces at module load.
 - **A trigger to grant or remove at run time.** No schema change: `<Action>` and `A_Params`
   are free-form strings, and the loader already accumulates repeated `A_Params` into
   `locale_action_params`. So `<Action>GrantItem</Action><A_Params>one_ring</A_Params>` is
@@ -626,36 +631,38 @@ What the module side still needs:
   rather than run with no items — #113 was exactly this class of silent absence.
 
 Instances, inventories and current placement belong to the save (#127), never to the module
-file. A shared catalogue for items common to several modules can sit under the items file
-later, resolved local-first; the per-module items file is the first step. The database remains
-a later backend, not the initial format.
+document. A shared catalogue for items common to several modules can sit beside the `items`
+subschema later, resolved local-first; the per-module catalogue is the first step. The database
+remains a later backend, not the initial format.
 
-**The direction: one file per module.** The module definition is expected to become a single
-JSON file, with the items inside it. `item_definitions` and `provisions` are then sections of the
-module document rather than a companion file, and none of the pairing machinery proposed above
-is needed: no base-name convention to keep in step, no companion that can go missing, and no
-`module` key, since the document is already inside the module it belongs to — which is also the
-end of deriving the name from the file's. The separate items file is the interim shape the
-wizard has today, not the destination — recorded here so it is not built on as though it were.
+**The direction, now the schema's shape: one file per module.** The module definition is a
+single JSON document with its regions and its items inside it, and its two subschemas are
+`regions` and `items`. A provision is not a section of it at the top: it is held by the space it
+starts in (§5, `ModuleSchemas.md` §4). None of the pairing machinery above is needed — no
+base-name convention to keep in step and no companion that can go missing — while the module id
+stays a key at the top of the document, derived from its name in the toolset, since #129 wants
+the module to declare one. The companion items file is how the items were written before this,
+and a file in that shape is read as the module document it becomes — not built on as though it
+were still the destination.
 
 The toolset's own code was written for this: `ItemDocument` takes its path from the caller,
 and its header says the document "can later live inside a module JSON without changing the
 callers". The game is half-ported to it — `Game.gd`'s `module_file_path` is typed
 `*.json` and `runJSON_NodeBuilder()` exists and is not called, while the live path is the XML
-builder (#129 calls the export "a leftover from the JSON era") — and
-`_userFiles/Module_Demo_001.json` is a module already in that shape.
+builder (#129 calls the export "a leftover from the JSON era") — though
+`_userFiles/Module_Demo_001.json` is not in the tree's shape: it is the old flat
+`Node_<id>` map, and it does not parse as written.
 
 The reasons above for a separate file are reasons against **XML**, not against one file: the
 flat tag format, definitions nesting, and `_notes` surviving a round trip are all satisfied by
-a JSON module. So the parts of #129 that assume the companion file go with it — a file that
-declares its owner, and a pairing that fails loudly — while the module id itself is wanted
-either way.
+a JSON module. So the parts of #129 that assume the companion file go with it — a pairing that
+fails loudly — while the module id itself is wanted either way.
 
-What getting there costs, none of it in the item document: the module wizard reads XML and
-writes nothing at all, so a JSON module needs a writer and a module model that is not the
-XML-shaped dictionary it walks today; the existing XML modules need converting; and one file
-means the module wizard's regions and locations and the items wizard's `item_definitions` are two
-writers on one document, which the section ownership above is already built for.
+What getting there costs: the module wizard reads XML and writes nothing at all, so a JSON
+module needs a writer and a module model that is not the XML-shaped dictionary it walks today;
+the existing XML modules need converting (done for `Module_Demo_003_Loc` — see
+`ModuleSchemas.md` §5); and one file means the module wizard's `regions` and the items wizard's
+`items` are two writers on one document, which the section ownership above is already built for.
 
 ## 10. Schema shape
 
@@ -672,23 +679,27 @@ modules(module_id, system, ...)                      -- one system per module (�
 item_names(item_id, genre, name, description, refusal)-- default row has genre NULL
 item_uses(item_id, use_id, resolution, effect_stats, effect_amount, consumes)
 item_use_messages(item_id, use_id, outcome, genre, text) -- outcome: success | failure | empty
-provisions(module_id, space, item_id, quantity, parent_item_id)
+provisions(module_id, holder, item_id, quantity, parent_item_id) -- holder is a space
 ```
 
-`provisions` is a relation rather than a column, and `parent_item_id` lets one provision nest
-inside a container provision — the quiver holding arrows. `item_uses` is a child table
+`provisions` is a relation rather than a column, and it is kept with its holder (§5): here the
+holder is a space, and in time it is a placed container or a character's starting kit. Its
+`parent_item_id` lets one provision nest inside a container provision — the quiver holding
+arrows. `item_uses` is a child table
 because a use is a small record of its own. `synonyms` becomes `item_names`; `items_genres`
 collapses, because a name row already carries its genre — "an item belongs to several genres"
 means "it has a name in several genres". No notation table is needed under §6: the raw
 notation and the backend value live on the item, in its one system. If per-system variants are
 ever wanted, they become `item_variants(id, system, ...)`, not per-field lists.
 
-`item_schema.json`, beside this note, is the field set above as data: one row per field with its
-shape, the consumers that interpret it (`loader`, `engine`, `wizard`), whether a consumer exists
-in the checked-in code today or is only planned, the issue that owes it, and the example item that
-demonstrates it. It is the contract this note gives the reasoning for — `ItemDocument.gd` stamps
-its `version` (`item-schema-draft-1`) into every items file it writes — but no code loads the file
-yet, so the shapes in `ItemDocument.gd` and the rows here are kept in step by hand.
+`item_schema.json`, beside this note, is the items subschema's field set above as data: one row
+per field with its shape, the consumers that interpret it (`loader`, `engine`, `wizard`), whether
+a consumer exists in the checked-in code today or is only planned, the issue that owes it, and
+the example that demonstrates it. The module document's own rows — the header, `regions`, the
+spaces and the provisions they hold — are `module_schema.json`, described in
+`ModuleSchemas.md`. No code loads either file yet, so the shapes in `ItemDocument.gd` and the
+rows here are kept in step by hand; `ItemDocument.gd` stamps `module-schema-draft-1` into the
+module document it writes.
 
 ## 11. Open questions
 
@@ -761,8 +772,8 @@ before an item can appear in play:
 
 Either way the module needs a grant or remove trigger — expressible in the existing format as
 an `<Action>` with the id in `A_Params`, so a code branch rather than a schema change — and
-the items file needs provisions and instances. That, rather than definition storage, is
-the larger half of #120.
+the module document needs provisions on its spaces and the runtime needs instances. That,
+rather than definition storage, is the larger half of #120.
 
 ## 13. What the runtime reads today
 

@@ -1,9 +1,13 @@
 #ITEM CREATION WIZARD:
-#	Authoring screen for the items of a module. Writes a per-module items file
-#	through ItemDocument, so the record is validated and a stale revision cannot
-#	clobber another writer's section. This file holds the document, the file, the
-#	status line and the window; the list and the form are nodes with scripts of
-#	their own (item_list.gd, item_form.gd).
+#	Authoring screen for the items of a module. The file it works on is the module
+#	document (ModuleSchemas.md): its "items" subschema is what this wizard reads and
+#	writes through ItemDocument, and its regions are carried through untouched. A
+#	file started here is therefore a new module document with an empty items section,
+#	and a file begun before the module document held the items - the old companion
+#	file - is read as one, so nothing the author was working on is lost. The record
+#	is validated and a stale revision cannot clobber another writer's section. This
+#	file holds the document, the file, the status line and the window; the list and
+#	the form are nodes with scripts of their own (item_list.gd, item_form.gd).
 #	An item has no genre field. It has a default name and description, plus any
 #	number of genre overrides, each drawn in its own group.
 #	Uses are a list too: one group per use, each with a verb and its success text.
@@ -440,7 +444,7 @@ func _reload_items(select_id = "") -> void:
 	# them, not before: a file just read is not an edit.
 	_clear_modified()
 	_show_document(select_id)
-	_set_status("Loaded %d item(s) from %s" % [base["item_definitions"].size(), written])
+	_set_status("Loaded %d item(s) from %s" % [api.definitions_of(base).size(), written])
 
 
 #FUNCTION: List
@@ -451,7 +455,7 @@ func _reload_items(select_id = "") -> void:
 #	that is still showing the last item is never committed into the file just
 #	loaded.
 func _show_document(select_id := "") -> void:
-	list.show_definitions(base.get("item_definitions", []), select_id)
+	list.show_definitions(api.definitions_of(base), select_id)
 	_show_record(list.selected_id())
 
 
@@ -526,7 +530,7 @@ func _notes_lines() -> Array:
 
 
 func _definition_for(id: String) -> Dictionary:
-	for definition in base.get("item_definitions", []):
+	for definition in api.definitions_of(base):
 		if str(definition.get("id", "")) == id:
 			return definition
 	return {}
@@ -565,7 +569,7 @@ func _on_remove_item() -> void:
 	if refusal != "":
 		_set_status(refusal)
 		return
-	var definitions = base.get("item_definitions", [])
+	var definitions = api.definitions_of(base)
 	var at = _index_of(definitions, id)
 	if at >= 0:
 		definitions.remove(at)
@@ -647,7 +651,7 @@ func _on_save() -> bool:
 
 	_reload_items(id)
 	var note = " (merged with another writer)" if saved.merged else ""
-	_set_status("Saved %s - %d definition(s)%s" % [written, base["item_definitions"].size(), note])
+	_set_status("Saved %s - %d definition(s)%s" % [written, api.definitions_of(base).size(), note])
 	return true
 
 
@@ -664,7 +668,7 @@ func _commit_form(definition: Dictionary) -> String:
 	var id = str(definition.get("id", ""))
 	if id == "" or str(definition.get("name", {}).get("default", "")) == "":
 		return ""
-	var definitions = base.get("item_definitions", [])
+	var definitions = api.definitions_of(base)
 	if typeof(definitions) != TYPE_ARRAY:
 		return ""
 	if _index_of(definitions, id) >= 0:

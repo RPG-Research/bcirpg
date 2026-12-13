@@ -1,22 +1,29 @@
 #ITEM DOCUMENT:
-#	Load, validate and save a per-module items file (JSON).
-#	The document is data, not a file: this class takes paths from the caller so the
-#	same document can later live inside a module JSON without changing the callers.
+#	Load, validate and save the items side of a module document (JSON).
+#	The document is the module's: its header (version, module, system, notes) and
+#	its regions, with the item definitions in its "items" subschema. This class
+#	reads and writes only that subschema - it carries the regions through and never
+#	writes them - and it takes paths from the caller, so the same document is a file
+#	today and whatever the module toolset makes it tomorrow.
 #	Ownership is by section. Every writer declares the sections it changed; a save
 #	from a stale revision merges the changed sections when untouched elsewhere and
-#	refuses when they were.
+#	refuses when they were. The items are one section, the regions another, so the
+#	items wizard and a module editor can share one file.
 #	The file says which module it belongs to and which game system its numbers are
 #	written in, both once at the top: the system belongs to the module rather than
 #	to each item, so one file cannot hold items that disagree about it. Written
 #	before this, the system sits on each item - read here, never rewritten on load.
+#	The items had a file of their own before the module document held them: a
+#	document with item_definitions at the top is lifted into the module shape on
+#	the way in, and written back in it.
 
 extends Reference
 
 const GameSystems = preload("res://middleware/systems/GameSystems.gd")
 
-const VERSION = "item-schema-draft-1"
+const VERSION = "module-schema-draft-1"
 
-const SECTIONS = ["_notes", "version", "module", "system", "item_definitions", "provisions"]
+const SECTIONS = ["version", "module", "system", "_notes", "regions", "items"]
 
 const ASPECTS = ["weapon", "equip", "container", "charges", "plot", "scripts"]
 
@@ -29,19 +36,65 @@ const MESSAGES = ["success", "failure", "empty"]
 
 #FUNCTION: The empty document
 #Returns: a document for a file that is not there yet
-#Notes: The system is the toolset's default rather than empty, because every
-#	file states one: a document that saves is a document that names the system
-#	its numbers are written in, and an author opening the wizard on a file that
-#	does not exist yet is shown the one their items will be written in.
+#Notes: A new items file is a new module document: the module and the regions are
+#	empty because this side writes neither, the system is the toolset's default
+#	because every document that saves names one, and the items section is empty.
 func empty_document() -> Dictionary:
 	return {
-		"_notes": [],
 		"version": VERSION,
 		"module": "",
 		"system": GameSystems.DEFAULT,
-		"item_definitions": [],
-		"provisions": [],
+		"_notes": [],
+		"regions": [],
+		"items": {"item_definitions": []},
 	}
+
+
+#FUNCTION: The module document's shape
+#Params: a document as a file or a caller handed it
+#Returns: the same document with its items in the items subschema
+#Notes: A document with item_definitions at the top is the items file the wizard
+#	wrote before the module document held them; it is lifted here rather than being
+#	refused, so the file an author was working on opens as it was. The version is
+#	the document's, and a key neither shape knows - a placement list written before
+#	placement moved to the holder, say - rides through untouched, the way the form
+#	keeps a key it draws no widget for.
+func _normalize(doc: Dictionary) -> Dictionary:
+	if typeof(doc) != TYPE_DICTIONARY:
+		return doc
+	if typeof(doc.get("items")) == TYPE_DICTIONARY:
+		return doc
+	if typeof(doc.get("item_definitions")) != TYPE_ARRAY:
+		return doc
+	var out = {
+		"version": VERSION,
+		"module": doc.get("module", ""),
+		"system": doc.get("system", ""),
+		"_notes": doc.get("_notes", []),
+		"regions": doc.get("regions", []),
+		"items": {"item_definitions": doc["item_definitions"]},
+	}
+	for key in doc.keys():
+		if key == "item_definitions" or out.has(key):
+			continue
+		out[key] = doc[key]
+	return out
+
+
+#FUNCTION: The definitions
+#Params: a document
+#Returns: its item definitions, as the array the document holds
+#Notes: The array itself rather than a copy: the editor appends to and replaces
+#	records in it, and what it edits is the document it holds. A document in the
+#	old shape is read from where it keeps them.
+func definitions_of(doc: Dictionary) -> Array:
+	var items = doc.get("items")
+	if typeof(items) == TYPE_DICTIONARY:
+		var definitions = items.get("item_definitions")
+		if typeof(definitions) == TYPE_ARRAY:
+			return definitions
+	var legacy = doc.get("item_definitions")
+	return legacy if typeof(legacy) == TYPE_ARRAY else []
 
 
 #FUNCTION: Load
@@ -74,7 +127,7 @@ func load_path(path: String) -> Dictionary:
 		out.errors.append("top level is not an object: " + path)
 		out.doc = empty_document()
 		return out
-	out.doc = parsed.result
+	out.doc = _normalize(parsed.result)
 	out.errors = validate(out.doc, false)
 	if not out.errors.empty():
 		out.ok = false
@@ -85,14 +138,21 @@ func load_path(path: String) -> Dictionary:
 #Params: document, strict (save) or tolerant (load)
 #Returns: array of messages; empty means valid
 #Notes: Tolerant mode checks identity, duplication and reference integrity only.
-#	Strict mode adds the shapes and cross-field dependencies.
+#	Strict mode adds the shapes and cross-field dependencies. A document in the
+#	old shape is read as the module document it is lifted into, so a caller may
+#	hand either shape to either function.
 func validate(doc: Dictionary, strict: bool) -> Array:
 	var errors = []
+	doc = _normalize(doc)
 	if typeof(doc) != TYPE_DICTIONARY:
 		errors.append("document is not an object")
 		return errors
-	if not doc.has("item_definitions") or typeof(doc["item_definitions"]) != TYPE_ARRAY:
-		errors.append("item_definitions: missing or not an array")
+	var items = doc.get("items")
+	if typeof(items) != TYPE_DICTIONARY:
+		errors.append("items: missing or not an object")
+		return errors
+	if not items.has("item_definitions") or typeof(items["item_definitions"]) != TYPE_ARRAY:
+		errors.append("items.item_definitions: missing or not an array")
 		return errors
 	if strict:
 		if not doc.has("version") or typeof(doc["version"]) != TYPE_STRING:
@@ -101,13 +161,16 @@ func validate(doc: Dictionary, strict: bool) -> Array:
 			errors.append("module: not a string")
 		if not doc.has("system") or typeof(doc["system"]) != TYPE_STRING or doc["system"] == "":
 			errors.append("system: missing or empty")
-		if doc.has("provisions") and typeof(doc["provisions"]) != TYPE_ARRAY:
-			errors.append("provisions: not an array")
+		if doc.has("_notes") and typeof(doc["_notes"]) != TYPE_ARRAY:
+			errors.append("_notes: not an array")
+		if doc.has("regions") and typeof(doc["regions"]) != TYPE_ARRAY:
+			errors.append("regions: not an array")
 
+	var definitions = items["item_definitions"]
 	var ids = {}
-	for i in range(doc["item_definitions"].size()):
-		var definition = doc["item_definitions"][i]
-		var path = "item_definitions[%d]" % i
+	for i in range(definitions.size()):
+		var definition = definitions[i]
+		var path = "items.item_definitions[%d]" % i
 		if typeof(definition) != TYPE_DICTIONARY:
 			errors.append(path + ": not an object")
 			continue
@@ -120,15 +183,15 @@ func validate(doc: Dictionary, strict: bool) -> Array:
 		if strict:
 			errors.append_array(_validate_definition(definition, path))
 
-	errors.append_array(_validate_provisions(doc, ids))
+	errors.append_array(_validate_placements_in(doc, ids))
 	return errors
 
 
 #FUNCTION: System
 #Params: a document
 #Returns: the module's game system, or "" when the document says nothing usable
-#Notes: The system belongs to the module, so the file carries it once, at the
-#	top, beside the module it names. Files written before that carry it on each
+#Notes: The system belongs to the module, so the document carries it once, at the
+#	top, beside the module it names. Records written before that carry it on each
 #	item - the wizard stamped every one it made - so they are read here rather
 #	than rewritten on load: a load that put a key into the document the file does
 #	not have would make the next save read its own lift as another writer's
@@ -140,7 +203,7 @@ func system_of(doc: Dictionary) -> String:
 	if doc.has("system") and typeof(doc["system"]) == TYPE_STRING and doc["system"] != "":
 		return doc["system"]
 	var agreed = ""
-	for definition in doc.get("item_definitions", []):
+	for definition in definitions_of(doc):
 		if typeof(definition) != TYPE_DICTIONARY:
 			continue
 		var each = str(definition.get("system", ""))
@@ -369,23 +432,73 @@ func _has_charges(definition: Dictionary) -> bool:
 	return definition["aspects"].has("charges")
 
 
-func _validate_provisions(doc: Dictionary, ids: Dictionary) -> Array:
+#FUNCTION: Placement validation
+#Params: a document, and the definitions' ids
+#Returns: messages for every placement fault, in the order the walk finds them
+#Notes: A placement is held by its holder (a space, or a container placement
+#	inside one), so each space's own list is checked where it sits. A document
+#	written before placement moved keeps the old top-level list; it is checked in
+#	the shape it has, since the save hands it back as it stands.
+func _validate_placements_in(doc: Dictionary, ids: Dictionary) -> Array:
 	var errors = []
-	if not doc.has("provisions") or typeof(doc["provisions"]) != TYPE_ARRAY:
-		return errors
-	for i in range(doc["provisions"].size()):
-		var provision = doc["provisions"][i]
-		var path = "provisions[%d]" % i
-		if typeof(provision) != TYPE_DICTIONARY:
-			errors.append(path + ": not an object")
+	var legacy = doc.get("provisions")
+	if legacy != null and typeof(legacy) != TYPE_ARRAY:
+		errors.append("provisions: not an array")
+	if typeof(legacy) == TYPE_ARRAY:
+		for i in range(legacy.size()):
+			var provision = legacy[i]
+			var path = "provisions[%d]" % i
+			if typeof(provision) != TYPE_DICTIONARY:
+				errors.append(path + ": not an object")
+				continue
+			if not provision.has("space") or typeof(provision["space"]) != TYPE_STRING:
+				errors.append(path + ".space: missing or not a string")
+			if not provision.has("items") or typeof(provision["items"]) != TYPE_ARRAY:
+				errors.append(path + ".items: missing or not an array")
+				continue
+			errors.append_array(_validate_placements(provision["items"], path + ".items", ids))
+	for entry in _space_provisions(doc):
+		if typeof(entry["value"]) != TYPE_ARRAY:
+			errors.append(entry["path"] + ": not an array")
 			continue
-		if not provision.has("space") or typeof(provision["space"]) != TYPE_STRING:
-			errors.append(path + ".space: missing or not a string")
-		if not provision.has("items") or typeof(provision["items"]) != TYPE_ARRAY:
-			errors.append(path + ".items: missing or not an array")
-			continue
-		errors.append_array(_validate_placements(provision["items"], path + ".items", ids))
+		errors.append_array(_validate_placements(entry["value"], entry["path"], ids))
 	return errors
+
+
+#FUNCTION: The spaces' provision lists
+#Params: a document
+#Returns: a {path, value} entry for every space that holds a provisions key
+#Notes: What the two walks below need to reach a holder that hangs four levels
+#	down. An entry is kept for a value that is not an array as well, so the
+#	validator can complain about the shape where the holder is.
+func _space_provisions(doc: Dictionary) -> Array:
+	var found = []
+	var regions = doc.get("regions")
+	if typeof(regions) != TYPE_ARRAY:
+		return found
+	for r in range(regions.size()):
+		var region = regions[r]
+		if typeof(region) != TYPE_DICTIONARY:
+			continue
+		var locations = region.get("locations")
+		if typeof(locations) != TYPE_ARRAY:
+			continue
+		for l in range(locations.size()):
+			var location = locations[l]
+			if typeof(location) != TYPE_DICTIONARY:
+				continue
+			var spaces = location.get("spaces")
+			if typeof(spaces) != TYPE_ARRAY:
+				continue
+			for s in range(spaces.size()):
+				var space = spaces[s]
+				if typeof(space) != TYPE_DICTIONARY or not space.has("provisions"):
+					continue
+				found.append({
+					"path": "regions[%d].locations[%d].spaces[%d].provisions" % [r, l, s],
+					"value": space["provisions"],
+				})
+	return found
 
 
 #FUNCTION: Placements
@@ -393,21 +506,26 @@ func _validate_provisions(doc: Dictionary, ids: Dictionary) -> Array:
 #Returns: the placement objects that name that tag, in the order they are written
 #Notes: The editor refuses a removal or a rename that would leave a placement
 #	pointing at a tag nothing defines, so it asks the document rather than
-#	walking the provisions itself. The walk is the one the validator uses, so
-#	the refusal and the validator's complaint about the same tag cannot end up
-#	disagreeing about what the document places.
+#	walking the holders itself. The walk is the one the validator uses, so the
+#	refusal and the validator's complaint about the same tag cannot end up
+#	disagreeing about what the document places. A document in the old shape has
+#	its placements at the top, and they are counted too.
 func placements_of(doc: Dictionary, id: String) -> Array:
 	var found = []
-	if not doc.has("provisions") or typeof(doc["provisions"]) != TYPE_ARRAY:
-		return found
+	doc = _normalize(doc)
 	var walk = []
-	for i in range(doc["provisions"].size()):
-		var provision = doc["provisions"][i]
-		if typeof(provision) != TYPE_DICTIONARY:
-			continue
-		if not provision.has("items") or typeof(provision["items"]) != TYPE_ARRAY:
-			continue
-		_walk_placements(provision["items"], "provisions[%d].items" % i, walk)
+	var legacy = doc.get("provisions")
+	if typeof(legacy) == TYPE_ARRAY:
+		for i in range(legacy.size()):
+			var provision = legacy[i]
+			if typeof(provision) != TYPE_DICTIONARY:
+				continue
+			if not provision.has("items") or typeof(provision["items"]) != TYPE_ARRAY:
+				continue
+			_walk_placements(provision["items"], "provisions[%d].items" % i, walk)
+	for entry in _space_provisions(doc):
+		if typeof(entry["value"]) == TYPE_ARRAY:
+			_walk_placements(entry["value"], entry["path"], walk)
 	for entry in walk:
 		if entry["node"] != null and str(entry["node"].get("id", "")) == id:
 			found.append(entry["node"])
@@ -460,10 +578,14 @@ func _validate_placements(items: Array, path: String, ids: Dictionary) -> Array:
 #Returns: {ok, revision, merged, errors}
 #Notes: If the file changed since the base was loaded, only sections untouched
 #	by the other writer are taken from the caller. A section changed on both
-#	sides is a conflict, never a silent overwrite.
+#	sides is a conflict, never a silent overwrite. A document in the old shape is
+#	normalized first, so the file written is always a module document - the
+#	items' file becomes the module's on its first save.
 func save_path(path: String, base: Dictionary, expected_revision: String, doc: Dictionary,
 		changed_sections: Array) -> Dictionary:
 	var out = {"ok": true, "revision": "", "merged": false, "errors": []}
+	doc = _normalize(doc)
+	base = _normalize(base)
 	var errors = validate(doc, true)
 	if not errors.empty():
 		out.ok = false
@@ -485,7 +607,7 @@ func save_path(path: String, base: Dictionary, expected_revision: String, doc: D
 			out.ok = false
 			out.errors.append("existing file does not parse: " + path)
 			return out
-		current = parsed.result
+		current = _normalize(parsed.result)
 
 	var to_write = doc
 	if current_revision != expected_revision:

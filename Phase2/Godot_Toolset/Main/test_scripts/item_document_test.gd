@@ -1,5 +1,5 @@
 #ITEM DOCUMENT TEST:
-#	Headless test for the item list document API.
+#	Headless test for the items side of the module document API.
 #	Run: godot3 --no-window --path Main -s res://test_scripts/item_document_test.gd
 #	Exits non-zero on failure.
 
@@ -9,6 +9,7 @@ const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
 
 const DIR = "user://item_document_test"
 const PATH = "user://item_document_test/example_items.json"
+const LEGACY = "user://item_document_test/legacy_items.json"
 
 var failures = 0
 
@@ -29,39 +30,52 @@ func _run() -> void:
 	var dir = Directory.new()
 	if dir.dir_exists(DIR):
 		dir.remove(PATH)
+		dir.remove(LEGACY)
 
-	# Absence is not an error
+	# Absence is not an error, and what a new file would be is a module document
 	var absent = api.load_path(PATH)
 	_check(absent.ok, "absent items file loads as empty")
 	_check(not absent.exists, "absent items file reports exists=false")
-	_check(absent.doc["item_definitions"].size() == 0, "absent items file has no definitions")
+	_check(api.definitions_of(absent.doc).size() == 0, "absent items file has no definitions")
+	_check(absent.doc.has("regions") and absent.doc.has("items")
+		and absent.doc["items"].has("item_definitions"),
+		"a file that is not there yet is a module document, with an empty items section")
 
 	# First save
 	var doc = api.empty_document()
 	doc["module"] = "demo_003_loc"
-	doc["item_definitions"].append(_wand())
-	var first = api.save_path(PATH, api.empty_document(), "", doc, ["item_definitions"])
+	api.definitions_of(doc).append(_wand())
+	var first = api.save_path(PATH, api.empty_document(), "", doc, ["items"])
 	_check(first.ok, "first save accepted")
 	if not first.ok:
 		print(first.errors)
 
 	var loaded = api.load_path(PATH)
 	_check(loaded.ok, "saved items file loads")
-	_check(loaded.doc["item_definitions"].size() == 1, "one definition saved")
+	_check(api.definitions_of(loaded.doc).size() == 1, "one definition saved")
 	_check(loaded.revision != "", "revision computed")
+	_check(loaded.doc["items"].has("item_definitions")
+		and not loaded.doc.has("item_definitions"),
+		"the definitions are written in the items subsection")
+	_check(loaded.doc.has("regions") and loaded.doc["regions"].empty(),
+		"and the document carries a regions section, empty here")
 
-	# The system is the module's, so the file carries one at the top and its items
-	# need not. A file written before that says it on each item instead, and the
-	# document reads those rather than lifting one into the file on load: a lift
+	# The system is the module's, so the document carries one at the top and its
+	# items need not. A document written before that says it on each item instead,
+	# and it reads those rather than lifting one into the file on load: a lift
 	# would make the next save see its own doing as another writer's change.
 	_check(loaded.doc["system"] == "OPEND6", "the file says once which system its numbers are in")
 	_check(absent.doc["system"] == "OPEND6",
 		"a document for a file that is not there yet names the default")
-	var legacy = api.empty_document()
-	legacy["system"] = ""
-	legacy["item_definitions"] = [_wand(), _arrow()]
-	_check(api.system_of(legacy) == "OPEND6", "items that each say one system are read as the module's")
-	var mixed = legacy.duplicate(true)
+	var legacy_doc = {
+		"version": "item-schema-draft-1",
+		"module": "",
+		"system": "",
+		"_notes": [],
+		"item_definitions": [_wand(), _arrow()],
+	}
+	_check(api.system_of(legacy_doc) == "OPEND6", "items that each say one system are read as the module's")
+	var mixed = legacy_doc.duplicate(true)
 	mixed["item_definitions"][1]["system"] = "BFRPG"
 	_check(api.system_of(mixed) == "", "items that disagree say nothing to fall back on")
 	_check(api.system_of(loaded.doc) == "OPEND6", "the file's own system is what it says it is")
@@ -70,36 +84,48 @@ func _run() -> void:
 	_check(_same(api.changed_sections(loaded.doc, renamed), ["system"]),
 		"a save declares only the sections it changed")
 
-	# Two writers from the same revision, editing different sections
+	# Two writers from the same revision, editing different sections: the items
+	# wizard writes "items", a module editor writes "regions", and neither may
+	# clobber the other.
 	var base = loaded.doc.duplicate(true)
 	var revision = loaded.revision
 	var writer_a = base.duplicate(true)
-	writer_a["item_definitions"].append(_arrow())
-	var save_a = api.save_path(PATH, base, revision, writer_a, ["item_definitions"])
-	_check(save_a.ok, "writer A (definitions) saves")
+	api.definitions_of(writer_a).append(_arrow())
+	var save_a = api.save_path(PATH, base, revision, writer_a, ["items"])
+	_check(save_a.ok, "writer A (items) saves")
 	if not save_a.ok:
 		print("A errors: ", save_a.errors)
 
 	var writer_b = base.duplicate(true)
-	writer_b["provisions"] = [{
-		"space": "River_001",
-		"items": [{"id": "wand_of_sparking", "quantity": 1}]
+	writer_b["regions"] = [{
+		"name": "Realm of Tempestia",
+		"description": "",
+		"locations": [{
+			"name": "Island of Sorrows",
+			"description": "",
+			"spaces": [{
+				"id": "River_001",
+				"action": "ShowText",
+				"text": "",
+				"provisions": [{"id": "wand_of_sparking", "quantity": 1}]
+			}]
+		}]
 	}]
-	var save_b = api.save_path(PATH, base, revision, writer_b, ["provisions"])
-	_check(save_b.ok, "writer B (provisions) merges on stale revision")
+	var save_b = api.save_path(PATH, base, revision, writer_b, ["regions"])
+	_check(save_b.ok, "writer B (regions) merges on stale revision")
 	if not save_b.ok:
 		print("B errors: ", save_b.errors)
 	_check(save_b.merged, "writer B save reports a merge")
 
 	var merged = api.load_path(PATH)
 	_check(merged.ok, "merged items file loads")
-	_check(merged.doc["item_definitions"].size() == 2, "writer A's definition survived")
-	_check(merged.doc["provisions"].size() == 1, "writer B's provision landed")
+	_check(api.definitions_of(merged.doc).size() == 2, "writer A's definition survived")
+	_check(merged.doc["regions"].size() == 1, "writer B's region landed")
 
 	# Stale writer changing an already-changed section must be refused
 	var writer_c = base.duplicate(true)
-	writer_c["item_definitions"] = [_arrow()]
-	var save_c = api.save_path(PATH, base, revision, writer_c, ["item_definitions"])
+	writer_c["items"]["item_definitions"] = [_arrow()]
+	var save_c = api.save_path(PATH, base, revision, writer_c, ["items"])
 	_check(not save_c.ok, "conflicting section is refused")
 	print("C errors: ", save_c.errors)
 	_check(save_c.errors.size() > 0, "conflict is explained")
@@ -111,7 +137,7 @@ func _run() -> void:
 	potion["id"] = "potion"
 	potion["stackable"] = false
 	potion["uses"][0]["consumes"] = {"quantity": 1}
-	bad_quantity["item_definitions"].append(potion)
+	api.definitions_of(bad_quantity).append(potion)
 	_check(not api.validate(bad_quantity, true).empty(), "quantity consumption requires stackable")
 
 	var bad_charges = api.empty_document()
@@ -119,7 +145,7 @@ func _run() -> void:
 	uncharged["id"] = "uncharged"
 	uncharged.erase("aspects")
 	uncharged["uses"][0]["consumes"] = {"charges": 1}
-	bad_charges["item_definitions"].append(uncharged)
+	api.definitions_of(bad_charges).append(uncharged)
 	_check(not api.validate(bad_charges, true).empty(), "charge consumption requires a charges aspect")
 
 	# A genre is one genre: the shape the design note writes, and the only one
@@ -127,66 +153,77 @@ func _run() -> void:
 	var listed = api.empty_document()
 	var listed_wand = _wand()
 	listed_wand["name"]["overrides"] = [{"genre": ["SCIENCE_FICTION"], "value": "Wand"}]
-	listed["item_definitions"].append(listed_wand)
+	api.definitions_of(listed).append(listed_wand)
 	_check(not api.validate(listed, true).empty(), "a list of genres is refused")
 
 	var empty_genre = api.empty_document()
 	var unnamed_wand = _wand()
 	unnamed_wand["name"]["overrides"] = [{"genre": "", "value": "Wand"}]
-	empty_genre["item_definitions"].append(unnamed_wand)
+	api.definitions_of(empty_genre).append(unnamed_wand)
 	_check(not api.validate(empty_genre, true).empty(), "an override with no genre is refused")
 
 	var strung = api.empty_document()
 	var strung_wand = _wand()
 	strung_wand["name"]["overrides"] = [{"genre": "SCIENCE_FICTION", "value": "Wand"}]
-	strung["item_definitions"].append(strung_wand)
+	api.definitions_of(strung).append(strung_wand)
 	_check(api.validate(strung, true).empty(), "one genre as a string validates")
 
 	var duplicate = api.empty_document()
-	duplicate["item_definitions"].append(_wand())
-	duplicate["item_definitions"].append(_wand())
+	api.definitions_of(duplicate).append(_wand())
+	api.definitions_of(duplicate).append(_wand())
 	_check(not api.validate(duplicate, true).empty(), "duplicate ids are rejected")
 
 	var dangling = api.empty_document()
-	dangling["item_definitions"].append(_wand())
+	api.definitions_of(dangling).append(_wand())
 	dangling["provisions"] = [{"space": "River_001", "items": [{"id": "nowhere", "quantity": 1}]}]
-	_check(not api.validate(dangling, false).empty(), "dangling provision is rejected on load")
+	_check(not api.validate(dangling, false).empty(),
+		"a placement list written before placement moved is still checked")
 
-	# A placement sits on a provision, and a placement may hold placements of its
-	# own. What the validator says about a document full of them is pinned here,
-	# word for word and in order: the editor's refusal to remove or rename a
-	# placed tag is answered by the same walk, so this list is the contract
-	# between the two rather than a detail free to drift.
+	# A placement sits on the space that holds it, and a placement may hold
+	# placements of its own. What the validator says about a document full of them
+	# is pinned here, word for word and in order: the editor's refusal to remove or
+	# rename a placed tag is answered by the same walk, so this list is the
+	# contract between the two rather than a detail free to drift.
 	var wrong = {
-		"version": "item-schema-draft-1",
+		"version": "module-schema-draft-1",
+		"module": "demo",
 		"system": "OPEND6",
-		"item_definitions": [{"id": "sword", "system": "OPEND6", "name": {"default": "Sword"}}],
-		"provisions": [
-			{"space": "the world", "items": [
-				"not an object",
-				{"id": "ghost", "quantity": 1.5},
-				{"id": "sword", "contents": [
-					{"id": "ghost2", "contents": "nope"},
-					{"id": "sword", "quantity": 2},
-				]},
-				{"quantity": "two"},
-				{"id": 7},
-			]},
-			{"space": "elsewhere", "items": [
-				{"id": "sword", "contents": [{"id": "ghost3"}]},
-			]},
-		],
+		"_notes": [],
+		"regions": [{
+			"name": "Realm of Tempestia",
+			"description": "",
+			"locations": [{
+				"name": "Island of Sorrows",
+				"description": "",
+				"spaces": [
+					{"id": "River_001", "action": "ShowText", "text": "", "provisions": [
+						"not an object",
+						{"id": "ghost", "quantity": 1.5},
+						{"id": "sword", "contents": [
+							{"id": "ghost2", "contents": "nope"},
+							{"id": "sword", "quantity": 2},
+						]},
+						{"quantity": "two"},
+						{"id": 7},
+					]},
+					{"id": "River_002", "action": "ShowText", "text": "", "provisions": [
+						{"id": "sword", "contents": [{"id": "ghost3"}]},
+					]},
+				]
+			}]
+		}],
+		"items": {"item_definitions": [{"id": "sword", "name": {"default": "Sword"}}]},
 	}
 	var expected = [
-		"provisions[0].items[0]: not an object",
-		"provisions[0].items[1].id: references unknown definition ghost",
-		"provisions[0].items[1].quantity: not an int",
-		"provisions[0].items[2].contents[0].id: references unknown definition ghost2",
-		"provisions[0].items[2].contents[0].contents: not an array",
-		"provisions[0].items[3].id: missing or not a string",
-		"provisions[0].items[3].quantity: not an int",
-		"provisions[0].items[4].id: missing or not a string",
-		"provisions[1].items[0].contents[0].id: references unknown definition ghost3",
+		"regions[0].locations[0].spaces[0].provisions[0]: not an object",
+		"regions[0].locations[0].spaces[0].provisions[1].id: references unknown definition ghost",
+		"regions[0].locations[0].spaces[0].provisions[1].quantity: not an int",
+		"regions[0].locations[0].spaces[0].provisions[2].contents[0].id: references unknown definition ghost2",
+		"regions[0].locations[0].spaces[0].provisions[2].contents[0].contents: not an array",
+		"regions[0].locations[0].spaces[0].provisions[3].id: missing or not a string",
+		"regions[0].locations[0].spaces[0].provisions[3].quantity: not an int",
+		"regions[0].locations[0].spaces[0].provisions[4].id: missing or not a string",
+		"regions[0].locations[0].spaces[1].provisions[0].contents[0].id: references unknown definition ghost3",
 	]
 	var reported = api.validate(wrong, true)
 	_check(_same(reported, expected), "every placement problem is reported, in the order the walk finds them")
@@ -196,11 +233,26 @@ func _run() -> void:
 
 	# What the editor asks before it refuses a removal or a rename.
 	var placed = api.empty_document()
-	placed["item_definitions"].append(_wand())
-	placed["provisions"] = [{"space": "River_001", "items": [
-		{"id": "wand_of_sparking", "quantity": 1},
-		{"id": "wand_of_sparking", "contents": [{"id": "wand_of_sparking", "quantity": 3}]},
-	]}]
+	api.definitions_of(placed).append(_wand())
+	placed["regions"] = [{
+		"name": "Realm of Tempestia",
+		"description": "",
+		"locations": [{
+			"name": "Island of Sorrows",
+			"description": "",
+			"spaces": [{
+				"id": "River_001",
+				"action": "ShowText",
+				"text": "",
+				"provisions": [
+					{"id": "wand_of_sparking", "quantity": 1},
+					{"id": "wand_of_sparking", "contents": [
+						{"id": "wand_of_sparking", "quantity": 3},
+					]},
+				],
+			}],
+		}],
+	}]
 	var found = api.placements_of(placed, "wand_of_sparking")
 	_check(found.size() == 3, "a tag is counted as often as it is placed, nested ones included")
 	_check(found[0].get("quantity") == 1 and found[2].get("quantity") == 3,
@@ -209,10 +261,41 @@ func _run() -> void:
 	_check(api.placements_of(api.empty_document(), "wand_of_sparking").empty(),
 		"a document with no provisions places nothing")
 
+	var legacy_placed = api.empty_document()
+	api.definitions_of(legacy_placed).append(_wand())
+	legacy_placed["provisions"] = [{"space": "River_001", "items": [
+		{"id": "wand_of_sparking", "quantity": 2}]}]
+	_check(api.placements_of(legacy_placed, "wand_of_sparking").size() == 1,
+		"a file written before placement moved is still answered for")
+
 	# Legal shapes still validate
 	var legal = api.empty_document()
-	legal["item_definitions"].append(_wand())
+	api.definitions_of(legal).append(_wand())
 	_check(api.validate(legal, true).empty(), "the worked definition validates")
+
+	# The old companion file is not refused: it is lifted into the module document
+	# on the way in, keeps its definitions, and is written back in the module shape.
+	var legacy_writer = File.new()
+	legacy_writer.open(LEGACY, File.WRITE)
+	legacy_writer.store_string(JSON.print({
+		"_notes": ["written before the module document held the items"],
+		"version": "item-schema-draft-1",
+		"module": "demo",
+		"system": "OPEND6",
+		"item_definitions": [_wand()],
+		"provisions": [],
+	}))
+	legacy_writer.close()
+	var lifted = api.load_path(LEGACY)
+	_check(lifted.ok, "the old companion file still loads")
+	_check(api.definitions_of(lifted.doc).size() == 1, "and its definitions come with it")
+	_check(lifted.doc.has("items") and lifted.doc["regions"].empty(),
+		"lifted into the module document, with no regions to carry")
+	var lifted_save = api.save_path(LEGACY, lifted.doc, lifted.revision, lifted.doc, [])
+	_check(lifted_save.ok, "saving it needs no section named")
+	var rewritten = api.load_path(LEGACY)
+	_check(rewritten.doc["items"].has("item_definitions") and not rewritten.doc.has("item_definitions"),
+		"and the file it writes is a module document")
 
 	print("--- %d failure(s) ---" % failures)
 	if failures > 0:

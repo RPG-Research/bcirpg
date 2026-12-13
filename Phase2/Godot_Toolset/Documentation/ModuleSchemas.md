@@ -1,0 +1,204 @@
+# Module document schema
+
+Design note for the one file that defines a module: its regions, its items, and where its items
+start. This is the umbrella the items schema became a part of — `ItemSchemas.md` is the `items`
+subschema, this note is the module around it.
+
+**Status:** proposal, not yet agreed. No engine code reads the document; the game still loads
+the XML (`Game.gd`, `runXML_NodeBuilder()`). The toolset writes it: `ItemDocument.gd` reads and
+writes the items subsection of a module document, a file the items wizard starts is a new module
+document with an empty items section, and an old companion items file is read as one and
+written back in this shape. What exists as a real document is
+`Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/_userFiles/Module_Demo_003_Loc.json`, transformed
+from that module's XML and verified equal to it, with the two field registries beside it.
+
+Related:
+
+- `ItemSchemas.md` — the `items` subschema: definitions, uses, aspects, genre overrides
+- `item_schema.json` — that subschema's field registry, one row per field
+- `module_schema.json` — this note's field registry: the document's own fields, the regions,
+  the spaces, and the provisions they hold
+- `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/_userFiles/Module_Demo_003_Loc.json` — the
+  transformed module (the example behind `shown_in`)
+- Issue #120 — the toolset's wizards; #125 — place items in spaces and grant or remove them;
+  #127 — the save owns instances; #129 — give the module definition an id
+
+## 1. The document
+
+One JSON file per module. Its keys are the module's own, once, at the top:
+
+```json
+{
+  "version": "module-schema-draft-1",
+  "module": "Module_Demo_003_Loc",
+  "system": "OPEND6",
+  "_notes": [ "…author notes, one per string…" ],
+  "regions": [ … ],
+  "items": { "item_definitions": [ … ] }
+}
+```
+
+- `module` is derived from the file's name — `Module_Demo_003_Loc.json` is
+  `Module_Demo_003_Loc` — as the items companions derived it from theirs, so the name the
+  document claims and the name it is written under cannot drift apart. `#129` wants the module
+  to declare an id; this is it.
+- `system` is the one system every number in the module is written in, hoisted from the items
+  file (§6 of `ItemSchemas.md`), which is why the items subschema does not repeat it.
+- `_notes` are the module's author notes and belong to neither subschema.
+- `regions` and `items` are the two subschemas: the world and the catalogue.
+
+Each subschema is one section for a save, so the module toolset and the items toolset are two
+writers on one document, and a save names only the section it changed — the section ownership
+`ItemSchemas.md` §9 describes. Whether each subschema eventually carries its own `version`
+instead of the document carrying one is open (§7).
+
+## 2. The regions subschema
+
+The tree, and the game's three `Locale` levels:
+
+```
+regions[ { name, description, locations[ { name, description, spaces[ { … } ] } ] } ]
+```
+
+A space is what the player is in: a node with prose and choices.
+
+| field | meaning |
+| --- | --- |
+| `id` | the space's id, unique within its location, and what a goto names |
+| `start` | `true` on the space whose location the module starts in; absent otherwise |
+| `action` | what pressing the space does: `ShowText`, `ChangeLocation`, `AbilityCheck_Conditional`, `TestAbilityCheck`, `TestDieRollAction`, `StartSimpleConflict`, `StartExtendedConflict` (later `GrantItem`, `RemoveItem`) |
+| `action_params` | that action's parameters, in order, as strings |
+| `text` | the prose shown, carrying `**/word**` genre flags — opaque to the schema |
+| `options` | `[ { label, goto } ]`: the choices, in order |
+| `provisions` | what may start here (§4); absent when nothing does |
+
+**Identity rules.** The engine resolves names by walking the tree, case-insensitively and
+first-match-wins (`Game.gd`'s `findRelocationLocation`), so:
+
+- a region's name is unique in the module;
+- a location's name is unique within its region;
+- a space's id is unique within its location.
+
+Nothing enforces those today; a duplicate silently wins.
+
+**What a goto may name.** An option's `goto` is a space id *in the same location*. The runtime
+loads one location's spaces and resolves every goto against that list, so a goto naming a space
+elsewhere silently lands on the location's first space. Cross-location travel is the
+`ChangeLocation` action, whose three params are `[region name, location name, space id]`. The
+validator should refuse a goto outside its own location, since the engine will not.
+
+**`start` selects a location, not a space.** The loader displays the first space of the
+location that holds a flagged space, whichever one was flagged; in the example they are the
+same. The toolset should warn when they differ, and should treat more than one flagged location
+as an error — the engine takes the last one it reads.
+
+**Text is flagged prose.** Since the 2024-05 series of module edits the prose carries
+`**/boat**`-style flags that the game rewrites per genre (`Game.gd`'s `flags_fix()`); a text is
+therefore a string the schema never parses, in module prose as in item prose.
+
+**Options are pairs.** The XML wrote `Option_Labels_001` / `Option_GoTos_001` by index, and an
+older generation wrote plain repeated `Option_Labels` / `Option_GoTos`. Both are one list of
+pairs here; the index pairing the XML relied on cannot shift a label onto another choice's
+destination.
+
+## 3. The items subschema
+
+`items` holds the catalogue: `item_definitions`, the item records `ItemSchemas.md` describes.
+The items document's own header keys are not repeated inside it — `module`, `system` and
+`_notes` are the document's (§1), and `version` is the document's. Everything else about an
+item — its aspects, uses, genre overrides, the fields the form does not draw — is that note's,
+and its field registry is `item_schema.json`.
+
+## 4. Provisions: held by the holder
+
+A provision is the initial placement of instances of a definition. It is a relation between a
+holder and a definition — a space, a placed container, or, in time, a character's starting
+kit — and it carries placement information (`quantity`, and nested `contents`). It is kept with
+its holder, under `spaces[].provisions`:
+
+```json
+"spaces": [ { "id": "River_001", "…": "…",
+  "provisions": [
+    { "id": "quiver", "contents": [ { "id": "arrow", "quantity": 10 } ] } ] } ]
+```
+
+Why the holder and not either end, or a list of its own:
+
+- The holder side cannot break: a placement inside a space cannot name a space that does not
+  exist. Only the definition reference can dangle, and that is a check against `items`.
+- The holder is where the question is asked and edited — "what does this room start with?" is
+  the room editor's question, and in Aurora it is the area editor's.
+- The payload is holder-scoped: `contents` are placements inside a placement, not blueprints
+  inside a blueprint. A definition of a quiver does not contain arrows; a *placed* quiver does.
+- Under the definition it would make the catalogue carry places it cannot verify, and bloat a
+  definition placed in many rooms with instance data.
+- As a top-level list it would be a third section with no writer, and both of its ends could
+  dangle. That is the right shape if placement ever gets a bulk tool of its own; nothing needs
+  one.
+
+A provision says what *may* exist — arrows *can be found* here — not that instances exist
+before play. The instances, and their current placement, belong to the save (#127); which
+provisions have already been drawn is save state too (§11 q17 of `ItemSchemas.md`).
+
+## 5. Where this shape came from
+
+The repository holds ten module XMLs, six distinct contents, in three shapes:
+
+| shape | what it is | loadable by the game? |
+| --- | --- | --- |
+| `<root><Region><Location><Space>` | the tree — `Module_Demo_003_Loc`, four copies | yes; it is what `runXML_NodeBuilder()` reads |
+| `<root><Location><Id>` | a flat list of spaces; "Location" means what is now a Space | no — no `<Region>`, so the loader finds nothing |
+| `<root><Node_Boat0><Id>` | the flat JSON shape pasted into tags | no |
+
+The tree is the only shape the game loads, and the live 003 is its newest copy (18 spaces;
+earlier copies have 13 and 15, the 15-space copy does not parse — a doubled `<Space>`).
+`Module_Demo_003_Loc.json` was produced from the live XML and compared with it as data: same
+regions, locations, spaces, texts, options, parameters and start flag, in the same order.
+
+Importing the two older shapes is open (§7). What the corpus already shows is that module XML
+fails silently when hand-edited — one file does not parse, and the game's parser walks past what
+it does not understand — which is the case for a JSON document whose validator refuses a file
+rather than half-reading it.
+
+## 6. Aurora
+
+Aurora — the Neverwinter Nights 1 toolset — has a known format, but not a text schema. A module
+is a `.mod` file: a BioWare ERF container of binary GFF resources, documented field by field by
+the community (Torlack's GFF notes, the NWN Lexicon, and open-source readers such as xoreos).
+Its model is what this document borrows:
+
+| Aurora | here |
+| --- | --- |
+| the module record (`module.ifo`): module properties, the list of areas, scripts, factions | the document header (§1) |
+| an area: its properties and the objects placed in it | a location, with its spaces |
+| a placed object in an area, referencing a blueprint by name | a provision, referencing a definition by id |
+| a blueprint (item `.uti`, creature `.utc`, placeable `.utp`, …), shared from the palette | an item definition |
+| a runtime object created from a placed object | an instance, held by the save |
+
+Two differences to keep in view. Aurora's areas are continuous maps with coordinates, while a
+location here is a group of discrete spaces, each a node with prose and choices — so placement
+here is "in this room", not "at this position". And Aurora's binary format is not worth copying:
+what it gets right is the layering — blueprint, placement, instance — which is the layering in
+§4 and in `ItemSchemas.md` §5.
+
+## 7. Open questions
+
+| # | question | issue |
+| --- | --- | --- |
+| 1 | One `version` for the document, or one per subschema so `regions` and `items` can change independently? | #120 |
+| 2 | What happens to the two pre-tree XML shapes: refuse them as not modules, or import them by wrapping their elements as spaces in a named location? | #120 |
+| 3 | Aurora has entities beyond areas and their objects — conversations, stores, scripts, factions. Which of those live at the module level here, and which in a location? No module XML has any of them yet. | #120, #129 |
+| 4 | Is a location or a space the placeable-object level (Aurora's area)? Placement today is per space; an object placed "in the area" has no expression. | #125 |
+| 5 | Provisions are "what may be found"; when and how often does a provision materialise, and how does the save record which have? | #125, #127 |
+| 6 | Should a container's `contents` be a provision at all, or the container definition's default kit, with per-placement overrides? Today the placement carries them. | #125 |
+| 7 | Start: one flagged space, or a module-level `start: {region, location, space}` when the first space and the flagged space may differ? | #120 |
+| 8 | Does the module toolset edit placements, or is a placement its own editor? The holder rule assumes the former. | #125 |
+
+## 8. The registry
+
+`module_schema.json` is this note's field set as data, in the same shape as `item_schema.json`
+for the items subschema: one row per field with its shape, the consumers that interpret it,
+whether a consumer exists yet, the issue that owes it, and whether the example demonstrates it.
+`shown_in` names `module_demo_003` for the fields the transformed file demonstrates; the
+provision rows are null, because that module places nothing yet. No code loads either registry;
+they are kept in step with the notes by hand.

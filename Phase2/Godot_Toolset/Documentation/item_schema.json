@@ -1,6 +1,7 @@
 {
   "_note": [
-    "Normative field registry for item definitions (per-module items file, JSON).",
+    "Normative field registry for the items subschema of the module document (JSON).",
+    "The module document's own rows are in module_schema.json; Documentation/ModuleSchemas.md is its note.",
     "Rationale, examples and open questions live in Documentation/ItemSchemas.md; this file is the contract.",
     "status: live = an engine consumer exists in the checked-in MVP; planned = duty stated, consumer to build, issue named; deferred = duty not yet describable; authoring = never read by the engine.",
     "consumers names who interprets the meaning; the validator always shape-checks every row.",
@@ -59,14 +60,6 @@
     { "field": "uses[].effect.stats", "shape": "[string]", "means": "affected capabilities, e.g. Health", "consumers": ["engine", "wizard"], "status": "planned", "issue": "#128", "shown_in": "wand_of_sparking" },
     { "field": "uses[].effect.amount", "shape": "level", "means": "how much; damage values blocked by the missing scale", "consumers": ["engine", "wizard"], "status": "planned", "issue": "#128, #122", "shown_in": "wand_of_sparking" },
     { "field": "uses[].effect.duration", "shape": "level | null", "means": "how long the effect lasts; unit undefined", "consumers": ["engine"], "status": "deferred", "issue": "#120", "shown_in": null },
-    { "field": "provisions", "shape": "[provision]", "means": "initial placement: which item starts where", "consumers": ["loader", "engine"], "status": "planned", "issue": "#125", "shown_in": "quiver" },
-    { "field": "provisions[].space", "shape": "string", "means": "the space the items start in", "consumers": ["loader", "engine"], "status": "planned", "issue": "#125", "shown_in": "quiver" },
-    { "field": "provisions[].items[].id", "shape": "string", "means": "definition id placed", "consumers": ["loader", "engine"], "status": "planned", "issue": "#125", "shown_in": "quiver" },
-    { "field": "provisions[].items[].quantity", "shape": "int", "means": "how many", "consumers": ["loader", "engine"], "status": "planned", "issue": "#125", "shown_in": "quiver" },
-    { "field": "provisions[].items[].contents", "shape": "[placement]", "means": "nested items inside a container; a quiver holding arrows", "consumers": ["loader", "engine"], "status": "planned", "issue": "#125", "shown_in": "quiver" },
-    { "field": "module", "shape": "string", "means": "the module this file holds the items of; derived from the file's name, not typed", "consumers": ["loader"], "status": "planned", "issue": "#129", "shown_in": "items_file" },
-    { "field": "system", "shape": "string", "means": "the one game system every number in this file is written in", "consumers": ["loader", "engine"], "status": "planned", "issue": "#120, #122, #124", "shown_in": "items_file" },
-    { "field": "_notes", "shape": "[string]", "means": "author comments stored as data, one note per string; never read by the engine", "consumers": ["validator"], "status": "authoring", "issue": "#120", "shown_in": "items_file" },
-    { "field": "item_definitions", "shape": "[item]", "means": "the item definitions this file holds", "consumers": ["loader"], "status": "planned", "issue": "#125", "shown_in": "items_file" }
+    { "field": "item_definitions", "shape": "[item]", "means": "the item definitions this module can place", "consumers": ["loader"], "status": "planned", "issue": "#125", "shown_in": "module_demo_003" }
   ]
 }
