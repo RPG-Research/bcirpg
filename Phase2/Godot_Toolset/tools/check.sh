@@ -81,11 +81,18 @@ changed_lines() {
 # What gdlint has to say about one file, kept to the lines it was given. Asked of
 # the file itself rather than of a listing of the tree, so what gdlint is told to
 # read is exactly what the work touched.
+#
+# Python's warnings are turned off for the run. gdtoolkit 3.6.0 imports
+# pkg_resources on its way in, and setuptools prints its notice about that on
+# stderr before gdlint has said anything about the file: output that reads as
+# gdlint's own and is not. On a file new to git every line of that output is kept,
+# so the notice alone was reported as a problem with the file - a clean script
+# counted as failing, with nothing above the count naming it.
 lint_file() {
 	local rel=$1
 	local keep=$2
 	local out said tmp
-	out=$(cd "$MAIN" && "$GDLINT" "$rel" 2>&1 | grep -v '^Success' | grep -v '^Failure:')
+	out=$(cd "$MAIN" && PYTHONWARNINGS=ignore "$GDLINT" "$rel" 2>&1 | grep -v '^Success' | grep -v '^Failure:')
 	if [ -z "$out" ]; then
 		return 0
 	fi
