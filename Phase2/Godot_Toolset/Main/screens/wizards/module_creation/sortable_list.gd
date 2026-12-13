@@ -1,4 +1,5 @@
 extends VBoxContainer
+class_name SortableList
 
 var total_mouse_drag
 # create an event for clicking and dragging each child?

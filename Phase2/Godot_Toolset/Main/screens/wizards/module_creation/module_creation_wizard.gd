@@ -82,9 +82,11 @@ var space_dict_displayed = [] # array of already-displayed spaces to prevent loo
 # shows the spaces that already have a space_object.tscn instance created for them
 # this lets me create only one space object per space and not crash the program by infinitely looping through spaces
 
-var connection_dict = {} # array of connection lines between spaces
 # usage:
 # mostly used to update connection lines that have physically moved when a space moves
+# a dictionary of dictionaries
+# the dictionary contains dictionaries with start id as their keys and internal dictionaries as their values
+# each internal dictionary has end id as its keys and the displayed connection line2ds as the values
 
 
 # Called when the node enters the scene tree for the first time.
@@ -128,7 +130,7 @@ func _on_SetSpaceStartButton_pressed():
 	if space_object_to_set_start != null:
 		print("woooow")
 		# probably not ideal
-		print(space_object_to_set_start)
+		# print(space_object_to_set_start)
 		for key in space_dict:
 			if space_dict[key].has("Object"):
 				if space_dict[key]["Object"] == space_object_to_set_start:
@@ -463,7 +465,7 @@ func _display_space_dict(current_branch_key, current_location):
 		var new_option_label = Label.new()
 		new_option_label.text = option[1]
 		new_option_label.set_meta("option_entries", {"Label": option[3], "GoTo": option[4]})
-		new_display_object.add_to_option_list(new_option_label)
+		new_display_object.add_to_option_list_and_connect(new_option_label, self)
 		new_display_object.rect_position = current_location
 		new_display_object.rect_size = Vector2(space_display_width, space_display_height)
 		var new_line = Line2D.new()
@@ -495,33 +497,34 @@ func _display_space_dict(current_branch_key, current_location):
 
 # recieves a text_changed signal from a LineEdit and updates data structures that need to be updated
 # WIP
-func _on_space_text_entered(changed_text, key, parent_key):
-	# here we need to determine what changes need to be made where for functionality
-	print ("changed_text: ", changed_text, ", key: ", key, ", parent_key: ", parent_key)
-	var text_type = parent_key.rstrip("0123456789_")
-	print("text_type: ", text_type)
-	match text_type:
-		"Id":
-			# search the whole module_dict and replace any instance of the changed id
-			_replace_id_module_dict(key, changed_text, module_dict)
-			_replace_id_space_dict(key, changed_text)
-			_replace_id_connection_dict(key, changed_text)
-			_refresh_regions_locations_tree()
-			# module_dict, space_dict (id and path), (maybe) space_start
-		"Action":
-			pass
-			# module_dict
-		"Text":
-			pass
-			# module_dict
-		"Option_Labels":
-			pass
-			# module_dict
-		"Option_Gotos":
-			pass
-			# module_dict, space_dict, connection_dict
-		_:
-			pass
+# edits from an external editor do not seem to send this signal
+#func _on_space_text_entered(changed_text, key, parent_key):
+#	# here we need to determine what changes need to be made where for functionality
+#	print ("changed_text: ", changed_text, ", key: ", key, ", parent_key: ", parent_key)
+#	var text_type = parent_key.rstrip("0123456789_")
+#	print("text_type: ", text_type)
+#	match text_type:
+#		"Id":
+#			# search the whole module_dict and replace any instance of the changed id
+#			_replace_id_module_dict(key, changed_text, module_dict)
+#			_replace_id_space_dict(key, changed_text)
+#			_replace_id_connection_dict(key, changed_text)
+#			_refresh_regions_locations_tree()
+#			# module_dict, space_dict (id and path), (maybe) space_start
+#		"Action":
+#			pass
+#			# module_dict
+#		"Text":
+#			pass
+#			# module_dict
+#		"Option_Labels":
+#			pass
+#			# module_dict
+#		"Option_Gotos":
+#			pass
+#			# module_dict, space_dict, connection_dict
+#		_:
+#			pass
 
 func _replace_id_module_dict(original_id, new_id, branch):
 	if branch is Dictionary:
@@ -531,9 +534,11 @@ func _replace_id_module_dict(original_id, new_id, branch):
 					space_start = key
 				branch[original_id] = branch[key]
 				branch.erase(key)
-			if branch[key] is String && branch[key] == original_id:
-				branch[key] = new_id
-			_replace_id_module_dict(original_id, new_id, branch[key])
+			# since the branch[key] can be erased, we need to check if it still exists before we proceed
+			if branch.has(key):
+				if branch[key] is String && branch[key] == original_id:
+					branch[key] = new_id
+				_replace_id_module_dict(original_id, new_id, branch[key])
 	elif branch is Array:
 		for item in branch:
 			_replace_id_module_dict(original_id, new_id, item)
@@ -556,13 +561,18 @@ func _replace_id_space_dict(original_id, new_id):
 						if current_lineedit.is_connected("text_entered", self, "_on_space_text_entered"): # update the info that gets sent to _on_space_text_entered
 							current_lineedit.disconnect("text_entered", self, "_on_space_text_entered")
 							current_lineedit.connect("text_entered", self, "_on_space_text_entered", [new_id, "Id"])
-	
-	space_dict[new_id] = space_dict[original_id] #not done the first time?
+	print(space_dict[original_id])
+	space_dict[new_id] = space_dict[original_id] # not done the first time?
 	space_dict.erase(original_id)
 
 func _replace_id_connection_dict(original_id, new_id):
 	connection_dict[new_id] = connection_dict[original_id]
 	connection_dict.erase(original_id)
+	
+	for key in connection_dict.keys():
+		if connection_dict[key].has(original_id):
+			connection_dict[key][new_id] = connection_dict[key][original_id]
+			connection_dict[key].erase(original_id)
 
 # there are no checkbuttons, so this goes unused, but it could be useful in the future somewhere
 func _on_space_checkbutton_toggled(is_toggled, key, parent_key):
@@ -621,12 +631,18 @@ func _display_regions_locations_tree():
 func _on_lineedit_gui_input(event, lineedit):
 	if event is InputEventMouseButton:
 		if event.button_index == BUTTON_LEFT and event.pressed:
-			_open_lineedit_in_external_editor(lineedit,  "C:/Program Files/Notepad++/notepad++.exe") # replace with not that, TEMP TEMP TEMP
+			_open_text_object_in_external_editor(lineedit, "C:/Program Files/Notepad++/notepad++.exe") # replace with not that, TEMP TEMP TEMP
 
-func _open_lineedit_in_external_editor(given_lineedit, path_to_editor):
+func _on_label_gui_input(event, label):
+	if event is InputEventMouseButton:
+		if event.button_index == BUTTON_LEFT and event.doubleclick:
+			_open_text_object_in_external_editor(label, "C:/Program Files/Notepad++/notepad++.exe") # replace with not that, TEMP TEMP TEMP
+
+# text_object should be an object containing a "text" variable; used for lineedits and labels right now
+func _open_text_object_in_external_editor(given_text_object, path_to_editor):
 	# we want to create an editable file, open it with the given program (default to user's default text editor somehow??), then get the result and replace the text with it
 	var temp_file_path = ProjectSettings.globalize_path("user://temp_text_edit.txt")
-	var text_to_edit = given_lineedit.text
+	var text_to_edit = given_text_object.text
 	var file = File.new()
 	file.open(temp_file_path, File.WRITE)
 	if file:
@@ -637,12 +653,95 @@ func _open_lineedit_in_external_editor(given_lineedit, path_to_editor):
 		
 		file.open(temp_file_path,File.READ)
 		if file:
-			given_lineedit.text = file.get_as_text()
+			given_text_object.text = file.get_as_text()
 			file.close()
 		
 		var dir = Directory.new()
 		if dir.file_exists("user://temp_text_edit.txt"):
 			dir.remove("user://temp_text_edit.txt")
+		
+		#_replace_text_in_module_dict(given_text_object)
+		_replace_text_by_type(given_text_object, text_to_edit)
+
+func _get_id_from_space_object_child(given_child):
+	# look for any parent dpace object
+	# just go up until you find a VBoxContainer (that isn't a SortableList) or the top
+	var list_parent = given_child
+	while (list_parent is SortableList || !(list_parent is VBoxContainer)) && list_parent != null:
+		list_parent = list_parent.get_parent()
+		if list_parent is VBoxContainer:
+			print(list_parent)
+	
+	# if we find a parent VBoxContainer object, search its children for an id field
+	if list_parent != null:
+		var id = null
+		# this cannot be the best way to do this
+		# looks through the VBoxContainer object for the text edited id so we can use it to set the new text
+		for child in list_parent.get_children():
+			print(child)
+			if child is HBoxContainer:
+				if child.get_children()[0].text == "Id":
+					id = child.get_children()[1].text
+		if id == null:
+			print("_get_id_from_space_object_child: no id found!")
+		return id
+	else: # if we don't find a parent space objeect, just return null
+		print("_get_id_from_space_object_child: no parent space object found!")
+		return null
+	
+func _replace_text_in_module_dict(given_text_object):
+	var id = _get_id_from_space_object_child(given_text_object)
+	var key =  _get_key_from_text_object(given_text_object)
+	if key != null:
+		space_dict[id]["Data"][key] = given_text_object.text
+	else:
+		print("_replace_text_in_module_dict: key is null!")
+
+func _get_key_from_text_object(given_text_object):
+	var key
+	if given_text_object is LineEdit:
+		# get the module_dict path from the lineedit
+		var hboxcontainer_parent = given_text_object.get_parent()
+		key = hboxcontainer_parent.get_children()[0].text
+		
+	elif given_text_object is Label: # this means we have an Option_Label_xxx
+		var label_index = given_text_object.get_index() # key numbering starts at 1, so we'll add one to this number when making the key
+		key = String.join(["Option_Label_", str(label_index+1).pad_zeros(3)])
+		
+	if key != null:
+		return key
+	else:
+		print("_get_key_from_text_object: key is null!")
+
+func _replace_goto_in_space_dict(id, old_goto, new_goto):
+	space_dict[id]["Gotos"].remove(old_goto)
+	space_dict[id]["Gotos"].append(new_goto)
+
+# currently doesn't do anything !!!!! TODO !!!!!
+func _replace_goto_in_connection_dict(id, old_goto, new_goto):
+	print(connection_dict[id])
+
+# we also need to handle changes to other data structures
+func _replace_text_by_type(given_text_object, original_text):
+	var key = _get_key_from_text_object(given_text_object)
+	var type = key.rstrip("_0123456789")
+	var id = _get_id_from_space_object_child(given_text_object)
+	
+	match type:
+		"Id":
+			# search the whole module_dict and replace any instance of the changed id
+			_replace_id_module_dict(original_text, given_text_object.text, module_dict) # id is done differently because it can be referenced in multiple places in the module_dict
+			_replace_id_space_dict(original_text, given_text_object.text)
+			_replace_id_connection_dict(original_text, given_text_object.text)
+			_refresh_regions_locations_tree()
+			# module_dict, space_dict (id and path), (maybe) space_start
+		"Option_Gotos":
+			_replace_text_in_module_dict(given_text_object)
+			_replace_goto_in_space_dict(id, original_text, given_text_object.text)
+			_replace_goto_in_connection_dict(id, given_text_object.text, original_text) # this will probably be moved elsewhere when a better way to change connections gets made
+			# module_dict, space_dict, connection_dict
+		_:
+			_replace_text_in_module_dict(given_text_object)
 
 # creates a dictionary keyed by id of every space that stores connections to other spaces
 # derived from module_dict

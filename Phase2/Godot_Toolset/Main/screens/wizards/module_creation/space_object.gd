@@ -88,8 +88,10 @@ func remove_by_label_text(given_string):
 		container.remove_child(to_remove)
 		to_remove.queue_free()
 
-func add_to_option_list(given_node):
+func add_to_option_list_and_connect(given_node, caller):
 	option_list.add_sortable_child(given_node)
+	print(given_node)
+	given_node.connect("gui_input", caller, "_on_label_gui_input", [given_node])
 
 func get_option_list():
 	return option_list
