@@ -1,0 +1,213 @@
+#UI SCALE:
+#	How large the toolset draws its type. The app's own screen passes the
+#	answer to everything in front of the author as one theme, so the menu, the
+#	panels and the dialogs embedded in them all follow. Ctrl+wheel asks for
+#	the next size out or in, and Ctrl+0 goes back to the size the app was
+#	built at.
+#	The type is drawn larger rather than stretched: the font is built at a
+#	bigger pixel size, and the panels reflow around the type. Stretching what
+#	was drawn small is what the app used to do when the window was resized, and
+#	the type looked bad that way.
+#	The size is a step from STEPS rather than any number, so the type is always
+#	drawn at a size the font file draws cleanly, and it is remembered in
+#	user://toolset.cfg with the app's other settings, so the next run starts at
+#	the size the last one was left at.
+#	The app carries no theme of its own; this built one is the app's. The
+#	default font is all it needs: the engine falls back to it for every control
+#	that asks for a font, embedded dialogs' own buttons and labels included.
+
+extends Node
+
+const Store = preload("res://middleware/settings/SettingsStore.gd")
+
+# Emitted with the new scale whenever the scale changes.
+signal scale_changed(scale)
+
+# The sizes the app draws at, smallest first. The app was built around the
+# default theme's 14px bitmap, and these keep the type crisp at every step.
+const STEPS := [1.0, 1.25, 1.5, 2.0]
+const BASE_SIZE := 14
+const FONT_PATH := "res://assets/fonts/DejaVuSans.ttf"
+const SETTINGS_PATH := "user://toolset.cfg"
+const SETTINGS_SECTION := "display"
+const SETTINGS_KEY := "scale"
+# The title bar a dialog draws is the default theme's 20px at the size the app
+# was built at, with the close button 18px in from the frame's corner. Both
+# follow the scale with everything else.
+const TITLE_HEIGHT := 20.0
+const TITLE_CLOSE_OFFSET := 18.0
+# The default theme's dialog frame is one bitmap: its band keeps one height
+# whatever the type, which is what crowds a title drawn larger. The app's theme
+# draws the frame instead - a light band over the dark the panels draw in - and
+# its content margins follow the scale with the band.
+const DIALOG_BODY := Color(0.24, 0.23, 0.27)
+const DIALOG_EDGE := Color(0.85, 0.85, 0.85)
+const DIALOG_MARGIN := 8.0
+const DIALOG_BUTTON_MARGIN := 32.0
+
+# Where the remembered scale is kept. A test points this at a file of its own,
+# so a run never reads or rewrites the author's.
+var settings_path = SETTINGS_PATH
+
+# The current step, 1.0 until a remembered one is found.
+var scale = 1.0
+
+
+func _ready() -> void:
+	start()
+
+
+# Reads the remembered scale. An app started without one draws at the size it
+# was built at.
+func start() -> void:
+	scale = nearest_step(load_scale(settings_path))
+
+
+# The pixel size the font is built at for the current step.
+func scaled_size() -> int:
+	return int(round(BASE_SIZE * scale))
+
+
+# The type the app draws with, built fresh so nothing that is old is stretched.
+func font() -> DynamicFont:
+	var data = DynamicFontData.new()
+	data.font_path = FONT_PATH
+	var type_face = DynamicFont.new()
+	type_face.font_data = data
+	type_face.size = scaled_size()
+	return type_face
+
+
+# The theme the app's own screen hands to everything in it.
+#	The default font reaches every control that asks for a font. Dialogs draw a
+#	title bar of their own, and its height, its title's font and the close
+#	button's offset are theme items too - the WindowDialog type's - so they are
+#	set here with the same font, or the bar would stay the built-in 20px while
+#	the type grew around it.
+func make_theme() -> Theme:
+	var built = Theme.new()
+	var face = font()
+	var title = int(round(TITLE_HEIGHT * scale))
+	built.set_default_font(face)
+	built.set_font("title_font", "WindowDialog", face)
+	built.set_constant("title_height", "WindowDialog", title)
+	var close_offset = round(TITLE_CLOSE_OFFSET * scale)
+	built.set_constant("close_h_ofs", "WindowDialog", close_offset)
+	built.set_constant("close_v_ofs", "WindowDialog", close_offset)
+	built.set_constant("margin", "Dialogs", title + int(round(DIALOG_MARGIN * scale)))
+	built.set_constant("button_margin", "Dialogs", int(round(DIALOG_BUTTON_MARGIN * scale)))
+	built.set_stylebox("panel", "WindowDialog", make_dialog_frame(title))
+	return built
+
+
+# The frame a dialog draws around itself: a light band above the dialog's rect,
+# as tall as the title asks, over the dark the app's panels draw in, with the
+# one-pixel edge the default frame has around the body. The band is drawn above
+# the rect because that is where the engine draws the title - the default
+# frame's own band is there the same way, drawn with its expand margin. The
+# dialog's own content is placed from the "Dialogs" margin, which is set to
+# clear the band.
+func make_dialog_frame(title: int) -> StyleBoxFlat:
+	var frame = StyleBoxFlat.new()
+	frame.bg_color = DIALOG_BODY
+	frame.border_color = DIALOG_EDGE
+	frame.border_width_top = title
+	frame.border_width_left = 1
+	frame.border_width_right = 1
+	frame.border_width_bottom = 1
+	frame.expand_margin_top = float(title)
+	frame.content_margin_top = DIALOG_MARGIN
+	frame.content_margin_left = DIALOG_MARGIN
+	frame.content_margin_right = DIALOG_MARGIN
+	frame.content_margin_bottom = DIALOG_MARGIN
+	return frame
+
+
+#FUNCTION: The keys
+#Params: an input event
+#Returns: nothing
+#Notes: Ctrl+wheel asks for the next size, and Ctrl+0 for the size the app was
+#	built at. Both are taken here rather than in _unhandled_input: a scroll
+#	container or a text box handles the wheel before unhandled input sees it,
+#	so zooming with the pointer over one would never be heard. _input runs
+#	before the interface handles anything, and a wheel the zoom did take is
+#	marked handled, so the thing under the pointer does not scroll as well.
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		_zoom_with_wheel(event)
+	elif event is InputEventKey:
+		_reset_with_key(event)
+
+
+func _zoom_with_wheel(event: InputEventMouseButton) -> void:
+	if not event.pressed or not event.control:
+		return
+	if event.button_index == BUTTON_WHEEL_UP:
+		get_tree().set_input_as_handled()
+		step_up()
+	elif event.button_index == BUTTON_WHEEL_DOWN:
+		get_tree().set_input_as_handled()
+		step_down()
+
+
+func _reset_with_key(event: InputEventKey) -> void:
+	if not event.pressed or event.echo or not event.control or event.scancode != KEY_0:
+		return
+	get_tree().set_input_as_handled()
+	set_scale(1.0)
+
+
+#FUNCTION: The scale
+#Params: any number, or a direction to step
+#Returns: nothing
+#Notes: A scale that is not a step of the app's own is taken as the nearest
+#	one, and a scale that is already the current one changes nothing - so a
+#	key held down does not save the file or put the theme on again once per
+#	event. A scale that does change is remembered at once.
+func set_scale(value: float) -> void:
+	var stepped = nearest_step(value)
+	if stepped == scale:
+		return
+	scale = stepped
+	save_scale(settings_path, scale)
+	emit_signal("scale_changed", scale)
+
+
+func step_up() -> void:
+	set_scale(step_at(1))
+
+
+func step_down() -> void:
+	set_scale(step_at(-1))
+
+
+# The step one further along the list, staying at the end it runs into.
+func step_at(direction: int) -> float:
+	var index = STEPS.find(scale)
+	if index < 0:
+		index = STEPS.find(nearest_step(scale))
+	return STEPS[clamp(index + direction, 0, STEPS.size() - 1)]
+
+
+# The step nearest a value, so a file written by hand still lands on a size
+# the font was chosen to draw cleanly.
+static func nearest_step(value: float) -> float:
+	var nearest = STEPS[0]
+	for step in STEPS:
+		if abs(value - step) < abs(value - nearest):
+			nearest = step
+	return nearest
+
+
+#FUNCTION: The remembered scale
+#Params: where the app keeps it, and the scale to remember
+#Returns: the remembered scale, or 1.0 when there is none
+#Notes: Kept in the app's settings file, which the one store owns and which
+#	holds the other sections the app keeps too, so saving the scale never
+#	drops the current module.
+static func load_scale(path: String) -> float:
+	return float(Store.load_value(path, SETTINGS_SECTION, SETTINGS_KEY, 1.0))
+
+
+static func save_scale(path: String, value: float) -> void:
+	Store.save_value(path, SETTINGS_SECTION, SETTINGS_KEY, value)

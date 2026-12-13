@@ -1,0 +1,190 @@
+<mxfile host="app.diagrams.net" agent="reconstruction">
+  <diagram id="item-wizard-reconstruction" name="Item Wizard">
+    <mxGraphModel dx="2056" dy="1379" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="870" pageHeight="683" background="#fafafa" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;fontSize=24;fontColor=#808080;align=right;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Items Creation Wizard" vertex="1">
+          <mxGeometry height="40" width="360" x="470" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="header" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#c6d6e8;strokeColor=none;fontColor=#666666;fontSize=15;align=left;spacingLeft=18;verticalAlign=middle;" value="Item Wizard" vertex="1">
+          <mxGeometry height="50" width="650" x="33" y="122" as="geometry" />
+        </mxCell>
+        <mxCell id="l_genre" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#b8bcbf;strokeColor=none;fontColor=#ffffff;fontSize=11;" value="Genre (Selection)" vertex="1">
+          <mxGeometry height="34" width="190" x="33" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="l_skill" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#b8bcbf;strokeColor=none;fontColor=#ffffff;fontSize=11;" value="Skill Used" vertex="1">
+          <mxGeometry height="34" width="130" x="233" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="l_name_lbl" parent="1" style="text;html=1;fontSize=11;fontColor=#808080;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Item Name For Genre" vertex="1">
+          <mxGeometry height="18" width="220" x="40" y="253" as="geometry" />
+        </mxCell>
+        <mxCell id="l_name" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#333333;fontSize=11;align=left;spacingLeft=6;" value="" vertex="1">
+          <mxGeometry height="26" width="340" x="33" y="275" as="geometry" />
+        </mxCell>
+        <mxCell id="l_tag_lbl" parent="1" style="text;html=1;fontSize=11;fontColor=#808080;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Item Tag In Toolset/Code" vertex="1">
+          <mxGeometry height="18" width="240" x="40" y="316" as="geometry" />
+        </mxCell>
+        <mxCell id="l_tag" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#333333;fontSize=11;align=left;spacingLeft=6;" value="" vertex="1">
+          <mxGeometry height="26" width="340" x="33" y="338" as="geometry" />
+        </mxCell>
+        <mxCell id="l_basedesc_lbl" parent="1" style="text;html=1;fontSize=11;fontColor=#808080;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Base Desc" vertex="1">
+          <mxGeometry height="18" width="160" x="40" y="378" as="geometry" />
+        </mxCell>
+        <mxCell id="l_basedesc" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#333333;fontSize=11;align=left;spacingLeft=6;" value="" vertex="1">
+          <mxGeometry height="26" width="340" x="33" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="l_useddesc_lbl" parent="1" style="text;html=1;fontSize=11;fontColor=#808080;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Used Desc (Optional, only if use count &gt; 0)" vertex="1">
+          <mxGeometry height="18" width="320" x="40" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="l_useddesc" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#333333;fontSize=11;align=left;spacingLeft=6;" value="" vertex="1">
+          <mxGeometry height="26" width="340" x="33" y="462" as="geometry" />
+        </mxCell>
+        <mxCell id="l_cost_lbl" parent="1" style="text;html=1;fontSize=11;fontColor=#808080;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Cost" vertex="1">
+          <mxGeometry height="18" width="40" x="40" y="506" as="geometry" />
+        </mxCell>
+        <mxCell id="l_cost" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#333333;fontSize=11;align=left;spacingLeft=6;" value="" vertex="1">
+          <mxGeometry height="24" width="60" x="33" y="526" as="geometry" />
+        </mxCell>
+        <mxCell id="l_weight_lbl" parent="1" style="text;html=1;fontSize=11;fontColor=#808080;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Weight" vertex="1">
+          <mxGeometry height="18" width="50" x="120" y="506" as="geometry" />
+        </mxCell>
+        <mxCell id="l_weight" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#333333;fontSize=11;align=left;spacingLeft=6;" value="" vertex="1">
+          <mxGeometry height="24" width="62" x="113" y="526" as="geometry" />
+        </mxCell>
+        <mxCell id="l_resale_lbl" parent="1" style="text;html=1;fontSize=11;fontColor=#808080;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Resale Value" vertex="1">
+          <mxGeometry height="18" width="95" x="196" y="506" as="geometry" />
+        </mxCell>
+        <mxCell id="l_resale" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#333333;fontSize=11;align=left;spacingLeft=6;" value="" vertex="1">
+          <mxGeometry height="24" width="68" x="189" y="526" as="geometry" />
+        </mxCell>
+        <mxCell id="l_bonus_lbl" parent="1" style="text;html=1;fontSize=11;fontColor=#808080;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="(Bonus/Penalty)" vertex="1">
+          <mxGeometry height="18" width="110" x="40" y="552" as="geometry" />
+        </mxCell>
+        <mxCell id="l_bonus" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#333333;fontSize=11;align=left;spacingLeft=6;" value="" vertex="1">
+          <mxGeometry height="26" width="110" x="33" y="570" as="geometry" />
+        </mxCell>
+        <mxCell id="l_affectedstats" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#b8bcbf;strokeColor=none;fontColor=#ffffff;fontSize=11;" value="Affected Stats" vertex="1">
+          <mxGeometry height="34" width="140" x="168" y="565" as="geometry" />
+        </mxCell>
+        <mxCell id="l_slots_lbl" parent="1" style="text;html=1;fontSize=11;fontColor=#808080;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Number of Inventory Slots" vertex="1">
+          <mxGeometry height="18" width="200" x="40" y="606" as="geometry" />
+        </mxCell>
+        <mxCell id="l_slots" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#333333;fontSize=11;align=left;spacingLeft=6;" value="" vertex="1">
+          <mxGeometry height="24" width="95" x="33" y="626" as="geometry" />
+        </mxCell>
+        <mxCell id="l_container" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;" value="" vertex="1">
+          <mxGeometry height="12" width="12" x="158" y="632" as="geometry" />
+        </mxCell>
+        <mxCell id="l_container_lbl" parent="1" style="text;html=1;fontSize=11;fontColor=#808080;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Is Container?" vertex="1">
+          <mxGeometry height="18" width="110" x="177" y="626" as="geometry" />
+        </mxCell>
+        <mxCell id="r_reqskill_lbl" parent="1" style="text;html=1;fontSize=11;fontColor=#808080;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Required Skill Level" vertex="1">
+          <mxGeometry height="18" width="160" x="403" y="190" as="geometry" />
+        </mxCell>
+        <mxCell id="r_reqskill" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#333333;fontSize=11;align=left;spacingLeft=6;" value="" vertex="1">
+          <mxGeometry height="26" width="130" x="403" y="208" as="geometry" />
+        </mxCell>
+        <mxCell id="r_scripts" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#b8bcbf;strokeColor=none;fontColor=#ffffff;fontSize=11;" value="Script(s) To Attach" vertex="1">
+          <mxGeometry height="32" width="220" x="409" y="253" as="geometry" />
+        </mxCell>
+        <mxCell id="r_diced_lbl" parent="1" style="text;html=1;fontSize=11;fontColor=#808080;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Damage Dice" vertex="1">
+          <mxGeometry height="18" width="80" x="405" y="337" as="geometry" />
+        </mxCell>
+        <mxCell id="r_dice_count" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#333333;fontSize=11;align=center;" value="" vertex="1">
+          <mxGeometry height="22" width="26" x="405" y="355" as="geometry" />
+        </mxCell>
+        <mxCell id="r_dice_d" parent="1" style="text;html=1;fontSize=11;fontColor=#808080;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="D" vertex="1">
+          <mxGeometry height="22" width="16" x="433" y="355" as="geometry" />
+        </mxCell>
+        <mxCell id="r_dice_size" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#333333;fontSize=11;align=center;" value="" vertex="1">
+          <mxGeometry height="22" width="26" x="451" y="355" as="geometry" />
+        </mxCell>
+        <mxCell id="r_dmgmod_lbl" parent="1" style="text;html=1;fontSize=11;fontColor=#808080;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Damage Modifier" vertex="1">
+          <mxGeometry height="18" width="100" x="528" y="333" as="geometry" />
+        </mxCell>
+        <mxCell id="r_dmgmod" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#333333;fontSize=11;align=center;" value="" vertex="1">
+          <mxGeometry height="22" width="78" x="538" y="356" as="geometry" />
+        </mxCell>
+        <mxCell id="r_armor_lbl" parent="1" style="text;html=1;fontSize=11;fontColor=#808080;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Armor Class" vertex="1">
+          <mxGeometry height="18" width="80" x="538" y="383" as="geometry" />
+        </mxCell>
+        <mxCell id="r_armor" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#333333;fontSize=11;align=center;" value="" vertex="1">
+          <mxGeometry height="22" width="78" x="540" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="r_maxrange_lbl" parent="1" style="text;html=1;fontSize=11;fontColor=#808080;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Max Range" vertex="1">
+          <mxGeometry height="18" width="80" x="538" y="434" as="geometry" />
+        </mxCell>
+        <mxCell id="r_maxrange" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#333333;fontSize=11;align=center;" value="" vertex="1">
+          <mxGeometry height="22" width="72" x="538" y="452" as="geometry" />
+        </mxCell>
+        <mxCell id="r_uses_lbl" parent="1" style="text;html=1;fontSize=11;fontColor=#808080;align=center;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Use(s)" vertex="1">
+          <mxGeometry height="18" width="66" x="538" y="492" as="geometry" />
+        </mxCell>
+        <mxCell id="r_uses" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#333333;fontSize=11;align=center;" value="" vertex="1">
+          <mxGeometry height="22" width="66" x="538" y="512" as="geometry" />
+        </mxCell>
+        <mxCell id="r_confirm" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#666666;fontSize=12;" value="Confirm Edits" vertex="1">
+          <mxGeometry height="52" width="120" x="390" y="598" as="geometry" />
+        </mxCell>
+        <mxCell id="r_create" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#a0a0a0;fontColor=#666666;fontSize=12;" value="Create Item" vertex="1">
+          <mxGeometry height="52" width="125" x="540" y="598" as="geometry" />
+        </mxCell>
+        <mxCell id="NY2H-1jzmV3PbggMqinV-4" connectable="0" parent="1" style="group" value="" vertex="1">
+          <mxGeometry height="18" width="130" x="400" y="514" as="geometry" />
+        </mxCell>
+        <mxCell id="r_consumable" parent="NY2H-1jzmV3PbggMqinV-4" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;" value="" vertex="1">
+          <mxGeometry height="12" width="12" y="3" as="geometry" />
+        </mxCell>
+        <mxCell id="r_consumable_lbl" parent="NY2H-1jzmV3PbggMqinV-4" style="text;html=1;fontSize=11;fontColor=#808080;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Is Consumable?" vertex="1">
+          <mxGeometry height="18" width="110" x="20" as="geometry" />
+        </mxCell>
+        <mxCell id="NY2H-1jzmV3PbggMqinV-5" connectable="0" parent="1" style="group" value="" vertex="1">
+          <mxGeometry height="18" width="120" x="400" y="486" as="geometry" />
+        </mxCell>
+        <mxCell id="r_plot" parent="NY2H-1jzmV3PbggMqinV-5" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;" value="" vertex="1">
+          <mxGeometry height="12" width="12" y="3" as="geometry" />
+        </mxCell>
+        <mxCell id="r_plot_lbl" parent="NY2H-1jzmV3PbggMqinV-5" style="text;html=1;fontSize=11;fontColor=#808080;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Is Plot Item?" vertex="1">
+          <mxGeometry height="18" width="100" x="20" as="geometry" />
+        </mxCell>
+        <mxCell id="NY2H-1jzmV3PbggMqinV-6" connectable="0" parent="1" style="group" value="" vertex="1">
+          <mxGeometry height="18" width="120" x="400" y="456" as="geometry" />
+        </mxCell>
+        <mxCell id="r_ranged" parent="NY2H-1jzmV3PbggMqinV-6" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;" value="" vertex="1">
+          <mxGeometry height="12" width="12" y="2" as="geometry" />
+        </mxCell>
+        <mxCell id="r_ranged_lbl" parent="NY2H-1jzmV3PbggMqinV-6" style="text;html=1;fontSize=11;fontColor=#808080;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Is Ranged?" vertex="1">
+          <mxGeometry height="18" width="100" x="20" as="geometry" />
+        </mxCell>
+        <mxCell id="NY2H-1jzmV3PbggMqinV-7" connectable="0" parent="1" style="group" value="" vertex="1">
+          <mxGeometry height="18" width="130" x="400" y="422" as="geometry" />
+        </mxCell>
+        <mxCell id="r_wear" parent="NY2H-1jzmV3PbggMqinV-7" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;" value="" vertex="1">
+          <mxGeometry height="12" width="12" y="3" as="geometry" />
+        </mxCell>
+        <mxCell id="r_wear_lbl" parent="NY2H-1jzmV3PbggMqinV-7" style="text;html=1;fontSize=11;fontColor=#808080;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Is Wearable?" vertex="1">
+          <mxGeometry height="18" width="110" x="20" as="geometry" />
+        </mxCell>
+        <mxCell id="NY2H-1jzmV3PbggMqinV-9" connectable="0" parent="1" style="group" value="" vertex="1">
+          <mxGeometry height="18" width="130" x="400" y="394" as="geometry" />
+        </mxCell>
+        <mxCell id="r_equip" parent="NY2H-1jzmV3PbggMqinV-9" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;" value="" vertex="1">
+          <mxGeometry height="12" width="12" y="3" as="geometry" />
+        </mxCell>
+        <mxCell id="r_equip_lbl" parent="NY2H-1jzmV3PbggMqinV-9" style="text;html=1;fontSize=11;fontColor=#808080;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Is Equippable?" vertex="1">
+          <mxGeometry height="18" width="110" x="20" as="geometry" />
+        </mxCell>
+        <mxCell id="NY2H-1jzmV3PbggMqinV-10" connectable="0" parent="1" style="group" value="" vertex="1">
+          <mxGeometry height="18" width="120" x="400" y="307" as="geometry" />
+        </mxCell>
+        <mxCell id="r_weapon" parent="NY2H-1jzmV3PbggMqinV-10" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;" value="" vertex="1">
+          <mxGeometry height="12" width="12" y="3" as="geometry" />
+        </mxCell>
+        <mxCell id="r_weapon_lbl" parent="NY2H-1jzmV3PbggMqinV-10" style="text;html=1;fontSize=11;fontColor=#808080;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;whiteSpace=wrap;" value="Is Weapon?" vertex="1">
+          <mxGeometry height="18" width="100" x="20" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

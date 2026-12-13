@@ -20,7 +20,6 @@ func _loadJSONToDict(filepath: String):
 	
 	# Check if parsing was successful
 	if moduleDict is Dictionary and moduleDict.size() > 0:
-		print(moduleDict)
 		var variables = moduleDict.get("items")
 		for variable in variables:
 			add_item(variable["value"])

@@ -1,0 +1,37 @@
+{
+  "_note": [
+    "Normative field registry for the module document's own fields and the regions subschema (JSON).",
+    "The items subschema's rows are in item_schema.json; Documentation/ModuleSchemas.md reasons about both.",
+    "status: live = an engine consumer exists in the checked-in MVP; planned = duty stated, consumer to build, issue named; deferred = duty not yet describable; authoring = never read by the engine.",
+    "consumers names who interprets the meaning; the validator always shape-checks every row.",
+    "A field may not enter an example file unless it has a row here.",
+    "shown_in names the example that demonstrates the field; null means no example demonstrates it yet."
+  ],
+  "version": "module-schema-draft-1",
+  "rows": [
+    { "field": "version", "shape": "string", "means": "the document's schema version", "consumers": ["validator"], "status": "planned", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "module", "shape": "string", "means": "the module this document is; derived from the file's name, not typed", "consumers": ["loader", "validator"], "status": "planned", "issue": "#129", "shown_in": "module_demo_003" },
+    { "field": "system", "shape": "string", "means": "the one game system every number in this document is written in", "consumers": ["loader", "engine"], "status": "planned", "issue": "#120, #122, #124", "shown_in": "module_demo_003" },
+    { "field": "_notes", "shape": "[string]", "means": "author comments stored as data, one note per string; never read by the engine", "consumers": ["validator"], "status": "authoring", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "regions", "shape": "[region]", "means": "the module tree: its regions, in document order", "consumers": ["loader", "wizard"], "status": "planned", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "items", "shape": "object", "means": "the items subschema: the item definitions this module can place (item_schema.json)", "consumers": ["loader", "wizard"], "status": "planned", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "regions[].name", "shape": "string", "means": "the region's name; unique in the module, matched case-insensitively by ChangeLocation", "consumers": ["loader", "engine"], "status": "planned", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "regions[].description", "shape": "string", "means": "the region's prose", "consumers": ["engine", "wizard"], "status": "planned", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "regions[].locations", "shape": "[location]", "means": "the locations in the region, in document order", "consumers": ["loader", "wizard"], "status": "planned", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "locations[].name", "shape": "string", "means": "the location's name; unique within its region, matched case-insensitively by ChangeLocation", "consumers": ["loader", "engine"], "status": "planned", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "locations[].description", "shape": "string", "means": "the location's prose", "consumers": ["engine", "wizard"], "status": "planned", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "locations[].spaces", "shape": "[space]", "means": "the spaces in the location, in document order; may be empty", "consumers": ["loader", "wizard"], "status": "planned", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "spaces[].id", "shape": "string", "means": "the space's id; unique within its location, and what a goto names", "consumers": ["loader", "engine", "wizard"], "status": "planned", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "spaces[].start", "shape": "bool | absent", "means": "the module starts in this space's location; absent means no", "consumers": ["loader"], "status": "planned", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "spaces[].action", "shape": "string", "means": "what pressing this space does: ShowText, ChangeLocation, AbilityCheck_Conditional, TestAbilityCheck, TestDieRollAction, StartSimpleConflict, StartExtendedConflict (later GrantItem, RemoveItem)", "consumers": ["loader", "engine"], "status": "planned", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "spaces[].action_params", "shape": "[string]", "means": "the action's parameters, in order, as the XML's A_Params gave them", "consumers": ["engine"], "status": "planned", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "spaces[].text", "shape": "string", "means": "the prose the space shows; carries **/word** genre flags, so it is opaque to the schema", "consumers": ["engine", "wizard"], "status": "planned", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "spaces[].options", "shape": "[option]", "means": "the choices the space offers, in order; what the XML paired from Option_Labels_n and Option_GoTos_n", "consumers": ["engine", "wizard"], "status": "planned", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "options[].label", "shape": "string", "means": "the choice's text, as shown", "consumers": ["engine", "wizard"], "status": "planned", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "options[].goto", "shape": "string", "means": "the space id the choice leads to, in the same location; cross-location travel is the ChangeLocation action", "consumers": ["engine", "wizard"], "status": "planned", "issue": "#120", "shown_in": "module_demo_003" },
+    { "field": "spaces[].provisions", "shape": "[placement]", "means": "what may start in this space: a provision is held by its holder, and this is the space's", "consumers": ["loader", "engine", "wizard"], "status": "planned", "issue": "#125", "shown_in": null },
+    { "field": "provisions[].id", "shape": "string", "means": "the definition id placed", "consumers": ["loader", "engine"], "status": "planned", "issue": "#125", "shown_in": null },
+    { "field": "provisions[].quantity", "shape": "int", "means": "how many of a stackable definition start here", "consumers": ["loader", "engine"], "status": "planned", "issue": "#125", "shown_in": null },
+    { "field": "provisions[].contents", "shape": "[placement]", "means": "what a placed container starts with; a quiver holding arrows, nesting the same shape", "consumers": ["loader", "engine"], "status": "planned", "issue": "#125", "shown_in": null }
+  ]
+}
