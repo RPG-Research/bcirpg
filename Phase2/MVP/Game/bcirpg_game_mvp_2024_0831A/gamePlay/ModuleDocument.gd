@@ -1,0 +1,294 @@
+#MODULE DOCUMENT:
+#	Reads the module document the toolset writes (ModuleSchemas.md): one JSON
+#	file per module, holding its regions and its items.
+#	The game builds the same Locale graph the XML loader builds, so everything
+#	downstream - nodeArray, regionsArray, change_node, ChangeLocation - sees the
+#	module the same way whichever format it came from. A region is the region,
+#	a location is what a space's id is found inside, and a space is the node the
+#	player is in: its text, its action and parameters, its options, and the
+#	start flag.
+#	A provision is what the space starts with. It is carried on the space's
+#	Locale as the document states it, and nothing in the game reads it yet: the
+#	runtime has no instances or inventory (#125, #126).
+#	The document is checked before it is built. It is tolerant about what it
+#	does not need - version, module, system, notes, items and unknown keys ride
+#	along - and strict about what the game consumes, so a malformed module says
+#	what is wrong instead of half-loading and crashing later.
+#	Nothing here touches the scene tree, the autoloads or a window, so the
+#	reader can be exercised by a headless MainLoop (test_scripts/).
+
+extends Reference
+
+const Locale = preload("res://UserInterface/Locale.gd")
+
+
+#FUNCTION: Load a module document
+#Params: the document's path, as res:// or a filesystem path
+#Returns: {ok, doc, errors}: the parsed document even when it does not
+#	validate, and the problems that stopped it
+#Notes: Absence, an unreadable file and a parse error are told apart in the
+#	message, because they are different mistakes and the author can act on each.
+static func load_path(path: String) -> Dictionary:
+	var out = {"ok": false, "doc": {}, "errors": []}
+	var file = File.new()
+	if not file.file_exists(path):
+		out["errors"].append("file does not exist: " + path)
+		return out
+	if file.open(path, File.READ) != OK:
+		out["errors"].append("cannot read: " + path)
+		return out
+	var text = file.get_as_text()
+	file.close()
+	var parsed = JSON.parse(text)
+	if parsed.error != OK:
+		out["errors"].append("parse error at line %d: %s" % [parsed.error_line, parsed.error_string])
+		return out
+	if typeof(parsed.result) != TYPE_DICTIONARY:
+		out["errors"].append("top level is not an object: " + path)
+		return out
+	out["doc"] = parsed.result
+	out["errors"] = validate(parsed.result)
+	out["ok"] = out["errors"].empty()
+	return out
+
+
+#FUNCTION: Check a module document
+#Params: the parsed document
+#Returns: the problems, as messages carrying the JSON path they are about
+#Notes: Strict about the hierarchy and the fields the game reads; tolerant of
+#	everything else. The paths are written the way the document is (regions[0]
+#	.locations[1].spaces[3]), so the author can find the node in the file.
+static func validate(doc) -> Array:
+	var errors = []
+	if typeof(doc) != TYPE_DICTIONARY:
+		errors.append("document is not an object")
+		return errors
+	var regions = doc.get("regions")
+	if typeof(regions) != TYPE_ARRAY:
+		errors.append("regions: missing or not an array")
+		return errors
+	if regions.empty():
+		errors.append("regions: no regions")
+		return errors
+
+	# Every space is checked before any goto is resolved: an option may point to
+	# a space defined later in the document.
+	var ids = {}
+	var gotos = []
+	var starts = 0
+	for r in range(regions.size()):
+		var region = regions[r]
+		var region_path = "regions[%d]" % r
+		if typeof(region) != TYPE_DICTIONARY:
+			errors.append(region_path + ": not an object")
+			continue
+		_check_named(region, region_path, errors)
+		var locations = region.get("locations")
+		if typeof(locations) != TYPE_ARRAY:
+			errors.append(region_path + ".locations: missing or not an array")
+			continue
+		for l in range(locations.size()):
+			var location = locations[l]
+			var location_path = region_path + ".locations[%d]" % l
+			if typeof(location) != TYPE_DICTIONARY:
+				errors.append(location_path + ": not an object")
+				continue
+			_check_named(location, location_path, errors)
+			var spaces = location.get("spaces")
+			if typeof(spaces) != TYPE_ARRAY:
+				errors.append(location_path + ".spaces: missing or not an array")
+				continue
+			for s in range(spaces.size()):
+				var space_path = location_path + ".spaces[%d]" % s
+				starts += _validate_space(spaces[s], space_path, ids, gotos, errors)
+
+	for goto in gotos:
+		if not ids.has(goto["id"]):
+			errors.append(goto["path"] + ".goto: unknown space '" + goto["id"] + "'")
+	if starts == 0:
+		errors.append("no space is marked start")
+	return errors
+
+
+# A region or location is named; the description is optional but, when it is
+# there, it is text.
+static func _check_named(record: Dictionary, path: String, errors: Array) -> void:
+	if typeof(record.get("name")) != TYPE_STRING or record["name"] == "":
+		errors.append(path + ".name: missing or not a non-empty string")
+	if record.has("description") and typeof(record["description"]) != TYPE_STRING:
+		errors.append(path + ".description: not a string")
+
+
+# One space, with the fields the game reads. The ids it defines are recorded, its
+# gotos are kept for a pass of their own, and whether it is the start is the
+# count the caller keeps.
+static func _validate_space(space, path: String, ids: Dictionary, gotos: Array, errors: Array) -> int:
+	if typeof(space) != TYPE_DICTIONARY:
+		errors.append(path + ": not an object")
+		return 0
+
+	var id = space.get("id")
+	if typeof(id) != TYPE_STRING or id == "":
+		errors.append(path + ".id: missing or not a non-empty string")
+	elif ids.has(id):
+		errors.append(path + ".id: duplicate space id '" + id + "'")
+	else:
+		ids[id] = true
+
+	var action = space.get("action")
+	if typeof(action) != TYPE_STRING or action == "":
+		errors.append(path + ".action: missing or not a non-empty string")
+
+	var params = space.get("action_params")
+	if typeof(params) != TYPE_ARRAY:
+		errors.append(path + ".action_params: missing or not an array")
+	else:
+		for i in range(params.size()):
+			if typeof(params[i]) != TYPE_STRING:
+				errors.append(path + ".action_params[%d]: not a string" % i)
+
+	if typeof(space.get("text")) != TYPE_STRING:
+		errors.append(path + ".text: missing or not a string")
+
+	var options = space.get("options")
+	if typeof(options) != TYPE_ARRAY:
+		errors.append(path + ".options: missing or not an array")
+	else:
+		for o in range(options.size()):
+			_validate_option(options[o], path + ".options[%d]" % o, gotos, errors)
+
+	if space.has("start") and typeof(space["start"]) != TYPE_BOOL:
+		errors.append(path + ".start: not a bool")
+	if space.has("provisions") and typeof(space["provisions"]) != TYPE_ARRAY:
+		errors.append(path + ".provisions: not an array")
+
+	_check_action(action, params, options, path, errors)
+	var start = space.get("start", false)
+	return 1 if typeof(start) == TYPE_BOOL and start else 0
+
+
+static func _validate_option(option, path: String, gotos: Array, errors: Array) -> void:
+	if typeof(option) != TYPE_DICTIONARY:
+		errors.append(path + ": not an object")
+		return
+	var label = option.get("label")
+	if typeof(label) != TYPE_STRING or label == "":
+		errors.append(path + ".label: missing or not a non-empty string")
+	var goto = option.get("goto")
+	if typeof(goto) != TYPE_STRING or goto == "":
+		errors.append(path + ".goto: missing or not a non-empty string")
+	else:
+		gotos.append({"path": path, "id": goto})
+
+
+# The two checks the game indexes into before it knows the counts, so a module
+# that would run out of parameters or options is refused here rather than in the
+# middle of play.
+static func _check_action(action, params, options, path: String, errors: Array) -> void:
+	if typeof(action) != TYPE_STRING:
+		return
+	if action == "TestAbilityCheck" and typeof(params) == TYPE_ARRAY and params.size() < 2:
+		errors.append(path + ".action_params: TestAbilityCheck requires 2 parameters")
+	elif action == "AbilityCheck_Conditional":
+		if typeof(params) == TYPE_ARRAY and params.size() < 2:
+			errors.append(path + ".action_params: AbilityCheck_Conditional requires 2 parameters")
+		if typeof(options) == TYPE_ARRAY and options.size() < 2:
+			errors.append(path + ".options: AbilityCheck_Conditional requires 2 options")
+
+
+#FUNCTION: The module as Locale objects
+#Params: a document that validated
+#Returns: the regions, each holding its locations, each holding its spaces
+#Notes: The same graph the XML loader builds, field for field: the region says
+#	its type and name, a location leaves the Locale's default type (as the XML
+#	loader does) and is flagged start when one of its spaces is, and a space
+#	carries the id, the text, the action and its parameters, the options as the
+#	two parallel arrays change_node pairs by index, the start flag, and the
+#	document's provisions. Malformed entries are skipped rather than crashing a
+#	caller that skipped validation.
+static func build_regions(doc) -> Array:
+	var regions = []
+	if typeof(doc) != TYPE_DICTIONARY:
+		return regions
+	var region_dicts = doc.get("regions")
+	if typeof(region_dicts) != TYPE_ARRAY:
+		return regions
+	for region_dict in region_dicts:
+		if typeof(region_dict) != TYPE_DICTIONARY:
+			continue
+		var region = Locale.new()
+		region.locale_type = "REGION"
+		region.locale_name = str(region_dict.get("name", ""))
+		region.locale_description = str(region_dict.get("description", ""))
+		var location_dicts = region_dict.get("locations")
+		if typeof(location_dicts) == TYPE_ARRAY:
+			for location_dict in location_dicts:
+				if typeof(location_dict) != TYPE_DICTIONARY:
+					continue
+				region.contained_subLocations.append(_build_location(location_dict))
+		regions.append(region)
+	return regions
+
+
+static func _build_location(location_dict: Dictionary):
+	var location = Locale.new()
+	location.locale_name = str(location_dict.get("name", ""))
+	location.locale_description = str(location_dict.get("description", ""))
+	var space_dicts = location_dict.get("spaces")
+	if typeof(space_dicts) == TYPE_ARRAY:
+		for space_dict in space_dicts:
+			if typeof(space_dict) != TYPE_DICTIONARY:
+				continue
+			var space = _build_space(space_dict)
+			# The game finds the starting location, not the starting space: the
+			# location is flagged, and its first space is what opens the module.
+			if space.is_starting_locale:
+				location.is_starting_locale = true
+			location.contained_subLocations.append(space)
+	return location
+
+
+static func _build_space(space_dict: Dictionary):
+	var space = Locale.new()
+	space.locale_type = "SPACE"
+	space.locale_name = str(space_dict.get("id", ""))
+	space.locale_description = str(space_dict.get("text", ""))
+	space.locale_action = str(space_dict.get("action", ""))
+	var params = space_dict.get("action_params")
+	if typeof(params) == TYPE_ARRAY:
+		for param in params:
+			space.locale_action_params.append(str(param))
+	# One option object fills both arrays, so a label and its goto cannot land
+	# on different rows.
+	var options = space_dict.get("options")
+	if typeof(options) == TYPE_ARRAY:
+		for option in options:
+			if typeof(option) != TYPE_DICTIONARY:
+				continue
+			space.options_array.append(str(option.get("label", "")))
+			space.destinations_array.append(str(option.get("goto", "")))
+	var start = space_dict.get("start", false)
+	space.is_starting_locale = typeof(start) == TYPE_BOOL and start
+	var provisions = space_dict.get("provisions")
+	if typeof(provisions) == TYPE_ARRAY:
+		space.provisions = provisions.duplicate(true)
+	return space
+
+
+#FUNCTION: The spaces the module opens on
+#Params: the regions the builder made
+#Returns: the spaces of the last location flagged start, as the XML loader's
+#	findStartingSpaceNode gives them, or [] when none is
+static func starting_spaces(regions) -> Array:
+	var starts = []
+	if typeof(regions) != TYPE_ARRAY:
+		return starts
+	for region in regions:
+		if typeof(region) != TYPE_OBJECT:
+			continue
+		for location in region.contained_subLocations:
+			if typeof(location) != TYPE_OBJECT:
+				continue
+			if location.is_starting_locale:
+				starts = location.contained_subLocations
+	return starts

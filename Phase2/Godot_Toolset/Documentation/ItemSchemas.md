@@ -1,0 +1,807 @@
+# Item definition schema
+
+Design note for how an item is described by the toolset's item creation wizard and stored
+for the game to use.
+
+**Status:** proposal, not yet agreed. Nothing on the runtime side exists — see §12 and §13 — and no
+module writes or reads an items file. The definition half is implemented on the branch
+`ccady/120-item-creation-wizard` (PR #123, draft): the wizard edits item definitions, and
+`ItemDocument.gd` loads, validates and saves the per-module items file, stamping
+`module-schema-draft-1` into every one it writes. That branch also edits what the file says
+about the module rather than about one of its items — `module`, `system` and `_notes`, in
+§4 — and is where the system moved from the item to the file.
+
+The items document is now the `items` subschema of the module document — one file per module,
+holding its regions and its items, `ModuleSchemas.md` — and a provision is held by the space it
+starts in rather than listed beside the definitions (§5, §9). The toolset writes that document:
+the frame writes a new one from File > New module... or opens one from File > Open module..., and
+the items wizard edits its `items` section, and a companion items file begun before it held the
+items is read as one — its definitions lifted into `items`, its regions empty — and written back
+in the module shape. Everything in "Open questions" is undecided; the parts marked *decided
+here* are proposals that need sign-off.
+
+Related:
+
+- Issue #120 — add an item creation wizard (this is the design it needs)
+- Issue #121 — rename the `OPEND6_FANTASY` game system id to `OPEND6`
+- Issue #122 — decide the damage scale across game systems
+- `Phase2/Godot_Toolset/Documentation/ModuleSchemas.md` — the module document that holds this
+  as its `items` subschema, and the spaces that hold the provisions
+- `Phase2/Documentation/Wireframes/ItemCreationWizard/` — the wireframe this is derived from
+- `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/globalScripts/Char_Capability.gd` — the only
+  runtime model for anything item-like today
+- `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/_userFiles/Module_Demo_001.json` — an early module
+  in the old flat JSON shape (and not valid JSON as written: it ends in a trailing comma), with
+  the game's unused JSON builder beside it
+- `Phase2/Godot_Toolset/Documentation/GenreDatabaseSchemas.md` — an earlier, thinner sketch
+- `Phase2/Godot_Toolset/Documentation/item_schema.json` — the items subschema's field registry of
+  §10 as data: one row per field, with its shape, its consumers, and whether an engine consumer
+  exists yet. The module document's own rows are in `module_schema.json` beside it
+
+## 1. Three naming axes
+
+An item has one identity and two kinds of display name. Only the identity is safe as a key.
+
+| axis | field | varies by | example |
+| --- | --- | --- | --- |
+| Identity | `id` (wireframe: *Item Tag In Toolset/Code*) | nothing | `small_shield` |
+| Genre | `name` (wireframe: *Item Name For Genre*) | genre | `Small Shield` / `Hand-held Force Field` |
+| Game system | not stored on the item | game system | the sheet's own label, derived at display time |
+
+`id` is the machine key, and three consumers match on it, so it must be stable and
+markup-safe:
+
+- `**/id**` flags in module text (`Game.gd` `flags_fix()` splits on `**` and treats `/` as
+  the header)
+- `capability.name`, because `PcConflictStats._find_cap()` looks capabilities up by name and
+  asserts when one is missing
+- save files
+
+Safe alphabet: lowercase `[a-z0-9_]`. Renaming an id after items exist leaves dangling
+references and nothing validates that today.
+
+*Decided here:* `id` is the key and never a display name. The wizard edits one
+`(genre, name)` pair at a time; the record holds the whole list.
+
+## 2. What is data and what is code
+
+**Genres are data with a hardcoded default.** The list lives in `_userFiles/GAL_test.json`
+(`"GENRES":["FANTASY", "SCIENCE_FICTION", "MYSTERY"]`) and is read through
+`GAL_Lookups.get_genre_options()` (label constant at `:10`, function at `:49`). Code
+hardcodes only the fallback — `playerSettingsTemplate.gd:18` `var genre_options = ["FANTASY"]`
+— and appends everything except the literal string `"FANTASY"` (`SettingsMenuConfig.gd:149`).
+An enum was attempted and abandoned (`#enum Genre_Option {FANTASY}` at
+`playerSettingsTemplate.gd:6`). The toolset can already write this file: the genre
+substitution wizard emits the same `GENRES` / `REPLACEMENTS` shape. The names the toolset
+itself offers are its own list, `middleware/genres/GameGenres.gd`, since `ccady/120-item-creation-wizard`
+— beside the systems list, `middleware/systems/GameSystems.gd`, and not a constant in the
+widget that draws them: a list a widget holds is one no other reader of the same names can
+spell. Both are copies of the game's data, canonical at the time of writing.
+
+**Systems are two lists that can disagree.** The data list is `GSP_test.json`
+(`"GAMES":["OPEND6_FANTASY", "BFRPG", "BCIRPG_PERCENTILE"]`, via
+`GSP_Lookups.get_game_options()`, label at `:12`). The second list is implicit: the converter
+path is built from the id,
+
+```gdscript
+# GSP_Lookups.gd:139
+conversion_file_path = global_path_prefix + "Convert_" + game_system_used + ".gd"
+```
+
+so the set of usable systems is the set of `Convert_<id>.gd` files. The two are out of sync
+in both directions: `D20_Converter.gd` exists with no system id mapping to it (it is used
+directly by `ConflictManagerD20`), `BCIRPG_PERCENTILE` is listed with no converter at all and
+is special-cased by literal string in `Character_Add.gd:117,209`, `ImportCharacter.gd:83,257`
+and `Game.gd:85`, and an older tree listed `DUNGEONS&DRAGONS` with no converter on disk —
+picking it prints `"Error finding conversion rules in library "` and then dereferences null.
+Nothing in the toolset edits `GAMES`; it is hand-edited JSON.
+
+**Conclusion for this design:** the genre axis has a live consumer and the system axis
+mostly does not (see §13), so the two are modelled differently. Names are per genre and
+stored on the item. The system is declared once per module and is not a key.
+
+## 3. Aspects
+
+An item is an identity, a list of optional **uses**, and a set of optional **aspects**. An
+aspect's presence *is* the boolean — there is no `is_weapon` flag, because
+"damage dice with no weapon" would then be a representable state.
+
+```
+module document
+├── module, system, _notes    stated once for the module (§4)
+├── regions                   the module tree (ModuleSchemas.md §2)
+└── items
+    └── item_definitions
+        └── item
+            ├── id, stackable
+            ├── name / description   default + per-genre overrides
+            ├── economy              cost, weight, resale_value
+            ├── skill_gate           skill, required_level, refusal
+            ├── uses                 [ { id, skill_gate, resolution, description, effect, consumes } ]
+            │   ├── skill_gate       optional, same shape as the item's
+            │   ├── resolution       auto | check | contested
+            │   └── description      { success, failure, empty }, each genre-mapped
+            ├── aspects
+            │   ├── weapon           damage, damage_modifier, range
+            │   ├── equip            slot, defense
+            │   ├── container        slots
+            │   ├── charges          max, recharge, reload
+            │   ├── plot             (flag)
+            │   └── scripts          [ids]
+```
+
+This is the wireframe's own layout: each conditional field sits beside the toggle it belongs
+to — `Is Weapon?` → *Damage Dice* + *Damage Modifier*, `Is Equippable?` → *Armor Class*,
+`Is Ranged?` → *Max Range*, `Is Consumable?` → *Use(s)*, `Is Container?` → *Number Of
+Inventory Slots*. The wireframe draws those toggles as radio circles, but they must be
+independent checkboxes: a shield is weapon **and** equip, a rifle is weapon **and** ranged, a
+backpack is container **and** wearable.
+
+Dependency rules:
+
+| field | requires |
+| --- | --- |
+| `weapon.damage`, `damage_modifier`, `range` | aspect `weapon` |
+| `range.max_range` | `range.type` is `ranged` or `thrown` |
+| `equip.defense`, `equip.slot` | aspect `equip` |
+| `container.slots` | aspect `container` |
+| `charges.max`, `recharge`, `reload` | aspect `charges` |
+| `uses[].description`, `uses[].effect` | a `uses` entry |
+| `uses[].resolution.skill`, `modifier` | `resolution.kind` is `check` |
+| `uses[].description.failure` | `resolution.kind` is `check` or `contested` |
+| `uses[].consumes.charges` | aspect `charges` |
+| `uses[].consumes.quantity` | the item is `stackable` |
+| `uses[].skill_gate.skill`, `required_level`, `refusal` | `uses[].skill_gate` is present |
+| `skill_gate.required_level` | `skill_gate.skill` is set |
+| `skill_gate.refusal` | `skill_gate.skill` is set |
+
+## 4. Field meanings
+
+Wireframe label in brackets where it differs from the field name. The first three rows belong
+to the file rather than to an item in it: they are stated once, above the list of definitions,
+and a record that carries one of them anyway keeps it — see §6.
+
+| field | meaning | notes |
+| --- | --- | --- |
+| `module` | the module this file holds the items of | §9; not typed: the wizard reads it off the file's name, which is the module's name + `_items.json`, so the name the file claims and the name it is written under cannot drift apart |
+| `system` | the game system every number in this file is written in | §6; the wizard offers the toolset's list and keeps an id the list does not carry, rather than rewriting the file |
+| `_notes` | author comments stored as data; never read by the engine | kept as an array of strings, one note each; the wizard shows one per line |
+| `id` | stable machine key | §1 |
+| `stackable` | can hold a quantity and be split, merged, counted | definition property, not an aspect |
+| `name.default` | fallback display name | |
+| `name.overrides[]` | per-genre name | §7 |
+| `description.default` | fallback catalogue text, [Base Desc] | |
+| `description.overrides[]` | per-genre description | §7 |
+| `economy.cost`, `weight`, `resale_value` | metadata | nothing reads these today; currency and units undefined |
+| `skill_gate.skill` | character capability consulted to use the item, [Skill Used] | a capability by name, e.g. `Melee Combat`, `Weapons` |
+| `skill_gate.required_level` | minimum to use, [Required Skill Level] | a pre-check, not a roll: the capability's score is compared before the attempt. Whether falling short hides the use or only refuses it is open (§11 q4) |
+| `skill_gate.refusal` | text shown when the pre-check fails | has no wireframe field; the wireframe's *Used Desc* is the success message. Neither `failure` nor `empty` — the attempt never happened, and it is the character that falls short |
+| `uses[]` | what the item can be used for. The wireframe's *Used Desc* and *Use(s)* are the one-entry case | §8; each entry is a use of the item, with its own verb, resolution, text and effect, not a field of the item |
+| `uses[].skill_gate` | a second, per-use gate, same shape as the item's | makes one use refused while another is offered — `zap` needs `Arcana`, `throw` needs nothing. Both gates apply, the item's first |
+| `uses[].resolution` | how the attempt is decided: `auto` always succeeds, `check` rolls against one of the character's capabilities, `contested` rolls against a target | defaults to `auto`. `auto` uses have no reachable failure, so the wizard should hide the *Failure* field for them, the same way *Damage Dice* hides without `weapon` |
+| `uses[].description` | the use description, as three messages: `success`, `failure`, `empty` | the wireframe's *Used Desc* is the success message alone. Each message is `{default, overrides[]}` like `name` (§7): the text names the item, so it varies with the genre. `failure` is only reachable when `resolution` is not `auto` |
+| `uses[].effect.stats[]`, `uses[].effect.amount` | stat impact of this use, [Affected Stats] + [(Bonus/Penalty)] | maps to `impact_target` + `impact_amount` |
+| `uses[].consumes` | what this use costs: charges or quantity | requires `charges` or `stackable` |
+| `weapon.damage` | damage, [Damage Dice] | written in `system` notation (§6) |
+| `weapon.damage_modifier` | [Damage Modifier] | |
+| `weapon.range.type` | melee / thrown / ranged, [Is Ranged?] | folded into the weapon so a potion cannot be ranged |
+| `weapon.range.max_range` | [Max Range] | backend `use_range` is feet |
+| `equip.slot` | the place the item is worn in: hand / finger / head / neck / ear / body / back / waist / leg / foot, [Is Equippable?] + [Is Wearable?] | one field replaces both flags (§11 q3); the toolset's list is `middleware/slots/EquipSlots.gd`, the conventional humanoid paper doll. A slot is a category, not a capacity: how many hands or fingers a wearer has is the character's, and what an item that fills two places says is §11 q24 |
+| `equip.defense` | defence contribution, [Armor Class] | written in `system` notation (§6) |
+| `container.slots` | [Number Of Inventory Slots] | ambiguous: capacity of the container, or slots the item occupies |
+| `charges.max` | [Use(s)] | the pool all uses draw on; `uses_current` is instance state, not part of the definition |
+| `aspects.plot` | [Is Plot Item?] | cannot be sold or dropped; no runtime support |
+| `aspects.scripts` | [Script(s) To Attach] | undefined; nothing in the repo uses the phrase |
+
+## 5. Definition, provision, instance, placement, projection
+
+Five layers. The wizard authors the first two; the game creates the rest at run time.
+
+**Definition** — the record in this document. Shared within the module's items subschema,
+genre-parameterised, no mutable state.
+
+**Provision** — held by the holder it starts in: a space carries `provisions`, a list of
+`{ id, quantity, contents? }`, and a placement's own `contents` hold what a container starts
+with. It says what *may* exist there. It is not an instance: a room "having" a quiver of ten
+arrows means ten arrows can be found there, not that ten arrow objects exist before play
+begins. A provision is a relation between a holder and a definition, and it is kept with the
+holder rather than with either end: the space, a placed container, or — in time — a character's
+starting kit. Under the module document that means the space (`ModuleSchemas.md` §4); the
+definition holds no placements, and the catalogue knows nothing about places.
+
+**Instance** — created at run time, from a provision or a grant: `{ definition_id, quantity,
+charges_current, equipped, container_contents }`. Mutable. A unique item is one instance; a
+stackable item is one instance per stack. No structure for this exists today: `uses_current`
+lives on a capability inside `playerCharacterTemplate`, and imported items are flattened into
+capabilities with their score baked into the sheet.
+
+**Placement** — where an instance is: a space, a container, or a character's inventory.
+Modelled as a field on the instance, but it is the part that changes constantly and the part a
+save must record (#127).
+
+**Projection** — the `Char_Capability` the game checks, derived from definition + character +
+instance. The item supplies damage, range, defence and charges; the character supplies
+`score`, from `skill_gate.skill`. The conversion document's pistol (score 54, damage 25,
+13 uses) is a projection: 54 is the detective's skill, not the gun's.
+
+**Portability.** A definition is module-scoped, but an instance can leave the module on a
+character. So the instance records `{ definition_id, source_module }` and a snapshot of the
+runtime-relevant values it needs — name, damage, defence, uses — taken at pickup. Editing a
+definition then does not retroactively change items already picked up, which is usually the
+behaviour you want: a blueprint fix should not alter an existing save file silently.
+
+**Consequence of composition:** an item with both `weapon` and `equip` cannot project onto a
+single capability. `set_defense()` sums `score + modifier` over capabilities with `defend`,
+and `get_percent()` returns `score + modifier` for attack rolls — one number cannot be both a
+bash accuracy and a defence contribution. Such an item projects to two capabilities, so the
+derived-capability naming needs a suffix convention (`small_shield`, `small_shield_defense`).
+
+## 6. Notation: one system per module
+
+The file declares `system` once, beside the module's name. Its items' numeric fields are
+written in that system's notation, converted to backend values when the item is saved, and the
+raw notation is kept alongside — the same arrangement a capability already uses, where `score`
+holds the backend number and `Game_Raw` holds what the source system said.
+
+One system for the whole file, rather than one per item, is the shape the wizard writes on
+`ccady/120-item-creation-wizard`: the system belongs to the module, so a file cannot hold two
+items that disagree about how their numbers are read. A record written before the move may
+still carry a `system` of its own. It is read — a file whose items all agree on one and which
+states none is shown as that one — and never rewritten on load; a save writes the file's and
+leaves the records' where they were.
+
+```json
+{
+  "system": "OPEND6",
+  "items": {
+    "item_definitions": [{
+      "id": "wand_of_sparking",
+      "aspects": {
+        "weapon": {
+          "damage": { "raw": "STR+1D", "backend": null }
+        }
+      }
+    }]
+  }
+}
+```
+
+`backend` stays null until #122 decides the scale.
+
+Two properties of the existing conversion pipeline force keeping both:
+
+- **It is lossy.** `Dice = 1 + floor(Percentile/25)`, `Bonus = floor(remainder/10)`. `3D+2` →
+  70 → `3D+2` round-trips, but 74 and 99 both collapse. Storing only the backend value
+  silently changes what the author typed.
+- **It is one-way.** `Convert_OPEND6_FANTASY.gd` `FUNC_1()` converts notation → percentile;
+  the reverse exists only as a comment and `GSP_Lookups._build_output_char()` is a stub. If
+  only the backend value is stored, nothing can reproduce the notation.
+
+Fields written in the system's notation:
+
+| field | example |
+| --- | --- |
+| `weapon.damage` | `3D+1` (D6) |
+| `equip.defense` | `+1D+2` (D6) |
+| `uses[].effect.amount` | `+1D` vs a flat number |
+| `skill_gate.required_level` | dice, or 1–20, or 0–100 |
+| `economy.weight`, `economy.cost`, `resale_value` | units and currency |
+| `weapon.range.max_range` | metres vs feet |
+
+Counts and structure are not: `stackable`, `charges.max`, `container.slots`, `plot`, `name`,
+`description`, `uses[].consumes`, and the presence of aspects are system-neutral.
+
+Units follow from the system — D6 is SI, the D&D family is imperial — so a small
+`system → units` table replaces a unit field on every weight and range.
+
+**Display resolution** is therefore: the item's own notation for the item's own system; the
+converted backend value for play. If the running system differs from the item's and no
+converter exists for that field, show the backend value; do not silently show a foreign
+notation.
+
+**Rejected in this revision:**
+
+- *Per-field notation lists* (a `damage` holding D6 and BFRPG values, a separate `defense`
+  list, an ordered per-field resolution rule). The codebase converts a whole character once
+  with a single `game_system_used`, not field by field, and nothing converts items at play,
+  so per-field multi-system values buy nothing and add a resolution order to reason about.
+- *An `(id, system)` variant table* held at the same time for hand-tuned fidelity. It is the
+  natural place to grow if a second system's values are ever needed — a row keyed
+  `(id, system)`, never per-field lists — but it is not justified yet.
+
+**Today's blocker:** there is no damage converter at all, in either direction, so an OpenD6
+item's damage cannot be converted to backend terms. That is #122, and until it is decided the
+`backend` value for damage (and for defence) is either entered by hand or left null.
+
+## 7. Default name, description and use description, overridden per genre
+
+Chain: **genre override → default → `id`**.
+
+```json
+{
+  "name": {
+    "default": "Small Shield",
+    "overrides": [ { "genre": "SCIENCE_FICTION", "value": "Hand-held Force Field" } ]
+  },
+  "description": {
+    "default": "A round buckler of bound planks with a central iron boss.",
+    "overrides": [
+      { "genre": "SCIENCE_FICTION",
+        "value": "A palm-sized emitter that throws a shimmering disc of light." }
+    ]
+  }
+}
+```
+
+Overrides can set `name`, `description`, or both. Per-field inheritance is more useful — a
+genre may want a different name and keep the description — but it allows a genre to inherit a
+description that no longer fits the name. Either accept that and have the wizard warn when a
+genre overrides one field and not the other, or make overrides all-or-nothing per genre.
+
+The use description takes the same shape, and so does each of its three messages. It names the
+thing being used — a shield is bashed, a force field is pushed — so it has to follow the same
+genre replacement as the item's name, or a science-fiction game reads "You drive the shield's
+iron boss into the bandit." The failure and empty texts follow it too: what a spent force field
+says is not what a spent flask says.
+
+## 8. Worked example
+
+The items subschema for `Module_Demo_003_Loc`: the `items` value of the module document
+(`ModuleSchemas.md` §1), holding its item definitions. The document's header — the module, the
+one system its numbers are written in, the author's notes — is stated once at the top and is not
+repeated here. Where things start is not here either, because a provision is held by its space
+(§5, `ModuleSchemas.md` §4). The header's `_notes` are author comments stored as data, because
+the JSON parser rejects comment syntax and a wizard round-trip would strip it.
+
+```json
+{
+  "items": {
+    "item_definitions": [
+      {
+        "id": "small_shield",
+        "name": {
+          "default": "Small Shield",
+          "overrides": [
+            { "genre": "SCIENCE_FICTION", "value": "Hand-held Force Field" }
+          ]
+        },
+        "description": {
+          "default": "A round buckler of bound planks with a central iron boss.",
+          "overrides": [
+            { "genre": "SCIENCE_FICTION", "value": "A palm-sized emitter that throws a shimmering disc of light." }
+          ]
+        },
+        "economy": { "cost": 15, "weight": 3, "resale_value": 7 },
+        "skill_gate": {
+          "skill": "Melee Combat",
+          "required_level": { "raw": "0D", "backend": 0 }
+        },
+        "aspects": {
+          "weapon": {
+            "damage": { "raw": "STR+1D", "backend": null },
+            "damage_modifier": 0,
+            "range": { "type": "melee" }
+          },
+          "equip": {
+            "slot": "hand",
+            "defense": { "raw": "+1D+2", "backend": null }
+          }
+        }
+      },
+      {
+        "id": "quiver",
+        "name": { "default": "Quiver" },
+        "description": { "default": "A leather tube with a strap." },
+        "aspects": { "container": { "slots": 20 } }
+      },
+      {
+        "id": "arrow",
+        "name": { "default": "Arrow" },
+        "stackable": true,
+        "aspects": {
+          "weapon": {
+            "damage": { "raw": "1D", "backend": null },
+            "range": { "type": "ranged", "max_range": 100 }
+          }
+        }
+      },
+      {
+        "id": "healing_potion",
+        "name": {
+          "default": "Healing Potion",
+          "overrides": [ { "genre": "SCIENCE_FICTION", "value": "Stimpack" } ]
+        },
+        "description": {
+          "default": "A stoppered clay flask of green liquid.",
+          "overrides": [ { "genre": "SCIENCE_FICTION", "value": "A sealed ampoule of amber fluid." } ]
+        },
+        "stackable": true,
+        "uses": [
+          {
+            "id": "drink",
+            "resolution": { "kind": "auto" },
+            "description": {
+              "success": {
+                "default": "You quaff the potion; the wounds close.",
+                "overrides": [ { "genre": "SCIENCE_FICTION", "value": "You press the injector; the pain recedes." } ]
+              },
+              "empty": {
+                "default": "Your last flask is gone.",
+                "overrides": [ { "genre": "SCIENCE_FICTION", "value": "Your last ampoule is spent." } ]
+              }
+            },
+            "consumes": { "quantity": 1 },
+            "effect": {
+              "stats": ["Health"],
+              "amount": { "raw": "+1D", "backend": null }
+            }
+          },
+          {
+            "id": "throw",
+            "resolution": { "kind": "check", "skill": "Ranged Combat", "modifier": 0 },
+            "description": {
+              "success": {
+                "default": "The flask shatters; the acid hisses over the bandit.",
+                "overrides": [ { "genre": "SCIENCE_FICTION", "value": "The ampoule cracks; the acid hisses over the raider." } ]
+              },
+              "failure": {
+                "default": "The flask sails past and bursts against the wall.",
+                "overrides": [ { "genre": "SCIENCE_FICTION", "value": "The ampoule sails past and bursts against the bulkhead." } ]
+              },
+              "empty": {
+                "default": "Your last flask is gone.",
+                "overrides": [ { "genre": "SCIENCE_FICTION", "value": "Your last ampoule is spent." } ]
+              }
+            },
+            "consumes": { "quantity": 1 },
+            "effect": {
+              "stats": ["Health"],
+              "amount": { "raw": "-1D", "backend": null }
+            }
+          }
+        ]
+      },
+      {
+        "id": "scroll_of_warding",
+        "name": { "default": "Scroll of Warding" },
+        "description": { "default": "A brittle roll of vellum covered in close-written runes." },
+        "stackable": true,
+        "skill_gate": {
+          "skill": "Lore",
+          "required_level": { "raw": "2D", "backend": null },
+          "refusal": {
+            "default": "The runes swim before your eyes; you cannot make them out.",
+            "overrides": [
+              { "genre": "SCIENCE_FICTION", "value": "The data-slate's cipher refuses your credentials." }
+            ]
+          }
+        },
+        "uses": [
+          {
+            "id": "read",
+            "resolution": { "kind": "auto" },
+            "description": {
+              "success": {
+                "default": "The runes flare and a ward settles over you.",
+                "overrides": [ { "genre": "SCIENCE_FICTION", "value": "The slate chirps and a shimmer settles over you." } ]
+              },
+              "empty": {
+                "default": "The vellum crumbles as the last ward is spent.",
+                "overrides": [ { "genre": "SCIENCE_FICTION", "value": "The slate's cell gutters and goes dark." } ]
+              }
+            },
+            "consumes": { "quantity": 1 },
+            "effect": {
+              "stats": ["Defense"],
+              "amount": { "raw": "+1D", "backend": null }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+What the example is showing:
+
+- `name` and `description` share the same `{default, overrides[]}` shape, so a genre can
+  replace either independently. Per-field inheritance is the trade-off noted in §7.
+- One `system` for the whole file, and units follow from it: the arrow's `max_range` is 100
+  metres because the system is D6, not feet.
+- `stackable` sits on the definition, because it governs what instances may do — split,
+  merge, count — rather than being an aspect.
+- `uses` is a list even for a one-use item, so adding a second use later does not change the
+  shape of the record.
+- A use carries up to three messages — `success`, `failure`, `empty` — each genre-mapped on
+  its own. `drink` has no `failure`, because a potion cannot miss; `throw` has all three. An
+  absent message means no text was authored for that outcome, which the engine has to fall
+  back on somehow.
+- `resolution` decides which of those messages can print. `auto` always succeeds — drinking,
+  reading — so its `failure` is unreachable. `check` rolls against one of the character's
+  capabilities, as `make_player_check()` does. `contested` rolls against a target's capability,
+  which is the shape an attack on a monster takes.
+- `skill_gate` is a **pre-check, not a roll**: the capability named by `skill` is compared to
+  `required_level` before the attempt. Too low, and `refusal` prints — the scroll whose runes
+  will not resolve. That message is neither `failure` nor `empty`: the attempt never happened,
+  the item is intact, and it is the character that falls short.
+- `provisions` are not in this example because they are not part of the items subschema: a
+  provision is held by its space, and a placement nests — a quiver containing arrows — so it
+  shares the shape a placement has wherever it is held (`ModuleSchemas.md` §4). That nesting is
+  the concrete reason the module document is JSON rather than the XML, whose `Space` carries one
+  flat list of tags.
+- `backend` is null rather than guessed. If the *ability* formula were reused, a `3D+1`
+  sword would become 60 — 60 damage against a 0–100 Health pool, which is the argument for a
+  separate damage scale (#122). Note also that D6 weapon damage is often `STR+1D`:
+  attribute plus dice, which `FUNC_1()` cannot parse because it slices on `D` and `+`.
+- `module` is a proposed key pending #129, since module files cannot declare an id yet. Under
+  the direction in §9 it is redundant: the document is already inside the module it names.
+
+**Uses.** Each `uses[]` entry stands on its own: its own verb id, resolution, use
+descriptions, cost and effect, so the potion heals when drunk and burns when thrown, and a wand
+could carry two spells. The wireframe's single *Used Desc* and *Use(s)* are the one-entry,
+one-message case, not a different mechanism. Each message is `{default, overrides[]}` like the
+item's own description, because the text names the thing being used. A click resolves in a fixed
+order: the item-wide `skill_gate`, then the use's own, both refusing without a roll; then
+availability, which prints `empty`; then `resolution`, which either succeeds outright or rolls
+and picks `success` or `failure`. `empty` is not an outcome at all — it is the text for a use
+that cannot be attempted for want of the item; `refusal` is the same for want of the character.
+What a use entry still does not say is who a `contested` use targets, what happens to the charge
+when the attempt fails, and whether recharging or unloaded states get their own message — §11
+questions 15, 16, 19 and 20.
+
+**Per-use gates.** A use may carry its own `skill_gate`, in the same shape as the item's. A
+wand could be held by anyone and cast by few:
+
+```json
+{
+  "uses": [
+    {
+      "id": "zap",
+      "skill_gate": {
+        "skill": "Arcana",
+        "required_level": { "raw": "2D", "backend": null },
+        "refusal": { "default": "The wand sputters; the word will not come." }
+      },
+      "resolution": { "kind": "check", "skill": "Arcana", "modifier": 0 }
+    },
+    {
+      "id": "throw",
+      "resolution": { "kind": "contested" }
+    }
+  ]
+}
+```
+
+The wand carries no item-wide gate, so `throw` is always offered. `zap` is offered and refused
+until `Arcana` is high enough, which is what a soft gate buys: the player learns what they are
+missing. The gate's `skill` and the resolution's need not be the same — `Arcana` says whether
+the word is available, `Dexterity` could decide whether the gesture lands.
+
+**Uses versus inventory verbs.** `uses[]` holds what the item offers — drink, throw, zap,
+read. `drop`, `take`, `equip`, `give` and `sell` are not among them: they apply to every item,
+they need quantity and container semantics (drop one arrow or the whole quiver), and they
+belong to the inventory model in #126. An item vetoes them through an aspect — `aspects.plot`
+says a plot item cannot be sold or dropped — but it does not define them. Nothing in the MVP
+defines any of those verbs today: the module actions are `ShowText`, `ChangeLocation`,
+`TestAbilityCheck`, `AbilityCheck_Conditional`, `TestDieRollAction`, `StartSimpleConflict` and
+`StartExtendedConflict`, and the typed commands are `Go`, `Wait`, `Talk`, `Examine` and
+`Scream` (§12).
+
+## 9. Where an item lives, and how it reaches a module
+
+*As the schema stands:* definitions live in the module document's `items` subschema, and a
+provision is held by the space it starts in (`ModuleSchemas.md` §4). The toolset writes that
+document — the frame opens it and the items wizard edits its items section — and a companion
+items file begun before the module document held the items is read as one and written back in
+the module shape. The module XML is unchanged. The paragraphs below record why the items first
+moved to a JSON file of their own, and the one-file direction at the end of the section is now
+the schema's own shape.
+
+Why a separate items file rather than the module XML:
+
+- The module format is flat (`Region → Location → Space → Id/Start/Action/A_Params/Text/
+  Option_Labels_n/Option_GoTos_n`) and `Game.gd`'s `loadGameNode()` ignores unknown tags,
+  while definitions and provisions nest — a quiver holding arrows, a use holding an effect.
+  JSON expresses that shape; adding it to the XML would mean new elements *and* parser and
+  wizard changes, and the wizard's parser already fails to capture text inside elements it
+  does not know (master `module_creation_wizard.gd:265`).
+- The game already reads JSON libraries (`GAL_test.json`, `GSP_test.json`), and the toolset
+  already writes JSON (the genre substitution wizard). An items file fits both ends with no
+  format migration.
+- A separate file can carry `_note` keys, which are data and survive a wizard round trip;
+  comments written as syntax would not (Godot's parser rejects them — see §8).
+- The round trip is lossless for everything the form does not draw. An item the wizard opens
+  keeps every key it has no widget for — the `system` it was authored with before the file
+  stated one (§6), a `skill_gate`, `plot` or `scripts` aspects, a key this build of the schema
+  does not know — because the editor merges the form onto the record it loaded rather than
+  building a new one from the widgets. Only the fields the author actually touched are rewritten.
+
+What the module side still needs:
+
+- **Nothing new to load the module** if provisions are applied from the spaces at module load.
+- **A trigger to grant or remove at run time.** No schema change: `<Action>` and `A_Params`
+  are free-form strings, and the loader already accumulates repeated `A_Params` into
+  `locale_action_params`. So `<Action>GrantItem</Action><A_Params>one_ring</A_Params>` is
+  valid against the existing format and needs a branch in the game's action dispatch, not a
+  new tag. The same for `RemoveItem`.
+- **A pairing check.** The items file declares `module`, and since `ccady/120-item-creation-wizard`
+  the wizard derives it from the file's name — `Module_Demo_003_Loc_items.json` belongs to
+  `Module_Demo_003_Loc` — so the two cannot drift apart in the toolset. The loader can then
+  verify the file it is opening is the one it expects. A missing items file should fail loudly
+  rather than run with no items — #113 was exactly this class of silent absence.
+
+Instances, inventories and current placement belong to the save (#127), never to the module
+document. A shared catalogue for items common to several modules can sit beside the `items`
+subschema later, resolved local-first; the per-module catalogue is the first step. The database
+remains a later backend, not the initial format.
+
+**The direction, now the schema's shape: one file per module.** The module definition is a
+single JSON document with its regions and its items inside it, and its two subschemas are
+`regions` and `items`. A provision is not a section of it at the top: it is held by the space it
+starts in (§5, `ModuleSchemas.md` §4). None of the pairing machinery above is needed — no
+base-name convention to keep in step and no companion that can go missing — while the module id
+stays a key at the top of the document, derived from its name in the toolset, since #129 wants
+the module to declare one. The companion items file is how the items were written before this,
+and a file in that shape is read as the module document it becomes — not built on as though it
+were still the destination.
+
+The toolset's own code was written for this: `ItemDocument` takes its path from the caller,
+and its header says the document "can later live inside a module JSON without changing the
+callers". The game now reads the document by default through `gamePlay/ModuleDocument.gd`,
+which `Game.gd`'s `runJSON_NodeBuilder()` calls, with the XML builder kept as the fallback for
+modules written in XML. The old flat `_userFiles/Module_Demo_001.json` is no longer referenced:
+it is the old `Node_<id>` map and does not parse as written.
+
+The reasons above for a separate file are reasons against **XML**, not against one file: the
+flat tag format, definitions nesting, and `_notes` surviving a round trip are all satisfied by
+a JSON module. So the parts of #129 that assume the companion file go with it — a pairing that
+fails loudly — while the module id itself is wanted either way.
+
+What getting there costs: the module wizard reads XML and writes nothing at all, so a JSON
+module needs a writer and a module model that is not the XML-shaped dictionary it walks today;
+the existing XML modules need converting (done for `Module_Demo_003_Loc` — see
+`ModuleSchemas.md` §5); and one file means the module wizard's `regions` and the items wizard's
+`items` are two writers on one document, which the section ownership above is already built for.
+
+## 10. Schema shape
+
+The genre-substitution prototype is item-centric and already carries the tuple list:
+`Item(primaryKey, baseName)` + `Collection(primaryKey, itemID, genreName, itemAlias)`.
+
+`GenreDatabaseSchemas.md` in this folder cannot express per-genre names as written:
+`items(item_id, name)` holds one name, `synonyms(item_id, synonym)` has no genre column, and
+`items_genres(item_id, genre_id)` links item to genre without a name. Normalising:
+
+```sql
+items(id, stackable, ...)                            -- id and the aspects; the module carries the system
+modules(module_id, system, ...)                      -- one system per module (§6)
+item_names(item_id, genre, name, description, refusal)-- default row has genre NULL
+item_uses(item_id, use_id, resolution, effect_stats, effect_amount, consumes)
+item_use_messages(item_id, use_id, outcome, genre, text) -- outcome: success | failure | empty
+provisions(module_id, holder, item_id, quantity, parent_item_id) -- holder is a space
+```
+
+`provisions` is a relation rather than a column, and it is kept with its holder (§5): here the
+holder is a space, and in time it is a placed container or a character's starting kit. Its
+`parent_item_id` lets one provision nest inside a container provision — the quiver holding
+arrows. `item_uses` is a child table
+because a use is a small record of its own. `synonyms` becomes `item_names`; `items_genres`
+collapses, because a name row already carries its genre — "an item belongs to several genres"
+means "it has a name in several genres". No notation table is needed under §6: the raw
+notation and the backend value live on the item, in its one system. If per-system variants are
+ever wanted, they become `item_variants(id, system, ...)`, not per-field lists.
+
+`item_schema.json`, beside this note, is the items subschema's field set above as data: one row
+per field with its shape, the consumers that interpret it (`loader`, `engine`, `wizard`), whether
+a consumer exists in the checked-in code today or is only planned, the issue that owes it, and
+the example that demonstrates it. The module document's own rows — the header, `regions`, the
+spaces and the provisions they hold — are `module_schema.json`, described in
+`ModuleSchemas.md`. No code loads either file yet, so the shapes in `ItemDocument.gd` and the
+rows here are kept in step by hand; `ItemDocument.gd` stamps `module-schema-draft-1` into the
+module document it writes.
+
+## 11. Open questions
+
+| # | question | issue |
+| --- | --- | --- |
+| 1 | Accept the per-module items document and the `GrantItem` / `RemoveItem` action triggers proposed in §9 — the document as a companion file now, and as sections of the module document under the direction in §9. | #120 |
+| 2 | What is the canonical damage (and defence) value, per system? | #122 |
+| 3 | Does `equip.slot` replace both `Is Equippable?` and `Is Wearable?`, or is there a real distinction? | #120 |
+| 4 | Is `skill_gate.required_level` a hard gate or a penalty below threshold? A `refusal` message implies a soft gate — the use is offered and then refused, not hidden — but the wizard could do either. And what is compared: the capability's `score`, or `score + modifier` as `make_player_check()` does? | #120 |
+| 5 | `container.slots` — capacity of the container, or slots the item occupies? | #120 |
+| 6 | What is a "script" in `Script(s) To Attach`? Nothing in the repo uses the term. | #120 |
+| 7 | While-equipped effects: which items apply passively (armour, stat bonuses), and how are they reverted on unequip? Needs the pass that does not exist. | #128 |
+| 8 | Currency and units for `economy`; can cost be converted between systems at all? | #120 |
+| 9 | What does a non-percentile character lose? `Health` exists only for `BCIRPG_PERCENTILE`. | #122 |
+| 10 | Is a coin an item here, or is currency its own concept (stackable, denomination)? | #120 |
+| 11 | Rename `OPEND6_FANTASY` → `OPEND6` before anything keys off the system id. | #121 |
+| 12 | Is one item per `id` enough (converted when the running system differs), or are hand-authored per-system variants needed? Currently one is enough, because nothing converts items at play. | #120 |
+| 13 | `GAMES` has no editor in the toolset and can list systems with no converter. Should the wizard validate the system, or is the toolset out of scope for systems? | #120 |
+| 14 | Does the MVP need an inventory at all, or do items stay as character-sheet capabilities? Nothing in play can hold or use one today (§12). | #120 |
+| 15 | Should a use entry carry its own requirements and target? A per-use `skill_gate` is now proposed for the requirement half; who a `contested` use rolls against is still unspecified. | #120 |
+| 16 | `empty` is the message for a use that cannot be attempted. Does it cover only exhaustion, or also still-recharging and unloaded states — and does each want its own message? | #128 |
+| 17 | When do provisions materialise into instances: module load, first entry to the space, or first interaction? The save has to record which have (#127). | #125, #127 |
+| 18 | A per-module items file duplicates items used by several modules (arrow, coin). Add a shared catalogue resolved local-first, or accept the duplication? Under one file per module this becomes the only remaining reference between files, so it is the question the direction does not answer. | #120 |
+| 19 | Does a failed use consume its charge or quantity — a thrown flask that misses is still gone, while a wand that fails may keep its charge — and does the effect scale with the roll margin? | #122, #128 |
+| 20 | A `check` maps onto `make_player_check()`, which rolls d100 and compares roll-under to `score + modifier`; a `contested` use would need `contested_roll()`, which is d20 and margin-based and lives inside the conflict system. Nothing outside a conflict uses the second. Does the item's `system` choose the resolver — and should `to_beat`, never passed by any caller and inverted relative to the other branch, be repaired or dropped? | #122 |
+| 21 | Which operations are item verbs and which are inventory verbs? `drop`, `take`, `equip`, `give` and `sell` apply to every item, need quantity and container semantics, and belong to #126; an item vetoes them through aspects. | #126 |
+| 22 | A single-file module is written by two wizards: regions and locations by the module wizard, `item_definitions` by the items wizard. Section ownership rebases them (§9), but the module wizard's parser is XML-shaped and read-only — what has to be built before both can write one JSON module? Which parts of #129 survive the direction, and which go with the companion file? | #120, #129 |
+| 23 | Converting the existing modules: `Module_Demo_002.xml` and `Module_Demo_003_Loc.xml` to the one-file shape `Module_Demo_001.json` already has. A scripted migration, or hand-authored? The flat XML tags (`Option_Labels_001`, repeated `Location`) and the JSON module's arrays (`Option_Labels`, spaces keyed by node id) are not the same shape. | #120 |
+| 24 | `equip.slot` says where an item goes, never how many go there. Two hands, ten fingers, two feet and one head are the wearer's — a creature with none has none — so do counts live as a capacity per slot on the character, and what does an item that fills two places (a two-handed sword, a robe) say: a count on the item, or a list of slots? | #126 |
+
+## 12. There is no runtime inventory
+
+The wizard produces item *definitions*. Nothing in the MVP game can hold, show or use one.
+Saying so plainly matters, because it changes what "done" means for #120.
+
+From the current MVP (`Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A`):
+
+- **No inventory anywhere.** `inventory`, `backpack`, `equipment`, `carrying`, `pickup` and
+  `drop` appear in no runtime script or scene. `playerCharacterTemplate` holds
+  `player_capabilities`, `name`, `profession`, `quote` and `pcText` — no item list. The
+  character-creation UML's `equipment [] : Item` never became code.
+- **The only item-shaped data is capabilities.** Importing a character CSV turns every
+  unrecognised column into a capability, which is why the sample sheets end with
+  `The One Ring`, `Sting`, `Healer's Kit`, `Weapon`, `Armor`. The sheet is displayed as text
+  (`Game.gd:89`), so a player sees `Sting: 50` and nothing more. `Capacity.tscn` is the form
+  that creates such a capability by hand.
+- **No way to touch an item.** `CommandProcessor.gd` handles exactly `Go`, `Wait`, `Talk`,
+  `Examine`, `Scream`; `Examine` is a stub returning "[Dictionary lookup forthcoming]". No
+  take, drop, use, equip or inventory verb exists.
+- **No module action grants one.** `A_Params` never names an item — in the demo modules its
+  values are a target name, an ability code, a location id or a modifier.
+- **Item capabilities are inert.** Nothing outside the character-creation forms reads
+  `attack`, `impact_amount`, `use_range` or `uses_*`. Conflicts pick from fixed stat groups
+  (`ConflictManagerD20.gd:23-28`), so a weapon capability is never consulted, and damage
+  comes from `1 + abs(margin)/5` (`SimpleConflict.gd:90`) regardless of what is carried.
+  See §13.
+
+Structures that look like an inventory but are not: `Phase2/Archive/Databases/
+TempFolderForDatabases/player.db` (`Actor(..., items INTEGER, gold INTEGER)` — a count, in an
+archived sandbox) and `_toArchive/ImportCharacter_Legacy.gd`, which once had
+`pSingleton.weapon` and `pSingleton.armor` fields.
+
+**Consequence.** With the storage direction in §9, the MVP still needs one of two new things
+before an item can appear in play:
+
+1. an **inventory record** on the character — `{definition_id, quantity, charges_current,
+   equipped}` — state the model has never held; or
+2. **materialisation as capabilities** at grant time, which reuses the existing model but
+   still needs a grant path that does not exist.
+
+Either way the module needs a grant or remove trigger — expressible in the existing format as
+an `<Action>` with the id in `A_Params`, so a code branch rather than a schema change — and
+the module document needs provisions on its spaces and the runtime needs instances. That,
+rather than definition storage, is the larger half of #120.
+
+## 13. What the runtime reads today
+
+Only `name`, `score`, `modifier` and `defend` are consumed by gameplay:
+
+- `PcConflictStats.get_percent()` → `score + modifier`
+- `set_defense()` → sums `score + modifier` over `defend` capabilities
+- `set_health()` → derives Health from `CO`
+- `AbilityChecks.make_player_check()` → `score + modifier` of one named capability, rolled
+  under on a d100 (`game_abilitychecks.gd:31`). It is the nearest existing thing to a use
+  `check`, and the only capability read that gates narrative rather than combat.
+
+Nothing reads `attack`, `uses_*`, `impact_*`, `use_range`, `duration`, `recharge` or `reload`
+— the character forms write them and nothing consumes them. Conflict damage is invented on
+the spot (`SimpleConflict.gd:90`, `CombatManager.gd:129`), and the rules are fixed to
+`ConflictManagerD20` regardless of the chosen system.
+
+The chosen **system** touches play in exactly one place, a display choice
+(`Game.gd:85`: the percentile sheet for `BCIRPG_PERCENTILE`, otherwise the output sheet),
+plus one indirect effect: conflicts need a percentile character, because `Health` exists only
+on one (`PcConflictStats.gd:8`), so any other system makes conflicts fail with "missing
+capabilities this conflict needs: Health". The setting does not even survive a restart
+(#99), so a session runs as `OPEND6_FANTASY` unless it is set again.
+
+The chosen **genre** is live every turn: `Game.gd:372` runs
+`GAL.genrify(settings.genre_selection, ...)` over every `**/word**` flag in module text.
+
+So most of this schema defines a contract the game has not started honouring. Every field
+added here is a commitment, and the ones with no consumer — the whole `weapon` block, the
+whole `equip` block, `uses` and their effects, `charges`, `container`, `scripts` — are the
+ones worth arguing about before they are written down as final.

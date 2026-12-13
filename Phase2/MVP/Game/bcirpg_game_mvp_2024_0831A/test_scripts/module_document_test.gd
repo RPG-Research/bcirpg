@@ -1,0 +1,266 @@
+#MODULE DOCUMENT TEST:
+#	Headless test for the game-side reader of the module document: the Locale
+#	graph the game builds, the fields change_node reads, the start selection,
+#	the provisions carried on a space, and the messages a malformed document
+#	gets instead of a crash.
+#	Run from this project:
+#	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
+#	    -s res://test_scripts/module_document_test.gd
+#	Exits non-zero on failure.
+
+extends MainLoop
+
+const ModuleDocument = preload("res://gamePlay/ModuleDocument.gd")
+
+const DOC_PATH = "res://_userFiles/Module_Demo_003_Loc.json"
+const DIR = "user://module_document_test"
+
+var failures = 0
+var base = {}
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _iteration(_delta: float) -> bool:
+	return true
+
+
+func _run() -> void:
+	print("--- module document test ---")
+	var dir = Directory.new()
+	dir.make_dir_recursive(DIR)
+	base = JSON.parse(_read_text(DOC_PATH)).result
+
+	# The document the game ships loads, and the items section it does not need
+	# is tolerated.
+	var read = ModuleDocument.load_path(DOC_PATH)
+	_check(read.ok and read.errors.empty(), "the tracked module document loads")
+	_check(read.doc.has("items"), "with the items section the game does not model")
+
+	var regions = ModuleDocument.build_regions(read.doc)
+	_check(regions.size() == 2 and regions[0].locale_name == "Realm of Tempestia" and
+		regions[1].locale_name == "Faerun", "two regions, by name and in document order")
+	_check(regions[0].locale_type == "REGION", "a region says what it is")
+	_check(_count_spaces(regions) == 18, "eighteen spaces across the module")
+
+	var locations = _locations(regions)
+	_check(locations.size() == 5, "five locations")
+	_check(locations[0].locale_name == "Island of Sorrows" and
+		locations[1].locale_name == "Tempestuous Seas",
+		"a location is named by its name")
+	_check(locations[0].locale_type == "Space",
+		"a location keeps the Locale's default type, as the XML loader leaves it")
+
+	# Start: one space flags it, its location is flagged for the game, and the
+	# starting location's spaces are what opens the module.
+	var flagged = _flagged_spaces(regions)
+	_check(flagged.size() == 1 and flagged[0].locale_name == "Boat_000",
+		"Boat_000 is the only space flagged start")
+	_check(_location_for(regions, "Boat_000").is_starting_locale,
+		"and the location that holds it is flagged for the game")
+	var starts = ModuleDocument.starting_spaces(regions)
+	_check(starts.size() == 14 and starts.size() > 0 and starts[0].locale_name == "Boat_000",
+		"the starting location's spaces are the ones the game opens on")
+	_check(starts.size() > 0 and starts[0].locale_type == "SPACE", "a space says what it is")
+
+	# The fields change_node reads, straight from the document.
+	var boat = _find_space(regions, "Boat_000")
+	var boat_dict = _space_dict(base, "Boat_000")
+	_check(boat.locale_description == boat_dict["text"], "the space's text is the document's")
+	_check(boat.locale_action == "ShowText", "its action is read")
+	_check(boat.locale_action_params.empty(), "with no parameters where the document has none")
+	_check(_same(boat.options_array, ["Examine **/boat**", "Exit through **/hatch**",
+		"Play the fiddle!", "Rest", "Meditate"]), "its options are read in order")
+	_check(_same(boat.destinations_array, ["Boat_002", "Shore_001", "Misc_001",
+		"Misc_002", "Misc_003"]), "and paired with their destinations by row")
+	_check(_same(_find_space(regions, "Test_000").locale_action_params, ["4", "6"]),
+		"parameters keep their strings")
+	_check(_same(_find_space(regions, "Test_001").locale_action_params,
+		["Faerun", "Waterdeep", "The_Wits_End"]), "three names, in order")
+	_check(_same(_find_space(regions, "Test_003").locale_action_params, ["IN", "+10"]),
+		"a signed modifier keeps its text")
+
+	# Provisions are carried verbatim on the space, even though nothing reads
+	# them yet.
+	var all_placed = true
+	for region in regions:
+		for location in region.contained_subLocations:
+			for space in location.contained_subLocations:
+				if typeof(space.provisions) != TYPE_ARRAY or not space.provisions.empty():
+					all_placed = false
+	_check(all_placed, "the module places nothing, and every space carries an empty list")
+
+	var placed = base.duplicate(true)
+	_space_dict(placed, "Boat_000")["provisions"] = [{"id": "torch", "quantity": 2,
+		"contents": [{"id": "oil", "quantity": 1}]}]
+	var placed_read = ModuleDocument.load_path(_write("placed.json", placed))
+	_check(placed_read.ok, "a document that places items loads")
+	var placed_regions = ModuleDocument.build_regions(placed_read.doc)
+	var placed_boat = _find_space(placed_regions, "Boat_000")
+	_check(placed_boat.provisions.size() == 1 and placed_boat.provisions[0]["quantity"] == 2 and
+		placed_boat.provisions[0]["contents"][0]["id"] == "oil",
+		"and the placements, nesting included, are carried on the space")
+
+	# A document that cannot be used says why.
+	var missing = ModuleDocument.load_path(DIR + "/missing.json")
+	_check(not missing.ok and str(missing.errors[0]).find("does not exist") >= 0,
+		"a missing document says it is missing")
+	var bad = ModuleDocument.load_path(_write_text("bad.json", "{ \"regions\": ["))
+	_check(not bad.ok and _mentions(bad, "parse error"), "a document that is not JSON says where")
+	var no_regions = ModuleDocument.load_path(_write("no_regions.json", {"version": "x"}))
+	_check(not no_regions.ok and _mentions(no_regions, "regions"), "a document with no regions is refused")
+
+	var without_start = base.duplicate(true)
+	for r in without_start["regions"]:
+		for l in r["locations"]:
+			for s in l["spaces"]:
+				s.erase("start")
+	var no_start = ModuleDocument.load_path(_write("no_start.json", without_start))
+	_check(not no_start.ok and _mentions(no_start, "no space is marked start"),
+		"a document with no start space is refused")
+
+	var no_goto = base.duplicate(true)
+	_space_dict(no_goto, "Boat_000")["options"][0].erase("goto")
+	var no_goto_read = ModuleDocument.load_path(_write("no_goto.json", no_goto))
+	_check(not no_goto_read.ok and _mentions(no_goto_read, ".goto: missing"),
+		"an option without a destination is refused")
+
+	var nowhere = base.duplicate(true)
+	_space_dict(nowhere, "Boat_000")["options"][0]["goto"] = "Nowhere"
+	var nowhere_read = ModuleDocument.load_path(_write("nowhere.json", nowhere))
+	_check(not nowhere_read.ok and _mentions(nowhere_read, "unknown space 'Nowhere'"),
+		"an option to a space the module does not have is refused")
+
+	var wrong_types = base.duplicate(true)
+	_space_dict(wrong_types, "Boat_000")["action_params"] = "nope"
+	_space_dict(wrong_types, "Boat_001")["start"] = "yes"
+	var wrong_read = ModuleDocument.load_path(_write("wrong_types.json", wrong_types))
+	_check(not wrong_read.ok and _mentions(wrong_read, ".action_params: missing or not an array") and
+		_mentions(wrong_read, ".start: not a bool"), "wrong types are named field by field")
+
+	var duplicate = base.duplicate(true)
+	duplicate["regions"][0]["locations"][0]["spaces"][1]["id"] = "Boat_000"
+	var duplicate_read = ModuleDocument.load_path(_write("duplicate.json", duplicate))
+	_check(not duplicate_read.ok and _mentions(duplicate_read, "duplicate space id 'Boat_000'"),
+		"a repeated space id is refused")
+
+	_check(ModuleDocument.build_regions({}).empty(), "nothing builds from nothing")
+	_check(ModuleDocument.starting_spaces([]).empty(), "and no regions open on no spaces")
+
+	# A Locale is a PanelContainer, held in the graph and not in a tree, so the
+	# test frees what it built or Godot reports it leaking at exit.
+	_free_regions(regions)
+	_free_regions(placed_regions)
+
+	print("--- %d failure(s) ---" % failures)
+	if failures > 0:
+		OS.exit_code = 1
+
+
+# The dictionary of a space in a document, by id, or {} when it is not there.
+func _space_dict(doc: Dictionary, id: String) -> Dictionary:
+	if typeof(doc.get("regions")) != TYPE_ARRAY:
+		return {}
+	for region in doc["regions"]:
+		for location in region.get("locations", []):
+			for space in location.get("spaces", []):
+				if str(space.get("id", "")) == id:
+					return space
+	return {}
+
+
+func _find_space(regions: Array, id: String):
+	for region in regions:
+		for location in region.contained_subLocations:
+			for space in location.contained_subLocations:
+				if space.locale_name == id:
+					return space
+	return null
+
+
+func _location_for(regions: Array, id: String):
+	for region in regions:
+		for location in region.contained_subLocations:
+			for space in location.contained_subLocations:
+				if space.locale_name == id:
+					return location
+	return null
+
+
+func _locations(regions: Array) -> Array:
+	var locations = []
+	for region in regions:
+		locations.append_array(region.contained_subLocations)
+	return locations
+
+
+func _count_spaces(regions: Array) -> int:
+	var count = 0
+	for location in _locations(regions):
+		count += location.contained_subLocations.size()
+	return count
+
+
+func _flagged_spaces(regions: Array) -> Array:
+	var flagged = []
+	for location in _locations(regions):
+		for space in location.contained_subLocations:
+			if space.is_starting_locale:
+				flagged.append(space)
+	return flagged
+
+
+func _free_regions(regions: Array) -> void:
+	for region in regions:
+		for location in region.contained_subLocations:
+			for space in location.contained_subLocations:
+				space.free()
+			location.free()
+		region.free()
+
+
+func _mentions(result: Dictionary, message: String) -> bool:
+	for error in result["errors"]:
+		if str(error).find(message) >= 0:
+			return true
+	return false
+
+
+func _same(a: Array, b: Array) -> bool:
+	if a.size() != b.size():
+		return false
+	for i in range(a.size()):
+		if str(a[i]) != str(b[i]):
+			return false
+	return true
+
+
+func _write(name: String, doc: Dictionary) -> String:
+	return _write_text(name, JSON.print(doc, "  "))
+
+
+func _write_text(name: String, text: String) -> String:
+	var path = DIR + "/" + name
+	var file = File.new()
+	file.open(path, File.WRITE)
+	file.store_string(text)
+	file.close()
+	return path
+
+
+func _read_text(path: String) -> String:
+	var file = File.new()
+	file.open(path, File.READ)
+	var text = file.get_as_text()
+	file.close()
+	return text
+
+
+func _check(condition: bool, label: String) -> void:
+	if condition:
+		print("PASS  " + label)
+	else:
+		failures += 1
+		print("FAIL  " + label)

@@ -1,0 +1,551 @@
+{
+  "version": "module-schema-draft-1",
+  "module": "Module_Demo_003_Loc",
+  "system": "OPEND6",
+  "_notes": [
+    "This file contains the definitions of the items which",
+    "belongs to the Demo 003 module."
+  ],
+  "regions": [
+    {
+      "name": "Realm of Tempestia",
+      "description": "A mystical fantasy landscape, where characters speak often in verse!",
+      "locations": [
+        {
+          "name": "Island of Sorrows",
+          "description": "Setting for this module",
+          "spaces": [
+            {
+              "id": "Boat_000",
+              "start": true,
+              "action": "ShowText",
+              "action_params": [
+
+              ],
+              "text": "The game has begun! You may select from the options below. You are in a **/boat**. You have been **/shipwrecked**. You can leave the **/boat** through a **/hatch**.",
+              "options": [
+                {
+                  "label": "Examine **/boat**",
+                  "goto": "Boat_002"
+                },
+                {
+                  "label": "Exit through **/hatch**",
+                  "goto": "Shore_001"
+                },
+                {
+                  "label": "Play the fiddle!",
+                  "goto": "Misc_001"
+                },
+                {
+                  "label": "Rest",
+                  "goto": "Misc_002"
+                },
+                {
+                  "label": "Meditate",
+                  "goto": "Misc_003"
+                }
+              ]
+            },
+            {
+              "id": "Boat_001",
+              "action": "ShowText",
+              "action_params": [
+
+              ],
+              "text": "The boat rocks gently. You can leave the **/boat** through a **/hatch**. There are also now three new test options.",
+              "options": [
+                {
+                  "label": "Examine **/boat**",
+                  "goto": "Boat_002"
+                },
+                {
+                  "label": "Exit through **/hatch**",
+                  "goto": "Shore_001"
+                },
+                {
+                  "label": "Play the fiddle!",
+                  "goto": "Misc_001"
+                },
+                {
+                  "label": "Rest",
+                  "goto": "Misc_002"
+                },
+                {
+                  "label": "Meditate",
+                  "goto": "Misc_003"
+                },
+                {
+                  "label": "Run die roll test",
+                  "goto": "Test_000"
+                },
+                {
+                  "label": "Travel to the Forgotten Realms",
+                  "goto": "Test_001"
+                },
+                {
+                  "label": "Try to lift a heavy weight! (Strength check test.)",
+                  "goto": "Test_002"
+                },
+                {
+                  "label": "Examine the hold more closely? (Intuition check test.)",
+                  "goto": "Test_003"
+                },
+                {
+                  "label": "Start extended conflict (combat test)",
+                  "goto": "Test_004"
+                },
+                {
+                  "label": "Start simple conflict (conflict test)",
+                  "goto": "Test_005"
+                }
+              ]
+            },
+            {
+              "id": "Boat_002",
+              "action": "ShowText",
+              "action_params": [
+
+              ],
+              "text": "The **/boat** is old and wrecked.",
+              "options": [
+                {
+                  "label": "Continue",
+                  "goto": "Boat_001"
+                }
+              ]
+            },
+            {
+              "id": "Boat_003",
+              "action": "ShowText",
+              "action_params": [
+
+              ],
+              "text": "The **/boat** contains a secret room and you've found it! Sadly, it's not yet built into the game... check back later!",
+              "options": [
+                {
+                  "label": "Continue",
+                  "goto": "Boat_001"
+                }
+              ]
+            },
+            {
+              "id": "Shore_001",
+              "action": "ShowText",
+              "action_params": [
+
+              ],
+              "text": "You've reached the shore!",
+              "options": [
+                {
+                  "label": "Return to **/boat**",
+                  "goto": "Boat_001"
+                }
+              ]
+            },
+            {
+              "id": "Misc_001",
+              "action": "ShowText",
+              "action_params": [
+
+              ],
+              "text": "You pull a fiddle from your sack and play it, while dancing around merrily.  Great fun is had.",
+              "options": [
+                {
+                  "label": "Resume your quest",
+                  "goto": "Boat_001"
+                }
+              ]
+            },
+            {
+              "id": "Misc_002",
+              "action": "ShowText",
+              "action_params": [
+
+              ],
+              "text": "You pull out a blanket, settle your burdens and take a short rest.",
+              "options": [
+                {
+                  "label": "Resume your quest",
+                  "goto": "Boat_001"
+                }
+              ]
+            },
+            {
+              "id": "Misc_003",
+              "action": "ShowText",
+              "action_params": [
+
+              ],
+              "text": "You find a quiet corner on the **/boat**, put down your burden, and feel the rocking of the **/boat**.  You rest mind and body, and really I'm experimenting with options and sizes of them, added via XML here.  So in your meditation you have a vision: a sparrow flies high over the mountains and reveals a castle!  After this reverie, you awake.",
+              "options": [
+                {
+                  "label": "Resume your quest",
+                  "goto": "Boat_001"
+                }
+              ]
+            },
+            {
+              "id": "Test_000",
+              "action": "TestDieRollAction",
+              "action_params": [
+                "4",
+                "6"
+              ],
+              "text": "NA",
+              "options": [
+                {
+                  "label": "NA",
+                  "goto": "Boat_001"
+                }
+              ]
+            },
+            {
+              "id": "Test_001",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Faerun",
+                "Waterdeep",
+                "The_Wits_End"
+              ],
+              "text": "NA",
+              "options": [
+                {
+                  "label": "NA",
+                  "goto": "Boat_001"
+                }
+              ]
+            },
+            {
+              "id": "Test_002",
+              "action": "TestAbilityCheck",
+              "action_params": [
+                "ST",
+                "-10"
+              ],
+              "text": "NA",
+              "options": [
+                {
+                  "label": "NA",
+                  "goto": "Boat_001"
+                }
+              ]
+            },
+            {
+              "id": "Test_003",
+              "action": "AbilityCheck_Conditional",
+              "action_params": [
+                "IN",
+                "+10"
+              ],
+              "text": "You search the hold carefully? (Ability check)",
+              "options": [
+                {
+                  "label": "You find nothing interesting.",
+                  "goto": "Boat_002"
+                },
+                {
+                  "label": "A peg on the wall twists in a way you didn't expect...",
+                  "goto": "Boat_003"
+                }
+              ]
+            },
+            {
+              "id": "Test_004",
+              "action": "StartExtendedConflict",
+              "action_params": [
+                "Bandit"
+              ],
+              "text": "NA",
+              "options": [
+                {
+                  "label": "NA",
+                  "goto": "Boat_001"
+                }
+              ]
+            },
+            {
+              "id": "Test_005",
+              "action": "StartSimpleConflict",
+              "action_params": [
+                "Bandit"
+              ],
+              "text": "NA",
+              "options": [
+                {
+                  "label": "NA",
+                  "goto": "Boat_001"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Tempestuous Seas",
+          "description": "A test location away from the island; rampant with sea monsters and storms!",
+          "spaces": [
+            {
+              "id": "Water_000",
+              "action": "ShowText",
+              "action_params": [
+
+              ],
+              "text": "Dear gods! You've started in a wild sea with no **/boat**! Even if you're a skilled swimmer, you won't last long, with waves lashing you, storms above, and sea monsters beneath! You can't focus to use magic or gear, or even talk.",
+              "options": [
+                {
+                  "label": "Fight to survive",
+                  "goto": "Water_001"
+                }
+              ]
+            },
+            {
+              "id": "Water_001",
+              "action": "ShowText",
+              "action_params": [
+
+              ],
+              "text": "You try to survive but cannot. You die.",
+              "options": [
+                {
+                  "label": "NA",
+                  "goto": "Water_001"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Faerun",
+      "description": "The Forgotten Realms, only here as a test.",
+      "locations": [
+        {
+          "name": "Baldur's Gate",
+          "description": "Setting of an entirely different series of games...",
+          "spaces": [
+
+          ]
+        },
+        {
+          "name": "Waterdeep",
+          "description": "One gigantic city!",
+          "spaces": [
+            {
+              "id": "The_Wits_End",
+              "action": "ShowText",
+              "action_params": [
+
+              ],
+              "text": "POOF! You've teleported into a tavern! Fire crackles in the hearth, assorted fantasy characters abound getting food and drinks, eyeing each other suspiciously. You have the sense you're not in the Tempest anymore... better get back.",
+              "options": [
+                {
+                  "label": "Resume your quest!",
+                  "goto": "Resume_000"
+                }
+              ]
+            },
+            {
+              "id": "Resume_000",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Realm of Tempestia",
+                "Island of Sorrows",
+                "Boat_001"
+              ],
+              "text": "NA",
+              "options": [
+                {
+                  "label": "NA",
+                  "goto": "Boat_001"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Icewind Dale",
+          "description": "A frosty land with a famous Drow resident.",
+          "spaces": [
+
+          ]
+        }
+      ]
+    }
+  ],
+  "items": {
+    "item_definitions": [
+      {
+        "id": "healing_potion",
+        "name": {
+          "default": "healing potion",
+          "overrides": [
+            {
+              "genre": "SCIENCE_FICTION",
+              "value": "stim ampoule"
+            },
+            {
+              "genre": "MYSTERY",
+              "value": "restorative tonic"
+            }
+          ]
+        },
+        "description": {
+          "default": "A glass flask filled with a mystical healing drink.",
+          "overrides": [
+            {
+              "genre": "SCIENCE_FICTION",
+              "value": "A flask containing a highly-effective regenerative liquid."
+            },
+            {
+              "genre": "MYSTERY",
+              "value": "A brown glass bottle of a chemical restorative, the label half worn away."
+            }
+          ]
+        },
+        "aspects": {
+          "equip": {
+            "slot": "hand"
+          },
+          "charges": {
+            "max": 2
+          }
+        },
+        "uses": [
+          {
+            "description": {
+              "success": {
+                "default": "You drink half of the {Name}."
+              }
+            },
+            "id": "drink"
+          }
+        ]
+      },
+      {
+        "id": "fiddle",
+        "name": {
+          "default": "fiddle",
+          "overrides": [
+            {
+              "genre": "SCIENCE_FICTION",
+              "value": "sonic lute"
+            }
+          ]
+        },
+        "description": {
+          "default": "A battered fiddle, still in tune after the wreck.",
+          "overrides": [
+            {
+              "genre": "SCIENCE_FICTION",
+              "value": "A palm-sized synth that plays through the air."
+            }
+          ]
+        },
+        "uses": [
+          {
+            "description": {
+              "success": {
+                "default": "You play a jig on your {Name}, and everyone stops to listen."
+              }
+            },
+            "id": "play"
+          }
+        ]
+      },
+      {
+        "id": "chest",
+        "name": {
+          "default": "sea chest",
+          "overrides": [
+            {
+              "genre": "SCIENCE_FICTION",
+              "value": "vac-sealed cargo pod"
+            },
+            {
+              "genre": "MYSTERY",
+              "value": "steamer trunk"
+            }
+          ]
+        },
+        "description": {
+          "default": "A salt-swollen chest from the wreck, its lid warped but still holding.",
+          "overrides": [
+            {
+              "genre": "SCIENCE_FICTION",
+              "value": "A dented cargo pod, still sealed against vacuum."
+            },
+            {
+              "genre": "MYSTERY",
+              "value": "A heavy travelling trunk, its straps buckled and its corners scuffed."
+            }
+          ]
+        },
+        "aspects": {
+          "container": {
+            "slots": 5
+          }
+        },
+        "uses": [
+          {
+            "description": {
+              "success": {
+                "default": "You heave the lid of your {Name} open and rummage through it."
+              }
+            },
+            "id": "search"
+          }
+        ]
+      },
+      {
+        "id": "sword",
+        "name": {
+          "default": "longsword",
+          "overrides": [
+            {
+              "genre": "SCIENCE_FICTION",
+              "value": "light sabre"
+            },
+            {
+              "genre": "MYSTERY",
+              "value": "sword cane"
+            }
+          ]
+        },
+        "description": {
+          "default": "A one-handed long sword made of the finest steel.",
+          "overrides": [
+            {
+              "genre": "SCIENCE_FICTION",
+              "value": "A hand-held beam of pure energy."
+            },
+            {
+              "genre": "MYSTERY",
+              "value": "A sharp sword hidden inside what looks like a walking stick."
+            }
+          ]
+        },
+        "aspects": {
+          "weapon": {
+            "damage": {
+              "raw": "2D",
+              "backend": null
+            }
+          },
+          "equip": {
+            "slot": "hand"
+          }
+        },
+        "uses": [
+          {
+            "description": {
+              "success": {
+                "default": "You attack with your {Name}."
+              }
+            },
+            "id": "attack"
+          }
+        ]
+      }
+    ]
+  }
+}

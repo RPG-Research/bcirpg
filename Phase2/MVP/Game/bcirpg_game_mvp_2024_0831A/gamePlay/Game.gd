@@ -10,11 +10,14 @@ onready var GAL = Genre_Layer.new()
 var generics_flag = "**"
 var generics_word_header = "/"
 
-#Source for module file: to the GU
+#Reads and checks the module document the toolset writes (ModuleSchemas.md).
+const ModuleDocument = preload("res://gamePlay/ModuleDocument.gd")
+
+#Source for module file: the module document, as the toolset saves it.
 #export(String, FILE, "*.json") var module_file_path:String
 #DKM TEMP:
-var module_file_path = "res://_userFiles/Module_Demo_001.json"
-#DKM TEMP:
+var module_file_path = "res://_userFiles/Module_Demo_003_Loc.json"
+#DKM TEMP: the XML loader is kept as a fallback for modules written in that format.
 var module_file_path_xml = "res://_userFiles/Module_Demo_003_Loc.xml"
 
 onready var history_source = get_node("/root/History").historyScreensSingleton
@@ -70,15 +73,13 @@ func _ready() -> void:
 	#Node Builders should override this by setting the focused button to the first selectable option
 	$Background/MarginContainer/Rows/ItemList/But_MoreOptions.grab_focus()
 	
-	#DKM TEMP: note the original JSON builder passes the starting space back, as it operates in a flat 
-	#	location hierarchy. The XML builder implements a hierarchy of locations, and therefore returns
-	#	the outermost layer as the regionsArray. Support for the JSON can be entirely removed when desired
-	#	and all that code excised, but for now left in place for testing purposes. 
-	#	Because of this hierarchy, the additional findStartingSpaceNode helper function is used within the
-	#	runXML_NodeBuilder function.
-	
-	#nodeArray = runJSON_NodeBuilder(module_file_path)
-	nodeArray = runXML_NodeBuilder(module_file_path_xml)
+	#DKM TEMP: note the JSON builder now reads the module document, and like the XML
+	#	builder implements the hierarchy of regions, locations and spaces and returns
+	#	the starting location's spaces. The XML loader and the XML file are kept as
+	#	the fallback for modules written in XML.
+
+	nodeArray = runJSON_NodeBuilder(module_file_path)
+	#nodeArray = runXML_NodeBuilder(module_file_path_xml)
 	
 	current_text.show()
 	#Load character sheet:
@@ -105,7 +106,8 @@ func _notification(what: int) -> void:
 		if regionsArray != null:
 			for region in regionsArray:
 				free_locale_tree(region)
-		#The JSON builder keeps its spaces only in nodeArray, not in regionsArray
+		#Both builders keep their spaces in regionsArray; this covers a run
+		#	that never built one.
 		elif nodeArray != null:
 			for space in nodeArray:
 				free_locale_tree(space)
@@ -118,16 +120,6 @@ func free_locale_tree(locale: Locale) -> void:
 	for sub_locale in locale.contained_subLocations:
 		free_locale_tree(sub_locale)
 	locale.free()
-
-
-#DKM TEMP: convert JSON file to dictionary for module import:
-func loadJSONToDict(filepath:String)->Dictionary:
-	var file = File.new()
-	#assert file.file_exists(filepath)
-	file.open(filepath,file.READ)
-	var moduleDict = parse_json(file.get_as_text())
-	#assert moduleDict.size() > 0
-	return moduleDict
 
 
 #FUNCTION Load XML Demo
@@ -339,46 +331,48 @@ func runXML_NodeBuilder(module_file_path:String)->Array:
 	return nodeArray_XML
 
 
+#FUNCTION: Run JSON Node Builder
+#Params: File path to the module document
+#Returns: Array of Locales of type SPACE for the starting location, or [] when
+#	the document cannot be used
+#Notes: The wrapper for loading a module document (ModuleSchemas.md). The reader
+#	builds the same graph the XML loader builds, so nodeArray and regionsArray
+#	mean the same thing whichever format the module came from. A document that is
+#	missing or malformed says why, in the output and in the console, and loads
+#	nothing: there is then no option to press, so play stops at the message.
 func runJSON_NodeBuilder(module_file_path:String)->Array:
-	var nodeArray_JSON
-	var moduleDict = loadJSONToDict(module_file_path)
-	#DKM TEMP: this needs to be refactored to reposition this initialization
-	var i = 0
-	#print("Looking for JSON at: " + module_file_path)
-	#print("Json returned as: " + str(moduleDict))
-	var initialNode = Locale.new()
-	nodeArray_JSON = [initialNode]
-	for moduleNode in moduleDict.values():
-		if nodeArray_JSON.size() <= i:
-			var newNode = Locale.new()
-			nodeArray_JSON.append(newNode)
-		nodeArray_JSON[i].locale_name = moduleNode.get("Id")
-		nodeArray_JSON[i].locale_description = moduleNode.get("Text")
-		nodeArray_JSON[i].locale_action = moduleNode.get("Action")
-		var actionParameters = moduleNode.get("A_Params")
-		for p in actionParameters:
-			nodeArray_JSON[i].locale_action_params.append(p)	
-		var nodeOptions = moduleNode.get("Option_Labels")
-		for option in nodeOptions:
-			nodeArray_JSON[i].options_array.append(option)
-			#print("For #" + str(i) + ": appended option of: " + str(option))
-		var nodeDestinations = moduleNode.get("Option_GoTos")
-		for dest in nodeDestinations:
-			nodeArray_JSON[i].destinations_array.append(dest)
-			#print("For #" + str(i) + ": appended go to destination of: " + str(dest))
-		#print("Node array name for #" + str(i) + ": " + nodeArray[i].locale_name)
-		i = i+1
+	var read = ModuleDocument.load_path(module_file_path)
+	if not read.ok:
+		return _module_load_failed(module_file_path, read.errors)
+	regionsArray = ModuleDocument.build_regions(read.doc)
+	var nodeArray_JSON = ModuleDocument.starting_spaces(regionsArray)
+	if nodeArray_JSON.empty():
+		return _module_load_failed(module_file_path, ["no location holds the starting space"])
 	create_response(nodeArray_JSON[0].locale_description)
-	#DKM TEMP: another that needs to be broken out when ready:
 	clear_prior_options()
-	i = 0
+	var i = 0
 	for option in nodeArray_JSON[0].options_array:
 		var destArr = nodeArray_JSON[0].destinations_array
 		create_option(option, destArr[i])
 		i = i+1
 	focus_first_option()
-	
 	return nodeArray_JSON
+
+
+#FUNCTION: Module Load Failed
+#Params: The path tried, and the problems the reader found
+#Returns: An empty node array
+#Notes: Every problem is shown, not just the first, because a module usually has
+#	more than one thing to fix and the paths say where each is.
+func _module_load_failed(path:String, errors:Array)->Array:
+	var message = "Module error: " + path
+	for problem in errors:
+		message += "\n" + str(problem)
+	push_error(message)
+	create_response("[Module error] The module could not be loaded:\n" + PoolStringArray(errors).join("\n"))
+	regionsArray = []
+	clear_prior_options()
+	return []
 
 #FUNCTION: Flags fix
 #Params: Any string to be checked

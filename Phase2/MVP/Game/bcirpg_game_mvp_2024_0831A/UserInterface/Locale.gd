@@ -21,6 +21,10 @@ var options_array = []
 var destinations_array = []
 var contained_subLocations = []
 var is_starting_locale = false;
+# What a space starts with, as the module document states it: a list of
+# {id, quantity?, contents?} placements. Carried verbatim; the game does not
+# model instances yet, so nothing reads it.
+var provisions = []
 
 var visited = false;
 
