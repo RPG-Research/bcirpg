@@ -19,6 +19,10 @@
 #	is the operating system's dialog, and the app's own resizable windows are
 #	for wizards. Godot 3.5 cannot mount a window inside a panel, so a dialog can
 #	never wear the panel's chrome.
+#	The View menu moves around the module: its Module Tree window shows what the
+#	module holds and opens with it, and its Items and Regions items bring up the
+#	two editors. Bringing one up raises the window that already holds it rather
+#	than stacking another copy.
 #	The app's own actions are the menu row across the top, on the app's own bar.
 #	The menus are nodes in the scene, so the row is there to be seen and
 #	rearranged in the editor, and their items are one list in APP_ACTIONS below,
@@ -41,10 +45,16 @@ const ACTION_NEW_MODULE := 1
 const ACTION_OPEN_MODULE := 2
 const ACTION_QUIT := 3
 const ACTION_ABOUT := 4
+const ACTION_VIEW_MODULE_TREE := 5
+const ACTION_VIEW_ITEMS := 6
+const ACTION_VIEW_REGIONS := 7
 const APP_ACTIONS := [
 	{"menu": "File", "id": ACTION_NEW_MODULE, "label": "New module...", "accel": 0},
 	{"menu": "File", "id": ACTION_OPEN_MODULE, "label": "Open module...", "accel": 0},
 	{"menu": "File", "id": ACTION_QUIT, "label": "Quit", "accel": KEY_MASK_CTRL | KEY_Q},
+	{"menu": "View", "id": ACTION_VIEW_MODULE_TREE, "label": "Module Tree", "accel": 0},
+	{"menu": "View", "id": ACTION_VIEW_ITEMS, "label": "Items", "accel": 0},
+	{"menu": "View", "id": ACTION_VIEW_REGIONS, "label": "Regions", "accel": 0},
 	{"menu": "Help", "id": ACTION_ABOUT, "label": "About", "accel": 0},
 ]
 # Quitting is an input action rather than only a line in a popup: an accelerator
@@ -81,6 +91,12 @@ const ABOUT_LINKS := [
 
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
+const WindowOpener = preload("res://user_interface/window_opener.gd")
+const MODULE_TREE = preload("res://screens/module_tree/module_tree.tscn")
+const ITEMS_SCENE := "res://screens/wizards/item_creation/item_creation_wizard.tscn"
+const REGIONS_SCENE := "res://screens/wizards/module_creation/module_creation_wizard.tscn"
+const ITEMS_TITLE := "Items"
+const REGIONS_TITLE := "Module Editor"
 
 # The two things the module picker does. It is one dialog, and its mode is what
 # it is for: opened on a module that is there, or on a name for a new one. Godot
@@ -99,6 +115,10 @@ onready var about_dialog = get_node("AboutDialog")
 
 # The document reader and writer, for the new module the frame itself creates.
 var api = ItemDocument.new()
+# The module tree window this frame keeps up, and the scene inside it. The two
+# are cleared when the window is closed, so either both are valid or neither is.
+var module_tree_window = null
+var module_tree = null
 
 
 func _ready() -> void:
@@ -109,10 +129,15 @@ func _ready() -> void:
 	about_dialog.get_ok().text = "Close"
 	notice_dialog.get_ok().text = "Close"
 	_build_about_links()
+	CurrentModule.connect("module_changed", self, "_on_module_changed")
 	# Whether this menu is the app's own screen is asked once the frame turns,
 	# because a menu inside a scene that is still being built - a test's - has
 	# to be left alone.
 	call_deferred("_ask_if_no_module")
+	# The module the app was started with was opened by the autoload before this
+	# screen existed, so its change was said to no one: the tree asks once the
+	# frame turns whether there is a module to show.
+	call_deferred("_open_module_tree_if_current")
 
 
 #FUNCTION: The menu row
@@ -235,6 +260,12 @@ func _on_app_action(id: int) -> void:
 			prompt_for_module()
 		ACTION_QUIT:
 			quit_if_clear()
+		ACTION_VIEW_MODULE_TREE:
+			_show_module_tree()
+		ACTION_VIEW_ITEMS:
+			WindowOpener.open_or_raise(self, ITEMS_SCENE, ITEMS_TITLE)
+		ACTION_VIEW_REGIONS:
+			WindowOpener.open_or_raise(self, REGIONS_SCENE, REGIONS_TITLE)
 		ACTION_ABOUT:
 			about_dialog.dialog_text = about_text()
 			var room = _dialog_size()
@@ -380,6 +411,51 @@ func notice(text: String, title := TITLE_NEW) -> void:
 	notice_dialog.dialog_text = text
 	var room = _dialog_size()
 	notice_dialog.popup_centered(Vector2(min(520 * UiScale.scale, room.x), room.y * 0.3))
+
+
+#FUNCTION: The module tree
+#Notes: The tree is the frame's own window: one per app, shown with the module
+#	and brought up again by View > Module Tree. Refreshing it in place is what
+#	keeps an open tree true when another module is opened, rather than stacking
+#	a window for each one.
+func _show_module_tree() -> Control:
+	if is_instance_valid(module_tree_window) and module_tree_window.is_inside_tree():
+		module_tree.refresh()
+		WindowOpener.raise_window(module_tree_window)
+		return module_tree_window
+	module_tree = MODULE_TREE.instance()
+	module_tree_window = WindowOpener.open(self, module_tree, "Module Tree")
+	module_tree_window.connect("tree_exited", self, "_on_module_tree_closed")
+	return module_tree_window
+
+
+# The module the app was started with was opened before this screen existed, so
+# its change was said to no one. This is the once-at-start check the autoload's
+# signal cannot make; only the app's own screen does it, so a menu held inside
+# a test opens nothing.
+func _open_module_tree_if_current() -> void:
+	if is_apps_own_screen() and CurrentModule.has_module():
+		_show_module_tree()
+
+
+#FUNCTION: The module changed
+#Notes: New and Open module both say so. An open tree follows the module in
+#	place; a tree the author closed is opened again when a module is opened, and
+#	stays closed when the app merely loses the one it had.
+func _on_module_changed(_path: String) -> void:
+	if not is_apps_own_screen():
+		return
+	if is_instance_valid(module_tree_window) and module_tree_window.is_inside_tree():
+		module_tree.refresh()
+		return
+	if _path != "":
+		_show_module_tree()
+
+
+# The window going makes the scene inside it go too, so neither is kept.
+func _on_module_tree_closed() -> void:
+	module_tree_window = null
+	module_tree = null
 
 
 #FUNCTION: The theme

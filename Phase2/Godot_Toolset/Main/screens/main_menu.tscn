@@ -30,12 +30,21 @@ margin_right = 39.0
 margin_bottom = 24.0
 text = "File"
 
-[node name="Help" type="MenuButton" parent="MenuBar/MenuRow"]
+[node name="View" type="MenuButton" parent="MenuBar/MenuRow"]
 custom_colors/font_color = Color( 0, 0, 0, 1 )
 custom_colors/font_color_hover = Color( 0, 0, 0, 1 )
 custom_colors/font_color_pressed = Color( 0, 0, 0, 1 )
 margin_left = 39.0
-margin_right = 81.0
+margin_right = 83.0
+margin_bottom = 24.0
+text = "View"
+
+[node name="Help" type="MenuButton" parent="MenuBar/MenuRow"]
+custom_colors/font_color = Color( 0, 0, 0, 1 )
+custom_colors/font_color_hover = Color( 0, 0, 0, 1 )
+custom_colors/font_color_pressed = Color( 0, 0, 0, 1 )
+margin_left = 83.0
+margin_right = 125.0
 margin_bottom = 24.0
 text = "Help"
 

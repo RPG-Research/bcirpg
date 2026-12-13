@@ -47,6 +47,10 @@ One JSON file per module. Its keys are the module's own, once, at the top:
 - `_notes` are the module's author notes and belong to neither subschema.
 - `regions` and `items` are the two subschemas: the world and the catalogue.
 
+The frame's Module Tree window browses both subschemas read-only — the items by tag and
+default name, the regions down to their spaces — and opens with the module. It never writes;
+the editors are the scenes that edit the document's sections.
+
 Each subschema is one section for a save, so the module toolset and the items toolset are two
 writers on one document, and a save names only the section it changed — the section ownership
 `ItemSchemas.md` §9 describes. Whether each subschema eventually carries its own `version`

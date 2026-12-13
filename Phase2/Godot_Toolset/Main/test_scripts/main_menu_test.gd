@@ -2,7 +2,8 @@
 #	Checks the app's entry screen: it asks for a module when it has none,
 #	remembers the one that is opened, refuses a module that is not there, and
 #	does not ask at all when it is a menu held inside another scene. The form
-#	carries the app's actions and the launcher, and no module row.
+#	carries the app's actions and the launcher, and no module row. The View menu
+#	opens the module tree and the two editors, raising the window that is there.
 #	Run: godot3 --no-window --path Main res://test_scripts/main_menu_test.tscn
 
 extends Node
@@ -11,6 +12,11 @@ const MENU = preload("res://screens/main_menu.tscn")
 const PANEL = preload("res://user_interface/PersistentWindow.tscn")
 const RefusingContent = preload("res://test_scripts/close_refusing_content.gd")
 const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
+const WindowOpener = preload("res://user_interface/window_opener.gd")
+
+const MODULE_TREE_SCENE := "res://screens/module_tree/module_tree.tscn"
+const ITEMS_SCENE := "res://screens/wizards/item_creation/item_creation_wizard.tscn"
+const REGIONS_SCENE := "res://screens/wizards/module_creation/module_creation_wizard.tscn"
 
 var failures = 0
 var home = ""
@@ -54,6 +60,8 @@ func _ready() -> void:
 	_check(CurrentModule.path == module, "an opened module is what the app works on")
 	_check(CurrentModule.remembered_module(CurrentModule.settings_path) == module,
 		"and is what the next run starts with")
+	_check(WindowOpener.find_scene(menu, MODULE_TREE_SCENE) == null,
+		"a menu held inside another scene does not open the module tree")
 
 	menu._on_module_file_selected(home + "/gone.json")
 	_check(CurrentModule.path == module, "a module that is not there is not taken")
@@ -123,9 +131,12 @@ func _ready() -> void:
 	# rather than buttons inside it: they take the keyboard, and their ids are
 	# what a test presses.
 	var file_menu = menu.get_node_or_null("MenuBar/MenuRow/File")
+	var view_menu = menu.get_node_or_null("MenuBar/MenuRow/View")
 	var help_menu = menu.get_node_or_null("MenuBar/MenuRow/Help")
-	_check(file_menu is MenuButton and help_menu is MenuButton, "the app has a menu row")
-	_check(file_menu.text == "File" and help_menu.text == "Help", "with the app's own menus on it")
+	_check(file_menu is MenuButton and view_menu is MenuButton and help_menu is MenuButton,
+		"the app has a menu row")
+	_check(file_menu.text == "File" and view_menu.text == "View" and help_menu.text == "Help",
+		"with the app's own menus on it, File, View and Help in that order")
 	var file_items = file_menu.get_popup()
 	_check(file_items.get_item_count() == 3, "the File menu holds the actions declared for it")
 	_check(file_items.get_item_text(0) == "New module..." and
@@ -135,6 +146,15 @@ func _ready() -> void:
 		file_items.get_item_id(1) == menu.ACTION_OPEN_MODULE and
 		file_items.get_item_id(2) == menu.ACTION_QUIT, "and answers with the ids they were given")
 	_check(file_items.get_item_accelerator(2) == (KEY_MASK_CTRL | KEY_Q), "Quit shows the key that answers for it")
+	var view_items = view_menu.get_popup()
+	_check(view_items.get_item_count() == 3, "the View menu holds the windows it opens")
+	_check(view_items.get_item_text(0) == "Module Tree" and
+		view_items.get_item_text(1) == "Items" and
+		view_items.get_item_text(2) == "Regions", "with their names and no question mark")
+	_check(view_items.get_item_id(0) == menu.ACTION_VIEW_MODULE_TREE and
+		view_items.get_item_id(1) == menu.ACTION_VIEW_ITEMS and
+		view_items.get_item_id(2) == menu.ACTION_VIEW_REGIONS,
+		"and answers with the ids they were given")
 	var help_items = help_menu.get_popup()
 	_check(help_items.get_item_count() == 1 and help_items.get_item_text(0) == "About", "the Help menu holds About")
 
@@ -149,6 +169,32 @@ func _ready() -> void:
 		"and Open module opens it for a module that is there")
 	menu.module_dialog.hide()
 	_check(not file_items.is_item_disabled(0), "and the item is there to be pressed")
+
+	# The View menu brings the windows up, and asking again carries on with the
+	# one that is open rather than stacking another.
+	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_ITEMS)
+	var items_panel = WindowOpener.find_scene(menu, ITEMS_SCENE)
+	_check(items_panel != null and items_panel.window_title() == "Items",
+		"View > Items brings up the items editor")
+	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_REGIONS)
+	var regions_panel = WindowOpener.find_scene(menu, REGIONS_SCENE)
+	_check(regions_panel != null and regions_panel.window_title() == "Module Editor",
+		"View > Regions brings up the module editor")
+	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_MODULE_TREE)
+	var tree_panel = WindowOpener.find_scene(menu, MODULE_TREE_SCENE)
+	_check(tree_panel != null and tree_panel.window_title() == "Module Tree",
+		"View > Module Tree brings up the module tree")
+	var marker = Control.new()
+	menu.add_child(marker)
+	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_ITEMS)
+	_check(items_panel.get_index() == menu.get_child_count() - 1,
+		"and a window already open is raised rather than stacked")
+	_check(_count_scene(menu, ITEMS_SCENE) == 1, "one items window, not two")
+	marker.queue_free()
+	tree_panel.queue_free()
+	items_panel.queue_free()
+	regions_panel.queue_free()
+	yield(get_tree(), "idle_frame")
 
 	# Quit is the app's, not the tree's: with a window holding work, the app
 	# stays and the window is asked. Quitting straight through get_tree().quit()
@@ -268,7 +314,7 @@ func _ready() -> void:
 	# row does with a key. That the engine delivers keys to the row at all is
 	# what the Ctrl+Q check above pins, and the whole path - Alt+F, the arrows,
 	# Escape - was driven through the engine in a throwaway scene of its own,
-	# where it opens File, hops to Help and back, and closes on Escape.
+	# where it opens File, hops along the row and back, and closes on Escape.
 	CurrentModule.start([])
 	menu._unhandled_input(_key_event(KEY_F, true))
 	yield(get_tree(), "idle_frame")
@@ -282,8 +328,12 @@ func _ready() -> void:
 	yield(get_tree(), "idle_frame")
 	menu._unhandled_input(_key_event(KEY_RIGHT))
 	yield(get_tree(), "idle_frame")
-	_check(not file_items.visible and help_items.visible,
+	_check(not file_items.visible and view_items.visible,
 		"with a menu open, the next one along takes over")
+
+	menu._unhandled_input(_key_event(KEY_RIGHT))
+	yield(get_tree(), "idle_frame")
+	_check(not view_items.visible and help_items.visible, "and the one after that")
 
 	menu._unhandled_input(_key_event(KEY_RIGHT))
 	yield(get_tree(), "idle_frame")
@@ -300,6 +350,11 @@ func _ready() -> void:
 	menu._unhandled_input(_key_event(KEY_Q, true))
 	yield(get_tree(), "idle_frame")
 	_check(not file_items.visible and not help_items.visible, "a letter no menu answers to opens nothing")
+	menu._unhandled_input(_key_event(KEY_V, true))
+	yield(get_tree(), "idle_frame")
+	_check(view_items.visible and not file_items.visible, "and View answers to its own letter")
+	menu._unhandled_input(_key_event(KEY_V, true))
+	yield(get_tree(), "idle_frame")
 
 	# The app's own screen - the menu the tree is running - is the one that asks
 	# for a module, and that is checked last: a second menu instance under the
@@ -346,9 +401,12 @@ func _ready() -> void:
 	UiScale.set_scale(1.0)
 
 	# Chosen before the frame turns, which is what keeps the deferred ask from
-	# putting a picker up in the middle of a test run.
+	# putting a picker up in the middle of a test run. Opening it is also what
+	# brings the module tree up on the app's own screen.
 	CurrentModule.open(module)
 	_check(not app_menu.wants_module(), "and stops asking once it has one")
+	_check(WindowOpener.find_scene(app_menu, MODULE_TREE_SCENE) != null,
+		"and opens the module tree with the module")
 	app_menu.queue_free()
 
 
@@ -372,6 +430,23 @@ func _write(path: String, text: String) -> void:
 	file.open(path, File.WRITE)
 	file.store_string(text)
 	file.close()
+
+
+# How many windows in the host show a scene, counted the way WindowOpener finds
+# them: a panel holds the content, and the content carries the scene it came
+# from.
+func _count_scene(host: Node, scene_path: String) -> int:
+	var count = 0
+	for child in host.get_children():
+		if not (child is Control):
+			continue
+		for content in child.get_children():
+			if (content.get_filename() == scene_path or
+					content.has_meta("scene_path") and
+					str(content.get_meta("scene_path")) == scene_path):
+				count += 1
+				break
+	return count
 
 
 func _check(condition: bool, label: String) -> void:
