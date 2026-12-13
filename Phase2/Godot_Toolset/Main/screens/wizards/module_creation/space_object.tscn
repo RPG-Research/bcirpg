@@ -39,6 +39,7 @@ size_flags_vertical = 3
 anchor_right = 0.0
 anchor_bottom = 0.0
 margin_right = 1024.0
+mouse_filter = 1
 
 [node name="Line_Top" type="ColorRect" parent="."]
 anchor_right = 1.0
