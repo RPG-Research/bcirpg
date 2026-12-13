@@ -2,11 +2,13 @@
 #	The detail pane of the item editor: one definition in a set of fields, drawn
 #	in groups that stay in place and grey out rather than vanish.
 #	The form draws part of a definition, so it keeps the record it was filled
-#	from and merges the fields it owns onto it: the system the item was authored
-#	in and every key the form has no widget for survive an edit - including the
-#	parts of a drawn aspect the form does not show, such as a damage backend or
-#	a defence - and a field the author clears comes out of the record. It says
-#	when a field changes; the wizard owns the document, the list and the file.
+#	from and merges the fields it owns onto it: every key the form has no widget
+#	for survives an edit - a gate, a plot or scripts aspect, an older file's own
+#	system key, the parts of a drawn aspect the form does not show such as a
+#	damage backend or a defence - and a field the author clears comes out of the
+#	record. It says when a field changes; the wizard owns the document, the list
+#	and the file. The game system is not here: it belongs to the module, and the
+#	wizard sets it once for the file.
 
 extends MarginContainer
 
@@ -16,13 +18,13 @@ signal changed
 const OverrideCard = preload("res://screens/wizards/item_creation/genre_override_card.tscn")
 const UseCard = preload("res://screens/wizards/item_creation/use_card.tscn")
 const CardGroup = preload("res://user_interface/card_group.gd")
-
-const SYSTEM := "OPEND6"
-# Snapshot of GENRES in the game's _userFiles/GAL_test.json. The toolset has no
-# copy of that file, so this is the canonical list at the time of writing.
-const GENRES := ["FANTASY", "SCIENCE_FICTION", "MYSTERY"]
-# The slots an item can be worn in, in the order the form offers them.
-const SLOTS := ["hand", "body", "head", "finger"]
+# The genre names a card offers. The toolset's own list, kept beside the game
+# systems rather than as a constant in this form: a list a widget holds is one no
+# other reader of the same names can spell.
+const GameGenres = preload("res://middleware/genres/GameGenres.gd")
+# The slots an item can be worn in, for the same reason: the names are the
+# toolset's, and a card that offers them does not get to spell them differently.
+const EquipSlots = preload("res://middleware/slots/EquipSlots.gd")
 
 # Genres the file used that the built-in list does not know, kept so a card can
 # offer them as well.
@@ -35,7 +37,8 @@ var loaded_record = {}
 var populating = false
 # The two columns of cards. Which cards are there, and what a card going does, is
 # the group's; what one is filled with, and which of its fields is an edit, is the
-# form's, because the genres it offers are the form's to know.
+# form's - and so is which genres a card offers, since the file's own are read
+# with the record being filled.
 var override_cards = null
 var use_cards = null
 
@@ -147,7 +150,7 @@ func populate(definition: Dictionary) -> void:
 
 	extra_genres = []
 	for record in records:
-		if not GENRES.has(record["genre"]) and not extra_genres.has(record["genre"]):
+		if not GameGenres.has_id(record["genre"]) and not extra_genres.has(record["genre"]):
 			extra_genres.append(record["genre"])
 
 	override_cards.clear()
@@ -224,7 +227,7 @@ func _genre_of(override: Dictionary) -> String:
 
 func _genre_names() -> Array:
 	var names = []
-	for genre in GENRES:
+	for genre in GameGenres.ids():
 		names.append(genre)
 	for genre in extra_genres:
 		if not names.has(genre):
@@ -235,7 +238,7 @@ func _genre_names() -> Array:
 #FUNCTION: The two kinds of card
 #Notes: A card is made, cleared and taken out by its group; what one is filled
 #	with, and which of its fields counts as an edit, is the form's to say. The
-#	genre list is the form's too, so a new override card offers it.
+#	genre names a new card offers are the toolset's, read here and handed on.
 func _add_override_card(record: Dictionary) -> void:
 	var card = override_cards.add()
 	card.genre_option.connect("item_selected", self, "_on_changed")
@@ -270,7 +273,7 @@ func _on_add_use() -> void:
 #	and saved back unchanged, rather than quietly moved to the first slot.
 func _set_slots(loaded_slot: String) -> void:
 	var names = []
-	for slot in SLOTS:
+	for slot in EquipSlots.ids():
 		names.append(slot)
 	if loaded_slot != "" and not names.has(loaded_slot):
 		names.append(loaded_slot)
@@ -342,15 +345,13 @@ func record(errors: Array) -> Dictionary:
 #	name and description, the four aspects the form owns and the use groups are
 #	written onto it; inside an owned aspect the merge is by key, so the parts of
 #	it the form does not draw - a damage backend, a defence, a recharge - stay
-#	as they were. The system the item was authored in and every key the form
-#	does not draw are left alone. A field the form shows but has been cleared
-#	comes out of the record, and a new item, which has nothing to merge onto,
-#	starts from the toolset's system.
+#	as they were. Every key the form does not draw is left alone, a file's own
+#	system key among them: the game system is the module's, so the form neither
+#	writes one nor takes one away. A field the form shows but has been cleared
+#	comes out of the record.
 func _build_definition(id, display_name, overrides, uses, max_range, slots, charges,
 		base_record: Dictionary) -> Dictionary:
 	var definition = base_record.duplicate(true)
-	if not definition.has("system"):
-		definition["system"] = SYSTEM
 	definition["id"] = id
 
 	# No genre field: a default plus one override per genre card.

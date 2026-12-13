@@ -14,7 +14,7 @@ size_flags_horizontal = 3
 [node name="Label" type="Label" parent="VBox/VerbRow"]
 rect_min_size = Vector2( 120, 0 )
 text = "Use verb"
-hint_tooltip = "Id of the action, like zap; the module presses it"
+hint_tooltip = "The verb this use is named by, like drink or zap. Two uses of one item cannot share it."
 mouse_filter = 0
 
 [node name="VerbEdit" type="LineEdit" parent="VBox/VerbRow"]

@@ -5,8 +5,11 @@
 #	the same list is what Save writes.
 #	The list is as tall as the rows it holds at the type it is drawn with, up to
 #	a limit, and scrolls within itself beyond that; a new theme re-measures it,
-#	since a larger type draws a taller row. An empty file says so; a file that
-#	could not be read says
+#	since a larger type draws a taller row. Its tag column is a ruler rather than
+#	a share of the width: drawn at the longest tag on show, at that same type,
+#	with the room a cell leaves the text, so a longer tag or a larger type widens
+#	it and the name column keeps the larger half. An empty file says so; a file
+#	that could not be read says
 #	that instead, because it may well hold items and Add is not the way to fix
 #	it. The list draws the document and reports what was pressed - the wizard
 #	owns the document itself.
@@ -21,6 +24,14 @@ signal remove_requested
 
 # How many rows the list shows before it starts scrolling on its own.
 const MAX_VISIBLE_ROWS := 5
+# The tag column is drawn at what it has to show - the longest tag on the list
+# and the column's own title, with the margin a cell leaves around its text -
+# held between these two: never narrower than the ruler the tags were read at,
+# since a column that changed with every row is a target that never sits still,
+# and never past this share of the list, since the name is the longer half of
+# most rows.
+const MIN_TAG_WIDTH := 160
+const TAG_WIDTH_SHARE := 0.5
 const EMPTY_HINT := "No items yet - press Add to make one"
 const UNREADABLE_HINT := "This items file could not be read - see the status line"
 
@@ -43,8 +54,12 @@ func _ready() -> void:
 	set_column_title(0, "Item tag")
 	set_column_title(1, "Default name")
 	set_column_expand(0, false)
-	set_column_min_width(0, 160)
+	set_column_min_width(0, MIN_TAG_WIDTH)
 	fitting.measure(self)
+	# The share of the width the tag column may take is of the width the list was
+	# handed, so the column is measured again whenever that changes.
+	connect("resized", self, "_fit_tag_column")
+	_fit_tag_column()
 	connect("item_selected", self, "_on_item_selected")
 	add_button.connect("pressed", self, "_on_add_pressed")
 	remove_button.connect("pressed", self, "_on_remove_pressed")
@@ -68,6 +83,7 @@ func show_definitions(definitions: Array, select_id := "") -> void:
 		if id == select_id:
 			chosen = row
 	_size(definitions.size())
+	_fit_tag_column()
 	remove_button.disabled = definitions.empty()
 	empty_label.text = EMPTY_HINT
 	empty_label.visible = definitions.empty()
@@ -82,6 +98,7 @@ func show_unreadable() -> void:
 	filling = true
 	clear()
 	_size(0)
+	_fit_tag_column()
 	remove_button.disabled = true
 	empty_label.text = UNREADABLE_HINT
 	empty_label.visible = true
@@ -125,6 +142,7 @@ func refit() -> void:
 	fitting.measure(probe)
 	probe.queue_free()
 	_size(_row_count())
+	_fit_tag_column()
 
 
 # The rows the list is showing, asked of the tree itself, so a re-fit does not
@@ -149,6 +167,37 @@ func _size(count: int) -> void:
 		rect_min_size = Vector2(0, fitting.window_height(MAX_VISIBLE_ROWS))
 		return
 	rect_min_size = Vector2(0, fitting.fit_height(count))
+
+
+# The width the tag column is drawn at, which nothing else sets: what the column
+# has to show - the longest tag on the list and the column's own title - at the
+# type the list is drawn with, with the margin a cell leaves around its text,
+# held between MIN_TAG_WIDTH and TAG_WIDTH_SHARE of the list. Called when the
+# rows change, when the theme does, and when the list is resized, because the
+# share is of the width the list was handed: the same rows in a narrower list
+# take a narrower tag.
+func _fit_tag_column() -> void:
+	var widest = _text_width(get_column_title(0))
+	var root = get_root()
+	if root != null:
+		var row = root.get_children()
+		while row != null:
+			widest = max(widest, _text_width(row.get_text(0)))
+			row = row.get_next()
+	var width = int(max(MIN_TAG_WIDTH, widest + int(get_constant("item_margin")) * 2))
+	if rect_size.x > 0.0:
+		width = int(min(width, rect_size.x * TAG_WIDTH_SHARE))
+	set_column_min_width(0, width)
+
+
+# The width a string is drawn at, in the font the list is drawn with. The app
+# carries one font for everything - a built theme, at the size Ctrl+wheel asks
+# for - so this is that font as the list is drawn with it now.
+func _text_width(text: String) -> int:
+	var font = get_font("font")
+	if font == null:
+		return 0
+	return int(font.get_string_size(text).x)
 
 
 func _on_item_selected() -> void:

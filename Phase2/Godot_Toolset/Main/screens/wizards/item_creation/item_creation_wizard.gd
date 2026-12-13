@@ -7,9 +7,16 @@
 #	An item has no genre field. It has a default name and description, plus any
 #	number of genre overrides, each drawn in its own group.
 #	Uses are a list too: one group per use, each with a verb and its success text.
-#	An item and its uses keep the keys the form does not show - the system the
-#	item was authored in, a gate, a plot or scripts aspect, a use's effect - so
-#	editing one never loses them.
+#	An item and its uses keep the keys the form does not show - a gate, a plot or
+#	scripts aspect, a use's effect - so editing one never loses them.
+#	The file carries what belongs to the module rather than to an item, edited
+#	above the list and written with the items: which module it is, which game
+#	system its numbers are written in, and the author's own notes. The module is
+#	the file's name without the suffix that says it holds items, so the name a
+#	file claims and the name it is written under cannot drift apart. The system
+#	is chosen from the toolset's list of the systems it knows, and a file that
+#	names one the list does not carry keeps it in the picker rather than being
+#	rewritten behind the author's back.
 #	The commit row and the status line sit outside the scrolling form, so Save is
 #	always reachable. The row is one line tall: the buttons keep the height the
 #	theme gives them and the status is a single line that clips rather than
@@ -51,6 +58,7 @@
 extends Control
 
 const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
+const GameSystems = preload("res://middleware/systems/GameSystems.gd")
 const OverrideCard = preload("res://screens/wizards/item_creation/genre_override_card.tscn")
 const UseCard = preload("res://screens/wizards/item_creation/use_card.tscn")
 const JsonPreview = preload("res://screens/wizards/item_creation/json_preview.tscn")
@@ -62,6 +70,10 @@ const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 # module each, or one file - so the app names this one and the field is free to
 # say otherwise.
 const WORKSPACE_FILE := "items.json"
+# What a file named for a module's items ends in. The module's name is what is
+# left of it, so the wizard can say which module a file belongs to without the
+# author typing it twice.
+const ITEMS_SUFFIX := "_items.json"
 # Where the file the wizard was working on is remembered, kept beside the
 # workspace it was opened in: a name written for one project means nothing in
 # another, so the workspace it was made in is part of the memory rather than a
@@ -106,6 +118,9 @@ onready var reload_button = get_node("Scroll/VBox/Master/Rows/PathRow/ReloadButt
 onready var browse_button = get_node("Scroll/VBox/Master/Rows/PathRow/BrowseButton")
 onready var view_json_button = get_node("Scroll/VBox/Master/Rows/PathRow/ViewJSONButton")
 onready var path_edit = get_node("Scroll/VBox/Master/Rows/PathRow/PathEdit")
+onready var module_value = get_node("Scroll/VBox/Master/Rows/ModuleRow/ModuleValue")
+onready var system_option = get_node("Scroll/VBox/Master/Rows/SystemRow/SystemOption")
+onready var notes_edit = get_node("Scroll/VBox/Master/Rows/NotesRow/NotesEdit")
 onready var file_dialog = get_node("FileDialog")
 onready var close_dialog = get_node("CloseDialog")
 onready var form = get_node("Scroll/VBox/Form")
@@ -133,6 +148,9 @@ func _ready() -> void:
 	list.connect("add_requested", self, "_on_add_item")
 	list.connect("remove_requested", self, "_on_remove_item")
 	path_edit.connect("text_entered", self, "_on_path_entered")
+	system_option.connect("item_selected", self, "_on_field_changed")
+	notes_edit.connect("text_changed", self, "_on_field_changed")
+	_fill_systems("")
 	fit_dialogs()
 	fit_status_bar()
 	_size_window()
@@ -390,9 +408,9 @@ func _on_view_json() -> void:
 
 
 func _reload_items(select_id = "") -> void:
-	_clear_modified()
 	var written = path_edit.text.strip_edges()
 	if written == "":
+		_clear_modified()
 		_set_status("")
 		return
 	# The field holds the path in the author's own spelling; the file the wizard
@@ -409,13 +427,20 @@ func _reload_items(select_id = "") -> void:
 		_remember_file(written)
 	if not loaded.ok:
 		load_errors = loaded.errors
+		_show_file_fields(written)
+		_clear_modified()
 		list.show_unreadable()
 		form.clear()
 		_show_errors(loaded.errors, "Not loaded: ", "Problems - not loaded")
 		return
 	load_errors = []
+	_show_file_fields(written)
+	# The file's own fields are set the way a hand on them sets them - the notes
+	# by a text edit that reports every change - so the flag is cleared after
+	# them, not before: a file just read is not an edit.
+	_clear_modified()
 	_show_document(select_id)
-	_set_status("Loaded %d item(s) from %s" % [base["definitions"].size(), written])
+	_set_status("Loaded %d item(s) from %s" % [base["item_definitions"].size(), written])
 
 
 #FUNCTION: List
@@ -426,12 +451,82 @@ func _reload_items(select_id = "") -> void:
 #	that is still showing the last item is never committed into the file just
 #	loaded.
 func _show_document(select_id := "") -> void:
-	list.show_definitions(base.get("definitions", []), select_id)
+	list.show_definitions(base.get("item_definitions", []), select_id)
 	_show_record(list.selected_id())
 
 
+#FUNCTION: The file's own fields
+#Params: the items file's path as the field spells it
+#Returns: nothing
+#Notes: What the file says about the module rather than about one of its items.
+#	The module is read off the file's name rather than typed, so the name it
+#	claims and the name it is written under cannot drift apart. The system is
+#	the file's - or, for a file written before the system belonged to the module,
+#	the one its items agree on - falling back to the list's default when the file
+#	says nothing, which is what a new file is written with. Notes are one per
+#	line, since the file keeps them as a list the JSON parser cannot comment.
+func _show_file_fields(written: String) -> void:
+	module_value.text = _module_name_for(written)
+	_fill_systems(api.system_of(base))
+	var lines = []
+	for note in base.get("_notes", []):
+		lines.append(str(note))
+	notes_edit.text = PoolStringArray(lines).join("\n")
+
+
+#FUNCTION: The system picker
+#Params: the id the file carries, if any
+#Returns: nothing
+#Notes: The toolset's own list, and then the file's own id when the list does not
+#	carry it: a file naming a system this list has never heard of - one written
+#	before a rename, or by hand - shows what it says rather than being quietly
+#	rewritten to something the picker happens to hold.
+func _fill_systems(file_system: String) -> void:
+	system_option.clear()
+	for id in GameSystems.ids():
+		system_option.add_item(id)
+	var selected = GameSystems.index_of(file_system)
+	if selected < 0 and file_system != "":
+		system_option.add_item(file_system)
+		selected = system_option.get_item_count() - 1
+	if selected < 0:
+		selected = GameSystems.index_of(GameSystems.DEFAULT)
+	system_option.select(selected)
+
+
+#FUNCTION: The module a file names
+#Params: the items file's path as the field spells it
+#Returns: the module's name: the file's, without the suffix that says it holds items
+#Notes: Derived rather than typed. A file named for something else keeps its own
+#	name with the extension off: the wizard can be pointed at any path, and a name
+#	is worth showing for a file that was not named the way this one expects.
+func _module_name_for(written: String) -> String:
+	var name = written.get_file()
+	if name.ends_with(ITEMS_SUFFIX):
+		return name.substr(0, name.length() - ITEMS_SUFFIX.length())
+	return name.get_basename()
+
+
+func _selected_system() -> String:
+	var at = system_option.get_selected()
+	if at < 0:
+		return ""
+	return system_option.get_item_text(at)
+
+
+# The notes the author wrote, one per line. Blank lines are dropped rather than
+# kept as empty notes: a note is something the author meant to say.
+func _notes_lines() -> Array:
+	var lines = []
+	for line in notes_edit.text.split("\n"):
+		var note = line.strip_edges()
+		if note != "":
+			lines.append(note)
+	return lines
+
+
 func _definition_for(id: String) -> Dictionary:
-	for definition in base.get("definitions", []):
+	for definition in base.get("item_definitions", []):
 		if str(definition.get("id", "")) == id:
 			return definition
 	return {}
@@ -470,7 +565,7 @@ func _on_remove_item() -> void:
 	if refusal != "":
 		_set_status(refusal)
 		return
-	var definitions = base.get("definitions", [])
+	var definitions = base.get("item_definitions", [])
 	var at = _index_of(definitions, id)
 	if at >= 0:
 		definitions.remove(at)
@@ -515,7 +610,10 @@ func _store_record(definitions: Array, id: String, definition: Dictionary) -> vo
 
 #FUNCTION: Save
 #Notes: Writes the file held in memory. The form's own errors are collected
-#	first, so a form that is not ready is refused rather than half written.
+#	first, so a form that is not ready is refused rather than half written. The
+#	file's own fields are written with the items, and what this run changed is
+#	worked out from the file as it was loaded: naming a section this run left
+#	alone would turn another writer's edit to it into a conflict.
 func _on_save() -> bool:
 	var errors = []
 
@@ -538,14 +636,18 @@ func _on_save() -> bool:
 		return false
 
 	var doc = base.duplicate(true)
-	var saved = api.save_path(loaded_path, base, revision, doc, ["definitions"])
+	doc["module"] = module_value.text.strip_edges()
+	doc["system"] = _selected_system()
+	doc["_notes"] = _notes_lines()
+	var changed = api.changed_sections(base, doc)
+	var saved = api.save_path(loaded_path, base, revision, doc, changed)
 	if not saved.ok:
 		_show_errors(saved.errors)
 		return false
 
 	_reload_items(id)
 	var note = " (merged with another writer)" if saved.merged else ""
-	_set_status("Saved %s - %d definition(s)%s" % [written, base["definitions"].size(), note])
+	_set_status("Saved %s - %d definition(s)%s" % [written, base["item_definitions"].size(), note])
 	return true
 
 
@@ -562,7 +664,7 @@ func _commit_form(definition: Dictionary) -> String:
 	var id = str(definition.get("id", ""))
 	if id == "" or str(definition.get("name", {}).get("default", "")) == "":
 		return ""
-	var definitions = base.get("definitions", [])
+	var definitions = base.get("item_definitions", [])
 	if typeof(definitions) != TYPE_ARRAY:
 		return ""
 	if _index_of(definitions, id) >= 0:

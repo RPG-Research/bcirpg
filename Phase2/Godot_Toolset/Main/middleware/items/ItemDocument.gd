@@ -5,12 +5,18 @@
 #	Ownership is by section. Every writer declares the sections it changed; a save
 #	from a stale revision merges the changed sections when untouched elsewhere and
 #	refuses when they were.
+#	The file says which module it belongs to and which game system its numbers are
+#	written in, both once at the top: the system belongs to the module rather than
+#	to each item, so one file cannot hold items that disagree about it. Written
+#	before this, the system sits on each item - read here, never rewritten on load.
 
 extends Reference
 
+const GameSystems = preload("res://middleware/systems/GameSystems.gd")
+
 const VERSION = "item-schema-draft-1"
 
-const SECTIONS = ["_notes", "version", "module", "definitions", "provisions"]
+const SECTIONS = ["_notes", "version", "module", "system", "item_definitions", "provisions"]
 
 const ASPECTS = ["weapon", "equip", "container", "charges", "plot", "scripts"]
 
@@ -21,12 +27,19 @@ const RANGES = ["melee", "thrown", "ranged"]
 const MESSAGES = ["success", "failure", "empty"]
 
 
+#FUNCTION: The empty document
+#Returns: a document for a file that is not there yet
+#Notes: The system is the toolset's default rather than empty, because every
+#	file states one: a document that saves is a document that names the system
+#	its numbers are written in, and an author opening the wizard on a file that
+#	does not exist yet is shown the one their items will be written in.
 func empty_document() -> Dictionary:
 	return {
 		"_notes": [],
 		"version": VERSION,
 		"module": "",
-		"definitions": [],
+		"system": GameSystems.DEFAULT,
+		"item_definitions": [],
 		"provisions": [],
 	}
 
@@ -78,21 +91,23 @@ func validate(doc: Dictionary, strict: bool) -> Array:
 	if typeof(doc) != TYPE_DICTIONARY:
 		errors.append("document is not an object")
 		return errors
-	if not doc.has("definitions") or typeof(doc["definitions"]) != TYPE_ARRAY:
-		errors.append("definitions: missing or not an array")
+	if not doc.has("item_definitions") or typeof(doc["item_definitions"]) != TYPE_ARRAY:
+		errors.append("item_definitions: missing or not an array")
 		return errors
 	if strict:
 		if not doc.has("version") or typeof(doc["version"]) != TYPE_STRING:
 			errors.append("version: missing or not a string")
 		if doc.has("module") and typeof(doc["module"]) != TYPE_STRING:
 			errors.append("module: not a string")
+		if not doc.has("system") or typeof(doc["system"]) != TYPE_STRING or doc["system"] == "":
+			errors.append("system: missing or empty")
 		if doc.has("provisions") and typeof(doc["provisions"]) != TYPE_ARRAY:
 			errors.append("provisions: not an array")
 
 	var ids = {}
-	for i in range(doc["definitions"].size()):
-		var definition = doc["definitions"][i]
-		var path = "definitions[%d]" % i
+	for i in range(doc["item_definitions"].size()):
+		var definition = doc["item_definitions"][i]
+		var path = "item_definitions[%d]" % i
 		if typeof(definition) != TYPE_DICTIONARY:
 			errors.append(path + ": not an object")
 			continue
@@ -109,6 +124,50 @@ func validate(doc: Dictionary, strict: bool) -> Array:
 	return errors
 
 
+#FUNCTION: System
+#Params: a document
+#Returns: the module's game system, or "" when the document says nothing usable
+#Notes: The system belongs to the module, so the file carries it once, at the
+#	top, beside the module it names. Files written before that carry it on each
+#	item - the wizard stamped every one it made - so they are read here rather
+#	than rewritten on load: a load that put a key into the document the file does
+#	not have would make the next save read its own lift as another writer's
+#	change to a section this run never touched. Items that disagree say nothing,
+#	and the caller falls back the way it does for a file with no items yet.
+func system_of(doc: Dictionary) -> String:
+	if typeof(doc) != TYPE_DICTIONARY:
+		return ""
+	if doc.has("system") and typeof(doc["system"]) == TYPE_STRING and doc["system"] != "":
+		return doc["system"]
+	var agreed = ""
+	for definition in doc.get("item_definitions", []):
+		if typeof(definition) != TYPE_DICTIONARY:
+			continue
+		var each = str(definition.get("system", ""))
+		if each == "":
+			continue
+		if agreed == "":
+			agreed = each
+		elif agreed != each:
+			return ""
+	return agreed
+
+
+#FUNCTION: Changed sections
+#Params: the document as it was loaded, and the document about to be written
+#Returns: the sections whose value differs between the two
+#Notes: What a save declares as its own: the merge hands a writer only the
+#	sections it changed, so a section this run left alone must not be named
+#	here. Naming one would make another writer's edit to it a conflict with a
+#	change that never happened.
+func changed_sections(base: Dictionary, doc: Dictionary) -> Array:
+	var changed = []
+	for section in SECTIONS:
+		if not _deep_equal(_section(base, section), _section(doc, section)):
+			changed.append(section)
+	return changed
+
+
 func _is_int(value) -> bool:
 	# Godot 3.5 JSON parses every number as a float, so "int" means "integral".
 	if typeof(value) == TYPE_INT:
@@ -120,8 +179,9 @@ func _is_int(value) -> bool:
 
 func _validate_definition(definition: Dictionary, path: String) -> Array:
 	var errors = []
-	if not definition.has("system") or typeof(definition["system"]) != TYPE_STRING or definition["system"] == "":
-		errors.append(path + ".system: missing or empty")
+	# A definition's own "system" is not checked: the system belongs to the module
+	# now, and a file written before that carries one on each item. system_of()
+	# reads those; a save writes the module's, and leaves them where they are.
 	if not definition.has("name") or typeof(definition["name"]) != TYPE_DICTIONARY:
 		errors.append(path + ".name: missing or not an object")
 	else:
