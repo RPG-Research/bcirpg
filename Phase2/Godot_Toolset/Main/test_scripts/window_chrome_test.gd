@@ -192,6 +192,29 @@ func _ready() -> void:
 	_check(panel.get_node("Row").get_index() > panel.get_node("resize top right").get_index(),
 		"the window buttons are drawn above the resize borders")
 
+	# The top border is a slice of the bar rather than as much of it as it can
+	# reach: the bar is where the panel is moved from, and a border that reached
+	# the bar's own bottom took the pointer from all of it - at the corners it
+	# took the bar's whole height. The bar below the slice has to drag, and the
+	# top of the bar has to still resize.
+	var top_grip = panel.get_node("resize top")
+	var corner_grip = panel.get_node("resize top left")
+	var grip_height = top_grip.margin_bottom - top_grip.margin_top
+	_check(abs(grip_height - strip_height / 3.0) < 1.5, "the top border is a third of the title bar")
+	_check(corner_grip.margin_bottom == top_grip.margin_bottom, "and the corners stop where it stops")
+	var corner_mid = panel.get_global_rect().position + Vector2(5, -10)
+	yield(_move_to(corner_mid), "completed")
+	_check(panel.get_node("move").mouse_in_move_area, "the bar under a corner border reads as a drag strip")
+	yield(_press_at(corner_mid), "completed")
+	_check(not corner_grip.is_dragging, "so a press there does not resize the panel")
+	_check(panel.get_node("move").is_dragging, "it drags the panel instead")
+	yield(_release_at(corner_mid), "completed")
+	var corner_top = panel.get_global_rect().position + Vector2(5, -22)
+	yield(_move_to(corner_top), "completed")
+	yield(_press_at(corner_top), "completed")
+	_check(corner_grip.is_dragging, "while a press on the top of the bar still resizes")
+	yield(_release_at(corner_top), "completed")
+
 	# The chrome follows the theme: the app's type can be drawn larger, and the
 	# bar a panel had at the default size would cut the window buttons off. A
 	# panel drawing with a larger type gets a taller bar, the row stays exactly
@@ -207,6 +230,9 @@ func _ready() -> void:
 	var large_strip = large.get_node("move")
 	var large_strip_height = large_strip.margin_bottom - large_strip.margin_top
 	_check(large_strip_height >= large_button_height, "the title bar grows to fit them")
+	var large_grip = large.get_node("resize top")
+	_check(abs((large_grip.margin_bottom - large_grip.margin_top) - large_strip_height / 3.0) < 1.5,
+		"and the top border is a third of the taller bar too")
 	var large_row = large.get_node("Row")
 	var large_row_top = large_row.anchor_top * large_strip_height + large_row.margin_top
 	var large_row_bottom = large_row.anchor_bottom * large_strip_height + large_row.margin_bottom

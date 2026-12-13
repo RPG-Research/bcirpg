@@ -29,6 +29,13 @@ const CHROME_BUTTON_HEIGHT = 20.0
 const CHROME_BAR_MARGIN = 5.0
 const CHROME_ROW_MARGIN = 2.0
 const CHROME_BEZEL_GAP = 3.0
+# How much of the bar the top border takes. The bar is where the panel is moved
+# from, so the border that resizes it is a slice of the bar rather than a number
+# of pixels: a third, which is about what a raised window border amounts to, and
+# well under the half of the bar the middle edge took and the whole bar height a
+# corner took. The corners end where the middle edge ends, so a corner grip is no
+# taller than the edge it joins and the bar is draggable across its width.
+const CHROME_RESIZE_SHARE = 1.0 / 3.0
 
 # The room the title bar needs at the top when the panel is maximised, fitted to
 # the theme with the rest of the chrome.
@@ -62,16 +69,23 @@ func _notification(what: int) -> void:
 #Returns: nothing
 #Notes: The title bar is as tall as a window button under the theme in effect
 #	plus the strip's own margin, and the panel's body, the strip and the top
-#	borders all begin where the bar begins. A panel standing alone - a test's -
-#	draws with the default theme's 20px buttons and keeps the layout it had.
+#	borders all begin where the bar begins. The top borders end a third of the
+#	way down the bar, which leaves the rest of it to the drag. A panel standing
+#	alone - a test's - draws with the default theme's 20px buttons and keeps the
+#	layout it had.
 func fit_chrome() -> void:
 	var height = _button_height()
+	var strip = get_node("move")
 	var top = -(height + CHROME_BAR_MARGIN)
-	get_node("move").margin_top = top
+	strip.margin_top = top
+	# Where the top border's grip ends, measured from the bar it overlaps: the
+	# bar's own bottom is the strip's far margin, which the scene sets.
+	var grip_bottom = top + (strip.margin_bottom - top) * CHROME_RESIZE_SHARE
+	for path in ["resize top left", "resize top right", "resize top"]:
+		var grip = get_node(path)
+		grip.margin_top = top
+		grip.margin_bottom = grip_bottom
 	get_node("Panel").margin_top = top
-	get_node("resize top left").margin_top = top
-	get_node("resize top right").margin_top = top
-	get_node("resize top").margin_top = top
 	get_node("Row").margin_top = -(height + CHROME_ROW_MARGIN)
 	chrome_bezel_top = height + CHROME_BAR_MARGIN + CHROME_BEZEL_GAP
 	if is_maximized():
