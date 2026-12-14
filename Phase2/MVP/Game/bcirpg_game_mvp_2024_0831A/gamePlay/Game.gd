@@ -54,10 +54,6 @@ const Extended_Conflict_Source := preload("res://gamePlay/conflict/ExtendedConfl
 #Use: the running ConflictSession, or null when no conflict is in progress.
 var active_conflict = null
 
-#DKM TEMP: this is just a temp file solution for grabbing map/module, will be replaced with DB
-#	or desired load approach
-onready var module_map = "res://_userFiles/temp_map.save"
-
 #Name: nodeArray
 #Use: Contains Locales of type SPACE for current location of the party in the game.
 #	Location instance, instantiated from the UserInterface/Location.gd script.
@@ -139,11 +135,7 @@ func _ready() -> void:
 	else:
 		pSingleton.pc.to_string_output_PC()
 	charSheet.text = pSingleton.pc.pcText
-	
-	#DKM TEMP: 6/2/24 testing initial access of GAL code
-	print("PERCENTILE CHAR print test: \n")
-	print(pSingleton.pc.to_string_perc_PC())
-	
+
 	#var testWords = GAL.genrify(settings.Genre_Option.keys()[settings.genre_selection],"boat")
 	#print("Sent test word of boat," + " and genre of " + settings.Genre_Option.keys()[settings.genre_selection] + "and got back: " + testWords)
 	

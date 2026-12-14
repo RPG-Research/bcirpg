@@ -4,9 +4,6 @@
 
 extends Button
 
-#var history_JSON = "user://history.json"
-var history_JSON = "res://_userFiles/history.json"
-
 
 #DKM TEMP: save history is only here temporarily -- needs to move upstream.
 func _on_But_Quit_button_up():

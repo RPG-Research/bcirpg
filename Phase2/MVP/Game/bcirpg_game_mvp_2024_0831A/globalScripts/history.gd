@@ -16,9 +16,6 @@ func _ready() -> void:
 		historyScreensSingleton = load_history_file()
 	if (historyScreensSingleton == null):
 			historyScreensSingleton = HistoryScreensTemplateSingleton.new()
-	
-	#DKM temp:
-	print("Loaded history array size is: " + str(historyScreensSingleton.output_history_array.size()))
 
 #The history array holds Controls that are never in the tree, so free them on quit.
 func _exit_tree() -> void:
