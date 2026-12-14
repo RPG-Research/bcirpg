@@ -53,10 +53,28 @@ var output_scores_B = [0,0,0,0,0,0]
 
 
 var pcText = ""
- 
+
 var name = ""
 var profession = "NA"
 var quote = "..."
+
+#Name: id
+#Use: The character's machine key and the name of its document file
+#	(user://characters/<id>.json). Derived from the display name once, by the
+#	editor (CharacterDocument.default_id()); the display name is free text and
+#	is never a path.
+var id = ""
+#Name: system
+#Use: The game system the sheet is defined in — the notation its numbers are
+#	written in, as a module states the system its items are written in. It is
+#	how the sheet is displayed and converted; nothing at play reads it as a
+#	mode. Set by the editor from its system picker.
+var system = ""
+#Name: inventory
+#Use: The item instances the character carries (ItemSchemas.md §5), owned by
+#	the character. They state no placement: the character is the container.
+#	What the character finds in the world is the save's (#125, #127).
+var inventory = []
 
 
 #Simple print from backend percentile stats; saved to template's PC text field.
@@ -116,9 +134,11 @@ func to_dict() -> Dictionary:
 	for cap in player_capabilities:
 		caps.append(cap.to_dict())
 	return {
+		"id": id,
 		"name": name,
 		"profession": profession,
 		"quote": quote,
+		"system": system,
 		"is_output_B": is_output_B,
 		"output_A_label": output_A_label,
 		"output_B_label": output_B_label,
@@ -127,7 +147,8 @@ func to_dict() -> Dictionary:
 		"output_scores_A": output_scores_A.duplicate(),
 		"output_scores_B": output_scores_B.duplicate(),
 		"source_backend_capabilities": source_backend_capabilities.duplicate(),
-		"player_capabilities": caps
+		"player_capabilities": caps,
+		"inventory": inventory.duplicate(true)
 	}
 
 
@@ -136,14 +157,18 @@ func to_dict() -> Dictionary:
 #Returns: Nothing; keys it does not know are ignored, absent keys keep their
 #	current value
 func from_dict(data: Dictionary) -> void:
-	for field in ["name", "profession", "quote", "is_output_B", "output_A_label",
-			"output_B_label"]:
+	for field in ["id", "name", "profession", "quote", "system", "is_output_B",
+			"output_A_label", "output_B_label"]:
 		if data.has(field):
 			set(field, data[field])
 	for field in ["output_extras", "output_labels", "output_scores_A",
 			"output_scores_B", "source_backend_capabilities"]:
 		if typeof(data.get(field)) == TYPE_ARRAY:
 			set(field, data[field].duplicate())
+	if typeof(data.get("inventory")) == TYPE_ARRAY:
+		inventory = data["inventory"].duplicate(true)
+	else:
+		inventory = []
 	player_capabilities.clear()
 	var caps = data.get("player_capabilities")
 	if typeof(caps) == TYPE_ARRAY:

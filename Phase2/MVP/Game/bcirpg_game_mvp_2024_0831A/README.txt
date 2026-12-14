@@ -44,3 +44,5 @@ Project file structure:
 
 	Documentation:
 		Design notes that belong to the game: SaveSchema.md (the saved game document, #127)
+		and CharacterSchema.md (the character's own document, what the character editor
+		writes and what a save embeds as its character block)

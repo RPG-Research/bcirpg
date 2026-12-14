@@ -4,10 +4,10 @@ Design note for the file a play-through is kept in. One JSON document per named 
 `gamePlay/GameSave.gd`, in `user://saves/<name>.json`. The Load Game screen lists the directory;
 the Save Game screen writes a slot.
 
-**Status:** implemented for position, the character sheet and the item instance list. Instances
-are carried and validated but the game creates none yet — #125 places items and #126 shows an
-inventory. Output history, conflict state and provision-drawing bookkeeping are not in this
-save.
+**Status:** implemented for position, the character document and the world's item instances.
+Instances are carried and validated but the game creates none yet — #125 places items and #126
+shows an inventory. Output history, conflict state and provision-drawing bookkeeping are not in
+this save.
 
 ## What a save is
 
@@ -34,8 +34,9 @@ state into it.
     "location": "Island of Sorrows",
     "space": "Boat_000"
   },
-  "character": { "name": "Gandalf", "profession": "Wizard", "quote": "...",
-                 "is_output_B": true, "player_capabilities": [ ... ] },
+  "character": { "id": "gandalf", "name": "Gandalf", "profession": "Wizard",
+                 "system": "OPEND6_FANTASY", "player_capabilities": [ ... ],
+                 "inventory": [ ... ] },
   "instances": [ ... ]
 }
 ```
@@ -51,15 +52,21 @@ state into it.
   words. Player settings only supply the default for a new game.
 - **place** names region and location by display name and the space by its id — the names the
   module's `ChangeLocation` action uses. The game matches case-insensitively.
-- **character** is `playerCharacterTemplate.to_dict()`: the template's own fields plus every
-  `Char_Capability`, including `uses_current`/`uses_max`, so charges survive. Values keep the
-  type they were stored with; imported scores are strings and the game `int()`s them.
-- **instances** follow `ItemSchemas.md` §5:
+- **character** *is* the character document (`CharacterSchema.md`), embedded verbatim: the
+  character's identity, the game system its sheet is written in, the sheet itself (the
+  template's own fields plus every `Char_Capability`, including `uses_current`/`uses_max`, so
+  charges survive) and the item instances the character carries. Values keep the type they were
+  stored with; imported scores are strings and the game `int()`s them. It is embedded rather
+  than referenced so a save is one file that can be reloaded on its own, and it is the same
+  document `user://characters/<id>.json` holds.
+- **instances** are the **world's** placements, following `ItemSchemas.md` §5:
   `{ id, definition_id, source_module, quantity, charges_current, equipped,
   container_contents, snapshot, placement }`. `placement` is one of
-  `{ holder: "space", region, location, space }`, `{ holder: "character" }` or
-  `{ holder: "instance", instance: <id> }`. Instance ids are unique within a save, which is what
-  a container placement refers to.
+  `{ holder: "space", region, location, space }` or `{ holder: "instance", instance: <id> }`.
+  Instance ids are unique within a save, which is what a container placement refers to. What a
+  character carries is not here: the character is its own container, so those instances live in
+  the character document's `inventory`, and `holder: "character"` is refused wherever it
+  appears.
 
 ## Validation
 
@@ -84,5 +91,6 @@ the game offers no options, so nothing is half-loaded.
 
 - Provision drawing: which of a space's `provisions` have materialised, and into which
   instances. #125's job; it joins `instances` in this document.
-- Inventory UI and item consumption (#126); the data shape already accommodates them.
+- Inventory UI and item consumption (#126); the character document carries the inventory, and
+  nothing shows or uses one yet.
 - Output/chat history and conflict state, if they are to persist.

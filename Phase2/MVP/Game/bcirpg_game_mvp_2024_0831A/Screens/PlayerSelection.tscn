@@ -68,24 +68,17 @@ margin_bottom = 40.0
 rect_min_size = Vector2( 170, 40 )
 size_flags_horizontal = 3
 
-[node name="But_ChoosePlayer" parent="VBoxContainer" instance=ExtResource( 1 )]
+[node name="But_Characters" parent="VBoxContainer" instance=ExtResource( 1 )]
 margin_top = 116.0
 margin_right = 238.0
 margin_bottom = 215.0
-text = "Import Character"
-next_scene_path = "res://Screens/ImportCharacter.tscn"
+text = "Characters"
+next_scene_path = "res://Screens/CharacterEditor.tscn"
 
-[node name="But_AddChar" parent="VBoxContainer" instance=ExtResource( 1 )]
+[node name="But_MainMenu" parent="VBoxContainer" instance=ExtResource( 1 )]
 margin_top = 219.0
 margin_right = 238.0
 margin_bottom = 318.0
-text = "Create Character"
-next_scene_path = "res://Screens/Character_Add.tscn"
-
-[node name="But_MainMenu" parent="VBoxContainer" instance=ExtResource( 1 )]
-margin_top = 322.0
-margin_right = 238.0
-margin_bottom = 421.0
 text = "Main Menu"
 next_scene_path = "res://Screens/MenuScreen.tscn"
 

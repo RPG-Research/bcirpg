@@ -39,12 +39,15 @@ func _run() -> void:
 	_clean(DIR)
 	Directory.new().make_dir_recursive(SAVES)
 
-	# A character as the game holds it, with a capability that has charges.
+	# A character as the game holds it, with a capability that has charges and
+	# something in its inventory.
 	var pc = CharacterSheet.new()
 	pc.populate_default_character()
+	pc.id = "gandalf"
 	pc.name = "Gandalf"
 	pc.profession = "Wizard"
 	pc.quote = "A wizard is never late, nor is he early."
+	pc.system = "OPEND6_FANTASY"
 	pc.is_output_B = true
 	var ring = Capability.new()
 	ring.name = "The One Ring"
@@ -55,8 +58,14 @@ func _run() -> void:
 	ring.Game_Name = "The One Ring"
 	ring.Game_Value = 60
 	pc.player_capabilities.append(ring)
+	pc.inventory = [
+		{"id": "ring_1", "definition_id": "one_ring",
+			"source_module": "Module_Demo_003_Loc", "quantity": 1,
+			"charges_current": 2, "equipped": true}
+	]
 
-	# Instances in the shape ItemSchemas.md §5 defines.
+	# Instances in the shape ItemSchemas.md §5 defines. The save's list is the
+	# world's: what a character carries is in the character document above.
 	var instances = [
 		{"id": "torch_1", "definition_id": "torch", "source_module": "Module_Demo_003_Loc",
 			"quantity": 3, "charges_current": 1, "equipped": false,
@@ -69,9 +78,6 @@ func _run() -> void:
 				"source_module": "Module_Demo_003_Loc", "quantity": 42}],
 			"placement": {"holder": "space", "region": place.region,
 				"location": place.location, "space": place.space}},
-		{"id": "ring_1", "definition_id": "one_ring", "source_module": "Module_Demo_003_Loc",
-			"quantity": 1, "charges_current": 2, "equipped": true,
-			"placement": {"holder": "character"}},
 		{"id": "arrow_1", "definition_id": "arrow", "source_module": "Module_Demo_003_Loc",
 			"quantity": 10, "placement": {"holder": "instance", "instance": "chest_1"}}
 	]
@@ -96,9 +102,11 @@ func _run() -> void:
 		"and the genre the game is played in")
 	_check(GameSave.format_date(read.doc.get("saved_at")) != "", "and a readable date")
 
-	# The character, charges included.
+	# The character: the document's identity, system, sheet and inventory.
 	var loaded_pc = CharacterSheet.new()
 	loaded_pc.from_dict(read.doc.character)
+	_check(loaded_pc.id == "gandalf" and loaded_pc.system == "OPEND6_FANTASY",
+		"the character's identity and system come back")
 	_check(loaded_pc.name == "Gandalf" and loaded_pc.profession == "Wizard" and
 		loaded_pc.quote == pc.quote and loaded_pc.is_output_B,
 		"the character's own fields come back")
@@ -111,9 +119,20 @@ func _run() -> void:
 		int(loaded_ring.uses_current) == 2, "with its charges")
 	_check(loaded_ring != null and loaded_ring.Game_Name == "The One Ring",
 		"and the game-facing fields")
-	_check(_same(read.doc.instances, instances), "the instances round-trip exactly")
+	_check(_same(loaded_pc.inventory, pc.inventory),
+		"and what the character carries")
+	_check(_same(read.doc.instances, instances), "the world's instances round-trip exactly")
 	_check(_same(read.doc.instances[0].placement, instances[0].placement),
 		"placement, nesting and targets included")
+
+	# A character-held instance belongs to the character document, not the
+	# world list, and is refused there.
+	var held = GameSave.build("Held", module_info, place, "FANTASY", pc, [])
+	var misplaced = instances[0].duplicate(true)
+	misplaced["placement"] = {"holder": "character"}
+	held["instances"] = [misplaced]
+	_check(_mentions(GameSave.validate(held), "held by the character document"),
+		"a character-held instance in the world list is refused")
 
 	# A save without instances is a game with nothing placed yet.
 	var empty = GameSave.build("Empty", module_info, place, "FANTASY", pc, [])
@@ -183,7 +202,7 @@ func _run() -> void:
 	_check(_mentions(GameSave.validate(bad_holder), "holder: missing or not"),
 		"an unknown placement holder is refused")
 	var unknown_target = empty.duplicate(true)
-	var t = instances[3].duplicate(true)
+	var t = instances[2].duplicate(true)
 	t["placement"] = {"holder": "instance", "instance": "chest_9"}
 	unknown_target["instances"] = [t]
 	_check(_mentions(GameSave.validate(unknown_target), "unknown instance 'chest_9'"),

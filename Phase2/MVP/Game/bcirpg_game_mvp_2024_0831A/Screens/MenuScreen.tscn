@@ -52,31 +52,24 @@ margin_bottom = 130.0
 text = "Multiplayer"
 next_scene_path = "res://Screens/MenuServerOptions.tscn"
 
-[node name="But_AddChar" parent="VBoxContainer" instance=ExtResource( 1 )]
+[node name="But_Characters" parent="VBoxContainer" instance=ExtResource( 1 )]
 margin_top = 134.0
 margin_right = 238.0
 margin_bottom = 174.0
-text = "Add Character"
-next_scene_path = "res://Screens/Character_Add.tscn"
+text = "Characters"
+next_scene_path = "res://Screens/CharacterEditor.tscn"
 
-[node name="But_ImportChar2" parent="VBoxContainer" instance=ExtResource( 1 )]
+[node name="But_Settings" parent="VBoxContainer" instance=ExtResource( 1 )]
 margin_top = 178.0
 margin_right = 238.0
 margin_bottom = 219.0
-text = "Import Character"
-next_scene_path = "res://Screens/ImportCharacter.tscn"
-
-[node name="But_Settings" parent="VBoxContainer" instance=ExtResource( 1 )]
-margin_top = 223.0
-margin_right = 238.0
-margin_bottom = 264.0
 text = "Settings"
 next_scene_path = "res://Screens/SettingsMenuControl.tscn"
 
 [node name="But_Quit" parent="VBoxContainer" instance=ExtResource( 10 )]
-margin_top = 268.0
+margin_top = 223.0
 margin_right = 238.0
-margin_bottom = 304.0
+margin_bottom = 259.0
 
 [node name="Version" type="Label" parent="."]
 anchor_left = 1.0

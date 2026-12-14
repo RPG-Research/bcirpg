@@ -14,6 +14,8 @@ var generics_word_header = "/"
 const ModuleDocument = preload("res://gamePlay/ModuleDocument.gd")
 #Reads and checks the save document (#127, Documentation/SaveSchema.md).
 const GameSave = preload("res://gamePlay/GameSave.gd")
+#Reads and checks the character document (Documentation/CharacterSchema.md).
+const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
 
 #Source for module file: the module document, as the toolset saves it.
 #export(String, FILE, "*.json") var module_file_path:String
@@ -123,8 +125,16 @@ func _ready() -> void:
 		#nodeArray = runXML_NodeBuilder(module_file_path_xml)
 	
 	current_text.show()
-	#Load character sheet:
-	if (settings.game_selection == "BCIRPG_PERCENTILE"):
+	#Load character sheet: the character's own system says how the sheet is
+	#	shown, not the player's setting (#127's rule for the genre's sibling
+	#	axis). A character without one — made before the document existed, or a
+	#	bare singleton — takes the setting here and keeps it, so the sheet it is
+	#	displayed in is the sheet it will be saved in.
+	if pSingleton.pc.system == "":
+		pSingleton.pc.system = settings.game_selection
+	if pSingleton.pc.id == "":
+		pSingleton.pc.id = CharacterDocument.default_id(pSingleton.pc.name)
+	if (pSingleton.pc.system == "BCIRPG_PERCENTILE"):
 		pSingleton.pc.to_string_perc_PC()
 	else:
 		pSingleton.pc.to_string_output_PC()

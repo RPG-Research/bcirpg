@@ -1,8 +1,8 @@
 #GAME SAVE:
 #	The file a play-through is kept in (#127). It records which module is being
 #	played, the genre the game is being played in, where the character is, the
-#	character sheet (with the uses and charges the sheet tracks) and the item
-#	instances the game owns.
+#	character document (the sheet, its charges and the character's own inventory,
+#	Documentation/CharacterSchema.md) and the world's item placements.
 #	The genre is the game's, not the player's: it is chosen when the game starts
 #	and a save carries it, so every participant in a multiplayer session plays
 #	the same vocabulary and a loaded game reads as it did. Player settings only
@@ -11,13 +11,18 @@
 #	authority. A module reference is the document's own id plus the path it was
 #	loaded from, so a moved file can still be found and a mismatched one is
 #	refused on load rather than half-loaded.
-#	Item instances follow ItemSchemas.md §5 and are carried verbatim: the game
-#	creates none yet (#125 places them, #126 shows an inventory), but a save
-#	written after those land keeps the same shape.
+#	An item instance follows ItemSchemas.md §5 (gamePlay/ItemInstance.gd). The
+#	`instances` list holds the world's placements only — what lies in a space or
+#	in a container there; what a character carries is in the character
+#	document, so an instance in a character's inventory is never in this list.
 #	Nothing here touches the scene tree or an autoload, so the reader can be
 #	exercised by a headless MainLoop (test_scripts/).
 
 extends Reference
+
+const ItemInstance = preload("res://gamePlay/ItemInstance.gd")
+const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
+const FileNames = preload("res://gamePlay/FileNames.gd")
 
 const SUPPORTED_VERSION = 1
 const DEFAULT_DIR = "user://saves"
@@ -25,18 +30,18 @@ const DEFAULT_DIR = "user://saves"
 #FUNCTION: Build a save document
 #Params: the slot name, {id, path, version?} for the module, {region,
 #	location, space}, the genre the game is played in, the character template
-#	and the instance list
+#	and the world's instance list
 #Returns: the document save_to() writes
 #Notes: The genre is the game's, not the player's: a game (and in a
 #	multiplayer session, every participant) plays in the genre it was started
-#	in. The character is written through its own to_dict(), so the sheet's
-#	uses_current/uses_max travel with it. The document is validated by save_to()
-#	before it is written.
+#	in. The character is written as the character document it is, so the sheet's
+#	uses_current/uses_max and the inventory travel with it. The document is
+#	validated by save_to() before it is written.
 static func build(save_name: String, module_info: Dictionary, place: Dictionary,
 		genre: String, character, instances: Array) -> Dictionary:
 	var character_data = {}
 	if character != null and character.has_method("to_dict"):
-		character_data = character.to_dict()
+		character_data = CharacterDocument.document(character)
 	return {
 		"save_version": SUPPORTED_VERSION,
 		"name": str(save_name),
@@ -59,7 +64,7 @@ static func validate(doc) -> Array:
 		errors.append("document is not an object")
 		return errors
 	var version = doc.get("save_version")
-	if not _is_number(version):
+	if not ItemInstance.is_number(version):
 		errors.append("save_version: missing or not a number")
 	elif int(version) > SUPPORTED_VERSION:
 		errors.append("save_version: %d is newer than this game reads (%d)" %
@@ -68,11 +73,11 @@ static func validate(doc) -> Array:
 		errors.append("save_version: not a known version")
 	if typeof(doc.get("name")) != TYPE_STRING:
 		errors.append("name: missing or not a string")
-	if not _non_empty_string(doc.get("genre")):
+	if not ItemInstance.non_empty_string(doc.get("genre")):
 		errors.append("genre: missing or not a non-empty string")
 	_validate_module(doc.get("module"), errors)
 	_validate_place(doc.get("place"), errors)
-	_validate_character(doc.get("character"), errors)
+	CharacterDocument.validate(doc.get("character"), errors, "character")
 
 	var instances = doc.get("instances")
 	if typeof(instances) != TYPE_ARRAY:
@@ -81,7 +86,7 @@ static func validate(doc) -> Array:
 	var ids = {}
 	var targets = []
 	for i in range(instances.size()):
-		_validate_instance(instances[i], "instances[%d]" % i, ids, targets, errors)
+		ItemInstance.validate(instances[i], "instances[%d]" % i, ids, errors, true, targets)
 	for target in targets:
 		if not ids.has(target["id"]):
 			errors.append(target["path"] + ".instance: unknown instance '" +
@@ -93,9 +98,9 @@ static func _validate_module(module_info, errors: Array) -> void:
 	if typeof(module_info) != TYPE_DICTIONARY:
 		errors.append("module: missing or not an object")
 		return
-	if not _non_empty_string(module_info.get("id")):
+	if not ItemInstance.non_empty_string(module_info.get("id")):
 		errors.append("module.id: missing or not a non-empty string")
-	if not _non_empty_string(module_info.get("path")):
+	if not ItemInstance.non_empty_string(module_info.get("path")):
 		errors.append("module.path: missing or not a non-empty string")
 	if module_info.has("version") and typeof(module_info["version"]) != TYPE_STRING:
 		errors.append("module.version: not a string")
@@ -106,103 +111,8 @@ static func _validate_place(place, errors: Array) -> void:
 		errors.append("place: missing or not an object")
 		return
 	for field in ["region", "location", "space"]:
-		if not _non_empty_string(place.get(field)):
+		if not ItemInstance.non_empty_string(place.get(field)):
 			errors.append("place.%s: missing or not a non-empty string" % field)
-
-
-static func _validate_character(character, errors: Array) -> void:
-	if typeof(character) != TYPE_DICTIONARY:
-		errors.append("character: missing or not an object")
-		return
-	if typeof(character.get("name")) != TYPE_STRING:
-		errors.append("character.name: missing or not a string")
-	for field in ["profession", "quote", "output_A_label", "output_B_label"]:
-		if character.has(field) and typeof(character[field]) != TYPE_STRING:
-			errors.append("character.%s: not a string" % field)
-	if character.has("is_output_B") and typeof(character["is_output_B"]) != TYPE_BOOL:
-		errors.append("character.is_output_B: not a bool")
-	var caps = character.get("player_capabilities")
-	if typeof(caps) != TYPE_ARRAY:
-		errors.append("character.player_capabilities: missing or not an array")
-		return
-	for i in range(caps.size()):
-		if typeof(caps[i]) != TYPE_DICTIONARY:
-			errors.append("character.player_capabilities[%d]: not an object" % i)
-			continue
-		for field in ["uses_max", "uses_current"]:
-			if caps[i].has(field) and not _is_number(caps[i][field]):
-				errors.append("character.player_capabilities[%d].%s: not a number" %
-					[i, field])
-
-
-static func _validate_instance(record, path: String, ids: Dictionary,
-		targets: Array, errors: Array) -> void:
-	if typeof(record) != TYPE_DICTIONARY:
-		errors.append(path + ": not an object")
-		return
-	var id = record.get("id")
-	if not _non_empty_string(id):
-		errors.append(path + ".id: missing or not a non-empty string")
-	elif ids.has(id):
-		errors.append(path + ".id: duplicate instance id '" + id + "'")
-	else:
-		ids[id] = true
-	if not _non_empty_string(record.get("definition_id")):
-		errors.append(path + ".definition_id: missing or not a non-empty string")
-	if not _non_empty_string(record.get("source_module")):
-		errors.append(path + ".source_module: missing or not a non-empty string")
-	if record.has("quantity") and not _is_number(record["quantity"]):
-		errors.append(path + ".quantity: not a number")
-	if record.has("charges_current") and not _is_number(record["charges_current"]):
-		errors.append(path + ".charges_current: not a number")
-	if record.has("equipped") and typeof(record["equipped"]) != TYPE_BOOL:
-		errors.append(path + ".equipped: not a bool")
-	if record.has("snapshot") and typeof(record["snapshot"]) != TYPE_DICTIONARY:
-		errors.append(path + ".snapshot: not an object")
-	var contents = record.get("container_contents")
-	if contents != null:
-		if typeof(contents) != TYPE_ARRAY:
-			errors.append(path + ".container_contents: not an array")
-		else:
-			for c in range(contents.size()):
-				_validate_contents(contents[c],
-					path + ".container_contents[%d]" % c, errors)
-	_validate_placement(record.get("placement"), path + ".placement", targets, errors)
-
-
-static func _validate_contents(record, path: String, errors: Array) -> void:
-	if typeof(record) != TYPE_DICTIONARY:
-		errors.append(path + ": not an object")
-		return
-	if not _non_empty_string(record.get("definition_id")):
-		errors.append(path + ".definition_id: missing or not a non-empty string")
-	if not _non_empty_string(record.get("source_module")):
-		errors.append(path + ".source_module: missing or not a non-empty string")
-	for field in ["quantity", "charges_current"]:
-		if record.has(field) and not _is_number(record[field]):
-			errors.append(path + ".%s: not a number" % field)
-
-
-static func _validate_placement(placement, path: String, targets: Array,
-		errors: Array) -> void:
-	if typeof(placement) != TYPE_DICTIONARY:
-		errors.append(path + ": missing or not an object")
-		return
-	var holder = placement.get("holder")
-	match holder:
-		"space":
-			for field in ["region", "location", "space"]:
-				if not _non_empty_string(placement.get(field)):
-					errors.append(path + ".%s: missing or not a non-empty string" % field)
-		"character":
-			pass
-		"instance":
-			if not _non_empty_string(placement.get("instance")):
-				errors.append(path + ".instance: missing or not a non-empty string")
-			else:
-				targets.append({"path": path, "id": placement["instance"]})
-		_:
-			errors.append(path + ".holder: missing or not 'space', 'character' or 'instance'")
 
 
 #FUNCTION: Write a save document
@@ -301,20 +211,7 @@ static func save_file_path(dir_path: String, save_name: String) -> String:
 #Returns: the name with anything outside [A-Za-z0-9 _.-] replaced, and "save"
 #	when nothing usable is left
 static func safe_name(save_name: String) -> String:
-	var out = ""
-	for i in range(save_name.length()):
-		var ch = save_name[i]
-		if (ch >= "a" and ch <= "z") or (ch >= "A" and ch <= "Z") \
-				or (ch >= "0" and ch <= "9") or ch in " .-_":
-			out += ch
-		else:
-			out += "-"
-	out = out.strip_edges()
-	if out.length() > 80:
-		out = out.substr(0, 80).strip_edges()
-	if out == "":
-		out = "save"
-	return out
+	return FileNames.safe_name(save_name)
 
 
 #FUNCTION: A name to suggest when saving
@@ -338,11 +235,3 @@ static func format_date(stamp) -> String:
 	if stamp.has("hour") and stamp.has("minute"):
 		text += " %02d:%02d" % [int(stamp["hour"]), int(stamp["minute"])]
 	return text
-
-
-static func _non_empty_string(value) -> bool:
-	return typeof(value) == TYPE_STRING and value != ""
-
-
-static func _is_number(value) -> bool:
-	return typeof(value) == TYPE_INT or typeof(value) == TYPE_REAL

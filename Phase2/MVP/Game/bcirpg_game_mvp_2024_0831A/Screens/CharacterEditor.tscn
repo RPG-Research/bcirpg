@@ -1,6 +1,6 @@
 [gd_scene load_steps=6 format=2]
 
-[ext_resource path="res://Screens/ImportCharacter.gd" type="Script" id=1]
+[ext_resource path="res://Screens/CharacterEditor.gd" type="Script" id=1]
 [ext_resource path="res://UserInterface/But_PlayButton.gd" type="Script" id=2]
 [ext_resource path="res://UserInterface/Title.tscn" type="PackedScene" id=3]
 [ext_resource path="res://UserInterface/But_ChangeScene.tscn" type="PackedScene" id=4]
@@ -18,7 +18,9 @@ anchor_bottom = 0.5
 [node name="WarnText" type="Label" parent="PopupDialog"]
 margin_right = 40.0
 margin_bottom = 14.0
+rect_min_size = Vector2( 360, 40 )
 text = "Example"
+autowrap = true
 
 [node name="Background" type="Panel" parent="."]
 anchor_right = 1.0
@@ -36,6 +38,7 @@ rect_min_size = Vector2( 400, 140 )
 window_title = "Open a File"
 mode = 0
 access = 2
+filters = PoolStringArray( "*.json, *.csv ; Character documents and sheets" )
 script = ExtResource( 5 )
 __meta__ = {
 "_edit_use_anchors_": false
@@ -46,7 +49,7 @@ margin_left = -164.0
 margin_top = 0.0
 margin_right = 164.0
 margin_bottom = 14.0
-text = "Import Character"
+text = "Character Editor"
 
 [node name="But_Play" parent="." instance=ExtResource( 4 )]
 margin_left = 1.0
@@ -90,7 +93,50 @@ __meta__ = {
 margin_top = 24.0
 margin_right = 369.0
 margin_bottom = 44.0
-text = "Save"
+text = "Save Character"
+
+[node name="But_ExportCSV" type="Button" parent="VBoxContainer2"]
+margin_top = 48.0
+margin_right = 369.0
+margin_bottom = 68.0
+text = "Export CSV"
+
+[node name="Status" type="Label" parent="."]
+margin_left = 1.0
+margin_top = 118.0
+margin_right = 168.0
+margin_bottom = 224.0
+text = ""
+autowrap = true
+__meta__ = {
+"_edit_use_anchors_": false
+}
+
+[node name="SystemRow" type="HBoxContainer" parent="."]
+anchor_left = 1.0
+anchor_right = 1.0
+margin_left = -340.0
+margin_top = 4.0
+margin_right = -10.0
+margin_bottom = 40.0
+custom_constants/separation = 8
+__meta__ = {
+"_edit_use_anchors_": false
+}
+
+[node name="SystemLabel" type="Label" parent="SystemRow"]
+rect_min_size = Vector2( 60, 36 )
+margin_right = 60.0
+margin_bottom = 36.0
+text = "System:"
+valign = 1
+
+[node name="SystemOption" type="OptionButton" parent="SystemRow"]
+margin_left = 68.0
+margin_right = 330.0
+margin_bottom = 36.0
+rect_min_size = Vector2( 200, 36 )
+size_flags_horizontal = 3
 
 [node name="ScrollContainer" type="ScrollContainer" parent="."]
 anchor_left = 0.5
@@ -111,15 +157,8 @@ __meta__ = {
 "_edit_use_anchors_": false
 }
 
-[node name="NameLabel" type="Label" parent="ScrollContainer/VBoxContainer"]
-visible = false
-margin_bottom = 14.0
-
-[node name="LineEdit" type="LineEdit" parent="ScrollContainer/VBoxContainer"]
-visible = false
-margin_right = 58.0
-margin_bottom = 24.0
-
 [connection signal="file_selected" from="FileDialog" to="." method="_on_FileDialog_file_selected"]
 [connection signal="pressed" from="VBoxContainer2/But_OpenFile" to="." method="_on_OpenFile_Button_pressed"]
 [connection signal="pressed" from="VBoxContainer2/Save_Button" to="." method="_on_Save_Button_pressed"]
+[connection signal="pressed" from="VBoxContainer2/But_ExportCSV" to="." method="_on_But_ExportCSV_pressed"]
+[connection signal="item_selected" from="SystemRow/SystemOption" to="." method="_on_SystemOption_item_selected"]
