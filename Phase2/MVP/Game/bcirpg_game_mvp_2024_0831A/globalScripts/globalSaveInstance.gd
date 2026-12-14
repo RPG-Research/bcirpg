@@ -2,52 +2,89 @@ extends Node
 
 # Declare new settings template object
 var settingsInstance =  PlayerSettingsTemplate.new()
-var settings_file = "res://_userFiles/PlayerPreferences.cfg"
+#The player's own settings. They live in user:// because that is the only place a
+#running game may write: res:// is the project or the exported package, and is
+#read-only in an export, which is why saving settings used to work in the editor
+#and do nothing in the web build.
+var settings_file = "user://PlayerPreferences.cfg"
+#The settings this project ships, read and never written. A player who has never
+#saved anything starts from these, so the game opens on the theme, genre and game
+#this checkout was built with rather than on the template's own values.
+var default_settings_file = "res://_userFiles/PlayerPreferencesDefault.cfg"
+
+#The volume slider runs 0..10 (see Screens/SettingsMenuControl.tscn), and its
+#value is the fraction of full volume the player asked for.
+const VOLUME_MAX = 10.0
+#AudioServer's bus 0 is Master; every sound the game plays goes through it.
+const MASTER_BUS = 0
 
 func _ready() -> void:
-	load_settings_file() 
-	
+	load_settings_file()
+	apply_volume()
+
 	#Config/ini:
 func load_settings_file():
-	var config = ConfigFile.new()
-	# Load data from a file.
-	var err = config.load(settings_file)
-	# If the file didn't load, ignore it.
-	if err != OK:
+	#The player's saved settings, over the ones this project ships. Either file
+	#may be missing: a game that has never been saved into, or a build that ships
+	#no defaults.
+	var saved = ConfigFile.new()
+	var defaults = ConfigFile.new()
+	var saved_found = saved.load(settings_file) == OK
+	var defaults_found = defaults.load(default_settings_file) == OK
+	if not saved_found && not defaults_found:
+		#Neither file is there, so the template's own values are the settings.
 		return
 	#Preferences:
-	settingsInstance.inputName = config.get_value("player_preferences", "player_name")
-	settingsInstance.riskFactor = config.get_value("player_preferences", "risk_threshold")
-	#Genre and game system; fall back to the template defaults for older files without these keys:
-	settingsInstance.genre_selection = config.get_value("player_preferences", "genre_selection", settingsInstance.genre_selection)
-	settingsInstance.game_selection = config.get_value("player_preferences", "game_selection", settingsInstance.game_selection)
+	settingsInstance.inputName = _setting(saved, defaults, "player_preferences", "player_name")
+	settingsInstance.riskFactor = _setting(saved, defaults, "player_preferences", "risk_threshold")
+	#Genre and game system; the template's values stand in for files without these keys:
+	settingsInstance.genre_selection = _setting(saved, defaults, "player_preferences", "genre_selection", settingsInstance.genre_selection)
+	settingsInstance.game_selection = _setting(saved, defaults, "player_preferences", "game_selection", settingsInstance.game_selection)
 	#Controls:
-	settingsInstance.fontSize = config.get_value("visual_controls", "font_size")
-	settingsInstance.brightness = config.get_value("visual_controls", "brightness")	
+	settingsInstance.fontSize = _setting(saved, defaults, "visual_controls", "font_size")
+	settingsInstance.brightness = _setting(saved, defaults, "visual_controls", "brightness")
 	#General Settings:
-	settingsInstance.volume = config.get_value("general_settings", "volume")
-	settingsInstance.bClosedCaptions = config.get_value("general_settings", "closed_captions")	
-	settingsInstance.bdevConsole = config.get_value("general_settings", "dev_console")				
+	settingsInstance.volume = _setting(saved, defaults, "general_settings", "volume", settingsInstance.volume)
+	settingsInstance.bClosedCaptions = _setting(saved, defaults, "general_settings", "closed_captions")
+	settingsInstance.bdevConsole = _setting(saved, defaults, "general_settings", "dev_console")
 	#Keyboard:
-	settingsInstance.visualKeyboardLayout = config.get_value("virtual_keyboard", "keyboard_layout")	
+	settingsInstance.visualKeyboardLayout = _setting(saved, defaults, "virtual_keyboard", "keyboard_layout")
 	#Theme:
 	#settingsInstance.themeChoice = config.get_value("theme", "theme_selection")
 	#Every screen loads settingsInstance.themeFile and styles itself with what it
 	#gets back, so a settings file naming a theme this checkout does not have
 	#leaves the template's own theme in place rather than handing screens nothing.
-	var chosen_theme = str(config.get_value("theme", "theme_selection", ""))
+	var chosen_theme = str(_setting(saved, defaults, "theme", "theme_selection", ""))
 	if chosen_theme != "" && ResourceLoader.exists(chosen_theme):
 		settingsInstance.themeFile = chosen_theme
-	else:
+	elif chosen_theme != "":
 		print("Theme not found: " + chosen_theme + "; using " + settingsInstance.themeFile)
-	print(settingsInstance.themeFile)
-	
+
 	#load_themeFile()
-	
-	#DKM TEMP: working
-	print("Input name loaded as: " + str(settingsInstance.inputName))
-	print("Theme loaded as: " + str(settingsInstance.themeFile))
-	
+
+#FUNCTION: Read one setting
+#Returns: the player's own value for it when they have saved one, the value this
+#	project ships when they have not, and the template's value when neither file
+#	carries it.
+func _setting(saved: ConfigFile, defaults: ConfigFile, section: String, key: String, fallback = null):
+	if saved.has_section_key(section, key):
+		return saved.get_value(section, key)
+	if defaults.has_section_key(section, key):
+		return defaults.get_value(section, key)
+	return fallback
+
+#Put the player's volume on the Master bus, which every sound the game plays
+#goes through. Called when the settings file is read and each time the volume
+#slider moves, so the setting is in force before any sound has been played and
+#the code that plays a sound never has to ask for it.
+func apply_volume() -> void:
+	var wanted = float(settingsInstance.volume)
+	#0 on the slider means silence: mute the bus rather than ask it for the
+	#-inf dB that linear2db(0) would give it.
+	AudioServer.set_bus_mute(MASTER_BUS, wanted <= 0.0)
+	if wanted > 0.0:
+		AudioServer.set_bus_volume_db(MASTER_BUS, linear2db(wanted / VOLUME_MAX))
+
 func load_themeFile() -> void:
 	#DKM TEMP: this shouldn't be hard-coded:
 #	if(settingsInstance.themeChoice == 1):

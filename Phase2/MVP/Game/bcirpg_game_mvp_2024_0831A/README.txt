@@ -42,6 +42,17 @@ Project file structure:
 	userInterface: (note misnomer for text-based game)
 		Re-useable UI elements and their scripts, such as change-scene, input-response
 
+	_userFiles:
+		The module, game library and settings this project ships. Its
+		PlayerPreferencesDefault.cfg is the settings a player starts from, read
+		key by key under the player's own file: the player's settings, saves and
+		characters are written under user://, which is the only place a running
+		game - particularly an exported or web build - can write.
+
+	test_scripts:
+		Headless test suites, each with the command that runs it at the top of
+		the file. They exit non-zero on failure.
+
 	Documentation:
 		Design notes that belong to the game: SaveSchema.md (the saved game document, #127)
 		and CharacterSchema.md (the character's own document, what the character editor

@@ -15,8 +15,6 @@ export var theme_directory_path: String = "res://assets/Themes/"
 # Items to Fill the dropdown Lists
 onready var keyboardContents = ["Qwerty", "Dvorak", "Alphabetical"]
 
-onready var themeContents = ["White on Black", "Black on White"]
-
 onready var saveObject = get_node('/root/GlobalSaveInstance') 
 
 onready var genre_dropdown = get_node(genre_dropdown_path)
@@ -85,7 +83,6 @@ func saveToInstance():
 #	else:
 #		saveObject.settingsInstance.themeFile = "res://assets/ui_controlNode_dark_theme.tres"
 
-	print(theme_dropdown.get_selected_id())
 	saveObject.settingsInstance.themeFile = themes_names_paths_dict[theme_dropdown.get_item_text(theme_dropdown.get_selected_id())]
 	#Load selected theme:
 	theme=load(saveObject.settingsInstance.themeFile)
@@ -103,16 +100,12 @@ func saveFile():
 	
 	iniFile.set_value("general_settings", "volume", VolumeVar.value)
 	iniFile.set_value("general_settings", "closed_captions", ClosedCaptionsVar.is_pressed())
-	iniFile.set_value("general_settings", "dev_console", ConsoleCommandVar.is_pressed())	
-	
-	print(keyboardLayoutList.get_selected_items())
-	
-	var savedKeyboardItems = keyboardLayoutList.get_selected_items() 
+	iniFile.set_value("general_settings", "dev_console", ConsoleCommandVar.is_pressed())
+
+	var savedKeyboardItems = keyboardLayoutList.get_selected_items()
 
 	var keyboardSelection = savedKeyboardItems[0]
-	
-	print(typeof(keyboardSelection))
-	
+
 	iniFile.set_value("virtual_keyboard", "keyboard_layout", keyboardSelection)
 	
 	# save the filepath to the theme we're using
@@ -120,24 +113,28 @@ func saveFile():
 	
 	iniFile.set_value("player_preferences", "genre_selection", saveObject.settingsInstance.genre_options[genre_dropdown.get_selected_id()])
 	iniFile.set_value("player_preferences", "game_selection", saveObject.settingsInstance.game_options[game_dropdown.get_selected_id()])
-	iniFile.save("res://_userFiles/PlayerPreferences.cfg")
+	#The player's own file (user://), never the copy this project ships: an export
+	#cannot write to res://, which is why saving settings did nothing in the web
+	#build. See the singleton for where the two files are.
+	var err = iniFile.save(saveObject.settings_file)
+	if err != OK:
+		push_error("Could not save the settings to " + saveObject.settings_file + " (error " + str(err) + ")")
 
-#DKM TEMP: can this be done at singleton, initial load level instead of here?
-func loadFile():
-	pass
-	
-func _process(_delta):
-	if saveButton.pressed == true:
-		if NameVar.text == "":
-			print("Please input a name")
-			
-		if NameVar.text != "":
-			# Save to the template instance
-			saveToInstance()
-			
-			saveFile()
-			print('saveFileRan')
-		
+#FUNCTION: Save the settings on the button's press
+#Params: None
+#Returns: None
+#Notes: The button is acted on once per press. Before this, _process tested its
+#	pressed state every frame, so holding it down saved the settings, and re-read
+#	the theme, once per frame.
+func _on_SaveButton_pressed() -> void:
+	if NameVar.text == "":
+		#The name is what a save is filed under, so there is nothing to save yet.
+		print("Settings not saved: the player's name is empty.")
+		return
+	# Save to the template instance
+	saveToInstance()
+	saveFile()
+
 #FUNCTION: Add Genre Options (to dropdown)
 #Params: None
 #Returns: None
@@ -186,7 +183,6 @@ func get_theme_paths_recursive(directory_path) -> Array:
 		directory.list_dir_begin(true, true) # "true" leaves out . and .. directories and hidden files
 		var file_name = directory.get_next()
 		var file_path = directory_path + file_name
-		print(file_path)
 		# I don't know if this is the correct way to check for file existence
 		# in an ideal world, this finds bundled resources, but I genuinely have no idea if this is the right way to do that
 		while file_name != "":
@@ -234,6 +230,10 @@ func get_theme_name(theme_path) -> String:
 	return regex.search(theme_path).get_string(1)
 	
 		
+func _on_volume_changed(value: float) -> void:
+	saveObject.settingsInstance.volume = value
+	saveObject.apply_volume()
+
 func _ready():
 	#Get our initial genre options for dropdown:
 	add_genre_options()
@@ -246,9 +246,16 @@ func _ready():
 	NameVar.text = saveObject.settingsInstance.inputName
 	NRiskVar.value = saveObject.settingsInstance.riskFactor
 	FontVar.value = saveObject.settingsInstance.fontSize
+	BrightnessVar.value = saveObject.settingsInstance.brightness
+	VolumeVar.value = saveObject.settingsInstance.volume
 	ClosedCaptionsVar.pressed = saveObject.settingsInstance.bClosedCaptions
 	ConsoleCommandVar.pressed = saveObject.settingsInstance.bdevConsole
 	bKeyboardEnabled.pressed = saveObject.settingsInstance.bVirtualKeyboard
+	#The volume slider is live: moving it changes the sound as it moves, so the
+	#player hears what they are setting. Save writes the value it is already
+	#using.
+	VolumeVar.connect("value_changed", self, "_on_volume_changed")
+	saveButton.connect("pressed", self, "_on_SaveButton_pressed")
 	
 	#genre_dropdown.select(saveObject.settingsInstance.genre_selection)
 	genre_dropdown.select(saveObject.settingsInstance.genre_options.find(saveObject.settingsInstance.genre_selection))
@@ -261,9 +268,7 @@ func _ready():
 		if theme_dropdown.get_item_text(i) == get_theme_name(saveObject.settingsInstance.themeFile):
 				theme_dropdown.select(i)
 				break
-		
-	print(NameVar.get_path())
-	
+
 #	Init Keyboard Layout List
 	for i in range(3):
 		keyboardLayoutList.add_item(keyboardContents[i],null,true)
