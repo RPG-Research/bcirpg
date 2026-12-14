@@ -32,7 +32,14 @@ func load_settings_file():
 	settingsInstance.visualKeyboardLayout = config.get_value("virtual_keyboard", "keyboard_layout")	
 	#Theme:
 	#settingsInstance.themeChoice = config.get_value("theme", "theme_selection")
-	settingsInstance.themeFile = config.get_value("theme", "theme_selection")
+	#Every screen loads settingsInstance.themeFile and styles itself with what it
+	#gets back, so a settings file naming a theme this checkout does not have
+	#leaves the template's own theme in place rather than handing screens nothing.
+	var chosen_theme = str(config.get_value("theme", "theme_selection", ""))
+	if chosen_theme != "" && ResourceLoader.exists(chosen_theme):
+		settingsInstance.themeFile = chosen_theme
+	else:
+		print("Theme not found: " + chosen_theme + "; using " + settingsInstance.themeFile)
 	print(settingsInstance.themeFile)
 	
 	#load_themeFile()
@@ -52,6 +59,8 @@ func load_themeFile() -> void:
 	pass
 
 func load_fontSize(theme):
+	if theme == null:
+		return
 	var fontToUse
 	match settingsInstance.fontSize:
 		1.0:
