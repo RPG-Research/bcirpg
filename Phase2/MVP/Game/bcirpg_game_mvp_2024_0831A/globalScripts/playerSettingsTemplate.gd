@@ -6,7 +6,9 @@ class_name PlayerSettingsTemplate
 #enum Genre_Option {FANTASY}
 
 # Declare Setting Options, to be used inside of the settings menu
-var inputName = "none"
+#A player has no name until they give one: the character they make is named in
+#the character editor, and an unnamed one is filed as "character".
+var inputName = ""
 var riskFactor = 0
 var brightness = 3
 var fontSize = 3.0
@@ -23,7 +25,9 @@ var game_selection = game_options[0]
 # Setting of 0 is Qwerty, Setting of 1 is Davorak, Setting of 2 is Alphabetical 
 var visualKeyboardLayout = 0
 
-var themeFile = "res://assets/Themes/Dark Theme/ui_controlNode_dark_theme.tres"
+#What a screen loads when no settings named a theme: the game's own look, so the
+#Dark and Light themes in assets/Themes stay a choice rather than a fallback.
+var themeFile = "res://assets/Themes/Lantern Theme/ui_controlNode_lantern_theme.tres"
 
 func _ready():
 	pass
