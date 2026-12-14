@@ -74,6 +74,24 @@ func _run() -> void:
 		"choosing a size re-reads the screen at it")
 	screen.get_node(FONT_SLIDER).value = chosen_size
 
+	#The sliders show where the keyboard is. The theme gives a slider no focus cue
+	#of its own - no focus stylebox, and its highlighted grabber is the ordinary
+	#one - so each draws a ring while it holds the focus.
+	var sliders = [screen.NRiskVar, screen.FontVar, screen.BrightnessVar, screen.VolumeVar]
+	var quiet_at_rest = true
+	for slider in sliders:
+		var ring = slider.get_node_or_null("FocusRing")
+		if ring == null or ring.visible:
+			quiet_at_rest = false
+	_check(quiet_at_rest, "every slider carries a focus ring, and shows none at rest")
+	screen.FontVar.grab_focus()
+	_check(screen.FontVar.get_node("FocusRing").visible,
+		"tabbing to a slider shows where the keyboard has landed")
+	screen.BrightnessVar.grab_focus()
+	_check(screen.BrightnessVar.get_node("FocusRing").visible
+			and not screen.FontVar.get_node("FocusRing").visible,
+		"and tabbing on moves the cue with it")
+
 	#Saving with a name writes the file.
 	name_edit.text = "Test Player"
 	screen._on_SaveButton_pressed()
