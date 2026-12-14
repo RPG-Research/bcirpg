@@ -49,8 +49,6 @@ onready var saveButton = get_node("HBoxBottomRow/SaveButton")
 #save that only printed to the console looked like nothing happening at all.
 onready var notice = get_node("Notice")
 
-onready var themeChoiceList = get_node('SettingsScroll/HBoxContainer/RootVboxVisualControls2/Label2/VBoxContainer/ThemeItemList')
-
 
 var iniFile = ConfigFile.new()
 
@@ -64,15 +62,6 @@ func saveToInstance():
 	saveObject.settingsInstance.bClosedCaptions = ClosedCaptionsVar.is_pressed()
 	saveObject.settingsInstance.genre_selection = saveObject.settingsInstance.genre_options[genre_dropdown.get_selected_id()]
 	saveObject.settingsInstance.game_selection = saveObject.settingsInstance.game_options[game_dropdown.get_selected_id()]
-
-#	var savedThemeItems = themeChoiceList.get_selected_items() 
-#	var themeSelection = savedThemeItems[0]
-#	saveObject.settingsInstance.themeChoiceInt = themeSelection
-#	#DKM TEMP: for web version, setting this to the singleton without requiring reprocess of file
-#	if(saveObject.settingsInstance.themeChoiceInt == 1):
-#		saveObject.settingsInstance.themeFile = "res://assets/ui_controlNode_light_theme.tres"
-#	else:
-#		saveObject.settingsInstance.themeFile = "res://assets/ui_controlNode_dark_theme.tres"
 
 	saveObject.settingsInstance.themeFile = themes_names_paths_dict[theme_dropdown.get_item_text(theme_dropdown.get_selected_id())]
 	#Show the selected theme and text size on this screen now, not on the next

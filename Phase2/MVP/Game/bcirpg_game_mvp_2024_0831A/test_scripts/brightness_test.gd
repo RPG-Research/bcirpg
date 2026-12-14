@@ -14,12 +14,15 @@ extends Node
 const Brightness_Script = preload("res://globalScripts/brightness.gd")
 const Settings_Scene = preload("res://Screens/SettingsMenuControl.tscn")
 const BRIGHTNESS_SLIDER = "SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsLabel/VisualControlsVBox/BrightnessSlider"
-#The nodes whose controls were retired: nothing in the game read them.
+#The nodes whose controls were retired: nothing in the game read them. The theme
+#ItemList is here too - an empty list that sat above the theme dropdown, left from
+#when themes were chosen in a list.
 const RETIRED_NODES = [
 	"SettingsScroll/HBoxContainer/RootVboxGeneralSettings/GeneralSettingsLabel/VBoxContainer/HBoxDevConsole",
 	"SettingsScroll/HBoxContainer/RootVboxVisualControls2/Label2/VBoxContainer/HBoxVirtualKeyboardEnabled",
 	"SettingsScroll/HBoxContainer/RootVboxVisualControls2/Label2/VBoxContainer/HBoxKeyboardLayout",
 	"SettingsScroll/HBoxContainer/RootVboxVisualControls2/Label2/VBoxContainer/LayoutItemList",
+	"SettingsScroll/HBoxContainer/RootVboxVisualControls2/Label2/VBoxContainer/ThemeItemList",
 ]
 
 var failures = 0

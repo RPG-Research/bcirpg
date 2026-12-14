@@ -293,12 +293,6 @@ margin_right = 119.0
 margin_bottom = 19.0
 text = "Theme Preference:"
 
-[node name="ThemeItemList" type="ItemList" parent="SettingsScroll/HBoxContainer/RootVboxVisualControls2/Label2/VBoxContainer"]
-margin_top = 23.0
-margin_right = 155.0
-margin_bottom = 32.0
-auto_height = true
-
 [node name="OptionBut_Theme" type="OptionButton" parent="SettingsScroll/HBoxContainer/RootVboxVisualControls2/Label2/VBoxContainer"]
 margin_top = 36.0
 margin_right = 155.0
