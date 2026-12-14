@@ -29,6 +29,7 @@ state into it.
     "version": "module-schema-draft-1"
   },
   "genre": "FANTASY",
+  "player": { "name": "Conrad", "risk_threshold": 4.0 },
   "place": {
     "region": "Realm of Tempestia",
     "location": "Island of Sorrows",
@@ -50,6 +51,13 @@ state into it.
   game starts (Player Selection, defaulting to the player's setting) and a save carries it, so
   a loaded game reads as it did and every participant in a multiplayer session reads the same
   words. Player settings only supply the default for a new game.
+- **player** is who was at the keyboard: their name from the settings, and the *risk threshold*
+  they set there. The risk threshold is the player's own statement of how much risk they will
+  take and **changes no rule** — no check, conflict or module value reads it. It is recorded
+  because a play-through is evidence, and a value the player chose is part of what the evidence
+  has to carry. Settings supply it, and the save records what was in force while the game was
+  played, the way `genre` does. The block is optional: saves written before it existed load
+  without it.
 - **place** names region and location by display name and the space by its id — the names the
   module's `ChangeLocation` action uses. The game matches case-insensitively.
 - **character** *is* the character document (`CharacterSchema.md`), embedded verbatim: the

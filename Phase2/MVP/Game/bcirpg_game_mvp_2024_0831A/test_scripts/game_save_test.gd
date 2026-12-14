@@ -18,6 +18,11 @@ const Genre_Layer = preload("res://globalScripts/GAL_Lookups.gd")
 const DIR = "user://game_save_test"
 const SAVES = DIR + "/saves"
 
+#Who is at the keyboard, as the settings screen hands it to a save: the player's
+#own name and their stated tolerance for risk, which is recorded and changes no
+#rule.
+const PLAYER = {"name": "Conrad", "risk_threshold": 4.0}
+
 var failures = 0
 var module_info = {"id": "Module_Demo_003_Loc",
 	"path": "res://_userFiles/Module_Demo_003_Loc.json",
@@ -82,7 +87,7 @@ func _run() -> void:
 			"quantity": 10, "placement": {"holder": "instance", "instance": "chest_1"}}
 	]
 
-	var built = GameSave.build("The tavern", module_info, place, "FANTASY", pc, instances)
+	var built = GameSave.build("The tavern", module_info, place, "FANTASY", PLAYER, pc, instances)
 	var saved = GameSave.save_to(SAVES + "/tavern.json", built)
 	_check(saved.ok and saved.errors.empty(), "a valid save is written")
 	if not saved.ok:
@@ -100,6 +105,9 @@ func _run() -> void:
 		read.doc.place.get("space") == place["space"], "and the place")
 	_check(read.doc.get("genre") == "FANTASY",
 		"and the genre the game is played in")
+	_check(read.doc.player.get("name") == "Conrad" and
+		read.doc.player.get("risk_threshold") == 4.0,
+		"and who was at the keyboard, with the risk threshold they stated")
 	_check(GameSave.format_date(read.doc.get("saved_at")) != "", "and a readable date")
 
 	# The character: the document's identity, system, sheet and inventory.
@@ -127,7 +135,7 @@ func _run() -> void:
 
 	# A character-held instance belongs to the character document, not the
 	# world list, and is refused there.
-	var held = GameSave.build("Held", module_info, place, "FANTASY", pc, [])
+	var held = GameSave.build("Held", module_info, place, "FANTASY", PLAYER, pc, [])
 	var misplaced = instances[0].duplicate(true)
 	misplaced["placement"] = {"holder": "character"}
 	held["instances"] = [misplaced]
@@ -135,8 +143,20 @@ func _run() -> void:
 		"a character-held instance in the world list is refused")
 
 	# A save without instances is a game with nothing placed yet.
-	var empty = GameSave.build("Empty", module_info, place, "FANTASY", pc, [])
+	var empty = GameSave.build("Empty", module_info, place, "FANTASY", PLAYER, pc, [])
 	_check(GameSave.validate(empty).empty(), "a game with no instances validates")
+
+	# Saves written before the player block existed carry none, and still load.
+	var older = GameSave.build("Older", module_info, place, "FANTASY", PLAYER, pc, [])
+	older.erase("player")
+	_check(GameSave.validate(older).empty(),
+		"a save from before the player block was recorded still validates")
+
+	# A block that is there carries both fields, because it exists to record them.
+	var partial = GameSave.build("Partial", module_info, place, "FANTASY", PLAYER, pc, [])
+	partial["player"] = {"name": "Conrad"}
+	_check(_mentions(GameSave.validate(partial), "player.risk_threshold"),
+		"a player block without the risk threshold is refused")
 
 	# The genre a save names is one the genre library knows, and it is what
 	# substitutes the module's generics at play.

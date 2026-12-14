@@ -89,9 +89,17 @@ var loaded_module = {}
 #	Player settings only supply the default for a new game.
 var game_genre = ""
 
+#Name: played_player
+#Use: Who is at the keyboard for this play-through, {name, risk_threshold},
+#	recorded in the session's history and in the save. Like the genre it follows
+#	the save when one is loaded, so a play-through keeps the statement it began
+#	under; the player's settings supply it for a new game. It changes no rule.
+var played_player = {}
+
 func _ready() -> void:
 	theme=load(settings.themeFile)
 	GlobalSaveInstance.load_fontSize(theme)
+	played_player = player_settings()
 
 	#Sets a default button to grab focus
 	#Node Builders should override this by setting the focused button to the first selectable option
@@ -135,6 +143,7 @@ func _ready() -> void:
 	else:
 		pSingleton.pc.to_string_output_PC()
 	charSheet.text = pSingleton.pc.pcText
+	_record_player_settings()
 
 	#var testWords = GAL.genrify(settings.Genre_Option.keys()[settings.genre_selection],"boat")
 	#print("Sent test word of boat," + " and genre of " + settings.Genre_Option.keys()[settings.genre_selection] + "and got back: " + testWords)
@@ -742,7 +751,33 @@ func get_save_state(save_name: String) -> Dictionary:
 		"space": current_space.locale_name}
 	return {"ok": true, "errors": [],
 		"doc": GameSave.build(save_name, loaded_module, doc_place, game_genre,
-			pSingleton.pc, instances)}
+			played_player, pSingleton.pc, instances)}
+
+
+#FUNCTION: Who is at the keyboard, as the settings screen has it
+#Params: None
+#Returns: {name, risk_threshold}
+#Notes: The risk threshold is the player's own statement of how much risk they
+#	will take. It changes no rule - it is recorded so a play-through carries it.
+func player_settings() -> Dictionary:
+	return {"name": str(settings.inputName),
+		"risk_threshold": float(settings.riskFactor)}
+
+
+#FUNCTION: Record who is playing in the session's history
+#Params: None
+#Returns: None
+#Notes: A history entry rather than a line on screen, because the game's first
+#	text is the module's own; it is readable in the History screen. The history
+#	holds a duplicate, so this one is freed rather than added to the display.
+func _record_player_settings() -> void:
+	var note_text = "Risk threshold: " + str(played_player.get("risk_threshold"))
+	if str(played_player.get("name")) != "":
+		note_text = "Player: " + str(played_player.get("name")) + "; " + note_text
+	var note = TextOutput.instance()
+	note.text = note_text
+	add_response_to_history(note)
+	note.free()
 
 
 #FUNCTION: Load a saved game
@@ -778,6 +813,10 @@ func load_game_save(path: String) -> void:
 		return
 	instances = save.instances.duplicate(true)
 	game_genre = str(save.genre)
+	#The save's own record of who was playing wins, the way its genre does; a save
+	#written before that record existed keeps the settings' answer.
+	if typeof(save.get("player")) == TYPE_DICTIONARY:
+		played_player = save.get("player").duplicate(true)
 	pSingleton.pc.from_dict(save.character)
 	_set_place(found["region"], found["location"], found["location"].contained_subLocations)
 	show_space(found["space"])

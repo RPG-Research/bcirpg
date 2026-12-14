@@ -29,8 +29,9 @@ const DEFAULT_DIR = "user://saves"
 
 #FUNCTION: Build a save document
 #Params: the slot name, {id, path, version?} for the module, {region,
-#	location, space}, the genre the game is played in, the character template
-#	and the world's instance list
+#	location, space}, the genre the game is played in, {name, risk_threshold}
+#	for the player at the keyboard, the character template and the world's
+#	instance list
 #Returns: the document save_to() writes
 #Notes: The genre is the game's, not the player's: a game (and in a
 #	multiplayer session, every participant) plays in the genre it was started
@@ -38,7 +39,7 @@ const DEFAULT_DIR = "user://saves"
 #	uses_current/uses_max and the inventory travel with it. The document is
 #	validated by save_to() before it is written.
 static func build(save_name: String, module_info: Dictionary, place: Dictionary,
-		genre: String, character, instances: Array) -> Dictionary:
+		genre: String, player: Dictionary, character, instances: Array) -> Dictionary:
 	var character_data = {}
 	if character != null and character.has_method("to_dict"):
 		character_data = CharacterDocument.document(character)
@@ -48,6 +49,7 @@ static func build(save_name: String, module_info: Dictionary, place: Dictionary,
 		"saved_at": OS.get_datetime(),
 		"module": module_info.duplicate(true),
 		"genre": str(genre),
+		"player": player.duplicate(true),
 		"place": place.duplicate(true),
 		"character": character_data,
 		"instances": instances.duplicate(true)
@@ -75,6 +77,7 @@ static func validate(doc) -> Array:
 		errors.append("name: missing or not a string")
 	if not ItemInstance.non_empty_string(doc.get("genre")):
 		errors.append("genre: missing or not a non-empty string")
+	_validate_player(doc.get("player"), errors)
 	_validate_module(doc.get("module"), errors)
 	_validate_place(doc.get("place"), errors)
 	CharacterDocument.validate(doc.get("character"), errors, "character")
@@ -113,6 +116,25 @@ static func _validate_place(place, errors: Array) -> void:
 	for field in ["region", "location", "space"]:
 		if not ItemInstance.non_empty_string(place.get(field)):
 			errors.append("place.%s: missing or not a non-empty string" % field)
+
+
+#FUNCTION: Check the block recording who was at the keyboard
+#Params: the block, and the error list to add to
+#Returns: None
+#Notes: The player's own name may be empty - a player need not have named
+#	themselves in the settings - but a block that is there must carry the two
+#	fields, and the tolerance has to be a number, because that is what the save
+#	exists to record. Saves written before this block existed have none, and load.
+static func _validate_player(player, errors: Array) -> void:
+	if player == null:
+		return
+	if typeof(player) != TYPE_DICTIONARY:
+		errors.append("player: not an object")
+		return
+	if typeof(player.get("name")) != TYPE_STRING:
+		errors.append("player.name: missing or not a string")
+	if not ItemInstance.is_number(player.get("risk_threshold")):
+		errors.append("player.risk_threshold: missing or not a number")
 
 
 #FUNCTION: Write a save document
