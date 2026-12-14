@@ -16,7 +16,7 @@ const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
 const Editor_Scene = preload("res://Screens/CharacterEditor.tscn")
 
 const OD6_SHEET = "res://_userFiles/characterFiles_2025_1123ABU/FalstaffOD6_data.csv"
-const PLAYER_SETTING = "OPEND6_FANTASY"
+const PLAYER_SETTING = "OPEND6"
 const PERCENTILE = "BCIRPG_PERCENTILE"
 const SHEET_DIR = "user://characters"
 

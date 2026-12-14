@@ -35,7 +35,7 @@ state into it.
     "space": "Boat_000"
   },
   "character": { "id": "gandalf", "name": "Gandalf", "profession": "Wizard",
-                 "system": "OPEND6_FANTASY", "player_capabilities": [ ... ],
+                 "system": "OPEND6", "player_capabilities": [ ... ],
                  "inventory": [ ... ] },
   "instances": [ ... ]
 }

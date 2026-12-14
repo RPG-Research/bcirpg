@@ -37,7 +37,7 @@ func _run() -> void:
 	pc.name = "Gandalf"
 	pc.profession = "Wizard"
 	pc.quote = "A wizard is never late, nor is he early."
-	pc.system = "OPEND6_FANTASY"
+	pc.system = "OPEND6"
 	pc.is_output_B = true
 	var ring = Capability.new()
 	ring.name = "The One Ring"
@@ -71,7 +71,7 @@ func _run() -> void:
 	_check(loaded.id == "gandalf" and loaded.name == "Gandalf" and
 		loaded.profession == "Wizard" and loaded.quote == pc.quote,
 		"the identity comes back")
-	_check(loaded.system == "OPEND6_FANTASY", "and the system the sheet is defined in")
+	_check(loaded.system == "OPEND6", "and the system the sheet is defined in")
 	_check(loaded.player_capabilities.size() == pc.player_capabilities.size(),
 		"every capability comes back")
 	var loaded_ring = _capability(loaded, "The One Ring")
@@ -153,7 +153,7 @@ func _run() -> void:
 	var good = _listed(listed, "gandalf.json")
 	var bad = _listed(listed, "broken.json")
 	_check(good != null and good.ok and good.name == "Gandalf" and
-		good.system == "OPEND6_FANTASY", "a good character lists its name and system")
+		good.system == "OPEND6", "a good character lists its name and system")
 	_check(bad != null and not bad.ok and bad.error != "", "a broken file lists with its error")
 	_check(CharacterDocument.list_characters(DIR + "/nowhere").empty(),
 		"no directory lists nothing")

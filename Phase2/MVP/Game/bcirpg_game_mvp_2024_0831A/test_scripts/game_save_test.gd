@@ -47,7 +47,7 @@ func _run() -> void:
 	pc.name = "Gandalf"
 	pc.profession = "Wizard"
 	pc.quote = "A wizard is never late, nor is he early."
-	pc.system = "OPEND6_FANTASY"
+	pc.system = "OPEND6"
 	pc.is_output_B = true
 	var ring = Capability.new()
 	ring.name = "The One Ring"
@@ -105,7 +105,7 @@ func _run() -> void:
 	# The character: the document's identity, system, sheet and inventory.
 	var loaded_pc = CharacterSheet.new()
 	loaded_pc.from_dict(read.doc.character)
-	_check(loaded_pc.id == "gandalf" and loaded_pc.system == "OPEND6_FANTASY",
+	_check(loaded_pc.id == "gandalf" and loaded_pc.system == "OPEND6",
 		"the character's identity and system come back")
 	_check(loaded_pc.name == "Gandalf" and loaded_pc.profession == "Wizard" and
 		loaded_pc.quote == pc.quote and loaded_pc.is_output_B,

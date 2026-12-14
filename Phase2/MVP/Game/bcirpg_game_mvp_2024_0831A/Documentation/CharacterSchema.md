@@ -11,7 +11,8 @@ shows one yet — #125 places items in the world and #126 gives the character an
 at. `Char_Capability` serialization and the save that embeds this document are #127.
 
 **Related:** #111 (the two character screens this merges), #120/#125/#126 (item definitions,
-placement and inventory), #127 (`SaveSchema.md`), #121 (the system id rename touches `system`).
+placement and inventory), #127 (`SaveSchema.md`), #121 (the system id, renamed to `OPEND6`
+in the game).
 
 ## What a character is
 
@@ -29,7 +30,7 @@ to another table and dropped into a game without carrying a module or a place wi
   "name": "Gandalf",
   "profession": "Wizard",
   "quote": "A wizard is never late, nor is he early.",
-  "system": "OPEND6_FANTASY",
+  "system": "OPEND6",
   "is_output_B": true,
   "output_A_label": "D",
   "output_B_label": "+",

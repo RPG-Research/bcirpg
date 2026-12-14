@@ -79,7 +79,7 @@ widget that draws them: a list a widget holds is one no other reader of the same
 spell. Both are copies of the game's data, canonical at the time of writing.
 
 **Systems are two lists that can disagree.** The data list is `GSP_test.json`
-(`"GAMES":["OPEND6_FANTASY", "BFRPG", "BCIRPG_PERCENTILE"]`, via
+(`"GAMES":["OPEND6", "BFRPG", "BCIRPG_PERCENTILE"]`, via
 `GSP_Lookups.get_game_options()`, label at `:12`). The second list is implicit: the converter
 path is built from the id,
 
@@ -273,7 +273,7 @@ Two properties of the existing conversion pipeline force keeping both:
 - **It is lossy.** `Dice = 1 + floor(Percentile/25)`, `Bonus = floor(remainder/10)`. `3D+2` →
   70 → `3D+2` round-trips, but 74 and 99 both collapse. Storing only the backend value
   silently changes what the author typed.
-- **It is one-way.** `Convert_OPEND6_FANTASY.gd` `FUNC_1()` converts notation → percentile;
+- **It is one-way.** `Convert_OPEND6.gd` `FUNC_1()` converts notation → percentile;
   the reverse exists only as a comment and `GSP_Lookups._build_output_char()` is a stub. If
   only the backend value is stored, nothing can reproduce the notation.
 
@@ -715,7 +715,7 @@ module document it writes.
 | 8 | Currency and units for `economy`; can cost be converted between systems at all? | #120 |
 | 9 | What does a non-percentile character lose? `Health` exists only for `BCIRPG_PERCENTILE`. | #122 |
 | 10 | Is a coin an item here, or is currency its own concept (stackable, denomination)? | #120 |
-| 11 | Rename `OPEND6_FANTASY` → `OPEND6` before anything keys off the system id. | #121 |
+| 11 | ~~Rename `OPEND6_FANTASY` → `OPEND6` before anything keys off the system id.~~ Done: the id is `OPEND6` in the game's `GAMES` list, its defaults and its converter file. | #121 |
 | 12 | Is one item per `id` enough (converted when the running system differs), or are hand-authored per-system variants needed? Currently one is enough, because nothing converts items at play. | #120 |
 | 13 | `GAMES` has no editor in the toolset and can list systems with no converter. Should the wizard validate the system, or is the toolset out of scope for systems? | #120 |
 | 14 | Does the MVP need an inventory at all, or do items stay as character-sheet capabilities? Nothing in play can hold or use one today (§12). | #120 |
@@ -796,7 +796,7 @@ The chosen **system** touches play in exactly one place, a display choice
 plus one indirect effect: conflicts need a percentile character, because `Health` exists only
 on one (`PcConflictStats.gd:8`), so any other system makes conflicts fail with "missing
 capabilities this conflict needs: Health". The setting does not even survive a restart
-(#99), so a session runs as `OPEND6_FANTASY` unless it is set again.
+(#99), so a session runs as `OPEND6` unless it is set again.
 
 The chosen **genre** is live every turn: `Game.gd:372` runs
 `GAL.genrify(settings.genre_selection, ...)` over every `**/word**` flag in module text.
