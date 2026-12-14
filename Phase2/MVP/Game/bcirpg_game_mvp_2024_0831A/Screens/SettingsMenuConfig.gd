@@ -45,6 +45,10 @@ onready var ClosedCaptionsVar = get_node('SettingsScroll/HBoxContainer/RootVboxG
 
 onready var saveButton = get_node("HBoxBottomRow/SaveButton")
 
+#What the screen says back to the player: an empty name is refused, and a refused
+#save that only printed to the console looked like nothing happening at all.
+onready var notice = get_node("Notice")
+
 onready var themeChoiceList = get_node('SettingsScroll/HBoxContainer/RootVboxVisualControls2/Label2/VBoxContainer/ThemeItemList')
 
 
@@ -71,8 +75,9 @@ func saveToInstance():
 #		saveObject.settingsInstance.themeFile = "res://assets/ui_controlNode_dark_theme.tres"
 
 	saveObject.settingsInstance.themeFile = themes_names_paths_dict[theme_dropdown.get_item_text(theme_dropdown.get_selected_id())]
-	#Load selected theme:
-	theme=load(saveObject.settingsInstance.themeFile)
+	#Show the selected theme and text size on this screen now, not on the next
+	#screen the player opens.
+	_apply_theme_and_size()
 	
 	#Trigger re-load of the file name
 	#saveObject.load_settings_file()
@@ -109,11 +114,31 @@ func saveFile():
 func _on_SaveButton_pressed() -> void:
 	if NameVar.text == "":
 		#The name is what a save is filed under, so there is nothing to save yet.
+		#Say so where the player is looking, and put the cursor in the field.
+		notice.text = "Not saved: the player's name is empty."
 		print("Settings not saved: the player's name is empty.")
+		NameVar.grab_focus()
 		return
 	# Save to the template instance
 	saveToInstance()
 	saveFile()
+	notice.text = ""
+
+
+#FUNCTION: Draw this screen in the player's theme and text size
+#Params: None
+#Returns: None
+#Notes: Every other screen loads the player's theme when it opens; this one kept
+#	the theme its own scene carries until Save was pressed, so the text size
+#	chosen here - and the theme itself - could not be seen here. Setting the font
+#	size on the loaded theme is how the game applies it everywhere, since screens
+#	share the one theme resource.
+func _apply_theme_and_size() -> void:
+	var chosen = load(saveObject.settingsInstance.themeFile)
+	if chosen == null:
+		return
+	theme = chosen
+	GlobalSaveInstance.load_fontSize(theme)
 
 #FUNCTION: Add Genre Options (to dropdown)
 #Params: None
@@ -220,6 +245,10 @@ func _on_brightness_changed(value: float) -> void:
 	saveObject.settingsInstance.brightness = value
 	Brightness.apply_brightness(value)
 
+func _on_font_size_changed(value: float) -> void:
+	saveObject.settingsInstance.fontSize = value
+	_apply_theme_and_size()
+
 func _ready():
 	#Get our initial genre options for dropdown:
 	add_genre_options()
@@ -242,6 +271,8 @@ func _ready():
 	#Brightness is live in the same way: the screen dims as the slider moves, so
 	#the player sees what they are setting.
 	BrightnessVar.connect("value_changed", self, "_on_brightness_changed")
+	#The text size is live too: the screen re-reads at the size being chosen.
+	FontVar.connect("value_changed", self, "_on_font_size_changed")
 	saveButton.connect("pressed", self, "_on_SaveButton_pressed")
 
 	#genre_dropdown.select(saveObject.settingsInstance.genre_selection)
@@ -256,7 +287,8 @@ func _ready():
 				theme_dropdown.select(i)
 				break
 
-	#Load selected theme:
-	theme=load(saveObject.settingsInstance.themeFile)
+	#Open in the player's own theme and text size, the way every other screen does.
+	_apply_theme_and_size()
+	notice.text = ""
 	
 	$HBoxBottomRow/But_ChangeScene.call_deferred("grab_focus")

@@ -44,6 +44,13 @@ __meta__ = {
 }
 next_scene_path = "res://Screens/MenuScreen.tscn"
 
+[node name="Notice" type="Label" parent="."]
+margin_top = 30.0
+margin_right = 500.0
+margin_bottom = 60.0
+text = ""
+autowrap = true
+
 [node name="SettingsScroll" type="VBoxContainer" parent="."]
 anchor_top = 0.568
 anchor_right = 0.601

@@ -15,6 +15,8 @@ const Settings_Scene = preload("res://Screens/SettingsMenuControl.tscn")
 const TEST_SETTINGS = "user://test_saved_settings.cfg"
 const SHIPPED_SETTINGS = "res://_userFiles/PlayerPreferencesDefault.cfg"
 const NAME_EDIT = "SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/Label/VBoxPlayerPreferances/DisplayNameLineEdit"
+const FONT_SLIDER = "SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsLabel/VisualControlsVBox/FontSizeSlider"
+const NOTICE = "Notice"
 
 var failures = 0
 var saveObject = null
@@ -39,6 +41,21 @@ func _run() -> void:
 	screen = Settings_Scene.instance()
 	add_child(screen)
 	var name_edit = screen.get_node(NAME_EDIT)
+
+	#The screen opens in the player's own theme and text size, rather than the
+	#theme its own scene carries, which is what it used to show until Save.
+	_check(screen.theme != null and screen.theme.resource_path == saveObject.settingsInstance.themeFile,
+		"the screen opens in the theme the player has chosen")
+	var labels_font = screen.theme.get_font("font", "Label")
+	_check(labels_font != null and labels_font.resource_path == _font_for(saveObject.settingsInstance.fontSize),
+		"and reads at the text size the player has chosen")
+	var chosen_size = float(saveObject.settingsInstance.fontSize)
+	screen.get_node(FONT_SLIDER).value = 4.0
+	_check(labels_font == null or screen.theme.get_font("font", "Label").resource_path == _font_for(4.0),
+		"choosing a size re-reads the screen at it")
+	screen.get_node(FONT_SLIDER).value = chosen_size
+
+	#Saving with a name writes the file.
 	name_edit.text = "Test Player"
 	screen._on_SaveButton_pressed()
 
@@ -55,15 +72,33 @@ func _run() -> void:
 		"naming the theme the screen is showing")
 	_check(_text_of(SHIPPED_SETTINGS) == shipped_before,
 		"and leaves the settings file the project ships untouched")
+	_check(screen.get_node(NOTICE).text == "", "and says nothing, because the save went through")
 
-	#A settings file is filed under the player's name, so an empty one saves nothing.
+	#A settings file is filed under the player's name, so an empty one saves nothing
+	#- and the screen says so where the player is looking, not only in the log.
 	_remove(TEST_SETTINGS)
 	name_edit.text = ""
 	screen._on_SaveButton_pressed()
 	_check(not File.new().file_exists(TEST_SETTINGS),
 		"an empty name is refused rather than saved")
+	_check(screen.get_node(NOTICE).text != "",
+		"and the refusal is shown on the screen, not just printed to the log")
 
 	_remove(TEST_SETTINGS)
+
+
+#The font file the game reads a text size with (see load_fontSize).
+func _font_for(size: float) -> String:
+	match int(size):
+		1:
+			return "res://assets/liberation_serif.tres"
+		2:
+			return "res://assets/liberation_serif_20pt.tres"
+		3:
+			return "res://assets/liberation_serif_30pt.tres"
+		4:
+			return "res://assets/liberation_serif_40pt.tres"
+	return "res://assets/liberation_serif_50pt.tres"
 
 
 func _text_of(path: String) -> String:
