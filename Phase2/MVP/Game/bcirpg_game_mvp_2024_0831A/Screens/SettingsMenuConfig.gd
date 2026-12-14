@@ -12,10 +12,7 @@ export (NodePath) var theme_dropdown_path
 #Allows us to set the directory where themes will be looked for
 export var theme_directory_path: String = "res://assets/Themes/"
 
-# Items to Fill the dropdown Lists
-onready var keyboardContents = ["Qwerty", "Dvorak", "Alphabetical"]
-
-onready var saveObject = get_node('/root/GlobalSaveInstance') 
+onready var saveObject = get_node('/root/GlobalSaveInstance')
 
 onready var genre_dropdown = get_node(genre_dropdown_path)
 onready var game_dropdown = get_node(game_dropdown_path)
@@ -46,13 +43,7 @@ onready var VolumeVar = get_node("SettingsScroll/HBoxContainer/RootVboxGeneralSe
 
 onready var ClosedCaptionsVar = get_node('SettingsScroll/HBoxContainer/RootVboxGeneralSettings/GeneralSettingsLabel/VBoxContainer/HBoxClosedCaptions/ClosedCaptionsCheckBox')
 
-onready var ConsoleCommandVar = get_node('SettingsScroll/HBoxContainer/RootVboxGeneralSettings/GeneralSettingsLabel/VBoxContainer/HBoxDevConsole/DevConsoleCheckbox')
-
 onready var saveButton = get_node("HBoxBottomRow/SaveButton")
-
-onready var bKeyboardEnabled = get_node("SettingsScroll/HBoxContainer/RootVboxVisualControls2/Label2/VBoxContainer/HBoxVirtualKeyboardEnabled/VisualKeyboardCheckBox")
-
-onready var keyboardLayoutList = get_node('SettingsScroll/HBoxContainer/RootVboxVisualControls2/Label2/VBoxContainer/LayoutItemList') 
 
 onready var themeChoiceList = get_node('SettingsScroll/HBoxContainer/RootVboxVisualControls2/Label2/VBoxContainer/ThemeItemList')
 
@@ -65,15 +56,11 @@ func saveToInstance():
 	saveObject.settingsInstance.riskFactor = NRiskVar.value
 	saveObject.settingsInstance.fontSize = FontVar.value
 	saveObject.settingsInstance.volume = VolumeVar.value
+	saveObject.settingsInstance.brightness = BrightnessVar.value
 	saveObject.settingsInstance.bClosedCaptions = ClosedCaptionsVar.is_pressed()
-	saveObject.settingsInstance.bdevConsole = ConsoleCommandVar.is_pressed()
-	saveObject.settingsInstance.bVirtualKeyboard = bKeyboardEnabled.is_pressed()
 	saveObject.settingsInstance.genre_selection = saveObject.settingsInstance.genre_options[genre_dropdown.get_selected_id()]
-	saveObject.settingsInstance.game_selection = saveObject.settingsInstance.game_options[game_dropdown.get_selected_id()]	
-	var savedKeyboardItems = keyboardLayoutList.get_selected_items() 
-	var keyboardSelection = savedKeyboardItems[0]
-	saveObject.settingsInstance.visualKeyboardLayout = keyboardSelection
-	
+	saveObject.settingsInstance.game_selection = saveObject.settingsInstance.game_options[game_dropdown.get_selected_id()]
+
 #	var savedThemeItems = themeChoiceList.get_selected_items() 
 #	var themeSelection = savedThemeItems[0]
 #	saveObject.settingsInstance.themeChoiceInt = themeSelection
@@ -100,14 +87,7 @@ func saveFile():
 	
 	iniFile.set_value("general_settings", "volume", VolumeVar.value)
 	iniFile.set_value("general_settings", "closed_captions", ClosedCaptionsVar.is_pressed())
-	iniFile.set_value("general_settings", "dev_console", ConsoleCommandVar.is_pressed())
 
-	var savedKeyboardItems = keyboardLayoutList.get_selected_items()
-
-	var keyboardSelection = savedKeyboardItems[0]
-
-	iniFile.set_value("virtual_keyboard", "keyboard_layout", keyboardSelection)
-	
 	# save the filepath to the theme we're using
 	iniFile.set_value("theme", "theme_selection", themes_names_paths_dict[theme_dropdown.get_item_text(theme_dropdown.get_selected_id())])
 	
@@ -234,6 +214,10 @@ func _on_volume_changed(value: float) -> void:
 	saveObject.settingsInstance.volume = value
 	saveObject.apply_volume()
 
+func _on_brightness_changed(value: float) -> void:
+	saveObject.settingsInstance.brightness = value
+	Brightness.apply_brightness(value)
+
 func _ready():
 	#Get our initial genre options for dropdown:
 	add_genre_options()
@@ -249,18 +233,19 @@ func _ready():
 	BrightnessVar.value = saveObject.settingsInstance.brightness
 	VolumeVar.value = saveObject.settingsInstance.volume
 	ClosedCaptionsVar.pressed = saveObject.settingsInstance.bClosedCaptions
-	ConsoleCommandVar.pressed = saveObject.settingsInstance.bdevConsole
-	bKeyboardEnabled.pressed = saveObject.settingsInstance.bVirtualKeyboard
 	#The volume slider is live: moving it changes the sound as it moves, so the
 	#player hears what they are setting. Save writes the value it is already
 	#using.
 	VolumeVar.connect("value_changed", self, "_on_volume_changed")
+	#Brightness is live in the same way: the screen dims as the slider moves, so
+	#the player sees what they are setting.
+	BrightnessVar.connect("value_changed", self, "_on_brightness_changed")
 	saveButton.connect("pressed", self, "_on_SaveButton_pressed")
-	
+
 	#genre_dropdown.select(saveObject.settingsInstance.genre_selection)
 	genre_dropdown.select(saveObject.settingsInstance.genre_options.find(saveObject.settingsInstance.genre_selection))
 	game_dropdown.select(saveObject.settingsInstance.game_options.find(saveObject.settingsInstance.game_selection))
-	
+
 	#loop through the theme dropdown ooptions until we find the one that matches the name of the saved theme and select it
 	for i in range(theme_dropdown.get_item_count()):
 		#print("theme dropdown i = " + str(i))
@@ -269,14 +254,6 @@ func _ready():
 				theme_dropdown.select(i)
 				break
 
-#	Init Keyboard Layout List
-	for i in range(3):
-		keyboardLayoutList.add_item(keyboardContents[i],null,true)
-	
-	keyboardLayoutList.select(0,true)
-	
-	keyboardLayoutList.select(saveObject.settingsInstance.visualKeyboardLayout,true)
-	
 	#Load selected theme:
 	theme=load(saveObject.settingsInstance.themeFile)
 	

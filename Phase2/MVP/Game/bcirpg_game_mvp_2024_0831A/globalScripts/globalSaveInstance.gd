@@ -46,9 +46,6 @@ func load_settings_file():
 	#General Settings:
 	settingsInstance.volume = _setting(saved, defaults, "general_settings", "volume", settingsInstance.volume)
 	settingsInstance.bClosedCaptions = _setting(saved, defaults, "general_settings", "closed_captions")
-	settingsInstance.bdevConsole = _setting(saved, defaults, "general_settings", "dev_console")
-	#Keyboard:
-	settingsInstance.visualKeyboardLayout = _setting(saved, defaults, "virtual_keyboard", "keyboard_layout")
 	#Theme:
 	#settingsInstance.themeChoice = config.get_value("theme", "theme_selection")
 	#Every screen loads settingsInstance.themeFile and styles itself with what it

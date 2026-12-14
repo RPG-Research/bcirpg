@@ -128,6 +128,7 @@ DiceRoller="*res://globalScripts/DiceRoller.gd"
 GlobalSaveInstance="*res://globalScripts/globalSaveInstance.gd"
 GameCurrent="*res://globalScripts/gameCurrent.gd"
 JavaScriptFileManager="*res://globalScripts/JavaScriptFileManager.gd"
+Brightness="*res://globalScripts/brightness.gd"
 
 [input]
 

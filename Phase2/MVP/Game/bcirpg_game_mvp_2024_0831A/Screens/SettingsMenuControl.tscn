@@ -1,10 +1,9 @@
-[gd_scene load_steps=8 format=2]
+[gd_scene load_steps=7 format=2]
 
 [ext_resource path="res://Screens/SettingsMenuConfig.gd" type="Script" id=1]
 [ext_resource path="res://assets/liberation_serif.tres" type="DynamicFont" id=2]
 [ext_resource path="res://UserInterface/But_ChangeScene.gd" type="Script" id=3]
 [ext_resource path="res://UserInterface/Slider_Controls.gd" type="Script" id=4]
-[ext_resource path="res://UserInterface/ItemList_Controls.gd" type="Script" id=5]
 [ext_resource path="res://UserInterface/OptionBut_Controls.gd" type="Script" id=6]
 
 [sub_resource type="Theme" id=1]
@@ -257,22 +256,6 @@ margin_left = 112.0
 margin_right = 136.0
 margin_bottom = 27.0
 
-[node name="HBoxDevConsole" type="HBoxContainer" parent="SettingsScroll/HBoxContainer/RootVboxGeneralSettings/GeneralSettingsLabel/VBoxContainer"]
-margin_top = 74.0
-margin_right = 155.0
-margin_bottom = 101.0
-
-[node name="DevConsoleLabel" type="Label" parent="SettingsScroll/HBoxContainer/RootVboxGeneralSettings/GeneralSettingsLabel/VBoxContainer/HBoxDevConsole"]
-margin_top = 4.0
-margin_right = 126.0
-margin_bottom = 23.0
-text = "Developer Console:"
-
-[node name="DevConsoleCheckbox" type="CheckBox" parent="SettingsScroll/HBoxContainer/RootVboxGeneralSettings/GeneralSettingsLabel/VBoxContainer/HBoxDevConsole"]
-margin_left = 130.0
-margin_right = 154.0
-margin_bottom = 27.0
-
 [node name="RootVboxVisualControls2" type="VBoxContainer" parent="SettingsScroll/HBoxContainer"]
 margin_left = 709.0
 margin_right = 807.0
@@ -314,38 +297,5 @@ margin_top = 36.0
 margin_right = 155.0
 margin_bottom = 61.0
 script = ExtResource( 6 )
-
-[node name="HBoxVirtualKeyboardEnabled" type="HBoxContainer" parent="SettingsScroll/HBoxContainer/RootVboxVisualControls2/Label2/VBoxContainer"]
-margin_top = 65.0
-margin_right = 155.0
-margin_bottom = 92.0
-
-[node name="VisualKeyBoardLabel" type="Label" parent="SettingsScroll/HBoxContainer/RootVboxVisualControls2/Label2/VBoxContainer/HBoxVirtualKeyboardEnabled"]
-margin_top = 4.0
-margin_right = 110.0
-margin_bottom = 23.0
-text = "Virtual Keyboard"
-
-[node name="VisualKeyboardCheckBox" type="CheckBox" parent="SettingsScroll/HBoxContainer/RootVboxVisualControls2/Label2/VBoxContainer/HBoxVirtualKeyboardEnabled"]
-margin_left = 114.0
-margin_right = 138.0
-margin_bottom = 27.0
-
-[node name="HBoxKeyboardLayout" type="HBoxContainer" parent="SettingsScroll/HBoxContainer/RootVboxVisualControls2/Label2/VBoxContainer"]
-margin_top = 96.0
-margin_right = 155.0
-margin_bottom = 115.0
-
-[node name="LayoutLabel" type="Label" parent="SettingsScroll/HBoxContainer/RootVboxVisualControls2/Label2/VBoxContainer/HBoxKeyboardLayout"]
-margin_right = 120.0
-margin_bottom = 19.0
-text = "Layout Preference:"
-
-[node name="LayoutItemList" type="ItemList" parent="SettingsScroll/HBoxContainer/RootVboxVisualControls2/Label2/VBoxContainer"]
-margin_top = 119.0
-margin_right = 155.0
-margin_bottom = 128.0
-auto_height = true
-script = ExtResource( 5 )
 
 [connection signal="button_up" from="HBoxBottomRow/But_ChangeScene" to="HBoxBottomRow/But_ChangeScene" method="_on_But_NewGame_button_up"]
