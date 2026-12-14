@@ -1,7 +1,7 @@
 {
-	"GAMES":["OPEND6_FANTASY", "BFRPG", "BCIRPG_PERCENTILE"],
+	"GAMES":["OPEND6", "BFRPG", "BCIRPG_PERCENTILE"],
 	"CONVERSION":{
-		"OPEND6_FANTASY":{
+		"OPEND6":{
 			"IN":"",
 			"OUT":""
 		},
@@ -12,7 +12,7 @@
 	},
 
 	"ATTRIBUTES":{
-		"OPEND6_FANTASY":{
+		"OPEND6":{
 		},
 		"BFRPG":{
 			"STR":"ST",

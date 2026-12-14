@@ -11,7 +11,7 @@ var conversion_file_path = ""
 #const Conversion_Source := preload("res://globalScripts/Convert_OPEND6.gd")
 var game_options_label = "GAMES"
 #Default is OpenD6
-var game_system_used = "OPEND6_FANTASY"
+var game_system_used = "OPEND6"
 var conversion_class = ""
 
 #DKM TEMP: will search for Convert_{game_system_used} code in globals, and use percent if not found?
