@@ -94,6 +94,14 @@ elsewhere silently lands on the location's first space. Cross-location travel is
 `ChangeLocation` action, whose three params are `[region name, location name, space id]`. The
 validator should refuse a goto outside its own location, since the engine will not.
 
+**What a die roll's params are.** `TestDieRollAction`'s params are the dice to roll, one param
+per die, each naming a die by its faces (`["4", "6"]` rolls a d4 and a d6; `["10", "10"]` is a
+percentile roll, whose two d10s are read as tens and ones). A die may also be written in the
+notation the character sheets use — `"D6"`, `"1D6"`, `"1D6+2"` each name a d6 — and the game
+reads either form. Only the faces of a valid die type are rolled: `4`, `6`, `8`, `10`, `12` and
+`20`, so a param naming anything else rolls nothing, and the toolset should warn rather than let
+the roll come up short.
+
 **`start` selects a location, not a space.** The loader displays the first space of the
 location that holds a flagged space, whichever one was flagged; in the example they are the
 same. The toolset should warn when they differ, and should treat more than one flagged location

@@ -43,18 +43,38 @@ func setDieManager(dice, percent):
 	
 #Load the diceInPlay array
 func loadData():
+	#Loading is loading, not adding: whatever was here before is replaced.
+	diceUsed = []
+	isPercentageRoll = false
 	for elem in desiredDice:
-		if int(elem) in validDieTypes:
-			diceUsed.append(Die.new(int(elem)))
-	
+		var faces = _die_faces(elem)
+		if faces in validDieTypes:
+			diceUsed.append(Die.new(faces))
+
 	#conditional to check if two D10s are being used
 	#if so, we know that a percentage roll is taking place
-	#if len(desiredDice) == 2 && desiredDice[0] == 10 && desiredDice[1] == 10:
-	#	isPercentageRoll = true
-	#DKM TEMP: this is crashing 4/21/24 with strings coming through unchecked. Not sure what happened to the check that 
-	#	was functional here before. TODO on this is type-safe this DieRoller entirely.
-	if desiredDice.size() == 2 && int(desiredDice[0]) == 10 && int(desiredDice[1]) == 10:
+	if desiredDice.size() == 2 && _die_faces(desiredDice[0]) == 10 && _die_faces(desiredDice[1]) == 10:
 		isPercentageRoll = true
+
+#FUNCTION: Read the faces of one of a module's die parameters
+#Params: a die parameter as the module's author wrote it
+#Returns: the number of faces of that die, or 0 if it does not name a die
+#Notes: A module writes its dice as numbers (10), as numbers in text ("10"), or
+#	in the notation the character sheets use ("D6", "1D6", "1D6+2" -- a d6 each
+#	way). int() cannot be used to read them: int() on a dictionary or an array
+#	raises and aborts the load, leaving the roll with whatever dice it had
+#	reached, and int("1D6") is 16, so a die written in the game's own notation
+#	was silently dropped.
+func _die_faces(die_param) -> int:
+	if typeof(die_param) == TYPE_INT || typeof(die_param) == TYPE_REAL:
+		return int(die_param)
+	if typeof(die_param) != TYPE_STRING:
+		return 0
+	var text = String(die_param).strip_edges().to_upper()
+	if text.find("D") != -1:
+		#The faces are named after the D, before any modifier.
+		text = text.get_slice("D", 1).get_slice("+", 0)
+	return text.to_int()
 
 #Resets the data in the script
 func clearData():
@@ -100,8 +120,6 @@ func rollDice():
 	if isPercentageRoll:
 		sumOfPercentages += (returnDiePercentage(diceUsed[0]) / 10.0) + (returnDiePercentage(diceUsed[1]) / 100.0)
 	else:
-		#DKM TEMP: not percentage roll:
-		print("TEMP: not percentage roll")
 		for die in diceUsed:
 			sumOfPercentages += returnDiePercentage(die)
 			denominator += 1
