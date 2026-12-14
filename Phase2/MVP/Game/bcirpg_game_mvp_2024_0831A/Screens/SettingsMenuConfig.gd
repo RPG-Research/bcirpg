@@ -150,7 +150,7 @@ func add_genre_options():
 	for genre in genreChoices:
 		if(genre != "FANTASY"):
 			saveObject.settingsInstance.genre_options.append(genre)
-		genre_dropdown.add_item(str(genre).to_lower())
+		genre_dropdown.add_item(str(genre))
 		
 #FUNCTION: Add Game System Options (to dropdown)
 #Params: None
@@ -162,7 +162,7 @@ func add_game_options():
 	for game in gameChoices:
 		if(game != "OPEND6"):
 			saveObject.settingsInstance.game_options.append(game)
-		game_dropdown.add_item(str(game).to_lower())
+		game_dropdown.add_item(str(game))
 		
 #FUNCTION: Add Theme Options (to dropdown and dictionary)
 #PARAMS: None

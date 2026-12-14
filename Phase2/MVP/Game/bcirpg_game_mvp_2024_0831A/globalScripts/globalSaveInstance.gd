@@ -169,10 +169,19 @@ func load_fontSize(theme):
 		_:
 			fontToUse = load("res://assets/liberation_serif_50pt.tres")
 			
+	#The theme's default covers any control type this list misses; the types named
+	#here are the ones the themes define a font for, which wins over the default.
+	#OptionButton and PopupMenu are the two that were missing: the settings
+	#screen's three dropdowns and the list they open kept the theme's own size
+	#while everything around them read at the chosen one.
+	theme.default_font = fontToUse
 	theme.set_font("font","font", fontToUse)
 	theme.set_font("font","Button", fontToUse)
+	theme.set_font("font","CheckBox", fontToUse)
 	theme.set_font("font","ItemList", fontToUse)
 	theme.set_font("font","Label", fontToUse)
 	theme.set_font("font","LineEdit", fontToUse)
+	theme.set_font("font","OptionButton", fontToUse)
+	theme.set_font("font","PopupMenu", fontToUse)
 	theme.set_font("font","Tabs", fontToUse)
 	theme.set_font("font","TextEdit", fontToUse)

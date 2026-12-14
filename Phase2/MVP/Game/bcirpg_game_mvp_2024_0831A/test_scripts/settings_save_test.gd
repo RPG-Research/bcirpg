@@ -49,6 +49,25 @@ func _run() -> void:
 	var labels_font = screen.theme.get_font("font", "Label")
 	_check(labels_font != null and labels_font.resource_path == _font_for(saveObject.settingsInstance.fontSize),
 		"and reads at the text size the player has chosen")
+	#The dropdowns are controls of their own types, and the size has to name them
+	#or they keep the theme's own font while everything around them grows.
+	var dropdown_font = screen.theme.get_font("font", "OptionButton")
+	var popup_font = screen.theme.get_font("font", "PopupMenu")
+	_check(dropdown_font != null
+			and dropdown_font.resource_path == _font_for(saveObject.settingsInstance.fontSize)
+			and popup_font != null
+			and popup_font.resource_path == _font_for(saveObject.settingsInstance.fontSize),
+		"the dropdowns, and the list they open, read at it too")
+
+	#The library's own names are what the dropdowns show: the values were never
+	#lower-cased, only the labels were.
+	for dropdown in [screen.genre_dropdown, screen.game_dropdown]:
+		var all_upper = true
+		for i in range(dropdown.get_item_count()):
+			if dropdown.get_item_text(i) != dropdown.get_item_text(i).to_upper():
+				all_upper = false
+		_check(dropdown.get_item_count() > 0 and all_upper,
+			"the dropdown shows the library's names as the library spells them")
 	var chosen_size = float(saveObject.settingsInstance.fontSize)
 	screen.get_node(FONT_SLIDER).value = 4.0
 	_check(labels_font == null or screen.theme.get_font("font", "Label").resource_path == _font_for(4.0),
