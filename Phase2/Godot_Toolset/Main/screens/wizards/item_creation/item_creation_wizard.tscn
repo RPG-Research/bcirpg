@@ -1,0 +1,349 @@
+[gd_scene load_steps=6 format=2]
+
+
+[ext_resource path="res://screens/wizards/item_creation/item_creation_wizard.gd" type="Script" id=1]
+[ext_resource path="res://screens/wizards/item_creation/item_form.gd" type="Script" id=5]
+[ext_resource path="res://screens/wizards/item_creation/item_list.gd" type="Script" id=6]
+
+[sub_resource type="StyleBoxFlat" id=1]
+bg_color = Color( 0.85, 0.85, 0.85, 1 )
+border_width_top = 1
+border_color = Color( 0.13, 0.13, 0.15, 1 )
+
+[sub_resource type="StyleBoxLine" id=2]
+color = Color( 0.5, 0.5, 0.53, 1 )
+thickness = 1
+
+[node name="item_creation_wizard" type="Control"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource( 1 )
+
+[node name="Scroll" type="ScrollContainer" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+margin_left = -10.0
+margin_top = 16.0
+margin_right = 10.0
+margin_bottom = -22.0
+
+[node name="VBox" type="VBoxContainer" parent="Scroll"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Master" type="MarginContainer" parent="Scroll/VBox"]
+size_flags_horizontal = 3
+custom_constants/margin_left = 16
+custom_constants/margin_right = 16
+
+[node name="Rows" type="VBoxContainer" parent="Scroll/VBox/Master"]
+size_flags_horizontal = 3
+
+[node name="ModuleRow" type="HBoxContainer" parent="Scroll/VBox/Master/Rows"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Scroll/VBox/Master/Rows/ModuleRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Module"
+hint_tooltip = "The module this wizard edits, opened from the app's File menu\nIts items section is written on Save"
+mouse_filter = 0
+
+[node name="ModuleValue" type="Label" parent="Scroll/VBox/Master/Rows/ModuleRow"]
+size_flags_horizontal = 3
+hint_tooltip = "The module document's own name, read from its file's name"
+mouse_filter = 0
+
+[node name="ReloadButton" type="Button" parent="Scroll/VBox/Master/Rows/ModuleRow"]
+text = "Reload"
+
+[node name="ViewJSONButton" type="Button" parent="Scroll/VBox/Master/Rows/ModuleRow"]
+text = "Show JSON"
+
+[node name="SystemRow" type="HBoxContainer" parent="Scroll/VBox/Master/Rows"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Scroll/VBox/Master/Rows/SystemRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Game system"
+hint_tooltip = "The one game system every number in this file is written in\nA file keeps it once: it belongs to the module, not to each item"
+mouse_filter = 0
+
+[node name="SystemOption" type="OptionButton" parent="Scroll/VBox/Master/Rows/SystemRow"]
+size_flags_horizontal = 3
+
+[node name="NotesRow" type="HBoxContainer" parent="Scroll/VBox/Master/Rows"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Scroll/VBox/Master/Rows/NotesRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Notes"
+hint_tooltip = "The author's own notes about this file, one per line\nKept in the file as data, since JSON has no comments"
+mouse_filter = 0
+
+[node name="NotesEdit" type="TextEdit" parent="Scroll/VBox/Master/Rows/NotesRow"]
+rect_min_size = Vector2( 0, 52 )
+size_flags_horizontal = 3
+hint_tooltip = "One note per line. Blank lines are dropped when the file is written."
+wrap_enabled = true
+
+[node name="ItemsHeader" type="HBoxContainer" parent="Scroll/VBox/Master/Rows"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Scroll/VBox/Master/Rows/ItemsHeader"]
+size_flags_horizontal = 3
+text = "Items in file"
+hint_tooltip = "Every item this file holds; select one to edit it"
+mouse_filter = 0
+
+[node name="AddItemButton" type="Button" parent="Scroll/VBox/Master/Rows/ItemsHeader"]
+text = "Add"
+
+[node name="RemoveItemButton" type="Button" parent="Scroll/VBox/Master/Rows/ItemsHeader"]
+disabled = true
+text = "Remove"
+
+[node name="ItemsList" type="Tree" parent="Scroll/VBox/Master/Rows"]
+rect_min_size = Vector2( 0, 56 )
+size_flags_horizontal = 3
+column_titles_visible = true
+script = ExtResource( 6 )
+
+[node name="EmptyLabel" type="Label" parent="Scroll/VBox/Master/Rows"]
+visible = false
+text = "No items yet - press Add to make one"
+
+[node name="Divider" type="HSeparator" parent="Scroll/VBox"]
+mouse_filter = 2
+custom_styles/separator = SubResource( 2 )
+
+[node name="Form" type="MarginContainer" parent="Scroll/VBox"]
+size_flags_horizontal = 3
+custom_constants/margin_left = 16
+custom_constants/margin_right = 16
+script = ExtResource( 5 )
+
+[node name="Rows" type="VBoxContainer" parent="Scroll/VBox/Form"]
+size_flags_horizontal = 3
+
+[node name="IdRow" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/IdRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Item tag"
+hint_tooltip = "Unique id the module refers to; changing it renames the item"
+mouse_filter = 0
+
+[node name="IdEdit" type="LineEdit" parent="Scroll/VBox/Form/Rows/IdRow"]
+size_flags_horizontal = 3
+
+[node name="NameRow" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/NameRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Name (default)"
+hint_tooltip = "Shown for every genre without a name override"
+mouse_filter = 0
+
+[node name="NameEdit" type="LineEdit" parent="Scroll/VBox/Form/Rows/NameRow"]
+size_flags_horizontal = 3
+
+[node name="DescRow" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/DescRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Description (default)"
+hint_tooltip = "Shown for every genre without a description override"
+mouse_filter = 0
+
+[node name="DescEdit" type="LineEdit" parent="Scroll/VBox/Form/Rows/DescRow"]
+size_flags_horizontal = 3
+
+[node name="OverridesHeader" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/OverridesHeader"]
+size_flags_horizontal = 3
+text = "Genre overrides"
+hint_tooltip = "Different name or description in one genre\nBlank fields keep the default"
+mouse_filter = 0
+
+[node name="AddOverrideButton" type="Button" parent="Scroll/VBox/Form/Rows/OverridesHeader"]
+text = "Add override"
+
+[node name="OverridesContainer" type="VBoxContainer" parent="Scroll/VBox/Form/Rows"]
+size_flags_horizontal = 3
+
+[node name="WeaponCheck" type="CheckBox" parent="Scroll/VBox/Form/Rows"]
+text = "Weapon?"
+hint_tooltip = "Is this item a weapon?\nIf so, add weapon-related attributes."
+
+[node name="WeaponFields" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
+size_flags_horizontal = 3
+
+[node name="DamageLabel" type="Label" parent="Scroll/VBox/Form/Rows/WeaponFields"]
+rect_min_size = Vector2( 180, 0 )
+text = "Damage dice"
+hint_tooltip = "Dice and modifier, like 2D6+1"
+mouse_filter = 0
+
+[node name="DamageEdit" type="LineEdit" parent="Scroll/VBox/Form/Rows/WeaponFields"]
+size_flags_horizontal = 3
+
+[node name="RangedCheck" type="CheckBox" parent="Scroll/VBox/Form/Rows/WeaponFields"]
+text = "Ranged?"
+hint_tooltip = "Adds a maximum range to the weapon"
+
+[node name="RangeLabel" type="Label" parent="Scroll/VBox/Form/Rows/WeaponFields"]
+rect_min_size = Vector2( 100, 0 )
+text = "Max range"
+hint_tooltip = "Distance in the map's units\nOnly used when Ranged? is on"
+mouse_filter = 0
+
+[node name="MaxRangeSpin" type="SpinBox" parent="Scroll/VBox/Form/Rows/WeaponFields"]
+rect_min_size = Vector2( 78, 0 )
+min_value = 0.0
+max_value = 100000.0
+step = 1.0
+
+[node name="EquipCheck" type="CheckBox" parent="Scroll/VBox/Form/Rows"]
+text = "Equippable?"
+hint_tooltip = "Lets a character wear or carry it in a slot"
+
+[node name="EquipFields" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
+size_flags_horizontal = 3
+
+[node name="SlotLabel" type="Label" parent="Scroll/VBox/Form/Rows/EquipFields"]
+rect_min_size = Vector2( 180, 0 )
+text = "Slot"
+hint_tooltip = "Body slot it occupies while equipped"
+mouse_filter = 0
+
+[node name="SlotOption" type="OptionButton" parent="Scroll/VBox/Form/Rows/EquipFields"]
+size_flags_horizontal = 3
+
+[node name="ContainerCheck" type="CheckBox" parent="Scroll/VBox/Form/Rows"]
+text = "Container?"
+hint_tooltip = "Gives it an inventory that holds other items"
+
+[node name="ContainerFields" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
+size_flags_horizontal = 3
+
+[node name="SlotsLabel" type="Label" parent="Scroll/VBox/Form/Rows/ContainerFields"]
+rect_min_size = Vector2( 180, 0 )
+text = "Inventory slots"
+hint_tooltip = "How many items it can hold"
+mouse_filter = 0
+
+[node name="SlotsSpin" type="SpinBox" parent="Scroll/VBox/Form/Rows/ContainerFields"]
+rect_min_size = Vector2( 78, 0 )
+min_value = 1.0
+max_value = 1000.0
+step = 1.0
+
+[node name="ChargesCheck" type="CheckBox" parent="Scroll/VBox/Form/Rows"]
+text = "Consumable by charges?"
+hint_tooltip = "Spends a charge each time a use fires"
+
+[node name="ChargesFields" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
+size_flags_horizontal = 3
+
+[node name="ChargesLabel" type="Label" parent="Scroll/VBox/Form/Rows/ChargesFields"]
+rect_min_size = Vector2( 180, 0 )
+text = "Charges max"
+hint_tooltip = "Charges it carries before it is spent"
+mouse_filter = 0
+
+[node name="ChargesSpin" type="SpinBox" parent="Scroll/VBox/Form/Rows/ChargesFields"]
+rect_min_size = Vector2( 78, 0 )
+min_value = 1.0
+max_value = 1000.0
+step = 1.0
+
+[node name="UsesHeader" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/UsesHeader"]
+size_flags_horizontal = 3
+text = "Uses"
+hint_tooltip = "Each use is one thing the item can do"
+mouse_filter = 0
+
+[node name="AddUseButton" type="Button" parent="Scroll/VBox/Form/Rows/UsesHeader"]
+text = "Add use"
+
+[node name="UsesContainer" type="VBoxContainer" parent="Scroll/VBox/Form/Rows"]
+size_flags_horizontal = 3
+
+[node name="StatusBar" type="Panel" parent="."]
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+margin_left = -10.0
+margin_top = -16.0
+margin_right = 10.0
+margin_bottom = 10.0
+mouse_filter = 2
+custom_styles/panel = SubResource( 1 )
+
+[node name="CommitRow" type="HBoxContainer" parent="StatusBar"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+margin_left = 8.0
+margin_top = 3.0
+margin_right = -4.0
+margin_bottom = -3.0
+mouse_filter = 2
+
+[node name="StatusLabel" type="Label" parent="StatusBar/CommitRow"]
+size_flags_horizontal = 3
+size_flags_vertical = 1
+clip_text = true
+custom_colors/font_color = Color( 0, 0, 0, 1 )
+valign = 1
+
+[node name="ProblemsButton" type="Button" parent="StatusBar/CommitRow"]
+visible = false
+size_flags_vertical = 4
+text = "Problems"
+
+[node name="ModifiedLabel" type="Label" parent="StatusBar/CommitRow"]
+visible = false
+size_flags_vertical = 4
+custom_colors/font_color = Color( 0.45, 0.29, 0.02, 1 )
+text = "* Modified"
+
+[node name="SaveButton" type="Button" parent="StatusBar/CommitRow"]
+size_flags_vertical = 4
+text = "Save"
+
+[node name="CloseButton" type="Button" parent="StatusBar/CommitRow"]
+size_flags_vertical = 4
+text = "Close"
+
+[node name="CloseDialog" type="ConfirmationDialog" parent="."]
+margin_right = 420.0
+margin_bottom = 200.0
+popup_exclusive = true
+window_title = "Close the wizard"
+dialog_text = "This items file has unsaved changes."
+
+[node name="ProblemsDialog" type="AcceptDialog" parent="."]
+margin_right = 560.0
+margin_bottom = 260.0
+popup_exclusive = true
+window_title = "Problems"
+
+[node name="List" type="TextEdit" parent="ProblemsDialog"]
+margin_left = 8.0
+margin_top = 8.0
+margin_right = 552.0
+margin_bottom = 200.0
+rect_min_size = Vector2( 520, 200 )
+readonly = true
+
+[connection signal="confirmed" from="CloseDialog" to="." method="_on_close_discard"]
+[connection signal="custom_action" from="CloseDialog" to="." method="_on_close_action"]

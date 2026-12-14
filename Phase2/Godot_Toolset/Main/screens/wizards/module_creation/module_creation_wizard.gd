@@ -243,7 +243,13 @@ func _on_NewSpaceConfirmationDialogLocation_confirmed():
 
 func _on_ButtonLoad_pressed():
 	file_dialog.set_mode(FileDialog.MODE_OPEN_FILE)
-	file_dialog.popup_centered()
+	# The author's files are in the workspace, so that is where the picker
+	# opens before anything else has been picked in it.
+	if Workspace.has_root():
+		file_dialog.current_dir = Workspace.root()
+	# Sized from the app window rather than a fixed rectangle: the app's type can
+	# be drawn larger, and a file list that stayed 1024x600 would crowd itself.
+	file_dialog.popup_centered(get_viewport().size * 0.9)
 
 func _on_ButtonSave_pressed():
 	# open file dialog in save mode

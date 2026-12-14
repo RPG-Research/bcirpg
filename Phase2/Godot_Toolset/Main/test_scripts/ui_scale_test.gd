@@ -1,0 +1,217 @@
+#UI SCALE TEST:
+#	Checks how large the app draws its type: the font is built from the font
+#	file the app carries, at a size that follows the scale; the scale moves in
+#	steps, stays at the ends, and takes any number to its nearest step; Ctrl
+#	and the wheel walk it and Ctrl+0 goes back to the start; and it is
+#	remembered in the app's own settings file beside the current module, with
+#	neither section dropping the other.
+#	Run: godot3 --no-window --path Main res://test_scripts/ui_scale_test.tscn
+
+extends Node
+
+var failures = 0
+var home = ""
+var settings = ""
+var changes = []
+
+
+func _ready() -> void:
+	print("--- ui scale test ---")
+	var dirs = Directory.new()
+	dirs.make_dir_recursive("user://ui_scale_test/ashwood")
+	home = ProjectSettings.globalize_path("user://ui_scale_test").rstrip("/")
+	settings = "user://ui_scale_test/toolset.cfg"
+	_check(UiScale != null, "the app has a text scale")
+
+	# A run of the tests keeps its own remembered scale, so it never reads or
+	# writes the size the author's app was left at.
+	UiScale.settings_path = settings
+	dirs.remove(settings)
+	UiScale.start()
+	_check(UiScale.scale == 1.0, "an app with no remembered scale draws at the size it was built at")
+	_check(UiScale.scaled_size() == 14, "which is the 14px the default theme drew")
+	_check(UiScale.STEPS.has(1.25) and UiScale.STEPS.has(1.5) and UiScale.STEPS.has(2.0),
+		"and the steps out are declared with it")
+
+	# The font is a DynamicFont built from the font file the app carries, drawn
+	# fresh at the current step rather than stretched.
+	var face = UiScale.font()
+	_check(face is DynamicFont and face.font_data != null and face.font_data.font_path == UiScale.FONT_PATH,
+		"the type is built from the font file the app carries")
+	_check(face.size == 14 and face.get_height() > 0, "at the current step, and the file really draws")
+
+	# The default font is all a theme needs: the engine falls back to it for
+	# every control that asks for a font, including an embedded dialog's.
+	var built = UiScale.make_theme()
+	_check(built.default_font != null and built.default_font == built.get_default_font(),
+		"the app's theme sets its default font - the only item it needs")
+	var drawn = Label.new()
+	drawn.theme = built
+	_check(drawn.get_font("font") == built.default_font, "and a control in it draws with that font")
+
+	# Dialogs draw a title bar of their own, and its height, its title's font and
+	# the close button's offset are theme items too, so they follow the type.
+	_check(built.get_font("title_font", "WindowDialog") == built.default_font,
+		"a dialog's title draws with the app's font")
+	_check(built.get_constant("title_height", "WindowDialog") == 20,
+		"its title bar is the built-in height at the built-in size")
+	_check(built.get_constant("close_v_ofs", "WindowDialog") == 18,
+		"and its close button sits where the default theme puts it")
+	# The default frame is one bitmap whose band keeps one height; the app's theme
+	# draws the frame instead, so the band can be as tall as the title asks.
+	var frame = built.get_stylebox("panel", "WindowDialog")
+	_check(frame is StyleBoxFlat and frame.border_width_top == 20 and frame.expand_margin_top == 20,
+		"and the app draws the frame, with the title's band as tall as the title, above the dialog")
+	_check(built.get_constant("margin", "Dialogs") == 28,
+		"and the dialog's content starts below the band")
+
+	# The scale moves in the declared steps and stays at the ends.
+	UiScale.step_up()
+	_check(UiScale.scale == 1.25, "a step out is the next step")
+	UiScale.step_up()
+	_check(UiScale.scale == 1.5, "and the one after")
+	UiScale.step_up()
+	_check(UiScale.scale == 2.0 and UiScale.scaled_size() == 28, "to the largest, drawn at the size it names")
+	var large_title = UiScale.make_theme()
+	_check(large_title.get_constant("title_height", "WindowDialog") == 40 and
+		large_title.get_constant("close_v_ofs", "WindowDialog") == 36,
+		"and a dialog's title bar and close button grow with more than the title's type")
+	_check(large_title.get_stylebox("panel", "WindowDialog").border_width_top == 40 and
+		large_title.get_stylebox("panel", "WindowDialog").expand_margin_top == 40 and
+		large_title.get_constant("margin", "Dialogs") == 56,
+		"and the band the frame draws is as tall as the title the type asks for")
+	UiScale.step_up()
+	_check(UiScale.scale == 2.0, "and stays there")
+	UiScale.step_down()
+	_check(UiScale.scale == 1.5, "a step in goes back down the steps")
+	UiScale.step_down()
+	UiScale.step_down()
+	UiScale.step_down()
+	_check(UiScale.scale == 1.0, "and stays at the smallest")
+	_check(UiScale.nearest_step(1.37) == 1.25 and UiScale.nearest_step(1.9) == 2.0 and
+		UiScale.nearest_step(0.5) == 1.0 and UiScale.nearest_step(3.0) == 2.0,
+		"a scale that is not a step is taken as the nearest")
+
+	# A scale that does change says so once; one that does not changes nothing.
+	changes.clear()
+	UiScale.connect("scale_changed", self, "_on_scale_changed")
+	UiScale.set_scale(1.5)
+	UiScale.set_scale(1.5)
+	_check(changes == [1.5], "a change is announced once, and a repeat of the same scale is not a change")
+
+	# The scale is remembered in the app's own file, and the next run starts at
+	# it. The remembered scale is a step, even one written by hand.
+	_check(UiScale.load_scale(settings) == 1.5, "the scale is remembered where the app keeps its settings")
+	UiScale.start()
+	_check(UiScale.scale == 1.5, "and the next run starts at it")
+	var config = ConfigFile.new()
+	config.load(settings)
+	_check(float(config.get_value("display", "scale", 0.0)) == 1.5, "kept as the display section's scale")
+
+	# The current module is remembered in the same file, so saving either must
+	# keep the other: a fresh ConfigFile would drop whatever the other section
+	# says.
+	var ashwood = home + "/ashwood.json"
+	CurrentModule.save_remembered(settings, ashwood)
+	_check(UiScale.load_scale(settings) == 1.5, "saving the module keeps the scale")
+	UiScale.save_scale(settings, 2.0)
+	_check(CurrentModule.remembered_module(settings) == ashwood,
+		"and saving the scale keeps the module")
+	_check(UiScale.load_scale(settings) == 2.0, "while the scale is the one that was saved")
+
+	# The theme follows the scale: one built after a change is drawn at the new
+	# size, which is what the app's own screen puts on when it hears of it.
+	_check(UiScale.make_theme().default_font.size == UiScale.scaled_size(),
+		"the theme built for a step draws the type at that step's size")
+
+	var broken = ConfigFile.new()
+	broken.set_value("display", "scale", 1.37)
+	broken.save(settings)
+	UiScale.start()
+	_check(UiScale.scale == 1.25, "a scale written by hand is taken as its nearest step")
+
+	# The keys go through the engine, which is what pins that the scale hears
+	# them at all: they have to before a scroll container takes the wheel, so
+	# the check is that rolling the wheel reached the scale.
+	UiScale.set_scale(1.0)
+	var wheel = InputEventMouseButton.new()
+	wheel.button_index = BUTTON_WHEEL_UP
+	wheel.pressed = true
+	Input.parse_input_event(wheel)
+	yield(get_tree(), "idle_frame")
+	_check(UiScale.scale == 1.0, "a wheel rolled without Ctrl is not a zoom")
+
+	wheel = InputEventMouseButton.new()
+	wheel.button_index = BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.control = true
+	Input.parse_input_event(wheel)
+	yield(get_tree(), "idle_frame")
+	_check(UiScale.scale == 1.25, "Ctrl and the wheel out is the next size")
+	_check(UiScale.load_scale(settings) == 1.25, "and the size is remembered at once")
+
+	wheel = InputEventMouseButton.new()
+	wheel.button_index = BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	wheel.control = true
+	Input.parse_input_event(wheel)
+	yield(get_tree(), "idle_frame")
+	_check(UiScale.scale == 1.0, "Ctrl and the wheel in is the one before")
+
+	UiScale.set_scale(1.5)
+	var zero = InputEventKey.new()
+	zero.scancode = KEY_0
+	zero.pressed = true
+	zero.control = true
+	Input.parse_input_event(zero)
+	yield(get_tree(), "idle_frame")
+	_check(UiScale.scale == 1.0, "Ctrl+0 goes back to the size the app was built at")
+	_check(UiScale.load_scale(settings) == 1.0, "and is remembered there")
+
+	# A scroll container under the pointer does not scroll when the wheel was a
+	# zoom: the scale takes the wheel before the interface does. The same wheel
+	# without Ctrl scrolls it, which shows the container could hear the wheel,
+	# so the first check pins the zoom taking it rather than the container
+	# being deaf to the pointer.
+	var scroll = ScrollContainer.new()
+	scroll.rect_position = Vector2(10, 10)
+	scroll.rect_size = Vector2(200, 100)
+	var tall = Control.new()
+	tall.rect_min_size = Vector2(200, 1000)
+	scroll.add_child(tall)
+	add_child(scroll)
+	yield(get_tree(), "idle_frame")
+
+	var over = Vector2(50, 50)
+	wheel = InputEventMouseButton.new()
+	wheel.button_index = BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	wheel.control = true
+	wheel.position = over
+	Input.parse_input_event(wheel)
+	yield(get_tree(), "idle_frame")
+	_check(scroll.scroll_vertical == 0, "the wheel a zoom takes does not scroll what is under the pointer")
+
+	wheel = InputEventMouseButton.new()
+	wheel.button_index = BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	wheel.position = over
+	Input.parse_input_event(wheel)
+	yield(get_tree(), "idle_frame")
+	_check(scroll.scroll_vertical > 0, "while a wheel without Ctrl scrolls it")
+	scroll.queue_free()
+
+	print("--- %d failure(s) ---" % failures)
+	get_tree().quit(1 if failures > 0 else 0)
+
+
+func _on_scale_changed(scale: float) -> void:
+	changes.append(scale)
+
+
+func _check(condition: bool, what: String) -> void:
+	if condition:
+		print("PASS  %s" % what)
+	else:
+		failures += 1
+		print("FAIL  %s" % what)

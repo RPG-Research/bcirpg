@@ -29,14 +29,34 @@ _global_script_class_icons={
 config/name="bcirpg_toolset"
 run/main_scene="res://screens/main_menu.tscn"
 config/icon="res://icon.png"
+; The toolset's own version, shown in About. Godot 3.5 has no version setting of
+; its own, so this key is the project's - which is why it is not in the editor's
+; project settings. It lives here rather than in a file beside the project
+; because an export always carries project.godot and would not carry a plain
+; file unless the export preset filtered it in (#113).
+config/version="0.1.0"
+; The name the toolset is shown by, in About. It is kept apart from the name
+; above, which is the one the app is *kept* under: Godot names the directory of
+; the app's own settings (user://) after the project's name, so a displayed name
+; changed here does not move the type size, the window or the module the app
+; remembers. Missing or empty, About falls back to the name.
+config/display_name="BCIRPG Toolset"
 
 [autoload]
 
 SpecialAbility="*res://middleware/specialabliities/SpecialAbility.gd"
+CurrentModule="*res://middleware/module/CurrentModule.gd"
+Workspace="*res://middleware/workspace/Workspace.gd"
+UiScale="*res://middleware/display/UiScale.gd"
+Settings="*res://middleware/settings/Settings.gd"
 
 [display]
 
-window/stretch/mode="viewport"
+; The toolset is all Control UI, so nothing here is scaled to the app window:
+; the panels reflow and the text keeps the size the font draws it at. Under
+; "viewport" the whole interface was rendered at 1024x600 and stretched to fit,
+; which blew up the type and the widgets with it.
+window/stretch/mode="disabled"
 window/stretch/aspect="expand"
 
 [global]

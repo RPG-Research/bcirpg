@@ -1,0 +1,84 @@
+# The rules the toolset's scripts are held to, for gdtoolkit's gdlint.
+#
+# gdlint is not part of Godot and reads nothing from the project file, so its
+# rules are kept here. The whole set is written out rather than left to the
+# linter's own defaults, so a later version of the tool cannot change what
+# passing means without the change showing up in this file.
+#
+# What keeps the linter off other people's code is not a rule but where it is
+# run: tools/check.sh lints the script this work touches, and the lines of it
+# this work touches. A one-line change in a file somebody else wrote is not a
+# reason to read the rest of that file, or to answer for it.
+#
+# Two rules are off, and both are about this toolset's own script:
+#
+#   private-method-call   the test suites drive a screen's own handlers, which
+#                         is how a screen is tested without a user to click for
+#                         it. Nothing outside the suites calls them.
+#   class-definitions-order
+#                         the tool wants every preload above every other
+#                         constant; the toolset puts a preload beside what it is
+#                         for, where the reader is looking.
+#
+# Two numbers differ from the tool's defaults, both to the codebase's own
+# practice rather than the other way round:
+#
+#   max-line-length: 120   the tool's 100 flags incidental wrapping rather than
+#                          anything read badly. Prose in these files wraps at
+#                          about 95 and code runs to about 113 where a call or a
+#                          condition has earned the room; 120 still fails a line
+#                          that has got away from its author.
+#   max-file-lines: 1500   the largest script is the item wizard's test, and a
+#                          test grows with every check added to it. The default
+#                          1000 would be a limit the tests are about to cross
+#                          rather than one they are held under.
+#
+# gdlint searches upward from the directory it is run in and reads either this
+# name or the bare `gdlintrc`. Run it over this work with tools/check.sh.
+class-definitions-order:
+- tools
+- classnames
+- extends
+- signals
+- enums
+- consts
+- exports
+- pubvars
+- prvvars
+- onreadypubvars
+- onreadyprvvars
+- others
+class-load-variable-name: (([A-Z][a-z0-9]*)+|_?[a-z][a-z0-9]*(_[a-z0-9]+)*)
+class-name: ([A-Z][a-z0-9]*)+
+class-variable-name: _?[a-z][a-z0-9]*(_[a-z0-9]+)*
+comparison-with-itself: null
+constant-name: '[A-Z][A-Z0-9]*(_[A-Z0-9]+)*'
+disable:
+- private-method-call
+- class-definitions-order
+duplicated-load: null
+enum-element-name: '[A-Z][A-Z0-9]*(_[A-Z0-9]+)*'
+enum-name: ([A-Z][a-z0-9]*)+
+excluded_directories: !!set
+  .git: null
+expression-not-assigned: null
+function-argument-name: _?[a-z][a-z0-9]*(_[a-z0-9]+)*
+function-arguments-number: 10
+function-name: (_on_([A-Z][a-z0-9]*)+(_[a-z0-9]+)*|_?[a-z][a-z0-9]*(_[a-z0-9]+)*)
+function-preload-variable-name: ([A-Z][a-z0-9]*)+
+function-variable-name: '[a-z][a-z0-9]*(_[a-z0-9]+)*'
+load-constant-name: (([A-Z][a-z0-9]*)+|[A-Z][A-Z0-9]*(_[A-Z0-9]+)*)
+loop-variable-name: _?[a-z][a-z0-9]*(_[a-z0-9]+)*
+max-file-lines: 1500
+max-line-length: 120
+max-public-methods: 20
+mixed-tabs-and-spaces: null
+no-elif-return: null
+no-else-return: null
+private-method-call: null
+signal-name: '[a-z][a-z0-9]*(_[a-z0-9]+)*'
+sub-class-name: _?([A-Z][a-z0-9]*)+
+tab-characters: 1
+trailing-whitespace: null
+unnecessary-pass: null
+unused-argument: null
