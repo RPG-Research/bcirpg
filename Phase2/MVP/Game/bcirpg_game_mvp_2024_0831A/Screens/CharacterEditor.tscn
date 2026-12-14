@@ -56,6 +56,7 @@ margin_left = 1.0
 margin_top = 34.0
 margin_right = 152.0
 margin_bottom = 71.0
+clip_text = true
 text = "Start Game"
 script = ExtResource( 2 )
 next_scene_path = "res://gamePlay/Game.tscn"
@@ -65,88 +66,91 @@ margin_left = 1.0
 margin_top = 78.0
 margin_right = 152.0
 margin_bottom = 115.0
+clip_text = true
 text = "Back"
 next_scene_path = "res://Screens/MenuScreen.tscn"
 
-[node name="VBoxContainer2" type="VBoxContainer" parent="."]
-anchor_left = 0.0634766
-anchor_top = 0.0583333
-anchor_right = 0.103516
-anchor_bottom = 0.0583333
-margin_left = 107.0
-margin_right = 435.0
-margin_bottom = 44.0
-alignment = 1
-__meta__ = {
-"_edit_use_anchors_": true
-}
-
-[node name="But_OpenFile" type="Button" parent="VBoxContainer2"]
-margin_right = 369.0
-margin_bottom = 20.0
-text = "Open Character File"
+[node name="Header" type="VBoxContainer" parent="."]
+anchor_left = 0.5
+anchor_right = 0.5
+margin_left = -341.0
+margin_top = 64.0
+margin_right = 427.0
+margin_bottom = 64.0
+custom_constants/separation = 6
 __meta__ = {
 "_edit_use_anchors_": false
 }
 
-[node name="Save_Button" type="Button" parent="VBoxContainer2"]
-margin_top = 24.0
-margin_right = 369.0
+[node name="FileRow" type="HBoxContainer" parent="Header"]
+margin_right = 768.0
 margin_bottom = 44.0
+custom_constants/separation = 6
+
+[node name="But_OpenFile" type="Button" parent="Header/FileRow"]
+clip_text = true
+margin_right = 252.0
+margin_bottom = 44.0
+size_flags_horizontal = 3
+text = "Open Character File"
+
+[node name="Save_Button" type="Button" parent="Header/FileRow"]
+clip_text = true
+margin_left = 258.0
+margin_right = 510.0
+margin_bottom = 44.0
+size_flags_horizontal = 3
 text = "Save Character"
 
-[node name="But_ExportCSV" type="Button" parent="VBoxContainer2"]
-margin_top = 48.0
-margin_right = 369.0
-margin_bottom = 68.0
+[node name="But_ExportCSV" type="Button" parent="Header/FileRow"]
+clip_text = true
+margin_left = 516.0
+margin_right = 768.0
+margin_bottom = 44.0
+size_flags_horizontal = 3
 text = "Export CSV"
 
+[node name="SystemRow" type="HBoxContainer" parent="Header"]
+margin_top = 50.0
+margin_right = 768.0
+margin_bottom = 90.0
+custom_constants/separation = 8
+
+[node name="SystemLabel" type="Label" parent="Header/SystemRow"]
+rect_min_size = Vector2( 100, 40 )
+margin_right = 100.0
+margin_bottom = 40.0
+text = "System:"
+valign = 1
+
+[node name="SystemOption" type="OptionButton" parent="Header/SystemRow"]
+margin_left = 108.0
+margin_right = 768.0
+margin_bottom = 40.0
+rect_min_size = Vector2( 200, 40 )
+size_flags_horizontal = 3
+
 [node name="Status" type="Label" parent="."]
+anchor_top = 1.0
+anchor_bottom = 1.0
 margin_left = 1.0
-margin_top = 118.0
-margin_right = 168.0
-margin_bottom = 224.0
+margin_top = -170.0
+margin_right = 166.0
+margin_bottom = -10.0
 text = ""
 autowrap = true
 __meta__ = {
 "_edit_use_anchors_": false
 }
 
-[node name="SystemRow" type="HBoxContainer" parent="."]
-anchor_left = 1.0
-anchor_right = 1.0
-margin_left = -340.0
-margin_top = 4.0
-margin_right = -10.0
-margin_bottom = 40.0
-custom_constants/separation = 8
-__meta__ = {
-"_edit_use_anchors_": false
-}
-
-[node name="SystemLabel" type="Label" parent="SystemRow"]
-rect_min_size = Vector2( 60, 36 )
-margin_right = 60.0
-margin_bottom = 36.0
-text = "System:"
-valign = 1
-
-[node name="SystemOption" type="OptionButton" parent="SystemRow"]
-margin_left = 68.0
-margin_right = 330.0
-margin_bottom = 36.0
-rect_min_size = Vector2( 200, 36 )
-size_flags_horizontal = 3
-
 [node name="ScrollContainer" type="ScrollContainer" parent="."]
 anchor_left = 0.5
-anchor_top = 0.5
 anchor_right = 0.5
-anchor_bottom = 0.5
+anchor_bottom = 1.0
 margin_left = -341.0
-margin_top = -175.0
+margin_top = 240.0
 margin_right = 427.0
-margin_bottom = 284.0
+margin_bottom = -16.0
 follow_focus = true
 __meta__ = {
 "_edit_use_anchors_": false
@@ -158,7 +162,7 @@ __meta__ = {
 }
 
 [connection signal="file_selected" from="FileDialog" to="." method="_on_FileDialog_file_selected"]
-[connection signal="pressed" from="VBoxContainer2/But_OpenFile" to="." method="_on_OpenFile_Button_pressed"]
-[connection signal="pressed" from="VBoxContainer2/Save_Button" to="." method="_on_Save_Button_pressed"]
-[connection signal="pressed" from="VBoxContainer2/But_ExportCSV" to="." method="_on_But_ExportCSV_pressed"]
-[connection signal="item_selected" from="SystemRow/SystemOption" to="." method="_on_SystemOption_item_selected"]
+[connection signal="pressed" from="Header/FileRow/But_OpenFile" to="." method="_on_OpenFile_Button_pressed"]
+[connection signal="pressed" from="Header/FileRow/Save_Button" to="." method="_on_Save_Button_pressed"]
+[connection signal="pressed" from="Header/FileRow/But_ExportCSV" to="." method="_on_But_ExportCSV_pressed"]
+[connection signal="item_selected" from="Header/SystemRow/SystemOption" to="." method="_on_SystemOption_item_selected"]

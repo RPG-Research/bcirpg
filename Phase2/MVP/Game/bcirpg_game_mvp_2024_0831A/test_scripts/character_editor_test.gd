@@ -42,7 +42,7 @@ func _run() -> void:
 
 	editor = Editor_Scene.instance()
 	add_child(editor)
-	_check(editor.get_node("SystemRow/SystemOption").get_item_count() == 3,
+	_check(editor.get_node("Header/SystemRow/SystemOption").get_item_count() == 3,
 		"the picker lists the library's three systems")
 	_check(_picker_system() == PLAYER_SETTING,
 		"a character with no system of its own is edited in the player's setting")
@@ -259,14 +259,14 @@ func _panel_named(cap_name: String):
 
 
 func _picker_system() -> String:
-	var picker = editor.get_node("SystemRow/SystemOption")
+	var picker = editor.get_node("Header/SystemRow/SystemOption")
 	if picker.get_selected() < 0:
 		return ""
 	return picker.get_item_text(picker.get_selected())
 
 
 func _select_system(system: String) -> void:
-	var picker = editor.get_node("SystemRow/SystemOption")
+	var picker = editor.get_node("Header/SystemRow/SystemOption")
 	for i in range(picker.get_item_count()):
 		if picker.get_item_text(i) == system:
 			picker.select(i)

@@ -36,11 +36,14 @@ const CSV_TEMP_PATH = "user://csv_temp.csv"
 
 func _ready() -> void:
 	theme=load(settings.themeFile)
+	#The menus and the game put the player's text size on the theme they load;
+	#this screen loads the same theme and should read in the same size.
+	GlobalSaveInstance.load_fontSize(theme)
 	_fill_system_options()
 	_select_system(_starting_system())
 	_populate_output_character_format()
 	#Uncomment this if we want to grab focus on the "Open Character File" option by default
-	#$VBoxContainer2/But_OpenFile.call_deferred("grab_focus")
+	#$Header/FileRow/But_OpenFile.call_deferred("grab_focus")
 	$But_Play.call_deferred("grab_focus") #This will grab focus on the "Start Game" option by default
 
 func _on_OpenFile_Button_pressed():
@@ -70,7 +73,7 @@ func _starting_system() -> String:
 #Params: None
 #Returns: Nothing; the systems come from the same place the conversion rules do
 func _fill_system_options() -> void:
-	var picker = $SystemRow/SystemOption
+	var picker = $Header/SystemRow/SystemOption
 	picker.clear()
 	for option in GSP.get_game_options():
 		picker.add_item(str(option))
@@ -82,7 +85,7 @@ func _fill_system_options() -> void:
 #	a character keeps the notation it was written in rather than being silently
 #	edited in another one (the way a module's items keep theirs)
 func _select_system(system: String) -> void:
-	var picker = $SystemRow/SystemOption
+	var picker = $Header/SystemRow/SystemOption
 	editor_system = system
 	var index = -1
 	for i in range(picker.get_item_count()):
@@ -103,7 +106,7 @@ func _select_system(system: String) -> void:
 #Returns: Nothing; the sheet is rebuilt in the chosen system's rows. What was
 #	typed here is not carried across systems: the rows and what they mean differ.
 func _on_SystemOption_item_selected(index: int) -> void:
-	_select_system($SystemRow/SystemOption.get_item_text(index))
+	_select_system($Header/SystemRow/SystemOption.get_item_text(index))
 	pSingleton.player_capabilities.clear()
 	_clear_char_sheet()
 	_populate_output_character_format()
@@ -297,7 +300,7 @@ func _populate_preset_character_format(file:File):
 	_add_capability_button()
 
 	# Set focus order for dynamically created LineEdit fields
-	var previous_control = $VBoxContainer2/Save_Button
+	var previous_control = $Header/FileRow/Save_Button
 	for child in $ScrollContainer/VBoxContainer.get_children():
 		if child is LineEdit:
 			child.focus_previous = previous_control.get_path()
@@ -305,7 +308,7 @@ func _populate_preset_character_format(file:File):
 			previous_control = child
 
 	# Connect the last LineEdit back to the first button
-	if previous_control != $VBoxContainer2/Save_Button:
+	if previous_control != $Header/FileRow/Save_Button:
 		previous_control.focus_next = $But_Play.get_path()
 
 #FUNCTION populate preset character format (javascript version)
@@ -348,7 +351,7 @@ func _on_FileDialog_file_selected(path):
 		file.open(path, File.READ)
 		_populate_preset_character_format(file)
 		file.close()
-	$VBoxContainer2/But_OpenFile.call_deferred("grab_focus")
+	$Header/FileRow/But_OpenFile.call_deferred("grab_focus")
 
 
 #FUNCTION: Open a character document
