@@ -41,3 +41,6 @@ Project file structure:
 
 	userInterface: (note misnomer for text-based game)
 		Re-useable UI elements and their scripts, such as change-scene, input-response
+
+	Documentation:
+		Design notes that belong to the game: SaveSchema.md (the saved game document, #127)

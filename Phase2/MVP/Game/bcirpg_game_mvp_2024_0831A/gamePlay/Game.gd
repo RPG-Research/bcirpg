@@ -12,6 +12,8 @@ var generics_word_header = "/"
 
 #Reads and checks the module document the toolset writes (ModuleSchemas.md).
 const ModuleDocument = preload("res://gamePlay/ModuleDocument.gd")
+#Reads and checks the save document (#127, Documentation/SaveSchema.md).
+const GameSave = preload("res://gamePlay/GameSave.gd")
 
 #Source for module file: the module document, as the toolset saves it.
 #export(String, FILE, "*.json") var module_file_path:String
@@ -64,22 +66,61 @@ var nodeArray
 #	Each array item is a Location instance, instantiated from the UserInterface/Location.gd script.
 var regionsArray
 
-func _ready() -> void: 
-	save_module()
+#Name: current_region, current_location, current_space
+#Use: Where the character is, for the save (#127). current_space is the space
+#	whose text and options are on screen.
+var current_region = null
+var current_location = null
+var current_space = null
+
+#Name: instances
+#Use: The item instances the save owns (#127), in the shape ItemSchemas.md §5
+#	defines. Empty until #125 creates them; carried through save and load as-is.
+var instances = []
+
+#Name: loaded_module
+#Use: {id, path, version} of the module document this game is playing, written
+#	into every save so the save can name its module (#129).
+var loaded_module = {}
+
+#Name: game_genre
+#Use: The genre this game is being played in, used by flags_fix() to substitute
+#	the module's generics. It belongs to the game, not to the player: it is
+#	chosen when the game starts (PlayerSelection) or restored from a save, so a
+#	multiplayer session and a loaded game read the same way for everyone.
+#	Player settings only supply the default for a new game.
+var game_genre = ""
+
+func _ready() -> void:
 	theme=load(settings.themeFile)
 	GlobalSaveInstance.load_fontSize(theme)
-	
+
 	#Sets a default button to grab focus
 	#Node Builders should override this by setting the focused button to the first selectable option
 	$Background/MarginContainer/Rows/ItemList/But_MoreOptions.grab_focus()
-	
+
 	#DKM TEMP: note the JSON builder now reads the module document, and like the XML
 	#	builder implements the hierarchy of regions, locations and spaces and returns
 	#	the starting location's spaces. The XML loader and the XML file are kept as
 	#	the fallback for modules written in XML.
 
-	nodeArray = runJSON_NodeBuilder(module_file_path)
-	#nodeArray = runXML_NodeBuilder(module_file_path_xml)
+	#A saved game names its module and its genre; a new game uses the ones
+	#chosen on Player Selection, or the player's settings as defaults.
+	var game_singleton = get_node("/root/GameCurrent")
+	game_genre = settings.genre_selection
+	if game_singleton.pending_genre != "":
+		game_genre = game_singleton.pending_genre
+	game_singleton.pending_genre = ""
+	if game_singleton.pending_save_path != "":
+		var save_path = game_singleton.pending_save_path
+		game_singleton.pending_save_path = ""
+		load_game_save(save_path)
+	else:
+		if game_singleton.pending_module_path != "":
+			module_file_path = game_singleton.pending_module_path
+			game_singleton.pending_module_path = ""
+		nodeArray = runJSON_NodeBuilder(module_file_path)
+		#nodeArray = runXML_NodeBuilder(module_file_path_xml)
 	
 	current_text.show()
 	#Load character sheet:
@@ -345,18 +386,72 @@ func runJSON_NodeBuilder(module_file_path:String)->Array:
 	if not read.ok:
 		return _module_load_failed(module_file_path, read.errors)
 	regionsArray = ModuleDocument.build_regions(read.doc)
+	loaded_module = _module_info(read.doc, module_file_path)
 	var nodeArray_JSON = ModuleDocument.starting_spaces(regionsArray)
 	if nodeArray_JSON.empty():
 		return _module_load_failed(module_file_path, ["no location holds the starting space"])
-	create_response(nodeArray_JSON[0].locale_description)
-	clear_prior_options()
-	var i = 0
-	for option in nodeArray_JSON[0].options_array:
-		var destArr = nodeArray_JSON[0].destinations_array
-		create_option(option, destArr[i])
-		i = i+1
-	focus_first_option()
+	var start = nodeArray_JSON[0]
+	var location = _location_holding(start)
+	_set_place(_region_holding(location), location, nodeArray_JSON)
+	show_space(start)
 	return nodeArray_JSON
+
+
+#FUNCTION: Show a space
+#Params: the space's Locale
+#Returns: Nothing
+#Notes: The render-only path. Actions are dispatched by change_node() before
+#	it calls this, so restoring a save on an action space (a die roll, a
+#	conflict test) shows that space again instead of running the action.
+func show_space(space: Locale) -> void:
+	current_space = space
+	create_response(space.locale_description)
+	clear_prior_options()
+	for i in range(space.options_array.size()):
+		if i < space.destinations_array.size():
+			create_option(space.options_array[i], space.destinations_array[i])
+	focus_first_option()
+
+
+#FUNCTION: Set the current place
+#Params: the region, the location, and that location's spaces
+#Returns: Nothing
+#Notes: nodeArray is what the game addresses by id, so it must be the spaces of
+#	the location the character is in: after a ChangeLocation, the destination's,
+#	not the starting location's.
+func _set_place(region, location, spaces: Array) -> void:
+	current_region = region
+	current_location = location
+	nodeArray = spaces
+
+
+#FUNCTION: The module reference a save carries
+#Params: the parsed document and the path it came from
+#Returns: {id, path, version}
+#Notes: The id is the document's own `module` key (#129); a document without
+#	one falls back to its file name, the way the toolset derives it.
+func _module_info(doc: Dictionary, path: String) -> Dictionary:
+	var id = str(doc.get("module", ""))
+	if id == "":
+		id = path.get_file().get_basename()
+	return {"id": id, "path": path, "version": str(doc.get("version", ""))}
+
+
+func _region_holding(location):
+	for region in regionsArray:
+		for loc in region.contained_subLocations:
+			if loc == location:
+				return region
+	return null
+
+
+func _location_holding(space):
+	for region in regionsArray:
+		for loc in region.contained_subLocations:
+			for s in loc.contained_subLocations:
+				if s == space:
+					return loc
+	return null
 
 
 #FUNCTION: Module Load Failed
@@ -371,6 +466,12 @@ func _module_load_failed(path:String, errors:Array)->Array:
 	push_error(message)
 	create_response("[Module error] The module could not be loaded:\n" + PoolStringArray(errors).join("\n"))
 	regionsArray = []
+	loaded_module = {}
+	game_genre = ""
+	nodeArray = []
+	current_region = null
+	current_location = null
+	current_space = null
 	clear_prior_options()
 	return []
 
@@ -386,8 +487,11 @@ func flags_fix(input_text:String)->String:
 		var output_arr =[]
 		for section in output_source_arr:
 			if(section.find(generics_word_header) == 0):
-				#output_arr.append(GAL.genrify(settings.Genre_Option.keys()[settings.genre_selection],section.substr(1,-1)))
-				output_arr.append(GAL.genrify(settings.genre_selection,section.substr(1,-1)))
+				#The genre is the game's; with none set, the word stands as written.
+				if game_genre != "":
+					output_arr.append(GAL.genrify(game_genre,section.substr(1,-1)))
+				else:
+					output_arr.append(section.substr(1,-1))
 			else:
 				output_arr.append(section)
 		for section in output_arr:
@@ -506,34 +610,14 @@ func get_node_by_name(nodeName: String) -> Locale:
 
 func change_node(destinationNode: String, _destinationParams: Array = []) -> void:
 	var target_Locale = get_node_by_name(destinationNode)
-	
+	current_space = target_Locale
+
 	#Run provided action:
 	if target_Locale.locale_action == "ShowText":
-		create_response(target_Locale.locale_description)
-		#DKM TEMP: another that needs to be broken out when ready:
-		clear_prior_options()
-		var i = 0
-		for option in target_Locale.options_array:
-			var destArr = target_Locale.destinations_array
-			create_option(option, destArr[i])
-			i = i+1
+		show_space(target_Locale)
 	elif target_Locale.locale_action == "ChangeLocation" && target_Locale.destinations_array.size() == 1:
-		print("Running test action " + target_Locale.locale_action + "; with parameters of: ")
-		var nodeParameters = []
-		var outputText = "Stepping over to: "
-		for param in target_Locale.locale_action_params:
-			print(param)
-			nodeParameters.append(param)
 		if (target_Locale.locale_action_params.size() == 3):
-			var destination = findRelocationLocation(nodeParameters)
-			print ("TEMP: returned destination of: " + destination.locale_name)
-			create_response(destination.locale_description)
-			clear_prior_options()
-			var p = 0
-			for option in destination.options_array:
-				var destArr = destination.destinations_array
-				create_option(option, destArr[p])
-				p = p+1
+			_relocate_to(target_Locale.locale_action_params)
 	#DKM TEMP: This is a test of the new ability check class and check result.
 	elif target_Locale.locale_action == "TestAbilityCheck" && target_Locale.destinations_array.size() == 1:
 		print("Running test action " + target_Locale.locale_action)
@@ -541,28 +625,28 @@ func change_node(destinationNode: String, _destinationParams: Array = []) -> voi
 		var ability_to_use = target_Locale.locale_action_params[0]
 		var modifier_to_check = target_Locale.locale_action_params[1]
 		var outputText = "Ability to be checked: " + str(ability_to_use) + "; at mod of " + str(modifier_to_check)
-		
-		var results_of_check = Ability_Checker.make_player_check(str(ability_to_use),int(modifier_to_check)) 
+
+		var results_of_check = Ability_Checker.make_player_check(str(ability_to_use),int(modifier_to_check))
 
 		outputText = outputText + "; with result (true pass; false fail) of check being: " + str(results_of_check.check_pass) +"; on a roll of: " + str(results_of_check.rolled)
 		create_response(outputText)
-	
+
 	elif target_Locale.locale_action == "AbilityCheck_Conditional" && target_Locale.destinations_array.size() == 2:
 		print("Running conditional ability check " + target_Locale.locale_action)
 		create_response(target_Locale.locale_description)
 		var nodeParameters = []
 		var ability_to_use = target_Locale.locale_action_params[0]
 		var modifier_to_check = target_Locale.locale_action_params[1]
-		var results_of_check = Ability_Checker.make_player_check(str(ability_to_use),int(modifier_to_check)) 
+		var results_of_check = Ability_Checker.make_player_check(str(ability_to_use),int(modifier_to_check))
 		clear_prior_options()
-		
+
 		if !(results_of_check.check_pass):
 			create_option(target_Locale.options_array[0], target_Locale.destinations_array[0])
 		else:
 			create_option(target_Locale.options_array[1], target_Locale.destinations_array[1])
-		
-		
-		
+
+
+
 	elif target_Locale.locale_action == "TestDieRollAction" && target_Locale.destinations_array.size() == 1:
 		print("Running test action " + target_Locale.locale_action + "; with parameters of: ")
 		var nodeParameters = []
@@ -587,7 +671,7 @@ func change_node(destinationNode: String, _destinationParams: Array = []) -> voi
 #		var passResult = result[2]
 #		var neededPercent = result[3]
 #		var degreeOfSuccess = result[4]
-#		var dice = result[5] 
+#		var dice = result[5]
 
 		#change_node(target_Locale.destinations_array[0])
 	#Conflict actions (d20 conflict system, see gamePlay/conflict/):
@@ -599,27 +683,124 @@ func change_node(destinationNode: String, _destinationParams: Array = []) -> voi
 		return
 	focus_first_option()
 
-#FUNCTION: Find Relocation Location
-#Params: array containing the names of target: 0.region, 1.location, 2.space
-#Returns: the target location
-#Notes: This is a helper function to look up desired location by name. 
-func findRelocationLocation(locNames:Array)->Locale:
-	var relocated_location = Locale.new()
-	if locNames.size() == 3:
-		for region in regionsArray:
-			print("TEMP: region name read as: " + region.locale_name)
-			if (region.locale_name.strip_edges(true,true).to_upper() == locNames[0].strip_edges(true,true).to_upper()):
-				for loc in region.contained_subLocations:
-					if (loc.locale_name.strip_edges(true,true).to_upper() == locNames[1].strip_edges(true,true).to_upper()):
-						for space in loc.contained_subLocations:
-							print("TEMP: space name read as: " + space.locale_name)
-							if (space.locale_name.strip_edges(true,true).to_upper() == locNames[2].strip_edges(true,true).to_upper()):
-								relocated_location = space
-	return relocated_location
 
-#DKM TEMP: saves the entire scene in one packed scene file
-func save_module():
-		var scene = PackedScene.new()
-		scene.pack(self)
-		#var _saveResponse = ResourceSaver.save("user://game_01.tscn", scene)
-		var _saveResponse = ResourceSaver.save("res://_userFiles/game_01.tscn", scene)
+#FUNCTION: Move to another location
+#Params: region, location and space names, as a ChangeLocation action gives them
+#Returns: Nothing
+#Notes: The destination's spaces become nodeArray, so the game addresses that
+#	location from then on: an option in the destination (Resume, for example)
+#	resolves there instead of falling back to the starting location's first space.
+func _relocate_to(locNames: Array) -> void:
+	var found = findRelocationLocation(locNames)
+	if found["space"] == null:
+		var msg = "ChangeLocation: %s is not in this module" % str(locNames)
+		push_error(msg)
+		create_response("[Module error] " + msg)
+		clear_prior_options()
+		return
+	_set_place(found["region"], found["location"], found["location"].contained_subLocations)
+	show_space(found["space"])
+
+
+#FUNCTION: Find a place
+#Params: array of names: 0.region, 1.location, 2.space (the space by id)
+#Returns: {region, location, space}; a part is null when it is not found
+#Notes: Regions and locations are matched by display name, case-insensitively,
+#	and spaces by id, the way the module addresses them (#129 would give the
+#	places ids too).
+func findRelocationLocation(locNames:Array)->Dictionary:
+	var found = {"region": null, "location": null, "space": null}
+	if locNames.size() < 3:
+		return found
+	for region in regionsArray:
+		if region.locale_name.strip_edges(true,true).to_upper() != locNames[0].strip_edges(true,true).to_upper():
+			continue
+		found["region"] = region
+		for loc in region.contained_subLocations:
+			if loc.locale_name.strip_edges(true,true).to_upper() != locNames[1].strip_edges(true,true).to_upper():
+				continue
+			found["location"] = loc
+			for space in loc.contained_subLocations:
+				if space.locale_name.strip_edges(true,true).to_upper() == locNames[2].strip_edges(true,true).to_upper():
+					found["space"] = space
+	return found
+
+
+#FUNCTION: The state this game would save
+#Params: the slot name
+#Returns: {ok, doc, errors}; the doc is what GameSave.save_to() writes
+#Notes: Refused when no module or place is loaded, because a save that cannot
+#	name where the character is could not be restored.
+func get_save_state(save_name: String) -> Dictionary:
+	if loaded_module.empty() or current_region == null or current_location == null \
+			or current_space == null:
+		return {"ok": false, "doc": {}, "errors": ["no module and place is loaded"]}
+	var doc_place = {"region": current_region.locale_name,
+		"location": current_location.locale_name,
+		"space": current_space.locale_name}
+	return {"ok": true, "errors": [],
+		"doc": GameSave.build(save_name, loaded_module, doc_place, game_genre,
+			pSingleton.pc, instances)}
+
+
+#FUNCTION: Load a saved game
+#Params: the save's path
+#Returns: Nothing
+#Notes: The save names its module; the module document must be found at the
+#	path it records and must still be the module the save named. The place and
+#	the character are then restored, and the space is rendered without running
+#	its action.
+func load_game_save(path: String) -> void:
+	var read = GameSave.load_path(path)
+	if not read.ok:
+		_show_save_error(path, read.errors)
+		return
+	var save = read.doc
+	var module_path = str(save.module.path)
+	var module_read = ModuleDocument.load_path(module_path)
+	if not module_read.ok:
+		_show_save_error(path, module_read.errors)
+		return
+	var module_info = _module_info(module_read.doc, module_path)
+	if module_info["id"] != str(save.module.id):
+		_show_save_error(path, ["the save names module '%s' but %s holds '%s'" %
+			[str(save.module.id), module_path, module_info["id"]]])
+		return
+	regionsArray = ModuleDocument.build_regions(module_read.doc)
+	loaded_module = module_info
+	var found = findRelocationLocation([save.place.region, save.place.location,
+		save.place.space])
+	if found["space"] == null:
+		_show_save_error(path, ["the place %s is not in %s" %
+			[str(save.place), module_path]])
+		return
+	instances = save.instances.duplicate(true)
+	game_genre = str(save.genre)
+	pSingleton.pc.from_dict(save.character)
+	_set_place(found["region"], found["location"], found["location"].contained_subLocations)
+	show_space(found["space"])
+
+
+#FUNCTION: A save that cannot be loaded
+#Params: the path tried, and the problems found
+#Returns: Nothing; play stops at the message, with no options to press
+func _show_save_error(path: String, errors: Array) -> void:
+	var message = "Save error: " + path
+	for problem in errors:
+		message += "\n" + str(problem)
+	push_error(message)
+	create_response("[Save error] The saved game could not be loaded:\n" +
+		PoolStringArray(errors).join("\n"))
+	#A module may have been built before the save was found unusable; free it
+	#	rather than drop the only reference to it.
+	if regionsArray != null:
+		for region in regionsArray:
+			free_locale_tree(region)
+	regionsArray = []
+	loaded_module = {}
+	game_genre = ""
+	nodeArray = []
+	current_region = null
+	current_location = null
+	current_space = null
+	clear_prior_options()

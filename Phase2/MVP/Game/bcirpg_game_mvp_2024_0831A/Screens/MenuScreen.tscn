@@ -43,7 +43,7 @@ margin_top = 44.0
 margin_right = 238.0
 margin_bottom = 85.0
 text = "Load Game"
-next_scene_path = "res://Screens/LoadGame_temp.tscn"
+next_scene_path = "res://Screens/LoadGame.tscn"
 
 [node name="But_Multiplayer" parent="VBoxContainer" instance=ExtResource( 1 )]
 margin_top = 89.0

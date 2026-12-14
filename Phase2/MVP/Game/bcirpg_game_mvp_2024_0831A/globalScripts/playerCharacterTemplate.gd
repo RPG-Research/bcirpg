@@ -104,6 +104,56 @@ func duplicate_core_capability (source_cap:Char_Capability) -> Char_Capability:
 func clear_character():
 	player_capabilities.clear()
 
+
+#FUNCTION: As a dictionary
+#Params: None
+#Returns: the sheet a save carries: this template's own values and every
+#	capability, with its uses and charges
+#Notes: player_capabilities is emptied by from_dict() before it is filled, so
+#	loading a save onto the live singleton does not leave the old rows behind.
+func to_dict() -> Dictionary:
+	var caps = []
+	for cap in player_capabilities:
+		caps.append(cap.to_dict())
+	return {
+		"name": name,
+		"profession": profession,
+		"quote": quote,
+		"is_output_B": is_output_B,
+		"output_A_label": output_A_label,
+		"output_B_label": output_B_label,
+		"output_extras": output_extras.duplicate(),
+		"output_labels": output_labels.duplicate(),
+		"output_scores_A": output_scores_A.duplicate(),
+		"output_scores_B": output_scores_B.duplicate(),
+		"source_backend_capabilities": source_backend_capabilities.duplicate(),
+		"player_capabilities": caps
+	}
+
+
+#FUNCTION: Load a dictionary into this character
+#Params: the sheet to_dict() wrote, or one like it
+#Returns: Nothing; keys it does not know are ignored, absent keys keep their
+#	current value
+func from_dict(data: Dictionary) -> void:
+	for field in ["name", "profession", "quote", "is_output_B", "output_A_label",
+			"output_B_label"]:
+		if data.has(field):
+			set(field, data[field])
+	for field in ["output_extras", "output_labels", "output_scores_A",
+			"output_scores_B", "source_backend_capabilities"]:
+		if typeof(data.get(field)) == TYPE_ARRAY:
+			set(field, data[field].duplicate())
+	player_capabilities.clear()
+	var caps = data.get("player_capabilities")
+	if typeof(caps) == TYPE_ARRAY:
+		for record in caps:
+			if typeof(record) != TYPE_DICTIONARY:
+				continue
+			var cap = Capability_Source.new()
+			cap.from_dict(record)
+			player_capabilities.append(cap)
+
 #Simple print the values in output; saved to template's PC text field.
 #func to_string_output_PC() -> String:
 #	pcText = "NAME: " + name + "\nPROF: " + profession + "\nQUOTE: " + quote + "\n"

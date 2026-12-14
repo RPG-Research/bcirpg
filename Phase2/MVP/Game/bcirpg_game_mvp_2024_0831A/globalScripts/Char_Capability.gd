@@ -23,7 +23,13 @@ var Game_Raw
 var Game_Name
 var Game_Value = 0
 var Game_Extras
-	
+
+#The fields a save carries, in one place for to_dict() and from_dict().
+const PERSISTED_FIELDS = ["name", "score", "attack", "defend", "use_range",
+	"duration", "impact_target", "impact_amount", "uses_max", "uses_current",
+	"recharge", "reload", "modifier", "Game_toDisplay", "Game_Raw", "Game_Name",
+	"Game_Value", "Game_Extras"]
+
 func to_string() -> String:
 	var output_text = "name:" + str(name)
 	output_text = output_text + ",score:" + str(score) + ",attack:" + str(attack)
@@ -36,4 +42,27 @@ func to_string() -> String:
 	output_text = output_text + ",Game_Raw:" + str(Game_Raw) + ",Game_toDisplay:" + str(Game_toDisplay)
 	output_text = output_text + ",Game_Extras:" + str(Game_Extras)
 	return output_text
+
+
+#FUNCTION: As a dictionary
+#Params: None
+#Returns: the fields a save carries
+#Notes: Written out rather than reflected, so a field that is not meant to
+#	persist cannot slip in. from_dict ignores keys it does not know and leaves
+#	each default in place for keys the record does not have; values are kept as
+#	loaded, because imported scores are strings and the callers int() them.
+func to_dict() -> Dictionary:
+	var record = {}
+	for field in PERSISTED_FIELDS:
+		record[field] = get(field)
+	return record
+
+
+#FUNCTION: Load a dictionary into this capability
+#Params: the record to_dict() wrote, or one like it
+#Returns: Nothing; unknown keys are ignored
+func from_dict(data: Dictionary) -> void:
+	for field in PERSISTED_FIELDS:
+		if data.has(field):
+			set(field, data[field])
 	

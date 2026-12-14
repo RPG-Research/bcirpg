@@ -5,7 +5,16 @@
 
 extends Node
 
-var gameCurrent_scene 
+var gameCurrent_scene
+
+#Set by a screen before it changes to the Game scene; the Game consumes and
+#	clears them in _ready(). One of the paths is set at a time: a module path
+#	for a new game (the module picker) or a save path for a loaded one (Load
+#	Game); pending_genre is the new game's genre, chosen on Player Selection.
+#	A save's own module and genre override both. #127.
+var pending_module_path = ""
+var pending_save_path = ""
+var pending_genre = "" 
 
 	
 #If the game quits while the game scene is set aside (e.g. from MoreOptions),
