@@ -213,6 +213,8 @@ func get_theme_name(theme_path) -> String:
 func _on_volume_changed(value: float) -> void:
 	saveObject.settingsInstance.volume = value
 	saveObject.apply_volume()
+	#And play the level being set, on the bus it was just put on.
+	saveObject.preview_volume()
 
 func _on_brightness_changed(value: float) -> void:
 	saveObject.settingsInstance.brightness = value

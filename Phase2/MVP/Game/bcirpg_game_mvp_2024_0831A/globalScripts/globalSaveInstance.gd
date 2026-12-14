@@ -17,6 +17,18 @@ var default_settings_file = "res://_userFiles/PlayerPreferencesDefault.cfg"
 const VOLUME_MAX = 10.0
 #AudioServer's bus 0 is Master; every sound the game plays goes through it.
 const MASTER_BUS = 0
+#The tone played while the volume slider moves: what it sounds like, and how
+#often a drag may start it.
+const PREVIEW_TONE_HZ = 880.0
+const PREVIEW_TONE_MS = 90
+const PREVIEW_TONE_FADE_MS = 5
+const PREVIEW_TONE_SCALE = 0.4
+const PREVIEW_SAMPLE_RATE = 22050
+const PREVIEW_MIN_GAP_MS = 120
+
+#The player the preview tone is played on, made the first time it is needed.
+var preview_player: AudioStreamPlayer = null
+var _last_preview_ms = -10000
 
 func _ready() -> void:
 	load_settings_file()
@@ -81,6 +93,55 @@ func apply_volume() -> void:
 	AudioServer.set_bus_mute(MASTER_BUS, wanted <= 0.0)
 	if wanted > 0.0:
 		AudioServer.set_bus_volume_db(MASTER_BUS, linear2db(wanted / VOLUME_MAX))
+
+
+#FUNCTION: Play a tone at the volume being set
+#Params: None
+#Returns: None
+#Notes: The tone goes on the Master bus, which is where the setting itself goes,
+#	so it comes out at the level the player just moved to without this having to
+#	work it out. A drag sends a change for every step it passes, so a call within
+#	PREVIEW_MIN_GAP_MS of the last one is dropped rather than machine-gunning the
+#	tone; a drag slow enough to hear is heard all the way.
+func preview_volume() -> void:
+	var now = OS.get_ticks_msec()
+	if now - _last_preview_ms < PREVIEW_MIN_GAP_MS:
+		return
+	_last_preview_ms = now
+	if preview_player == null:
+		preview_player = AudioStreamPlayer.new()
+		preview_player.name = "VolumePreview"
+		#Master: the bus apply_volume() just set, so the tone is at the new level.
+		preview_player.bus = "Master"
+		preview_player.stream = volume_tone()
+		add_child(preview_player)
+	preview_player.play()
+
+
+#FUNCTION: The tone the volume preview plays
+#Params: None
+#Returns: a short tone
+#Notes: The game ships no sound files and this needs one sound, so it is made
+#	here: a sine with its ends faded, which is what keeps it from clicking, at
+#	well under full scale so a tone at full volume still has headroom.
+static func volume_tone() -> AudioStreamSample:
+	var frames = int(PREVIEW_SAMPLE_RATE * PREVIEW_TONE_MS / 1000.0)
+	var fade_frames = int(PREVIEW_SAMPLE_RATE * PREVIEW_TONE_FADE_MS / 1000.0)
+	var data = PoolByteArray()
+	data.resize(frames * 2)
+	for i in range(frames):
+		var fade = min(1.0, float(min(i, frames - 1 - i)) / float(fade_frames))
+		var wave = sin(TAU * PREVIEW_TONE_HZ * float(i) / float(PREVIEW_SAMPLE_RATE))
+		var value = int(wave * fade * PREVIEW_TONE_SCALE * 32767.0)
+		#A 16-bit sample is two bytes, little end first.
+		data[i * 2] = value & 0xFF
+		data[i * 2 + 1] = (value >> 8) & 0xFF
+	var tone = AudioStreamSample.new()
+	tone.format = AudioStreamSample.FORMAT_16_BITS
+	tone.mix_rate = PREVIEW_SAMPLE_RATE
+	tone.stereo = false
+	tone.data = data
+	return tone
 
 func load_themeFile() -> void:
 	#DKM TEMP: this shouldn't be hard-coded:

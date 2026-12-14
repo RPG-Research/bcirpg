@@ -86,12 +86,47 @@ func _run() -> void:
 		"moving the slider is the new setting")
 	_check(_close(AudioServer.get_bus_volume_db(MASTER_BUS), linear2db(7.0 / VOLUME_MAX)),
 		"and the sound follows it while the slider moves")
+	_check(saveObject.preview_player != null and saveObject.preview_player.bus == "Master",
+		"and the level being set is played, on the bus the setting is on")
+	_check(saveObject._last_preview_ms > 0,
+		"at the moment the slider moves")
 	volume_slider.value = VOLUME_MAX
 	_check(_close(AudioServer.get_bus_volume_db(MASTER_BUS), 0.0),
 		"the top of the slider is the bus at full volume")
 	volume_slider.value = 0.0
 	_check(AudioServer.is_bus_mute(MASTER_BUS),
 		"and the bottom of it is the bus muted")
+
+	#The preview tone is made rather than shipped: the game has no sound files.
+	var tone = saveObject.volume_tone()
+	_check(tone != null and tone.format == AudioStreamSample.FORMAT_16_BITS
+			and tone.mix_rate == saveObject.PREVIEW_SAMPLE_RATE,
+		"the tone played is a 16-bit sample at the rate it was built for")
+	_check(tone.data.size() == int(saveObject.PREVIEW_SAMPLE_RATE
+			* saveObject.PREVIEW_TONE_MS / 1000.0) * 2,
+		"and is as long as the tone should be, two bytes to a frame")
+	#A tone of silence would pass everything above, so hear it: the loudest frame
+	#is the scale it was built at, and never past it.
+	var loudest = 0
+	for i in range(tone.data.size() / 2):
+		var frame = tone.data[i * 2] | (tone.data[i * 2 + 1] << 8)
+		if frame >= 32768:
+			frame = frame - 65536
+		loudest = max(loudest, abs(frame))
+	var full_scale = int(saveObject.PREVIEW_TONE_SCALE * 32767.0)
+	_check(loudest > int(full_scale * 0.9) and loudest <= full_scale,
+		"and it is a tone at the scale it was built at, not silence")
+
+	#A drag moves the slider through every step, so a tone asked for again within
+	#the gap is dropped rather than machine-gunned; one after the gap is played.
+	var stamped = saveObject._last_preview_ms
+	saveObject.preview_volume()
+	_check(saveObject._last_preview_ms == stamped,
+		"a second tone inside the gap is dropped")
+	OS.delay_msec(saveObject.PREVIEW_MIN_GAP_MS + 40)
+	saveObject.preview_volume()
+	_check(saveObject._last_preview_ms > stamped,
+		"and one after it is played")
 
 	#Dragging a slider is not saving: neither the player's file nor the shipped one.
 	_check(_text_of(SAVED_SETTINGS) == saved_before,
