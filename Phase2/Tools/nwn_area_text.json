@@ -33,6 +33,13 @@
     "p1e9v2": {
       "title": "The woods",
       "description": "The trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in."
+    },
+    "p1_f6caliban": {
+      "title": "Caliban's ground",
+      "description": "Dead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean. Caliban is out here looking for something edible."
+    },
+    "greathallcastle": {
+      "title": "Great Hall Castle"
     }
   }
 }

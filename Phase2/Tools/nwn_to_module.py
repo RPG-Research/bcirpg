@@ -468,6 +468,45 @@ def _opening_line(dialogue, limit=64):
     return (cut[:cut.rfind(" ")].rstrip(" ,;:.") if cut.rfind(" ") > 0 else cut) + "..."
 
 
+# The author named the areas as map squares: a letter running west to east and
+# a row running north to south. Their own compass words read off the same grid
+# - d9SebastianWest is a square west of E9, e10SebastianSouth a square south of
+# it, g5BoatNorth north of G9 - so a direction can be told from two names
+# without the module ever stating one. The letter range is the island's own:
+# nothing here is named past I.
+MAP_SQUARE = re.compile(r"(?i)(?:^|_|p1)([a-i])(\d{1,2})")
+
+
+def _map_square(*names):
+    """Which square of the original's map an area stands on, as (letter, row).
+
+    The resref carries it most cleanly (p1_f6caliban), then the author's handle
+    (d10Sebastian), then the area's own Name (E9). Anything with no square
+    comes back as (None, None) - the castle is inside and outside, not on the
+    map at all - and an exit to or from such an area is offered without a
+    direction rather than with a made-up one.
+    """
+    for name in names:
+        found = MAP_SQUARE.search(str(name))
+        if found:
+            return found.group(1).upper(), int(found.group(2))
+    return None, None
+
+
+def _compass(here, there):
+    """Which way one square lies from another: "north", "south-east", "".
+
+    Empty when either area is off the map, and empty when the two are the same
+    square, which the author did use: two entrances to one place, one square
+    apart in name only.
+    """
+    if not here[0] or not there[0]:
+        return ""
+    north_south = "south" if there[1] > here[1] else "north" if there[1] < here[1] else ""
+    east_west = "east" if there[0] > here[0] else "west" if there[0] < here[0] else ""
+    return "-".join(part for part in (north_south, east_west) if part)
+
+
 def _and_list(words):
     """Words joined the way a person lists them: "a", "a and b", "a, b and c"."""
     words = [w for w in words if w]
@@ -630,6 +669,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "placed_conversations": [], "unplaced_conversations": [],
         "left_by_script": [], "written_area_text": [], "text_for_no_area": [],
         "silent_creatures": [], "nameless_creatures": [],
+        "exits_without_a_direction": 0,
         "reachable_areas": 0, "unreachable_areas": [],
     }
 
@@ -686,6 +726,12 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         if renamed:
             report["renamed_locations"].append(loc_name)
         names[resref] = loc_name
+
+    # Which map square each area stands on, read from the source rather than
+    # from the display name: a hand-written title says what a place is, and
+    # never where it is.
+    squares = {resref: _map_square(resref, areas[resref]["tag"], areas[resref]["name"])
+               for resref in areas}
 
     def slug_of(resref):
         return names[resref].replace(" ", "_")
@@ -763,11 +809,19 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         exits = [names[r] for r in sorted(targets, key=lambda r: names[r])]
         for target in sorted(targets, key=lambda r: names[r]):
             portal = "%s_to_%s" % (slug, slug_of(target))
-            options.append({"label": "Go to %s" % names[target], "goto": portal})
+            # Which way it lies, when the original's own names put both areas
+            # on its map. An exit off the map keeps the plain wording.
+            way = _compass(squares[resref], squares[target])
+            if way:
+                options.append({"label": "Go %s to %s" % (way, names[target]), "goto": portal})
+            else:
+                options.append({"label": "Go to %s" % names[target], "goto": portal})
+                report["exits_without_a_direction"] += 1
             spaces.append({
                 "id": portal, "action": "ChangeLocation",
                 "action_params": [region_display, names[target], hub_of(target)],
-                "text": "You head out for %s." % names[target],
+                "text": "You head %s towards %s." % (way, names[target]) if way
+                        else "You head out for %s." % names[target],
                 "options": [{"label": "Go", "goto": hub_id}],
             })
 
@@ -1162,6 +1216,9 @@ def main(argv=None):
     if report["text_for_no_area"]:
         print("  hand-written text names no area of this module: %s"
               % ", ".join(report["text_for_no_area"]))
+    if report["exits_without_a_direction"]:
+        print("  exits with no direction to give (an area off the author's map): %d"
+              % report["exits_without_a_direction"])
     if report["left_by_script"]:
         print("  areas the original leaves by script, given a way back: %s"
               % ", ".join(report["left_by_script"]))
