@@ -221,6 +221,30 @@ static func list_saves(dir_path: String = DEFAULT_DIR) -> Array:
 	return saves
 
 
+#FUNCTION: Delete a save
+#Params: the save's path, as list_saves reports it
+#Returns: {ok, error}: whether the file is gone, and why it is not
+#Notes: Deleting goes by file, the way listing does, because the save a player
+#	most wants rid of is the one that will not read - a file this cannot parse
+#	is still a file it can remove. Only a *.json file is removed, so a path
+#	that has been mangled, or one naming a directory, says so instead of taking
+#	something else with it.
+static func delete(path: String) -> Dictionary:
+	var out = {"ok": false, "error": ""}
+	if not path.ends_with(".json"):
+		out["error"] = "not a saved game: " + path
+		return out
+	if not File.new().file_exists(path):
+		out["error"] = "there is no saved game at " + path
+		return out
+	var err = Directory.new().remove(path)
+	if err != OK:
+		out["error"] = "the saved game could not be deleted (error %d): %s" % [err, path]
+		return out
+	out["ok"] = true
+	return out
+
+
 #FUNCTION: A file name for a slot name
 #Params: the directory and the name the player typed
 #Returns: "<directory>/<safe name>.json"

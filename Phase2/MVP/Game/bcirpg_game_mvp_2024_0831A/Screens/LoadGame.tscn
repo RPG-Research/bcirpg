@@ -61,11 +61,23 @@ alignment = 1
 rect_min_size = Vector2( 180, 40 )
 text = "Load"
 
+[node name="But_Delete" type="Button" parent="Background/MarginContainer/Rows/Buttons"]
+rect_min_size = Vector2( 180, 40 )
+text = "Delete"
+
 [node name="But_Back" parent="Background/MarginContainer/Rows/Buttons" instance=ExtResource( 2 )]
 rect_min_size = Vector2( 180, 40 )
 text = "Back"
 next_scene_path = "res://Screens/MenuScreen.tscn"
 
+[node name="DeleteDialog" type="ConfirmationDialog" parent="."]
+window_title = "Delete this saved game?"
+
+[node name="ErrorDialog" type="AcceptDialog" parent="."]
+window_title = "Not deleted"
+
 [connection signal="item_selected" from="Background/MarginContainer/Rows/ItemList" to="." method="_on_ItemList_item_selected"]
 [connection signal="item_activated" from="Background/MarginContainer/Rows/ItemList" to="." method="_on_ItemList_item_activated"]
 [connection signal="pressed" from="Background/MarginContainer/Rows/Buttons/But_Load" to="." method="_on_But_Load_pressed"]
+[connection signal="pressed" from="Background/MarginContainer/Rows/Buttons/But_Delete" to="." method="_on_But_Delete_pressed"]
+[connection signal="confirmed" from="DeleteDialog" to="." method="_on_DeleteDialog_confirmed"]

@@ -3,7 +3,9 @@
 #	Each save says which module it belongs to; opening it hands the save path to
 #	the Game scene through the GameCurrent singleton.
 #	A save that cannot be read is listed with its error, disabled, so a broken
-#	file is visible rather than silently missing.
+#	file is visible rather than silently missing - and it can still be deleted,
+#	which is the one thing a player can do with a save that will not open.
+#	Deleting asks first, and says so if the file cannot be removed.
 
 extends Control
 
@@ -14,8 +16,12 @@ onready var settings = get_node("/root/GlobalSaveInstance").settingsInstance
 onready var save_list = $Background/MarginContainer/Rows/ItemList
 onready var empty_label = $Background/MarginContainer/Rows/EmptyLabel
 onready var load_button = $Background/MarginContainer/Rows/Buttons/But_Load
+onready var delete_button = $Background/MarginContainer/Rows/Buttons/But_Delete
+onready var delete_dialog = $DeleteDialog
+onready var error_dialog = $ErrorDialog
 
 var saves = []
+var pending_delete = ""
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -42,14 +48,18 @@ func _refresh() -> void:
 		if record.ok and first_readable < 0:
 			first_readable = index
 	empty_label.visible = saves.empty()
-	#select() does not emit item_selected, so the button has to be set here too.
+	#select() does not emit item_selected, so the buttons have to be set here too.
 	load_button.disabled = first_readable < 0
 	if first_readable >= 0:
 		save_list.select(first_readable)
+	#Delete does not care whether the save reads - the one that will not open is
+	#the one worth being rid of - so it only needs a row to be chosen.
+	delete_button.disabled = save_list.get_selected_items().empty()
 
 
 func _on_ItemList_item_selected(index: int) -> void:
 	load_button.disabled = save_list.is_item_disabled(index)
+	delete_button.disabled = false
 
 
 func _on_ItemList_item_activated(_index: int) -> void:
@@ -58,6 +68,37 @@ func _on_ItemList_item_activated(_index: int) -> void:
 
 func _on_But_Load_pressed() -> void:
 	_load_selected()
+
+
+func _on_But_Delete_pressed() -> void:
+	var selected = save_list.get_selected_items()
+	if selected.empty():
+		return
+	var index = selected[0]
+	pending_delete = str(save_list.get_item_metadata(index))
+	delete_dialog.dialog_text = ("Delete the saved game \"%s\"?\n\n"
+		+ "The file is removed, and a deleted game cannot be brought back."
+		+ ("\n\nIt cannot be read, so this is the only thing to do with it."
+			if save_list.is_item_disabled(index) else "")) % saves[index].name
+	delete_dialog.popup_centered_ratio(0.5)
+
+
+#FUNCTION: Delete the save the player agreed to delete
+#Params: None
+#Returns: Nothing; the list is rebuilt without it
+#Notes: The file is removed rather than the row, so what the screen shows after
+#	this is what is actually on disk. A file that will not go says why in its own
+#	dialog: a player who pressed Delete has to be told when nothing happened.
+func _on_DeleteDialog_confirmed() -> void:
+	if pending_delete == "":
+		return
+	var removed = GameSave.delete(pending_delete)
+	pending_delete = ""
+	if not removed.ok:
+		error_dialog.dialog_text = str(removed.error)
+		error_dialog.popup_centered_ratio(0.5)
+		return
+	_refresh()
 
 
 #FUNCTION: Open the selected save
