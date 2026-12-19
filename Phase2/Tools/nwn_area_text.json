@@ -25,6 +25,10 @@
     "g9_tutorialship": {
       "title": "The ship",
       "description": "Below decks, at night. A door leads up to the deck, and past that, the beach."
+    },
+    "f8_homebase": {
+      "title": "The beach",
+      "description": "Where the boat lands and the island's paths begin. One path leads towards the castle; others lead inland."
     }
   }
 }
