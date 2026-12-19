@@ -249,7 +249,11 @@ def read_creature(data):
     g = Gff(data)
     root = g.struct(0)
     return {"first_name": str(root.get("FirstName") or "").strip(),
-            "tag": str(root.get("Tag") or "").strip()}
+            "tag": str(root.get("Tag") or "").strip(),
+            #A blueprint carries the conversation its creature is placed with: the
+            #instance in an area holds only what the author changed about it, so a
+            #creature spawned by a script is known by its blueprint or not at all.
+            "conversation": str(root.get("Conversation") or "").strip()}
 
 
 def read_module_ifo(data):
@@ -286,19 +290,26 @@ def read_area_contents(data):
         return out
 
     return {
-        "creatures": [pick(c, ("Tag", "FirstName", "Conversation", "ScriptDialogue"))
+        #A creature's conversation is read where it is overridden, and its
+        #blueprint is read when it is not: see _conversation_of.
+        "creatures": [pick(c, ("Tag", "FirstName", "Conversation", "ScriptDialogue",
+                               "TemplateResRef"))
                       for c in items("Creature List")],
         # A door is read with its model as well as its link: the model is what
         # says whether it is a door a player sees or one of the toolset's
         # invisible transitions, and the description is the author's own word
-        # for it where there is one.
+        # for it where there is one. A door can also carry a conversation - the
+        # one out of Sebastian's camp asks before it sends a player through -
+        # which is a thing a player does in the area, not a way on.
         "doors": [pick(d, ("Tag", "LinkedTo", "LinkedToModule", "TemplateResRef",
-                           "Description", "LocName", "GenericType_New"))
+                           "Description", "LocName", "GenericType_New", "Conversation"))
                   for d in items("Door List")],
         "triggers": [pick(t, ("Tag", "LinkedTo", "LinkedToModule", "TransitionDestin"))
                      for t in items("TriggerList")],
         "waypoints": [pick(w, ("Tag", "LinkedTo", "LinkedToModule")) for w in items("WaypointList")],
-        "placeables": [pick(p, ("Tag", "LocName", "TemplateResRef"))
+        #A placeable carries one the same way: the fruit tree in the scrub says
+        #something when it is looked at, and the field is on the tree.
+        "placeables": [pick(p, ("Tag", "LocName", "TemplateResRef", "Conversation"))
                        for p in items("Placeable List")],
         #Sounds placed in the area: ambient and positional ones, named by the
         #toolset for what makes them (WaterPoolSmall) rather than by their sound.
@@ -705,19 +716,56 @@ def _unique(name, taken, fallback):
     return out, True
 
 
-def _conversation_of(creature, dialogues):
+def _conversation_of(creature, dialogues, blueprints=None):
     """The dialogue a placed creature carries, or "" for none.
 
     NWN puts it in `Conversation`, leaving ScriptDialogue at the engine default
     (nw_c2_default4). The tutorial areas are the exception: they name the
     dialogue in ScriptDialogue and leave Conversation empty. Take whichever one
     names a dialogue this module actually holds.
+
+    An area's creature list holds what the author changed, not what the creature
+    came with, so one that names no dialogue of its own is looked up in the
+    blueprint it instantiates before being counted as having nothing to say.
     """
     for key in ("Conversation", "ScriptDialogue"):
         name = creature.get(key, "")
         if name and name in dialogues:
             return name
+    if blueprints:
+        tpl = str(creature.get("TemplateResRef") or "").strip().lower()
+        name = str(blueprints.get(tpl, {}).get("conversation") or "").strip()
+        if name in dialogues:
+            return name
     return ""
+
+
+def _object_conversation(obj, dialogues):
+    """The dialogue a placeable or a door carries, or "" for none.
+
+    The field is the same one a creature uses, and it is read the same way: it
+    counts only where it names a dialogue this module holds, so the castle's
+    torch brackets pointing at `untitled000` - a dialogue this module does not
+    ship - say nothing here rather than opening on nothing.
+    """
+    name = str(obj.get("Conversation") or "").strip()
+    return name if name in dialogues else ""
+
+
+def _object_label(obj, dialogue):
+    """What to call the thing a conversation hangs on, for the option that
+    offers it.
+
+    An author's own name for the thing is used where there is one; a door is
+    usually named by its tag (D10ToBeach), which is a handle rather than a name,
+    so those are left to the line the conversation opens with - the same rule the
+    conversations no one carries are listed by.
+    """
+    name = str(obj.get("LocName") or "").strip()
+    tag = str(obj.get("Tag") or "").strip()
+    if name and name.lower() != tag.lower():
+        return "Look at %s" % _inline(name)
+    return _opening_line(dialogue)
 
 
 def _conversation_spaces(dialogue, branch, back_goto, report):
@@ -794,7 +842,8 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "unresolved_links": [], "empty_areas": [],
         "placed_conversations": [], "unplaced_conversations": [],
         "left_by_script": [], "written_area_text": [], "text_for_no_area": [],
-        "silent_creatures": [], "nameless_creatures": [],
+        "silent_creatures": [], "nameless_creatures": [], "spawned_creatures": [],
+        "conversations_with_things": [],
         "exits_without_a_direction": 0, "exits_through_a_door": 0,
         "areas_with_sounds": [],
         "reachable_areas": 0, "unreachable_areas": [],
@@ -859,6 +908,38 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     # never where it is.
     squares = {resref: _map_square(resref, areas[resref]["tag"], areas[resref]["name"])
                for resref in areas}
+    by_square = {}
+    for resref in sorted(areas):
+        if squares[resref] != (None, None):
+            by_square.setdefault(squares[resref], resref)
+
+    # A conversation can hang on a creature the module ships but never places:
+    # the original spawns it from a script, and a script is bytecode, which a
+    # module document cannot read. The blueprint is then the only word on where
+    # the creature belongs - it names the creature, and the conversation it
+    # carries names the map square the author put it on - so it is offered in
+    # the area standing on that square. That is a reading of the author's own
+    # naming rather than something the module states, and the run counts it.
+    blueprints = {c["resref"].lower(): c for c in creatures}
+    placed_templates = set()
+    for resref in contents:
+        for creature in contents[resref].get("creatures", []):
+            tpl = str(creature.get("TemplateResRef") or "").strip().lower()
+            if tpl:
+                placed_templates.add(tpl)
+    spawned = {}
+    for resref in sorted(blueprints):
+        if resref in placed_templates:
+            continue
+        blueprint = blueprints[resref]
+        convo = str(blueprint.get("conversation") or "").strip()
+        if convo not in dialogues:
+            continue
+        square = _map_square(convo, blueprint.get("tag", ""))
+        owner = by_square.get(square)
+        if owner is None:
+            continue
+        spawned.setdefault(owner, []).append((blueprint, convo))
 
     def slug_of(resref):
         return names[resref].replace(" ", "_")
@@ -882,6 +963,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         written = area_text.get(resref, {})
         options, spaces = [], []
         who, silent, occupants = [], [], 0
+        offered = set()                        # conversations this area already offers
 
         # Who is here. A placed creature carries its conversation in
         # Conversation, which names a dialogue this module holds. One that
@@ -889,10 +971,11 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # here, so a room's people are all of its people, and said to have
         # nothing to say, so its name is not a door that opens on nothing.
         for creature in c.get("creatures", []):
-            convo = _conversation_of(creature, dialogues)
+            convo = _conversation_of(creature, dialogues, blueprints)
             given = str(creature.get("FirstName") or "").strip()
             if convo:
                 placed.add(convo)
+                offered.add(convo)
                 first = _starting_index(dialogues[convo])
                 # An option needs something to call the speaker, so a creature
                 # the author left unnamed falls back to the handle it was
@@ -914,6 +997,37 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                 occupants += 1
                 report["nameless_creatures"].append(
                     "%s in %s" % (str(creature.get("Tag") or "?").strip(), loc_name))
+
+        # A creature the module never places, put here by its blueprint: it is
+        # named as being present, because the script that spawns it puts it in
+        # this area, and it can be spoken to like anyone else.
+        for blueprint, convo in spawned.get(resref, []):
+            if convo in offered:
+                continue
+            offered.add(convo)
+            placed.add(convo)
+            label = str(blueprint.get("first_name") or "").strip() or resref
+            who.append(label)
+            report["spawned_creatures"].append(
+                "%s in %s (blueprint %s)" % (label, loc_name, blueprint.get("resref")))
+            options.append({"label": "Talk to %s" % label,
+                            "goto": "%s__%s_e%02d" % (slug, convo, _starting_index(dialogues[convo]))})
+
+        # A conversation can hang on a thing as well as on a person: the toolset
+        # gives a placeable or a door one when using it should say something -
+        # the fruit tree in the scrub, the door out of Sebastian's camp, which
+        # asks before it sends a player through - and the field sits on the
+        # object, where a creature's does. It is a thing to do in the area, so
+        # it is offered among what the area holds rather than as a way on.
+        for obj in c.get("placeables", []) + c.get("doors", []):
+            convo = _object_conversation(obj, dialogues)
+            if not convo or convo in offered:
+                continue
+            offered.add(convo)
+            placed.add(convo)
+            report["conversations_with_things"].append("%s in %s" % (convo, loc_name))
+            options.append({"label": _object_label(obj, dialogues[convo]),
+                            "goto": "%s__%s_e%02d" % (slug, convo, _starting_index(dialogues[convo]))})
 
         # Where you can go. Each door out resolves to the area holding the object
         # it names; a door onto the same area, and one naming something absent,
@@ -1060,14 +1174,21 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         })
         report["left_by_script"].append("%s -> %s" % (loc["name"], names[back]))
 
-    # -- each conversation, in the area whose creature carries it
+    # -- each conversation, in the area that offers it: the creature that
+    #    carries it, the thing it hangs on, or the area a blueprint's own
+    #    square puts a creature the module never places
     for resref in sorted(areas):
         slug = slug_of(resref)
         done_here = set()
-        for creature in contents.get(resref, {}).get("creatures", []):
-            convo = _conversation_of(creature, dialogues)
-            if convo not in placed or convo in done_here:
-                continue                       # two creatures may carry one conversation
+        c_here = contents.get(resref, {})
+        carried = [_conversation_of(creature, dialogues, blueprints)
+                   for creature in c_here.get("creatures", [])]
+        carried += [convo for _blueprint, convo in spawned.get(resref, [])]
+        carried += [_object_conversation(obj, dialogues)
+                    for obj in c_here.get("placeables", []) + c_here.get("doors", [])]
+        for convo in carried:
+            if not convo or convo in done_here or convo not in placed:
+                continue                       # two carriers may hold one conversation
             done_here.add(convo)
             locations_by_name[names[resref]]["spaces"].extend(
                 _conversation_spaces(dialogues[convo], "%s__%s" % (slug, convo),
@@ -1358,6 +1479,14 @@ def main(argv=None):
         if report["unplaced_conversations"] else ""))
     print("  substituted: %d empty lines, %d empty labels"
           % (report["empty_entry_texts"], report["empty_reply_labels"]))
+    if report["conversations_with_things"]:
+        print("  conversations carried by a thing rather than a person: %d (%s)"
+              % (len(report["conversations_with_things"]),
+                 ", ".join(report["conversations_with_things"])))
+    if report["spawned_creatures"]:
+        print("  creatures the module ships but never places, put where their "
+              "blueprint's square says: %d (%s)"
+              % (len(report["spawned_creatures"]), ", ".join(report["spawned_creatures"])))
     if report["areas_with_sounds"]:
         print("  areas that place a sound: %s" % ", ".join(report["areas_with_sounds"]))
     if report["silent_creatures"]:

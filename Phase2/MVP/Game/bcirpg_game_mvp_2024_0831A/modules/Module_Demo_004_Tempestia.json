@@ -16,14 +16,22 @@
       "locations": [
         {
           "name": "Sebastian's camp",
-          "description": "Sebastian's things, left in a bag under the trees where he means to come back for them. The rain keeps on. Nobody is here. Ways on: the beach, the southern woods and the western woods.",
+          "description": "Sebastian's things, left in a bag under the trees where he means to come back for them. The rain keeps on. Here: Sebastian. Ways on: the beach, the southern woods and the western woods.",
           "spaces": [
             {
               "id": "Sebastian's_camp_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Sebastian's camp.\nSebastian's things, left in a bag under the trees where he means to come back for them. The rain keeps on.\nNobody is here.\nWays on: the beach, the southern woods and the western woods.",
+              "text": "You are in Sebastian's camp.\nSebastian's things, left in a bag under the trees where he means to come back for them. The rain keeps on.\nHere: Sebastian.\nWays on: the beach, the southern woods and the western woods.",
               "options": [
+                {
+                  "label": "Talk to Sebastian",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e18"
+                },
+                {
+                  "label": "Entering this door will take you back to the ship.",
+                  "goto": "Sebastian's_camp__door_e00"
+                },
                 {
                   "label": "Go north-east to the beach",
                   "goto": "Sebastian's_camp_to_The_beach"
@@ -82,6 +90,322 @@
               "options": [
                 {
                   "label": "Go",
+                  "goto": "Sebastian's_camp_hub"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "A familiar-looking figure races up on you from the woods. He screams: \"A pox o' your throat, you bawling, blasphemous,\nincharitable dog!\" It looks like he's going to charge right into you. Do you:",
+              "options": [
+                {
+                  "label": "[Brace for impact]",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e02"
+                },
+                {
+                  "label": "[Step to the side]",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e01"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e01",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "[You move just in time to see Sebastian hurtle past you, presumably in his attempt to punch you.]",
+              "options": [
+                {
+                  "label": "He spins around with a crazed look in his eyes.",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e03"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e02",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You tense up and get ready for the blow. You get punched, but you figure it would have hurt more if you hadn't been prepared. As it turns out, the person punching you is Sebastian, from the ship...",
+              "options": [
+                {
+                  "label": "He spins around with a crazed look in his eyes.",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e03"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e03",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You say:",
+              "options": [
+                {
+                  "label": "\"Hello Sebastian! You must have made a mistake -- did you not recognize me? It is me, <FullName>!\"",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e08"
+                },
+                {
+                  "label": "\"Sebastian, what were you doing? Why would you attack a colleague from the boat? Are you asking for trouble?\"",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e06"
+                },
+                {
+                  "label": "[Attempt to use your combat skills to trip Sebastian]",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e04"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e04",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You slide to the side, sticking out your leg. He catches on it and falls to the ground.",
+              "options": [
+                {
+                  "label": "[Strike out -- across Sebastian's face]",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e15"
+                },
+                {
+                  "label": "[Help him up.]",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e05"
+                },
+                {
+                  "label": "[Wait for him to get up.]",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e05"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e05",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"What? <LastName> you... why do you strike me? You have taken it wiselier than I meant you should. \"",
+              "options": [
+                {
+                  "label": "Say nothing more.",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_end"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e06",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "He looks at you in silence.  He might be thinking, or he might just be looking at you, nonplussed.",
+              "options": [
+                {
+                  "label": "\"Sebastian, it is not acceptable to strike out at a stranger. You are fortunate I did not attack you, and I am armed.\"",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e07"
+                },
+                {
+                  "label": "Farewell.",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e12"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e07",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"Huh. Fortunate indeed, against so potent a <class>... \"",
+              "options": [
+                {
+                  "label": "[Strike out -- across Sebastian's face]",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e15"
+                },
+                {
+                  "label": "Farewell.",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e12"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e08",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"<FirstName>? Oh... uh... apologies.  I did not recognize you.  It is dark in this wood.\"",
+              "options": [
+                {
+                  "label": "\"Sebastian, how did you get here?\"",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e09"
+                },
+                {
+                  "label": "\"Hm. We should return to the ship at once.\" [You had enough of him and wish to take him back to the ship in silence.]",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_end"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e09",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"A most high miracle! When the ship wrecked I came ashore to see where we had come, and I felt someone watching.  I called out, but the figure retreated before me like a coward.  I chased after -- but this figure... kept vanishing...\"",
+              "options": [
+                {
+                  "label": "[Continue]",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e10"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e10",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"Always ahead of me.  I got lost here in the woods and set a camp with what I had.  But still, I felt that presence is here... with me.  When I saw you here in the clearing I thought you were that spy at last.\"",
+              "options": [
+                {
+                  "label": "[Continue]",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e11"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e11",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Ask him:",
+              "options": [
+                {
+                  "label": "\"Can you describe the figure?  What did it look like?\"",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e16"
+                },
+                {
+                  "label": "\"Why attack first? Did you try to call out?\"",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e14"
+                },
+                {
+                  "label": "Farewell.",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e12"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e12",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Wait <FirstName> -- do you know the way back to the boat? I have some things at my camp I could give you for reward.",
+              "options": [
+                {
+                  "label": "Yes, I think so. [You tell him the way.]",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e13"
+                },
+                {
+                  "label": "No. Explore around, the island isn't that large.",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_end"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e13",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "He sets off at once, but then stops. \"Take my things,\" he says. Pointing towards a fire at a nearby camp. \"Ha, ha, ha! So, you're paid.\" And he leaves.",
+              "options": [
+                {
+                  "label": "Say nothing more.",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_end"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e14",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"I... it must have been the wreck. Yes, the drama of that crash has filled me with a spirit of vengeance! <FirstName>, do you not feel the desire to strike out?\"",
+              "options": [
+                {
+                  "label": "[Strike out -- across Sebastian's face]",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e15"
+                },
+                {
+                  "label": "[Ask him more questions.]",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e11"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e15",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"OUCH! What...? <FirstName> why would you do that to me? I am a nobleman! We are comrades are we not? I should not have stricken thee, no but...? Leave me be!\"",
+              "options": [
+                {
+                  "label": "Say nothing more.",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_end"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e16",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"It was... human-shaped?  It stayed ahead of me like a coward, hiding in the shadows.  I was enfuriated by it -- the audacity to spy on me, to run from me.  Anyone who would do that deserves nothing but the sword or the bottom of my boot.\"",
+              "options": [
+                {
+                  "label": "[Ask him more questions.]",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e11"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e17",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"More of you, <FullName>. I'm out of patience.\"",
+              "options": [
+                {
+                  "label": "\"Hello Sebastian! You must have made a mistake -- did you not recognize me? It is me, <FullName>!\"",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e08"
+                },
+                {
+                  "label": "\"Sebastian, what were you doing? Why would you attack a colleague from the boat? Are you asking for trouble?\"",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e06"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_e18",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"I am content back at the boat <FullName>. You have shown me the way back here. If you have not yet, find my things at my camp site. There is a key in there that may be of use to you. Ha, ha, ha! So, you're paid.\" And he turns away.",
+              "options": [
+                {
+                  "label": "Say nothing more.",
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_end"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__p1d10seb_dialog1_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "Sebastian's_camp_hub"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__door_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Entering this door will take you back to the ship.",
+              "options": [
+                {
+                  "label": "[Continue]",
+                  "goto": "Sebastian's_camp__door_end"
+                }
+              ]
+            },
+            {
+              "id": "Sebastian's_camp__door_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
                   "goto": "Sebastian's_camp_hub"
                 }
               ]
@@ -1912,6 +2236,10 @@
                   "goto": "The_scrub__p1_f7_inj_dog_e05"
                 },
                 {
+                  "label": "There is fruit growing on the tree... Are those oranges?",
+                  "goto": "The_scrub__p1_f7_fruit_tree_e00"
+                },
+                {
                   "label": "Go north to Caliban's ground",
                   "goto": "The_scrub_to_Caliban's_ground"
                 },
@@ -2035,6 +2363,30 @@
             },
             {
               "id": "The_scrub__p1_f7_inj_dog_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "The_scrub_hub"
+                }
+              ]
+            },
+            {
+              "id": "The_scrub__p1_f7_fruit_tree_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "There is fruit growing on the tree... Are those oranges?",
+              "options": [
+                {
+                  "label": "Say nothing more.",
+                  "goto": "The_scrub__p1_f7_fruit_tree_end"
+                }
+              ]
+            },
+            {
+              "id": "The_scrub__p1_f7_fruit_tree_end",
               "action": "ShowText",
               "action_params": [],
               "text": "The conversation ends.",
@@ -2224,24 +2576,12 @@
                   "goto": "unplaced__b11convokingal_e04"
                 },
                 {
-                  "label": "Entering this door will take you back to the ship.",
-                  "goto": "unplaced__door_e00"
-                },
-                {
                   "label": "You approach the trees where the figure was. You decide to look...",
                   "goto": "unplaced__figure2_e00"
                 },
                 {
-                  "label": "There is fruit growing on the tree... Are those oranges?",
-                  "goto": "unplaced__p1_f7_fruit_tree_e00"
-                },
-                {
                   "label": "Here is how you speak to people: you can click on them using...",
                   "goto": "unplaced__p1_g9_tut_trin_e00"
-                },
-                {
-                  "label": "\"I am content back at the boat <FullName>. You have shown me...",
-                  "goto": "unplaced__p1d10seb_dialog1_e18"
                 },
                 {
                   "label": "Leave",
@@ -2366,30 +2706,6 @@
               ]
             },
             {
-              "id": "unplaced__door_e00",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "Entering this door will take you back to the ship.",
-              "options": [
-                {
-                  "label": "[Continue]",
-                  "goto": "unplaced__door_end"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__door_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
-                  "goto": "Unplaced_conversations_hub"
-                }
-              ]
-            },
-            {
               "id": "unplaced__figure2_e00",
               "action": "ShowText",
               "action_params": [],
@@ -2450,30 +2766,6 @@
               ]
             },
             {
-              "id": "unplaced__p1_f7_fruit_tree_e00",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "There is fruit growing on the tree... Are those oranges?",
-              "options": [
-                {
-                  "label": "Say nothing more.",
-                  "goto": "unplaced__p1_f7_fruit_tree_end"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1_f7_fruit_tree_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
-                  "goto": "Unplaced_conversations_hub"
-                }
-              ]
-            },
-            {
               "id": "unplaced__p1_g9_tut_trin_e00",
               "action": "ShowText",
               "action_params": [],
@@ -2487,298 +2779,6 @@
             },
             {
               "id": "unplaced__p1_g9_tut_trin_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
-                  "goto": "Unplaced_conversations_hub"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e00",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "A familiar-looking figure races up on you from the woods. He screams: \"A pox o' your throat, you bawling, blasphemous,\nincharitable dog!\" It looks like he's going to charge right into you. Do you:",
-              "options": [
-                {
-                  "label": "[Brace for impact]",
-                  "goto": "unplaced__p1d10seb_dialog1_e02"
-                },
-                {
-                  "label": "[Step to the side]",
-                  "goto": "unplaced__p1d10seb_dialog1_e01"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e01",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "[You move just in time to see Sebastian hurtle past you, presumably in his attempt to punch you.]",
-              "options": [
-                {
-                  "label": "He spins around with a crazed look in his eyes.",
-                  "goto": "unplaced__p1d10seb_dialog1_e03"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e02",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "You tense up and get ready for the blow. You get punched, but you figure it would have hurt more if you hadn't been prepared. As it turns out, the person punching you is Sebastian, from the ship...",
-              "options": [
-                {
-                  "label": "He spins around with a crazed look in his eyes.",
-                  "goto": "unplaced__p1d10seb_dialog1_e03"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e03",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "You say:",
-              "options": [
-                {
-                  "label": "\"Hello Sebastian! You must have made a mistake -- did you not recognize me? It is me, <FullName>!\"",
-                  "goto": "unplaced__p1d10seb_dialog1_e08"
-                },
-                {
-                  "label": "\"Sebastian, what were you doing? Why would you attack a colleague from the boat? Are you asking for trouble?\"",
-                  "goto": "unplaced__p1d10seb_dialog1_e06"
-                },
-                {
-                  "label": "[Attempt to use your combat skills to trip Sebastian]",
-                  "goto": "unplaced__p1d10seb_dialog1_e04"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e04",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "You slide to the side, sticking out your leg. He catches on it and falls to the ground.",
-              "options": [
-                {
-                  "label": "[Strike out -- across Sebastian's face]",
-                  "goto": "unplaced__p1d10seb_dialog1_e15"
-                },
-                {
-                  "label": "[Help him up.]",
-                  "goto": "unplaced__p1d10seb_dialog1_e05"
-                },
-                {
-                  "label": "[Wait for him to get up.]",
-                  "goto": "unplaced__p1d10seb_dialog1_e05"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e05",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "\"What? <LastName> you... why do you strike me? You have taken it wiselier than I meant you should. \"",
-              "options": [
-                {
-                  "label": "Say nothing more.",
-                  "goto": "unplaced__p1d10seb_dialog1_end"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e06",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "He looks at you in silence.  He might be thinking, or he might just be looking at you, nonplussed.",
-              "options": [
-                {
-                  "label": "\"Sebastian, it is not acceptable to strike out at a stranger. You are fortunate I did not attack you, and I am armed.\"",
-                  "goto": "unplaced__p1d10seb_dialog1_e07"
-                },
-                {
-                  "label": "Farewell.",
-                  "goto": "unplaced__p1d10seb_dialog1_e12"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e07",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "\"Huh. Fortunate indeed, against so potent a <class>... \"",
-              "options": [
-                {
-                  "label": "[Strike out -- across Sebastian's face]",
-                  "goto": "unplaced__p1d10seb_dialog1_e15"
-                },
-                {
-                  "label": "Farewell.",
-                  "goto": "unplaced__p1d10seb_dialog1_e12"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e08",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "\"<FirstName>? Oh... uh... apologies.  I did not recognize you.  It is dark in this wood.\"",
-              "options": [
-                {
-                  "label": "\"Sebastian, how did you get here?\"",
-                  "goto": "unplaced__p1d10seb_dialog1_e09"
-                },
-                {
-                  "label": "\"Hm. We should return to the ship at once.\" [You had enough of him and wish to take him back to the ship in silence.]",
-                  "goto": "unplaced__p1d10seb_dialog1_end"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e09",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "\"A most high miracle! When the ship wrecked I came ashore to see where we had come, and I felt someone watching.  I called out, but the figure retreated before me like a coward.  I chased after -- but this figure... kept vanishing...\"",
-              "options": [
-                {
-                  "label": "[Continue]",
-                  "goto": "unplaced__p1d10seb_dialog1_e10"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e10",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "\"Always ahead of me.  I got lost here in the woods and set a camp with what I had.  But still, I felt that presence is here... with me.  When I saw you here in the clearing I thought you were that spy at last.\"",
-              "options": [
-                {
-                  "label": "[Continue]",
-                  "goto": "unplaced__p1d10seb_dialog1_e11"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e11",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "Ask him:",
-              "options": [
-                {
-                  "label": "\"Can you describe the figure?  What did it look like?\"",
-                  "goto": "unplaced__p1d10seb_dialog1_e16"
-                },
-                {
-                  "label": "\"Why attack first? Did you try to call out?\"",
-                  "goto": "unplaced__p1d10seb_dialog1_e14"
-                },
-                {
-                  "label": "Farewell.",
-                  "goto": "unplaced__p1d10seb_dialog1_e12"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e12",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "Wait <FirstName> -- do you know the way back to the boat? I have some things at my camp I could give you for reward.",
-              "options": [
-                {
-                  "label": "Yes, I think so. [You tell him the way.]",
-                  "goto": "unplaced__p1d10seb_dialog1_e13"
-                },
-                {
-                  "label": "No. Explore around, the island isn't that large.",
-                  "goto": "unplaced__p1d10seb_dialog1_end"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e13",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "He sets off at once, but then stops. \"Take my things,\" he says. Pointing towards a fire at a nearby camp. \"Ha, ha, ha! So, you're paid.\" And he leaves.",
-              "options": [
-                {
-                  "label": "Say nothing more.",
-                  "goto": "unplaced__p1d10seb_dialog1_end"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e14",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "\"I... it must have been the wreck. Yes, the drama of that crash has filled me with a spirit of vengeance! <FirstName>, do you not feel the desire to strike out?\"",
-              "options": [
-                {
-                  "label": "[Strike out -- across Sebastian's face]",
-                  "goto": "unplaced__p1d10seb_dialog1_e15"
-                },
-                {
-                  "label": "[Ask him more questions.]",
-                  "goto": "unplaced__p1d10seb_dialog1_e11"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e15",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "\"OUCH! What...? <FirstName> why would you do that to me? I am a nobleman! We are comrades are we not? I should not have stricken thee, no but...? Leave me be!\"",
-              "options": [
-                {
-                  "label": "Say nothing more.",
-                  "goto": "unplaced__p1d10seb_dialog1_end"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e16",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "\"It was... human-shaped?  It stayed ahead of me like a coward, hiding in the shadows.  I was enfuriated by it -- the audacity to spy on me, to run from me.  Anyone who would do that deserves nothing but the sword or the bottom of my boot.\"",
-              "options": [
-                {
-                  "label": "[Ask him more questions.]",
-                  "goto": "unplaced__p1d10seb_dialog1_e11"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e17",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "\"More of you, <FullName>. I'm out of patience.\"",
-              "options": [
-                {
-                  "label": "\"Hello Sebastian! You must have made a mistake -- did you not recognize me? It is me, <FullName>!\"",
-                  "goto": "unplaced__p1d10seb_dialog1_e08"
-                },
-                {
-                  "label": "\"Sebastian, what were you doing? Why would you attack a colleague from the boat? Are you asking for trouble?\"",
-                  "goto": "unplaced__p1d10seb_dialog1_e06"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_e18",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "\"I am content back at the boat <FullName>. You have shown me the way back here. If you have not yet, find my things at my camp site. There is a key in there that may be of use to you. Ha, ha, ha! So, you're paid.\" And he turns away.",
-              "options": [
-                {
-                  "label": "Say nothing more.",
-                  "goto": "unplaced__p1d10seb_dialog1_end"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1d10seb_dialog1_end",
               "action": "ShowText",
               "action_params": [],
               "text": "The conversation ends.",
