@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=12 format=2]
+[gd_resource type="Theme" load_steps=13 format=2]
 
 [ext_resource path="res://assets/Themes/Light Theme/sbf_white.tres" type="StyleBox" id=1]
 [ext_resource path="res://assets/liberation_serif_30pt.tres" type="DynamicFont" id=2]
@@ -43,6 +43,14 @@ corner_radius_bottom_left = 4
 bg_color = Color( 1, 1, 1, 1 )
 border_width_left = 1
 border_width_top = 28
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color( 0, 0, 0, 0.2 )
+
+[sub_resource type="StyleBoxFlat" id=12]
+bg_color = Color( 1, 1, 1, 1 )
+border_width_left = 1
+border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color( 0, 0, 0, 0.2 )
@@ -138,7 +146,7 @@ OptionButton/styles/normal = ExtResource( 1 )
 OptionButton/styles/pressed = ExtResource( 5 )
 Panel/styles/panel = ExtResource( 1 )
 PanelContainer/styles/panel = ExtResource( 1 )
-PopupDialog/styles/panel = ExtResource( 1 )
+PopupDialog/styles/panel = SubResource( 12 )
 PopupMenu/colors/font_color = Color( 0, 0, 0, 1 )
 PopupMenu/colors/font_color_accel = Color( 0, 0, 0, 0.45 )
 PopupMenu/colors/font_color_disabled = Color( 0, 0, 0, 0.35 )
@@ -147,7 +155,7 @@ PopupMenu/constants/hseparation = 4
 PopupMenu/constants/vseparation = 4
 PopupMenu/fonts/font = ExtResource( 3 )
 PopupMenu/styles/hover = SubResource( 6 )
-PopupMenu/styles/panel = ExtResource( 1 )
+PopupMenu/styles/panel = SubResource( 12 )
 RichTextLabel/colors/default_color = Color( 0, 0, 0, 1 )
 RichTextLabel/colors/selection_color = Color( 0, 0, 0, 0.25 )
 RichTextLabel/constants/line_separation = 3
@@ -213,7 +221,7 @@ TextEdit/styles/normal = ExtResource( 1 )
 TextEdit/styles/read_only = SubResource( 7 )
 TooltipLabel/colors/font_color = Color( 0, 0, 0, 1 )
 TooltipLabel/fonts/font = ExtResource( 3 )
-TooltipPanel/styles/panel = ExtResource( 1 )
+TooltipPanel/styles/panel = SubResource( 12 )
 VBoxContainer/constants/separation = 4
 VScrollBar/styles/grabber = SubResource( 9 )
 VScrollBar/styles/grabber_highlight = SubResource( 10 )
