@@ -44,7 +44,10 @@ func _refresh() -> void:
 		save_list.add_item(text)
 		var index = save_list.get_item_count() - 1
 		save_list.set_item_metadata(index, record.path)
-		save_list.set_item_disabled(index, not record.ok)
+		#Written dim rather than disabled: a disabled row cannot be selected,
+		#and this is the row a player has to select in order to delete it.
+		if not record.ok:
+			save_list.set_item_custom_fg_color(index, _dimmed())
 		if record.ok and first_readable < 0:
 			first_readable = index
 	empty_label.visible = saves.empty()
@@ -58,8 +61,17 @@ func _refresh() -> void:
 
 
 func _on_ItemList_item_selected(index: int) -> void:
-	load_button.disabled = save_list.is_item_disabled(index)
+	load_button.disabled = not saves[index].ok
 	delete_button.disabled = false
+
+
+#FUNCTION: The colour a save that cannot be read is written in
+#Params: None
+#Returns: the list's own text colour, faded
+func _dimmed() -> Color:
+	var colour = theme.get_color("font_color", "ItemList")
+	colour.a = 0.5
+	return colour
 
 
 func _on_ItemList_item_activated(_index: int) -> void:
@@ -79,7 +91,7 @@ func _on_But_Delete_pressed() -> void:
 	delete_dialog.dialog_text = ("Delete the saved game \"%s\"?\n\n"
 		+ "The file is removed, and a deleted game cannot be brought back."
 		+ ("\n\nIt cannot be read, so this is the only thing to do with it."
-			if save_list.is_item_disabled(index) else "")) % saves[index].name
+			if not saves[index].ok else "")) % saves[index].name
 	delete_dialog.popup_centered_ratio(0.5)
 
 
@@ -112,7 +124,9 @@ func _load_selected() -> void:
 	if selected.empty():
 		return
 	var index = selected[0]
-	if save_list.is_item_disabled(index):
+	#A save that cannot be read cannot be opened, and the row no longer says so
+	#by being disabled - it has to be selectable in order to be deleted.
+	if not saves[index].ok:
 		return
 	var game_singleton = get_node("/root/GameCurrent")
 	game_singleton.pending_save_path = save_list.get_item_metadata(index)

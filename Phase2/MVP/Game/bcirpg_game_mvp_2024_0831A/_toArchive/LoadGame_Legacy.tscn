@@ -1,6 +1,6 @@
 [gd_scene load_steps=4 format=2]
 
-[ext_resource path="res://Screens/LoadGame.gd" type="Script" id=1]
+[ext_resource path="res://_toArchive/LoadGame_Legacy.gd" type="Script" id=1]
 [ext_resource path="res://UserInterface/But_ChangeScene.tscn" type="PackedScene" id=2]
 [ext_resource path="res://assets/Themes/Dark Theme/ui_controlNode_dark_theme.tres" type="Theme" id=3]
 
