@@ -18,6 +18,9 @@
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    -s res://test_scripts/save_order_test.gd
 #	Exits non-zero on failure.
+#	Written in Godot 3 names, as the rest of the project is: File and Directory
+#	are FileAccess and DirAccess in 4, and OS.get_unix_time_from_datetime is
+#	Time.get_unix_time_from_datetime_dict.
 
 extends MainLoop
 

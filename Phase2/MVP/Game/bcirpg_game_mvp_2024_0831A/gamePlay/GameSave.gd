@@ -144,6 +144,7 @@ static func _validate_player(player, errors: Array) -> void:
 #	already exists replaces it.
 static func save_to(path: String, doc: Dictionary) -> Dictionary:
 	var errors = validate(doc)
+	#empty() is the Godot 3 name for what 4 calls is_empty().
 	if not errors.empty():
 		return {"ok": false, "errors": errors}
 	var folder = path.get_base_dir()
@@ -239,6 +240,9 @@ static func list_saves(dir_path: String = DEFAULT_DIR) -> Array:
 #	file's own time is when the bytes landed on disk, which a copy or a backup
 #	restore can move. The save's word is therefore taken first, and the file's
 #	only where there is no word to take.
+#	Both calls are Godot 3 names: 4 has Time.get_unix_time_from_datetime_dict in
+#	place of OS.get_unix_time_from_datetime, and FileAccess and DirAccess in place
+#	of File and Directory - which is what every function below reaches a save with.
 static func written_at(record: Dictionary) -> int:
 	var stamp = record.get("saved_at")
 	if typeof(stamp) == TYPE_DICTIONARY and stamp.has("year"):
@@ -253,6 +257,7 @@ static func written_at(record: Dictionary) -> int:
 #	comparison, and a static function has no self to hand it, so the comparison
 #	lives in a class of its own. Earlier records are not compared, so saves
 #	written in the same second keep the order they were found in.
+#	Godot 4 hands sort_custom a Callable instead, so this class becomes a lambda.
 class NewestFirst:
 	func before(a: Dictionary, b: Dictionary) -> bool:
 		return int(a.get("written_at", 0)) > int(b.get("written_at", 0))
