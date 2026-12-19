@@ -2220,27 +2220,27 @@
               "text": "The module holds these conversations, but no placed creature carries them: the original starts them from a script. They are kept here so the text is not lost.",
               "options": [
                 {
-                  "label": "b11convokingal",
+                  "label": "Hello <FullName>! Prospero and I have been waiting for you.",
                   "goto": "unplaced__b11convokingal_e04"
                 },
                 {
-                  "label": "door",
+                  "label": "Entering this door will take you back to the ship.",
                   "goto": "unplaced__door_e00"
                 },
                 {
-                  "label": "figure2",
+                  "label": "You approach the trees where the figure was. You decide to look...",
                   "goto": "unplaced__figure2_e00"
                 },
                 {
-                  "label": "p1_f7_fruit_tree",
+                  "label": "There is fruit growing on the tree... Are those oranges?",
                   "goto": "unplaced__p1_f7_fruit_tree_e00"
                 },
                 {
-                  "label": "p1_g9_tut_trin",
+                  "label": "Here is how you speak to people: you can click on them using...",
                   "goto": "unplaced__p1_g9_tut_trin_e00"
                 },
                 {
-                  "label": "p1d10seb_dialog1",
+                  "label": "\"I am content back at the boat <FullName>. You have shown me...",
                   "goto": "unplaced__p1d10seb_dialog1_e18"
                 },
                 {

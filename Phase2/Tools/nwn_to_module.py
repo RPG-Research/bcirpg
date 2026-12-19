@@ -438,6 +438,36 @@ def _sentence(words):
     return "%s." % (listed[0].upper() + listed[1:]) if listed else ""
 
 
+def _starting_index(dialogue):
+    """Which of a conversation's entries it opens on.
+
+    The original marks one or more entries as starting points; the first is the
+    one a listener hears, and the one both the option into a conversation and
+    the option's label are read from, so they cannot come to disagree.
+    """
+    entries, starting = dialogue.get("entries") or [], dialogue.get("starting") or []
+    if starting and isinstance(starting[0], int) and 0 <= starting[0] < len(entries):
+        return starting[0]
+    return 0
+
+
+def _opening_line(dialogue, limit=64):
+    """The first thing a conversation says, short enough to be a menu option.
+
+    A player picking a conversation off a list should see what it opens with
+    rather than the resref it was written under, and the original's own lines
+    run long, so one is cut at a word and trailed off.
+    """
+    entries = dialogue.get("entries") or []
+    if not entries:
+        return ""
+    line = " ".join(str(entries[_starting_index(dialogue)].get("text", "")).split())
+    if len(line) <= limit:
+        return line
+    cut = line[:limit]
+    return (cut[:cut.rfind(" ")].rstrip(" ,;:.") if cut.rfind(" ") > 0 else cut) + "..."
+
+
 def _and_list(words):
     """Words joined the way a person lists them: "a", "a and b", "a, b and c"."""
     words = [w for w in words if w]
@@ -690,7 +720,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             given = str(creature.get("FirstName") or "").strip()
             if convo:
                 placed.add(convo)
-                first = dialogues[convo]["starting"][0] if dialogues[convo]["starting"] else 0
+                first = _starting_index(dialogues[convo])
                 # An option needs something to call the speaker, so a creature
                 # the author left unnamed falls back to the handle it was
                 # placed under, which is at least the author's own word.
@@ -850,8 +880,12 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         for resref in unplaced:
             u_spaces.extend(_conversation_spaces(dialogues[resref], "unplaced__%s" % resref,
                                                  u_hub, report))
-            first = dialogues[resref]["starting"][0] if dialogues[resref]["starting"] else 0
-            u_options.append({"label": resref, "goto": "unplaced__%s_e%02d" % (resref, first)})
+            first = _starting_index(dialogues[resref])
+            # Named by what it opens with, not by its resref: a player picking
+            # from this list should read the line, and the run names the resref
+            # it came from for whoever has to go and place it properly.
+            u_options.append({"label": _opening_line(dialogues[resref]) or resref,
+                              "goto": "unplaced__%s_e%02d" % (resref, first)})
         u_options.append({"label": "Leave", "goto": u_leave})
         u_spaces.append({"id": u_leave, "action": "ChangeLocation",
                          "action_params": [region_display, names[entry_area], hub_of(entry_area)],
