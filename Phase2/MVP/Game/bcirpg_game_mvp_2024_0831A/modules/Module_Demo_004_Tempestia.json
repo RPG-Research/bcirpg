@@ -749,13 +749,13 @@
         },
         {
           "name": "Great Hall Castle",
-          "description": "In the castle at night: treasure, broken furniture, hay and rubble. Here: King and Katana. Ways on: Castle Exterior and Prospero's abode.",
+          "description": "In the castle at night: treasure, broken furniture, hay and rubble. You can hear water and steam. Here: King and Katana. Ways on: Castle Exterior and Prospero's abode.",
           "spaces": [
             {
               "id": "Great_Hall_Castle_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Great Hall Castle.\nIn the castle at night: treasure, broken furniture, hay and rubble.\nHere: King and Katana.\nWays on: Castle Exterior and Prospero's abode.",
+              "text": "You are in Great Hall Castle.\nIn the castle at night: treasure, broken furniture, hay and rubble.\nYou can hear water and steam.\nHere: King and Katana.\nWays on: Castle Exterior and Prospero's abode.",
               "options": [
                 {
                   "label": "Talk to King",

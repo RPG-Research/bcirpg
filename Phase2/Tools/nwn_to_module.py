@@ -300,6 +300,9 @@ def read_area_contents(data):
         "waypoints": [pick(w, ("Tag", "LinkedTo", "LinkedToModule")) for w in items("WaypointList")],
         "placeables": [pick(p, ("Tag", "LocName", "TemplateResRef"))
                        for p in items("Placeable List")],
+        #Sounds placed in the area: ambient and positional ones, named by the
+        #toolset for what makes them (WaterPoolSmall) rather than by their sound.
+        "sounds": [pick(s, ("Tag", "TemplateResRef")) for s in items("SoundList")],
     }
 
 
@@ -566,6 +569,70 @@ def _inline(name):
     return name
 
 
+# What a placed sound reads as, to a player who cannot hear it. The toolset
+# names a sound for what makes it and how long it lasts - WaterPoolSmall,
+# SteamLongBursts - so the word naming the substance is taken out of the name
+# where one is known, and a name with nothing known in it is read out as words
+# rather than dropped, so an author's own vocabulary is not lost in silence.
+SOUND_WORDS = (
+    ("water", "water"), ("pool", "water"), ("fountain", "a fountain"),
+    ("steam", "steam"), ("hiss", "hissing"), ("bubbl", "bubbling"),
+    ("wind", "wind"), ("gust", "the wind"), ("thunder", "thunder"),
+    ("rain", "rain"), ("fire", "fire"), ("crackl", "a crackling fire"),
+    ("bird", "birds"), ("gull", "gulls"), ("crowd", "a crowd"),
+    ("voice", "voices"), ("chant", "chanting"), ("bell", "a bell"),
+    ("battle", "fighting"), ("clash", "clashing"), ("wave", "waves"),
+    ("sea", "the sea"), ("surf", "surf"), ("river", "a river"),
+    ("market", "a market"), ("forge", "a forge"), ("anvil", "an anvil"),
+    ("hammer", "hammering"), ("crow", "crows"), ("wolf", "wolves"),
+)
+
+
+def _words_of(name):
+    """A toolset name read out as words: WaterPoolSmall -> "water pool small"."""
+    words, current = [], ""
+    for character in str(name):
+        if character.isupper() and current:
+            words.append(current)
+            current = character
+        elif character.isdigit():
+            continue
+        else:
+            current += character
+    if current:
+        words.append(current)
+    spelled = []
+    for word in words:
+        word = word.strip("_ ")
+        if word and word.lower() not in [w.lower() for w in spelled]:
+            spelled.append(word)
+    return " ".join(spelled).lower()
+
+
+def _heard(sounds, limit=3):
+    """What the sounds placed in an area read as, in the order they are placed."""
+    phrases, order = [], []
+    for sound in sounds:
+        name = str(sound.get("Tag") or sound.get("TemplateResRef") or "").strip()
+        if not name:
+            continue
+        low = name.lower()
+        phrase = ""
+        for marker, words in SOUND_WORDS:
+            if marker in low:
+                phrase = words
+                break
+        if not phrase:
+            #Nothing known in the name: the words are what the module says, and
+            #the run reports them, so a vocabulary this file has not met is
+            #visible rather than invented.
+            phrase = _words_of(name)
+        if phrase and phrase not in phrases:
+            phrases.append(phrase)
+            order.append(name)
+    return phrases[:limit]
+
+
 def _and_list(words):
     """Words joined the way a person lists them: "a", "a and b", "a, b and c"."""
     words = [w for w in words if w]
@@ -729,6 +796,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "left_by_script": [], "written_area_text": [], "text_for_no_area": [],
         "silent_creatures": [], "nameless_creatures": [],
         "exits_without_a_direction": 0, "exits_through_a_door": 0,
+        "areas_with_sounds": [],
         "reachable_areas": 0, "unreachable_areas": [],
     }
 
@@ -931,9 +999,15 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         if written.get("description"):
             where = written["description"]
 
+        heard = _heard(c.get("sounds", []))
+        if heard:
+            report["areas_with_sounds"].append(loc_name)
+
         about = ["You are in %s." % _inline(loc_name)]
         if where:
             about.append(where)
+        if heard:
+            about.append("You can hear %s." % _and_list(heard))
         if who:
             about.append("Here: %s." % _and_list(who))
         elif occupants:
@@ -1284,6 +1358,8 @@ def main(argv=None):
         if report["unplaced_conversations"] else ""))
     print("  substituted: %d empty lines, %d empty labels"
           % (report["empty_entry_texts"], report["empty_reply_labels"]))
+    if report["areas_with_sounds"]:
+        print("  areas that place a sound: %s" % ", ".join(report["areas_with_sounds"]))
     if report["silent_creatures"]:
         print("  creatures standing in an area with nothing to say: %d (%s)"
               % (len(report["silent_creatures"]), "; ".join(report["silent_creatures"])))
