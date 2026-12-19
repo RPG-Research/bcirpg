@@ -111,6 +111,17 @@ as an error — the engine takes the last one it reads.
 `**/boat**`-style flags that the game rewrites per genre (`Game.gd`'s `flags_fix()`); a text is
 therefore a string the schema never parses, in module prose as in item prose.
 
+**A text may also name the character hearing it.** A line — or an option's label — may carry
+`<FullName>`, `<FirstName>`, `<LastName>` or `<class>`, which the game fills in from the
+character being played (`gamePlay/ModuleText.gd`), the way the format a converted module came
+from filled them in when it built the line. An author writing one of these should know what
+happens when there is nothing to put there: the character has one free-text display name, so a
+name of one word answers to `<FirstName>` and `<LastName>` alike, and a character with no name,
+or none to be a class, leaves the token standing in the line — a gap in the text, which the
+schema does not police and the toolset need not warn about, and which reads better than a blank
+the player has to guess at. A token the game has never heard of is left as written too, so a
+module from another format loses nothing to the filling.
+
 **Options are pairs.** The XML wrote `Option_Labels_001` / `Option_GoTos_001` by index, and an
 older generation wrote plain repeated `Option_Labels` / `Option_GoTos`. Both are one list of
 pairs here; the index pairing the XML relied on cannot shift a label onto another choice's

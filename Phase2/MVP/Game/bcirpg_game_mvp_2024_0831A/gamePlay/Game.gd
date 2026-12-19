@@ -16,6 +16,8 @@ const ModuleDocument = preload("res://gamePlay/ModuleDocument.gd")
 const GameSave = preload("res://gamePlay/GameSave.gd")
 #Reads and checks the character document (Documentation/CharacterSchema.md).
 const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
+#Fills in the tokens a module names the character with, and the genre's words.
+const ModuleText = preload("res://gamePlay/ModuleText.gd")
 
 #Source for module file: the module document, as the toolset saves it.
 #export(String, FILE, "*.json") var module_file_path:String
@@ -511,9 +513,19 @@ func flags_fix(input_text:String)->String:
 	else:
 		return input_text
 
+#FUNCTION: The text a player is shown
+#Params: text - a line or an option label, as the module wrote it
+#Returns: the same text with the character and the genre filled in
+#Notes: The one place module text becomes screen text, so a pass added here
+#	reaches both a line and an option button. ModuleText fills in the tokens a
+#	module names the character by - <FullName>, <FirstName>, <LastName>,
+#	<class> - and flags_fix genrifies a word written as a generic.
+func display_text(text: String) -> String:
+	return flags_fix(ModuleText.fill(text, pSingleton.pc))
+
 #Handles input text
 func create_response(response_text: String):
-	var out_text = flags_fix(response_text)
+	var out_text = display_text(response_text)
 	var response = TextOutput.instance()
 	response.text = out_text
 	add_response_to_game(response)	
@@ -545,7 +557,7 @@ func create_option(option: String, dest: String) -> void:
 	#print("Received request to make option for label: " + option +"; and destination: " + dest)
 	var optionNew = OptionOutput.instance()
 	optionNew.destinationLabel = dest
-	optionNew.text = flags_fix(option)
+	optionNew.text = display_text(option)
 	add_option_to_game(optionNew)
 
 func add_option_to_game(optionNew: Control) -> void:
