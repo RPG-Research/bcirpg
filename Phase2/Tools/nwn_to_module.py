@@ -235,7 +235,60 @@ def read_creature(data):
             "tag": str(root.get("Tag") or "").strip()}
 
 
+def read_module_ifo(data):
+    """The module's own settings, of which the entry area is what a conversion
+    needs: Mod_Entry_Area names the area the player starts in."""
+    root = Gff(data).struct(0)
+    return {"entry_area": str(root.get("Mod_Entry_Area") or "").strip(),
+            "tag": str(root.get("Mod_Tag") or "").strip(),
+            "start_year": root.get("Mod_StartYear")}
+
+
+def read_area_contents(data):
+    """An area's .git: what is actually placed in it.
+
+    The objects are what an area offers a player - the doors out of it, the
+    creatures in it, the placeables to look at - and a door's LinkedTo names the
+    waypoint or door it leads to, which is how the areas join up.
+    """
+    g = Gff(data)
+    root = g.struct(0)
+
+    def items(label):
+        try:
+            return root.items(label)
+        except Exception:
+            return []
+
+    def pick(struct, keys):
+        out = {}
+        for key in keys:
+            value = struct.get(key)
+            if isinstance(value, str) and value.strip():
+                out[key] = value.strip()
+        return out
+
+    return {
+        "creatures": [pick(c, ("Tag", "FirstName", "Conversation", "ScriptDialogue"))
+                      for c in items("Creature List")],
+        "doors": [pick(d, ("Tag", "LinkedTo", "LinkedToModule")) for d in items("Door List")],
+        "triggers": [pick(t, ("Tag", "LinkedTo", "LinkedToModule", "TransitionDestin"))
+                     for t in items("TriggerList")],
+        "waypoints": [pick(w, ("Tag", "LinkedTo", "LinkedToModule")) for w in items("WaypointList")],
+        "placeables": [pick(p, ("Tag", "LocName", "TemplateResRef"))
+                       for p in items("Placeable List")],
+    }
+
+
 # ---------------------------------------------------------------- building
+
+def _and_list(words):
+    """Words joined the way a person lists them: "a", "a and b", "a, b and c"."""
+    words = [w for w in words if w]
+    if len(words) < 2:
+        return words[0] if words else ""
+    return "%s and %s" % (", ".join(words[:-1]), words[-1])
+
 
 def _unique(name, taken, fallback):
     """Region and location names are matched by display name, so they must be
@@ -253,168 +306,335 @@ def _unique(name, taken, fallback):
     return out, True
 
 
+def _conversation_of(creature, dialogues):
+    """The dialogue a placed creature carries, or "" for none.
+
+    NWN puts it in `Conversation`, leaving ScriptDialogue at the engine default
+    (nw_c2_default4). The tutorial areas are the exception: they name the
+    dialogue in ScriptDialogue and leave Conversation empty. Take whichever one
+    names a dialogue this module actually holds.
+    """
+    for key in ("Conversation", "ScriptDialogue"):
+        name = creature.get(key, "")
+        if name and name in dialogues:
+            return name
+    return ""
+
+
+def _conversation_spaces(dialogue, branch, back_goto, report):
+    """One dialogue as spaces, ids prefixed by `branch` so they stay unique
+    across the whole document.
+
+    An entry is a space; its replies are that space's options; a reply leads to
+    the space of the entry it names, or to the end when it leads nowhere. The
+    conversation's last space offers the way back, which is an ordinary option
+    because the conversation lives in the location it was entered from.
+    """
+    end_id = "%s_end" % branch
+
+    def space_id(i):
+        return "%s_e%02d" % (branch, i)
+
+    spaces = []
+    reached = set()
+    for i, entry in enumerate(dialogue["entries"]):
+        text = entry["text"]
+        if not text:
+            report["empty_entry_texts"] += 1
+            text = EMPTY_LINE_TEXT
+        options = []
+        if entry["replies"]:
+            for reply_index in entry["replies"]:
+                reply = dialogue["replies"][reply_index]
+                label = reply["text"] or CONTINUE_LABEL
+                if not reply["text"]:
+                    report["empty_reply_labels"] += 1
+                targets = [t for t in reply["targets"] if 0 <= t < len(dialogue["entries"])]
+                if len(targets) > 1:
+                    report["multi_target_replies"] += 1
+                if targets:
+                    for n, target in enumerate(targets):
+                        reached.add(target)
+                        options.append({"label": label if n == 0 else "%s (%d)" % (label, n + 1),
+                                        "goto": space_id(target)})
+                else:
+                    options.append({"label": label, "goto": end_id})
+        else:
+            options.append({"label": "Say nothing more.", "goto": end_id})
+        spaces.append({"id": space_id(i), "action": "ShowText", "action_params": [],
+                       "text": text, "options": options})
+
+    report["unreachable_entries"] += sum(
+        1 for i in range(len(dialogue["entries"])) if i not in reached)
+
+    spaces.append({
+        "id": end_id, "action": "ShowText", "action_params": [],
+        "text": "The conversation ends.",
+        "options": [{"label": "Take your leave.", "goto": back_goto}],
+    })
+    return spaces
+
+
 def build_module(source_path, module_id, system, region_name, resources):
-    """Turn the parsed resources into a module document plus a report."""
+    """Turn the parsed resources into a module document plus a report.
+
+    The shape follows the original rather than flattening it. A location is an
+    area, and it offers only what that area holds: the doors out of it, the
+    people standing in it with the conversation each one carries in its
+    ScriptDialogue, and nothing else. A conversation's spaces live inside the
+    area it happens in, so walking out of one is a plain option and not a jump.
+    The module opens where the original opened - Mod_Entry_Area - rather than at
+    a hub listing every place, which the original never had.
+    """
     report = {
         "areas": [], "dialogues": [], "creatures": [],
         "empty_entry_texts": 0, "empty_reply_labels": 0,
         "renamed_locations": [], "multi_target_replies": 0,
         "unreachable_entries": 0, "items_not_converted": 0,
+        "entry_area": "", "door_links": 0, "self_links": 0,
+        "unresolved_links": [], "empty_areas": [],
+        "placed_conversations": [], "unplaced_conversations": [],
+        "left_by_script": [],
+        "reachable_areas": 0, "unreachable_areas": [],
     }
 
-    areas, dialogues, creatures, items = [], [], [], []
+    areas, dialogues, creatures = {}, {}, []
+    contents, ifo, item_count = {}, {}, 0
     for resref, magic, data in resources:
         try:
             if magic == "ARE":
                 a = read_area(data)
                 a["resref"] = a["resref"] or resref
-                areas.append(a)
+                areas[resref] = a
+            elif magic == "GIT":
+                contents[resref] = read_area_contents(data)
             elif magic == "DLG":
                 d = read_dialogue(data)
                 d["resref"] = resref
-                dialogues.append(d)
+                dialogues[resref] = d
+            elif magic == "IFO":
+                ifo = read_module_ifo(data)
             elif magic == "UTC":
                 creatures.append(read_creature(data) | {"resref": resref})
             elif magic == "UTI":
-                items.append(resref)
+                item_count += 1
         except Exception as ex:                       # a malformed resource
             report.setdefault("failed_resources", []).append("%s (%s): %s" % (resref, magic, ex))
 
-    areas.sort(key=lambda a: a["resref"])
-    dialogues.sort(key=lambda d: d["resref"])
     creatures.sort(key=lambda c: c["resref"])
+    report["items_not_converted"] = item_count
 
+    # A door or trigger names the waypoint or door it leads to, so index those
+    # tags before resolving a link: the target names an object, not an area.
+    tag_owner = {}
+    for resref, c in contents.items():
+        for kind in ("waypoints", "doors", "triggers"):
+            for obj in c.get(kind, []):
+                tag = obj.get("Tag")
+                if tag:
+                    tag_owner.setdefault(tag, resref)
+
+    # Names are settled first, so a link can offer its target by display name.
     taken = set()
-    travel_name, travel_renamed = _unique("Travel", taken, "Travel")
     region_display, _ = _unique(region_name, taken, "Region")
+    names = {}
+    for resref in sorted(areas):
+        # The area's Name is what the original shows a player; Tag is the
+        # author's internal handle, and three areas here were left at the
+        # toolset's placeholder ("Area001") while still carrying a real Name.
+        source_name = areas[resref]["name"] or areas[resref]["tag"] or resref
+        loc_name, renamed = _unique(source_name, taken, resref)
+        if renamed:
+            report["renamed_locations"].append(loc_name)
+        names[resref] = loc_name
 
-    # Naming: region and location by display name, space by id.
+    def slug_of(resref):
+        return names[resref].replace(" ", "_")
+
+    def hub_of(resref):
+        return "%s_hub" % slug_of(resref)
+
+    entry_area = ifo.get("entry_area", "")
+    if entry_area not in areas and areas:
+        entry_area = sorted(areas)[0]      # a module that names none still opens somewhere
+    report["entry_area"] = entry_area
+
+    # -- the areas, each offering what it actually holds
     locations = []
-    travel = {"name": travel_name, "description":
-              "Where the adventure's parts are gathered. The original had no such place: "
-              "NWN joined its areas with doors, which a text module cannot copy.",
-              "spaces": []}
+    placed = set()
+    inbound = {}                               # area -> the areas whose doors lead into it
+    for resref in sorted(areas):
+        loc_name, slug = names[resref], slug_of(resref)
+        hub_id = hub_of(resref)
+        c = contents.get(resref, {})
+        options, spaces = [], []
+        who = []
 
-    # -- one location per area, each a room with a way back to Travel
-    area_entries = []
-    for a in areas:
-        loc_name, renamed = _unique(a["tag"] or a["resref"], taken, a["resref"])
-        if renamed:
-            report["renamed_locations"].append(loc_name)
-        # Space ids are unique across the whole document, not per location
-        # (ModuleDocument.gd keeps one ids dict), so they carry their location.
-        slug = loc_name.replace(" ", "_")
-        hub_id = "%s_hub" % slug
-        exit_id = "%s_leave" % slug
-        travel_space_id = "to_%s" % slug
-        travel["spaces"].append({
-            "id": travel_space_id, "action": "ChangeLocation",
-            "action_params": [region_display, loc_name, hub_id],
-            "text": "", "options": [{"label": "Go", "goto": "start"}],
+        # Who is here. A placed creature carries its conversation in
+        # Conversation, which names a dialogue this module holds.
+        for creature in c.get("creatures", []):
+            convo = _conversation_of(creature, dialogues)
+            if not convo:
+                continue
+            placed.add(convo)
+            first = dialogues[convo]["starting"][0] if dialogues[convo]["starting"] else 0
+            name = creature.get("FirstName") or creature.get("Tag")
+            who.append(name)
+            options.append({"label": "Talk to %s" % name,
+                            "goto": "%s__%s_e%02d" % (slug, convo, first)})
+
+        # Where you can go. Each door out resolves to the area holding the object
+        # it names; a door onto the same area, and one naming something absent,
+        # are reported rather than turned into a move.
+        targets = {}
+        for kind in ("doors", "triggers"):
+            for obj in c.get(kind, []):
+                linked = obj.get("LinkedTo")
+                if not linked:
+                    continue
+                report["door_links"] += 1
+                owner = tag_owner.get(linked)
+                if owner is None:
+                    report["unresolved_links"].append("%s -> %s" % (obj.get("Tag"), linked))
+                elif owner == resref:
+                    report["self_links"] += 1
+                else:
+                    targets.setdefault(owner, []).append(obj.get("Tag"))
+                    inbound.setdefault(owner, set()).add(resref)
+        exits = [names[r] for r in sorted(targets, key=lambda r: names[r])]
+        for target in sorted(targets, key=lambda r: names[r]):
+            portal = "%s_to_%s" % (slug, slug_of(target))
+            options.append({"label": "Go to %s" % names[target], "goto": portal})
+            spaces.append({
+                "id": portal, "action": "ChangeLocation",
+                "action_params": [region_display, names[target], hub_of(target)],
+                "text": "You head out for %s." % names[target],
+                "options": [{"label": "Go", "goto": hub_id}],
+            })
+
+        if not options:
+            report["empty_areas"].append(loc_name)
+            options = [{"label": "There is nothing here to do.", "goto": hub_id}]
+
+        # An area with no description of its own still says what a player can
+        # see in it: who is here, and where each way out leads.
+        about = ["You are in %s." % loc_name]
+        about.append("Here: %s." % _and_list(who) if who else "Nobody is here.")
+        if exits:
+            about.append("Ways on: %s." % _and_list(exits))
+
+        spaces.insert(0, {
+            "id": hub_id, "action": "ShowText", "action_params": [],
+            "text": "\n".join(about), "options": options,
         })
-        loc = {
-            "name": loc_name,
-            "description": "",     # NWN stores no prose for an area
-            "spaces": [
-                {"id": hub_id, "action": "ShowText", "action_params": [],
-                 "text": "You are in %s." % loc_name,
-                 "options": [{"label": "Leave", "goto": exit_id}]},
-                {"id": exit_id, "action": "ChangeLocation",
-                 "action_params": [region_display, travel_name, "start"],
-                 "text": "", "options": [{"label": "Leave", "goto": hub_id}]},
-            ],
-        }
-        locations.append(loc)
-        area_entries.append((a, loc_name, hub_id))
+        locations.append({"name": loc_name,
+                          "description": " ".join(about[1:]),
+                          "spaces": spaces})
 
-    # -- one location per dialogue; its spaces are the NPC's lines
-    dialogue_entries = []
-    for d in dialogues:
-        loc_name, renamed = _unique(d["resref"], taken, d["resref"])
-        if renamed:
-            report["renamed_locations"].append(loc_name)
-        prefix = d["resref"]
-        end_id = "%s_end" % prefix
-        exit_id = "%s_exit" % prefix
-
-        def space_id(i):
-            return "%s_e%02d" % (prefix, i)
-
-        spaces = []
-        reached = set()
-        for i, e in enumerate(d["entries"]):
-            text = e["text"]
-            if not text:
-                report["empty_entry_texts"] += 1
-                text = EMPTY_LINE_TEXT
-            options = []
-            if e["replies"]:
-                for ri in e["replies"]:
-                    r = d["replies"][ri]
-                    label = r["text"] or CONTINUE_LABEL
-                    if not r["text"]:
-                        report["empty_reply_labels"] += 1
-                    targets = [t for t in r["targets"] if 0 <= t < len(d["entries"])]
-                    if len(targets) > 1:
-                        report["multi_target_replies"] += 1
-                    if targets:
-                        for n, t in enumerate(targets):
-                            reached.add(t)
-                            options.append({
-                                "label": label if n == 0 else "%s (%d)" % (label, n + 1),
-                                "goto": space_id(t),
-                            })
-                    else:
-                        options.append({"label": label, "goto": end_id})
-            else:
-                options.append({"label": "Say nothing more.", "goto": end_id})
-            spaces.append({"id": space_id(i), "action": "ShowText", "action_params": [],
-                           "text": text, "options": options})
-
-        report["unreachable_entries"] += sum(1 for i in range(len(d["entries"])) if i not in reached)
-
-        spaces.append({
-            "id": end_id, "action": "ShowText", "action_params": [],
-            "text": "The conversation ends.",
-            "options": [{"label": "Take your leave.", "goto": exit_id}],
+    # -- an area with no door out of it
+    # The original can still leave such a place: its script moves the player
+    # (the boss arena ends its fight that way). A module document runs no
+    # scripts, so the way back the player came in by is offered instead, and
+    # recorded, because it is the converter's link and not the module's.
+    locations_by_name = {loc["name"]: loc for loc in locations}
+    for resref in sorted(areas):
+        loc = locations_by_name[names[resref]]
+        if any(space.get("action") == "ChangeLocation" for space in loc["spaces"]):
+            continue
+        back = sorted(inbound.get(resref, ())) or [entry_area]
+        back = back[0]
+        if back == resref:
+            back = entry_area
+        portal = "%s_leave" % slug_of(resref)
+        loc["spaces"][0]["options"].append({"label": "Leave", "goto": portal})
+        loc["spaces"].append({
+            "id": portal, "action": "ChangeLocation",
+            "action_params": [region_display, names[back], hub_of(back)],
+            "text": "You leave %s behind." % loc["name"],
+            "options": [{"label": "Go", "goto": hub_of(resref)}],
         })
-        spaces.append({
-            "id": exit_id, "action": "ChangeLocation",
-            "action_params": [region_display, travel_name, "start"],
-            "text": "", "options": [{"label": "Leave", "goto": end_id}],
-        })
+        report["left_by_script"].append("%s -> %s" % (loc["name"], names[back]))
 
-        first = d["starting"][0] if d["starting"] else 0
-        travel_space_id = "to_%s" % prefix
-        travel["spaces"].append({
-            "id": travel_space_id, "action": "ChangeLocation",
-            "action_params": [region_display, loc_name, space_id(first)],
-            "text": "", "options": [{"label": "Go", "goto": "start"}],
-        })
-        locations.append({"name": loc_name, "description": "", "spaces": spaces})
-        dialogue_entries.append((d, loc_name, space_id(first)))
+    # -- each conversation, in the area whose creature carries it
+    for resref in sorted(areas):
+        slug = slug_of(resref)
+        done_here = set()
+        for creature in contents.get(resref, {}).get("creatures", []):
+            convo = _conversation_of(creature, dialogues)
+            if convo not in placed or convo in done_here:
+                continue                       # two creatures may carry one conversation
+            done_here.add(convo)
+            locations_by_name[names[resref]]["spaces"].extend(
+                _conversation_spaces(dialogues[convo], "%s__%s" % (slug, convo),
+                                     hub_of(resref), report))
 
-    # -- the hub: every destination offered as an option that fires a portal
-    hub_options = []
-    for a, loc_name, hub_id in area_entries:
-        hub_options.append({"label": "%s (area)" % loc_name,
-                            "goto": "to_%s" % loc_name.replace(" ", "_")})
-    for d, loc_name, _first in dialogue_entries:
-        hub_options.append({"label": "%s (conversation)" % loc_name,
-                            "goto": "to_%s" % loc_name.replace(" ", "_")})
-    if not hub_options:
-        hub_options = [{"label": "There is nowhere to go.", "goto": "start"}]
-    travel["spaces"].insert(0, {
-        "id": "start", "start": True, "action": "ShowText", "action_params": [],
-        "text": "The Tempest. Choose where to go; every place in the original module is listed here.",
-        "options": hub_options,
-    })
-    locations.insert(0, travel)
+    report["placed_conversations"] = sorted(placed)
 
-    report["areas"] = [a["resref"] for a in areas]
-    report["dialogues"] = [d["resref"] for d in dialogues]
-    report["creatures"] = ["%s (%s)" % (c["first_name"], c["tag"]) for c in creatures if c["first_name"]]
-    report["items_not_converted"] = len(items)
+    # A conversation no placed creature carries cannot be walked into: the
+    # original starts it from a script, which a module document cannot express.
+    # Keep it rather than drop the text, in a place that says so and is reached
+    # from the entry area.
+    unplaced = [r for r in sorted(dialogues) if r not in placed]
+    report["unplaced_conversations"] = unplaced
+    if unplaced:
+        u_name = "Unplaced conversations"
+        u_slug = u_name.replace(" ", "_")
+        u_hub, u_leave = "%s_hub" % u_slug, "%s_leave" % u_slug
+        u_spaces, u_options = [], []
+        for resref in unplaced:
+            u_spaces.extend(_conversation_spaces(dialogues[resref], "unplaced__%s" % resref,
+                                                 u_hub, report))
+            first = dialogues[resref]["starting"][0] if dialogues[resref]["starting"] else 0
+            u_options.append({"label": resref, "goto": "unplaced__%s_e%02d" % (resref, first)})
+        u_options.append({"label": "Leave", "goto": u_leave})
+        u_spaces.append({"id": u_leave, "action": "ChangeLocation",
+                         "action_params": [region_display, names[entry_area], hub_of(entry_area)],
+                         "text": "You leave the conversations behind and go back the way you came.",
+                         "options": [{"label": "Go", "goto": u_hub}]})
+        u_spaces.insert(0, {"id": u_hub, "action": "ShowText", "action_params": [],
+                            "text": "The module holds these conversations, but no placed "
+                                    "creature carries them: the original starts them from a "
+                                    "script. They are kept here so the text is not lost.",
+                            "options": u_options})
+        locations.append({"name": u_name,
+                          "description": "Dialogues no placed creature carries.",
+                          "spaces": u_spaces})
+        entry_slug = slug_of(entry_area)
+        for loc in locations:
+            if loc["name"] == names.get(entry_area):
+                loc["spaces"][0]["options"].append({"label": u_name,
+                                                   "goto": "%s_to_unplaced" % entry_slug})
+                loc["spaces"].append({
+                    "id": "%s_to_unplaced" % entry_slug, "action": "ChangeLocation",
+                    "action_params": [region_display, u_name, u_hub],
+                    "text": "You turn to the conversations no one in the module is left to have.",
+                    "options": [{"label": "Go", "goto": hub_of(entry_area)}]})
+
+    # -- the entry area is where the module opens
+    for loc in locations:
+        if loc["name"] == names.get(entry_area):
+            loc["spaces"][0]["start"] = True
+
+    # -- how much of the map is walkable from the entry, for the report
+    seen, frontier = set(), [entry_area] if entry_area in areas else []
+    while frontier:
+        here = frontier.pop()
+        if here in seen or here not in areas:
+            continue
+        seen.add(here)
+        c = contents.get(here, {})
+        for kind in ("doors", "triggers"):
+            for obj in c.get(kind, []):
+                owner = tag_owner.get(obj.get("LinkedTo", ""))
+                if owner and owner != here:
+                    frontier.append(owner)
+    report["reachable_areas"] = len(seen)
+    report["unreachable_areas"] = sorted(names[r] for r in areas if r not in seen)
+
+    report["areas"] = sorted(areas)
+    report["dialogues"] = sorted(dialogues)
+    report["creatures"] = ["%s (%s)" % (c["first_name"], c["tag"])
+                           for c in creatures if c["first_name"]]
 
     doc = {
         "version": "module-schema-draft-1",
@@ -424,8 +644,11 @@ def build_module(source_path, module_id, system, region_name, resources):
             "Converted from %s by Phase2/Tools/nwn_to_module.py." % source_path,
             "Phase 1 of this project built The Tempest as a Neverwinter Nights module; "
             "this is that adventure in the bcirpg module format.",
-            "NWN areas carry no prose, so area locations have an empty description and a "
-            "synthesised hub line. The dialogue is the original text.",
+            "One location per area, opening where the original opened (%s). An area offers "
+            "the doors out of it and the people in it, and a conversation plays inside the "
+            "area it happens in." % (names.get(entry_area, entry_area) or "unknown"),
+            "NWN areas carry no prose, so an area's line is synthesised and its description "
+            "is empty. The dialogue is the original text.",
             "Empty dialogue lines in the source became %r for text and %r for a label." %
             (EMPTY_LINE_TEXT, CONTINUE_LABEL),
         ],
@@ -604,8 +827,24 @@ def main(argv=None):
     print("  regions: 1   locations: %d   spaces: %d" % (len(locs), spaces))
     print("  areas: %d   dialogues: %d   creatures: %d" % (
         len(report["areas"]), len(report["dialogues"]), len(report["creatures"])))
+    print("  opens at: %s   door links: %d (%d onto the same area, %d unresolved)"
+          % (report["entry_area"], report["door_links"],
+             report["self_links"], len(report["unresolved_links"])))
+    print("  areas walkable from the entry: %d of %d%s" % (
+        report["reachable_areas"], len(report["areas"]),
+        "; unreachable: " + ", ".join(report["unreachable_areas"])
+        if report["unreachable_areas"] else ""))
+    print("  conversations placed in an area: %d   never placed by the source: %d%s" % (
+        len(report["placed_conversations"]), len(report["unplaced_conversations"]),
+        " (" + ", ".join(report["unplaced_conversations"]) + ")"
+        if report["unplaced_conversations"] else ""))
     print("  substituted: %d empty lines, %d empty labels"
           % (report["empty_entry_texts"], report["empty_reply_labels"]))
+    if report["left_by_script"]:
+        print("  areas the original leaves by script, given a way back: %s"
+              % ", ".join(report["left_by_script"]))
+    if report["empty_areas"]:
+        print("  areas with nothing to do: %s" % ", ".join(report["empty_areas"]))
     if report["renamed_locations"]:
         print("  renamed for uniqueness: %s" % ", ".join(report["renamed_locations"]))
     if report["multi_target_replies"]:
@@ -614,6 +853,8 @@ def main(argv=None):
         print("  entries no reply reaches: %d" % report["unreachable_entries"])
     if report["items_not_converted"]:
         print("  item blueprints not converted (items subschema): %d" % report["items_not_converted"])
+    for link in report["unresolved_links"]:
+        print("  unresolved link: %s" % link)
     for problem in report.get("failed_resources", []):
         print("  FAILED resource: %s" % problem)
 
