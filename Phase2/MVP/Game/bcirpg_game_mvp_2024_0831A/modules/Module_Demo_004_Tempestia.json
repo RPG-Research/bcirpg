@@ -16,13 +16,13 @@
       "locations": [
         {
           "name": "d10Sebastian",
-          "description": "Nobody is here. Ways on: F8_homebase, d9SebastianWest and e10SebastianSouth.",
+          "description": "In the forest, with loot. Nobody is here. Ways on: F8_homebase, d9SebastianWest and e10SebastianSouth.",
           "spaces": [
             {
               "id": "d10Sebastian_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in d10Sebastian.\nNobody is here.\nWays on: F8_homebase, d9SebastianWest and e10SebastianSouth.",
+              "text": "You are in d10Sebastian.\nIn the forest, with loot.\nNobody is here.\nWays on: F8_homebase, d9SebastianWest and e10SebastianSouth.",
               "options": [
                 {
                   "label": "Go to F8_homebase",
@@ -90,13 +90,13 @@
         },
         {
           "name": "B12_Final_Boss",
-          "description": "Here: Prospero.",
+          "description": "In the castle. Here: Prospero. Ways on: greatHallCastle.",
           "spaces": [
             {
               "id": "B12_Final_Boss_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in B12_Final_Boss.\nHere: Prospero.",
+              "text": "You are in B12_Final_Boss.\nIn the castle.\nHere: Prospero.\nWays on: greatHallCastle.",
               "options": [
                 {
                   "label": "Talk to Prospero",
@@ -176,13 +176,13 @@
         },
         {
           "name": "Castle Exterior",
-          "description": "Nobody is here. Ways on: F8_homebase and greatHallCastle.",
+          "description": "In the castle grounds. Nobody is here. Ways on: F8_homebase and greatHallCastle.",
           "spaces": [
             {
               "id": "Castle_Exterior_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Castle Exterior.\nNobody is here.\nWays on: F8_homebase and greatHallCastle.",
+              "text": "You are in Castle Exterior.\nIn the castle grounds.\nNobody is here.\nWays on: F8_homebase and greatHallCastle.",
               "options": [
                 {
                   "label": "Go to F8_homebase",
@@ -230,13 +230,13 @@
         },
         {
           "name": "d9SebastianWest",
-          "description": "Nobody is here. Ways on: E9 and d10Sebastian.",
+          "description": "In the forest. Nobody is here. Ways on: E9 and d10Sebastian.",
           "spaces": [
             {
               "id": "d9SebastianWest_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in d9SebastianWest.\nNobody is here.\nWays on: E9 and d10Sebastian.",
+              "text": "You are in d9SebastianWest.\nIn the forest.\nNobody is here.\nWays on: E9 and d10Sebastian.",
               "options": [
                 {
                   "label": "Go to E9",
@@ -284,13 +284,13 @@
         },
         {
           "name": "e10SebastianSouth",
-          "description": "Nobody is here. Ways on: E9 and d10Sebastian.",
+          "description": "In the forest. Nobody is here. Ways on: E9 and d10Sebastian.",
           "spaces": [
             {
               "id": "e10SebastianSouth_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in e10SebastianSouth.\nNobody is here.\nWays on: E9 and d10Sebastian.",
+              "text": "You are in e10SebastianSouth.\nIn the forest.\nNobody is here.\nWays on: E9 and d10Sebastian.",
               "options": [
                 {
                   "label": "Go to E9",
@@ -338,21 +338,21 @@
         },
         {
           "name": "F8_homebase",
-          "description": "Nobody is here. Ways on: Castle Exterior, P1F7 Animal, p1_E8 and p1_G7.",
+          "description": "In tropical ground. Nobody is here. Ways on: Castle Exterior, F7, p1_E8 and p1_G7.",
           "spaces": [
             {
               "id": "F8_homebase_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in F8_homebase.\nNobody is here.\nWays on: Castle Exterior, P1F7 Animal, p1_E8 and p1_G7.",
+              "text": "You are in F8_homebase.\nIn tropical ground.\nNobody is here.\nWays on: Castle Exterior, F7, p1_E8 and p1_G7.",
               "options": [
                 {
                   "label": "Go to Castle Exterior",
                   "goto": "F8_homebase_to_Castle_Exterior"
                 },
                 {
-                  "label": "Go to P1F7 Animal",
-                  "goto": "F8_homebase_to_P1F7_Animal"
+                  "label": "Go to F7",
+                  "goto": "F8_homebase_to_F7"
                 },
                 {
                   "label": "Go to p1_E8",
@@ -381,14 +381,14 @@
               ]
             },
             {
-              "id": "F8_homebase_to_P1F7_Animal",
+              "id": "F8_homebase_to_F7",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "P1F7 Animal",
-                "P1F7_Animal_hub"
+                "F7",
+                "F7_hub"
               ],
-              "text": "You head out for P1F7 Animal.",
+              "text": "You head out for F7.",
               "options": [
                 {
                   "label": "Go",
@@ -432,13 +432,13 @@
         },
         {
           "name": "g5BoatNorth",
-          "description": "Nobody is here. Ways on: p1H5Area and p1_G6_subArea.",
+          "description": "In tropical ground. Nobody is here. Ways on: p1H5Area and p1_G6_subArea.",
           "spaces": [
             {
               "id": "g5BoatNorth_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in g5BoatNorth.\nNobody is here.\nWays on: p1H5Area and p1_G6_subArea.",
+              "text": "You are in g5BoatNorth.\nIn tropical ground.\nNobody is here.\nWays on: p1H5Area and p1_G6_subArea.",
               "options": [
                 {
                   "label": "Go to p1H5Area",
@@ -486,13 +486,13 @@
         },
         {
           "name": "G9_tutorialShip",
-          "description": "Here: Trinculo, Sebastian and Stephano. Ways on: F8_homebase.",
+          "description": "In the city. Here: Trinculo, Sebastian and Stephano. Ways on: F8_homebase.",
           "spaces": [
             {
               "id": "G9_tutorialShip_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in G9_tutorialShip.\nHere: Trinculo, Sebastian and Stephano.\nWays on: F8_homebase.",
+              "text": "You are in G9_tutorialShip.\nIn the city.\nHere: Trinculo, Sebastian and Stephano.\nWays on: F8_homebase.",
               "options": [
                 {
                   "label": "Talk to Trinculo",
@@ -749,13 +749,13 @@
         },
         {
           "name": "greatHallCastle",
-          "description": "Here: King and Katana. Ways on: B12_Final_Boss and Castle Exterior.",
+          "description": "In the castle: treasure, broken furniture, hay and rubble. Here: King and Katana. Ways on: B12_Final_Boss and Castle Exterior.",
           "spaces": [
             {
               "id": "greatHallCastle_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in greatHallCastle.\nHere: King and Katana.\nWays on: B12_Final_Boss and Castle Exterior.",
+              "text": "You are in greatHallCastle.\nIn the castle: treasure, broken furniture, hay and rubble.\nHere: King and Katana.\nWays on: B12_Final_Boss and Castle Exterior.",
               "options": [
                 {
                   "label": "Talk to King",
@@ -1019,13 +1019,13 @@
         },
         {
           "name": "p1_E8",
-          "description": "Nobody is here. Ways on: E9 and F8_homebase.",
+          "description": "In the forest. Nobody is here. Ways on: E9 and F8_homebase.",
           "spaces": [
             {
               "id": "p1_E8_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1_E8.\nNobody is here.\nWays on: E9 and F8_homebase.",
+              "text": "You are in p1_E8.\nIn the forest.\nNobody is here.\nWays on: E9 and F8_homebase.",
               "options": [
                 {
                   "label": "Go to E9",
@@ -1073,21 +1073,21 @@
         },
         {
           "name": "F6",
-          "description": "Here: Caliban. Ways on: P1F7 Animal and p1F5Area.",
+          "description": "In the desert: tracks, a dead tree, driftwood and trees. Here: Caliban. Ways on: F7 and p1F5Area.",
           "spaces": [
             {
               "id": "F6_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in F6.\nHere: Caliban.\nWays on: P1F7 Animal and p1F5Area.",
+              "text": "You are in F6.\nIn the desert: tracks, a dead tree, driftwood and trees.\nHere: Caliban.\nWays on: F7 and p1F5Area.",
               "options": [
                 {
                   "label": "Talk to Caliban",
                   "goto": "F6__calibanf6_e00"
                 },
                 {
-                  "label": "Go to P1F7 Animal",
-                  "goto": "F6_to_P1F7_Animal"
+                  "label": "Go to F7",
+                  "goto": "F6_to_F7"
                 },
                 {
                   "label": "Go to p1F5Area",
@@ -1096,14 +1096,14 @@
               ]
             },
             {
-              "id": "F6_to_P1F7_Animal",
+              "id": "F6_to_F7",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "P1F7 Animal",
-                "P1F7_Animal_hub"
+                "F7",
+                "F7_hub"
               ],
-              "text": "You head out for P1F7 Animal.",
+              "text": "You head out for F7.",
               "options": [
                 {
                   "label": "Go",
@@ -1235,13 +1235,13 @@
         },
         {
           "name": "p1_G6_subArea",
-          "description": "Nobody is here. Ways on: g5BoatNorth and p1_G7.",
+          "description": "In tropical ground. Nobody is here. Ways on: g5BoatNorth and p1_G7.",
           "spaces": [
             {
               "id": "p1_G6_subArea_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1_G6_subArea.\nNobody is here.\nWays on: g5BoatNorth and p1_G7.",
+              "text": "You are in p1_G6_subArea.\nIn tropical ground.\nNobody is here.\nWays on: g5BoatNorth and p1_G7.",
               "options": [
                 {
                   "label": "Go to g5BoatNorth",
@@ -1289,13 +1289,13 @@
         },
         {
           "name": "p1_G7",
-          "description": "Nobody is here. Ways on: F8_homebase and p1_G6_subArea.",
+          "description": "In tropical ground. Nobody is here. Ways on: F8_homebase and p1_G6_subArea.",
           "spaces": [
             {
               "id": "p1_G7_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1_G7.\nNobody is here.\nWays on: F8_homebase and p1_G6_subArea.",
+              "text": "You are in p1_G7.\nIn tropical ground.\nNobody is here.\nWays on: F8_homebase and p1_G6_subArea.",
               "options": [
                 {
                   "label": "Go to F8_homebase",
@@ -1342,31 +1342,31 @@
           ]
         },
         {
-          "name": "p1I3area",
-          "description": "Here: Trinculo. Ways on: F8_homebase and p1I4area.",
+          "name": "p1_I3_Area",
+          "description": "In tropical ground: palms, trees, kelp and boulders. Here: Trinculo. Ways on: F8_homebase and p1I4Area.",
           "spaces": [
             {
-              "id": "p1I3area_hub",
+              "id": "p1_I3_Area_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1I3area.\nHere: Trinculo.\nWays on: F8_homebase and p1I4area.",
+              "text": "You are in p1_I3_Area.\nIn tropical ground: palms, trees, kelp and boulders.\nHere: Trinculo.\nWays on: F8_homebase and p1I4Area.",
               "options": [
                 {
                   "label": "Talk to Trinculo",
-                  "goto": "p1I3area__p1i3conv_trnculo_e06"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_e06"
                 },
                 {
                   "label": "Go to F8_homebase",
-                  "goto": "p1I3area_to_F8_homebase"
+                  "goto": "p1_I3_Area_to_F8_homebase"
                 },
                 {
-                  "label": "Go to p1I4area",
-                  "goto": "p1I3area_to_p1I4area"
+                  "label": "Go to p1I4Area",
+                  "goto": "p1_I3_Area_to_p1I4Area"
                 }
               ]
             },
             {
-              "id": "p1I3area_to_F8_homebase",
+              "id": "p1_I3_Area_to_F8_homebase",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -1377,175 +1377,175 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "p1I3area_hub"
+                  "goto": "p1_I3_Area_hub"
                 }
               ]
             },
             {
-              "id": "p1I3area_to_p1I4area",
+              "id": "p1_I3_Area_to_p1I4Area",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "p1I4area",
-                "p1I4area_hub"
+                "p1I4Area",
+                "p1I4Area_hub"
               ],
-              "text": "You head out for p1I4area.",
+              "text": "You head out for p1I4Area.",
               "options": [
                 {
                   "label": "Go",
-                  "goto": "p1I3area_hub"
+                  "goto": "p1_I3_Area_hub"
                 }
               ]
             },
             {
-              "id": "p1I3area__p1i3conv_trnculo_e00",
+              "id": "p1_I3_Area__p1i3conv_trnculo_e00",
               "action": "ShowText",
               "action_params": [],
               "text": "Sea this sailor right here? It seems like life on the oceans has made him salty.",
               "options": [
                 {
                   "label": "Hey hey hey. What's going on here?",
-                  "goto": "p1I3area__p1i3conv_trnculo_e02"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_e02"
                 },
                 {
                   "label": "(Stand by and do nothing)",
-                  "goto": "p1I3area__p1i3conv_trnculo_end"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_end"
                 },
                 {
                   "label": "[To sailor] Sailor! I'm sure Trinculo's face could use a punch or two.",
-                  "goto": "p1I3area__p1i3conv_trnculo_e01"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_e01"
                 }
               ]
             },
             {
-              "id": "p1I3area__p1i3conv_trnculo_e01",
+              "id": "p1_I3_Area__p1i3conv_trnculo_e01",
               "action": "ShowText",
               "action_params": [],
               "text": "A punch?? Kelp! This is getting out of sand!",
               "options": [
                 {
                   "label": "[To sailor] Actually, maybe voilence was uncalled for. I'm sorry. I feel partly responsible.",
-                  "goto": "p1I3area__p1i3conv_trnculo_end"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_end"
                 },
                 {
                   "label": "(Sit back...)",
-                  "goto": "p1I3area__p1i3conv_trnculo_end"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_end"
                 },
                 {
                   "label": "[To sailor] Looks like one punch wasn't enough. Feel free to get in another one.",
-                  "goto": "p1I3area__p1i3conv_trnculo_end"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_end"
                 }
               ]
             },
             {
-              "id": "p1I3area__p1i3conv_trnculo_e02",
+              "id": "p1_I3_Area__p1i3conv_trnculo_e02",
               "action": "ShowText",
               "action_params": [],
               "text": "[[Sailor]] Trinculo is bombarding me with these puns despite me asking him to stop.",
               "options": [
                 {
                   "label": "Trinculo, is this correct?",
-                  "goto": "p1I3area__p1i3conv_trnculo_e03"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_e03"
                 }
               ]
             },
             {
-              "id": "p1I3area__p1i3conv_trnculo_e03",
+              "id": "p1_I3_Area__p1i3conv_trnculo_e03",
               "action": "ShowText",
               "action_params": [],
               "text": "What a load of carp!",
               "options": [
                 {
                   "label": "Surely there must be room for diplomacy. Trinculo, can we stop with the puns - at least around the sailor?",
-                  "goto": "p1I3area__p1i3conv_trnculo_e05"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_e05"
                 },
                 {
                   "label": "Are there more, or shell we stop?",
-                  "goto": "p1I3area__p1i3conv_trnculo_e04"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_e04"
                 },
                 {
                   "label": "[To sailor] Ah, now everything makes sense. One punch should solve all this.",
-                  "goto": "p1I3area__p1i3conv_trnculo_end"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_end"
                 }
               ]
             },
             {
-              "id": "p1I3area__p1i3conv_trnculo_e04",
+              "id": "p1_I3_Area__p1i3conv_trnculo_e04",
               "action": "ShowText",
               "action_params": [],
               "text": "Saving my puns would be the shellfish thing to do. Set sail in the endless ocean of puns we shell!",
               "options": [
                 {
                   "label": "Oh buoy..",
-                  "goto": "p1I3area__p1i3conv_trnculo_end"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_end"
                 }
               ]
             },
             {
-              "id": "p1I3area__p1i3conv_trnculo_e05",
+              "id": "p1_I3_Area__p1i3conv_trnculo_e05",
               "action": "ShowText",
               "action_params": [],
               "text": "Ahh.. okay, okay. Maybe I did go overboard with them - no pun intended! And don't call me Shirley.",
               "options": [
                 {
                   "label": "Thank you, TRINCULO.",
-                  "goto": "p1I3area__p1i3conv_trnculo_end"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_end"
                 }
               ]
             },
             {
-              "id": "p1I3area__p1i3conv_trnculo_e06",
+              "id": "p1_I3_Area__p1i3conv_trnculo_e06",
               "action": "ShowText",
               "action_params": [],
               "text": "The sailor has ofishally left.",
               "options": [
                 {
                   "label": "(Go back to the boat with Trinculo)",
-                  "goto": "p1I3area__p1i3conv_trnculo_end"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_end"
                 },
                 {
                   "label": "Why did you leave after the shipwreck?",
-                  "goto": "p1I3area__p1i3conv_trnculo_e07"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_e07"
                 }
               ]
             },
             {
-              "id": "p1I3area__p1i3conv_trnculo_e07",
+              "id": "p1_I3_Area__p1i3conv_trnculo_e07",
               "action": "ShowText",
               "action_params": [],
               "text": "The storm that caused the shipwreck wasn't the most enjoyable event in the world, so naturally I departed. I did, however, stay along the coast. Then I stumbled upon the sailor. Since he was on land, I assumed he'd at least be fishing for puns - guess not.",
               "options": [
                 {
                   "label": "Did you happen to see anyone else?",
-                  "goto": "p1I3area__p1i3conv_trnculo_e08"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_e08"
                 },
                 {
                   "label": "Let's return to the ship.",
-                  "goto": "p1I3area__p1i3conv_trnculo_end"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_end"
                 }
               ]
             },
             {
-              "id": "p1I3area__p1i3conv_trnculo_e08",
+              "id": "p1_I3_Area__p1i3conv_trnculo_e08",
               "action": "ShowText",
               "action_params": [],
               "text": "There was so much commocean that I darted straight ahead and never looked back. Nonetheless, I swear I saw something running towards the woods as I left the ship.",
               "options": [
                 {
                   "label": "(Go back to the boat with Trinculo)",
-                  "goto": "p1I3area__p1i3conv_trnculo_end"
+                  "goto": "p1_I3_Area__p1i3conv_trnculo_end"
                 }
               ]
             },
             {
-              "id": "p1I3area__p1i3conv_trnculo_end",
+              "id": "p1_I3_Area__p1i3conv_trnculo_end",
               "action": "ShowText",
               "action_params": [],
               "text": "The conversation ends.",
               "options": [
                 {
                   "label": "Take your leave.",
-                  "goto": "p1I3area_hub"
+                  "goto": "p1_I3_Area_hub"
                 }
               ]
             }
@@ -1553,13 +1553,13 @@
         },
         {
           "name": "E9",
-          "description": "Here: Ariel. Ways on: d9SebastianWest, e10SebastianSouth and p1_E8.",
+          "description": "In the forest. Here: Ariel. Ways on: d9SebastianWest, e10SebastianSouth and p1_E8.",
           "spaces": [
             {
               "id": "E9_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in E9.\nHere: Ariel.\nWays on: d9SebastianWest, e10SebastianSouth and p1_E8.",
+              "text": "You are in E9.\nIn the forest.\nHere: Ariel.\nWays on: d9SebastianWest, e10SebastianSouth and p1_E8.",
               "options": [
                 {
                   "label": "Talk to Ariel",
@@ -1667,13 +1667,13 @@
         },
         {
           "name": "p1F4Area",
-          "description": "Here: Stephano. Ways on: F8_homebase and p1F5Area.",
+          "description": "In the desert: rocks, boulders, trees and driftwood. Here: Stephano. Ways on: F8_homebase and p1F5Area.",
           "spaces": [
             {
               "id": "p1F4Area_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1F4Area.\nHere: Stephano.\nWays on: F8_homebase and p1F5Area.",
+              "text": "You are in p1F4Area.\nIn the desert: rocks, boulders, trees and driftwood.\nHere: Stephano.\nWays on: F8_homebase and p1F5Area.",
               "options": [
                 {
                   "label": "Talk to Stephano",
@@ -1845,13 +1845,13 @@
         },
         {
           "name": "p1F5Area",
-          "description": "Nobody is here. Ways on: F6 and p1F4Area.",
+          "description": "In the desert. Nobody is here. Ways on: F6 and p1F4Area.",
           "spaces": [
             {
               "id": "p1F5Area_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1F5Area.\nNobody is here.\nWays on: F6 and p1F4Area.",
+              "text": "You are in p1F5Area.\nIn the desert.\nNobody is here.\nWays on: F6 and p1F4Area.",
               "options": [
                 {
                   "label": "Go to F6",
@@ -1898,31 +1898,31 @@
           ]
         },
         {
-          "name": "P1F7 Animal",
-          "description": "Here: Dog. Ways on: F6 and F8_homebase.",
+          "name": "F7",
+          "description": "In the desert: tracks, ferns, trees and bushes. Here: Dog. Ways on: F6 and F8_homebase.",
           "spaces": [
             {
-              "id": "P1F7_Animal_hub",
+              "id": "F7_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in P1F7 Animal.\nHere: Dog.\nWays on: F6 and F8_homebase.",
+              "text": "You are in F7.\nIn the desert: tracks, ferns, trees and bushes.\nHere: Dog.\nWays on: F6 and F8_homebase.",
               "options": [
                 {
                   "label": "Talk to Dog",
-                  "goto": "P1F7_Animal__p1_f7_inj_dog_e05"
+                  "goto": "F7__p1_f7_inj_dog_e05"
                 },
                 {
                   "label": "Go to F6",
-                  "goto": "P1F7_Animal_to_F6"
+                  "goto": "F7_to_F6"
                 },
                 {
                   "label": "Go to F8_homebase",
-                  "goto": "P1F7_Animal_to_F8_homebase"
+                  "goto": "F7_to_F8_homebase"
                 }
               ]
             },
             {
-              "id": "P1F7_Animal_to_F6",
+              "id": "F7_to_F6",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -1933,12 +1933,12 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "P1F7_Animal_hub"
+                  "goto": "F7_hub"
                 }
               ]
             },
             {
-              "id": "P1F7_Animal_to_F8_homebase",
+              "id": "F7_to_F8_homebase",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -1949,99 +1949,99 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "P1F7_Animal_hub"
+                  "goto": "F7_hub"
                 }
               ]
             },
             {
-              "id": "P1F7_Animal__p1_f7_inj_dog_e00",
+              "id": "F7__p1_f7_inj_dog_e00",
               "action": "ShowText",
               "action_params": [],
               "text": "*whines*",
               "options": [
                 {
                   "label": "This canine seems to be caught in some rope hindering its movement.",
-                  "goto": "P1F7_Animal__p1_f7_inj_dog_e01"
+                  "goto": "F7__p1_f7_inj_dog_e01"
                 }
               ]
             },
             {
-              "id": "P1F7_Animal__p1_f7_inj_dog_e01",
+              "id": "F7__p1_f7_inj_dog_e01",
               "action": "ShowText",
               "action_params": [],
               "text": "*whine*",
               "options": [
                 {
                   "label": "[[Help the animal !!]]",
-                  "goto": "P1F7_Animal__p1_f7_inj_dog_e04"
+                  "goto": "F7__p1_f7_inj_dog_e04"
                 },
                 {
                   "label": "[[Leave the animal alone]]",
-                  "goto": "P1F7_Animal__p1_f7_inj_dog_e03"
+                  "goto": "F7__p1_f7_inj_dog_e03"
                 },
                 {
                   "label": "[[Kill the animal]]",
-                  "goto": "P1F7_Animal__p1_f7_inj_dog_e02"
+                  "goto": "F7__p1_f7_inj_dog_e02"
                 }
               ]
             },
             {
-              "id": "P1F7_Animal__p1_f7_inj_dog_e02",
+              "id": "F7__p1_f7_inj_dog_e02",
               "action": "ShowText",
               "action_params": [],
               "text": "You kill the animal for reasons best known to yourself.",
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "P1F7_Animal__p1_f7_inj_dog_end"
+                  "goto": "F7__p1_f7_inj_dog_end"
                 }
               ]
             },
             {
-              "id": "P1F7_Animal__p1_f7_inj_dog_e03",
+              "id": "F7__p1_f7_inj_dog_e03",
               "action": "ShowText",
               "action_params": [],
               "text": "You decide to leave the animal to its own business and continue on your way.",
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "P1F7_Animal__p1_f7_inj_dog_end"
+                  "goto": "F7__p1_f7_inj_dog_end"
                 }
               ]
             },
             {
-              "id": "P1F7_Animal__p1_f7_inj_dog_e04",
+              "id": "F7__p1_f7_inj_dog_e04",
               "action": "ShowText",
               "action_params": [],
               "text": "You feel bad for the creature and release it from the ropes. After resting for a bit, it gets back up and trots off into the rocks.",
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "P1F7_Animal__p1_f7_inj_dog_end"
+                  "goto": "F7__p1_f7_inj_dog_end"
                 }
               ]
             },
             {
-              "id": "P1F7_Animal__p1_f7_inj_dog_e05",
+              "id": "F7__p1_f7_inj_dog_e05",
               "action": "ShowText",
               "action_params": [],
               "text": "*Bark*",
               "options": [
                 {
                   "label": "Say nothing more.",
-                  "goto": "P1F7_Animal__p1_f7_inj_dog_end"
+                  "goto": "F7__p1_f7_inj_dog_end"
                 }
               ]
             },
             {
-              "id": "P1F7_Animal__p1_f7_inj_dog_end",
+              "id": "F7__p1_f7_inj_dog_end",
               "action": "ShowText",
               "action_params": [],
               "text": "The conversation ends.",
               "options": [
                 {
                   "label": "Take your leave.",
-                  "goto": "P1F7_Animal_hub"
+                  "goto": "F7_hub"
                 }
               ]
             }
@@ -2049,21 +2049,21 @@
         },
         {
           "name": "p1H4area",
-          "description": "Nobody is here. Ways on: p1H5Area and p1I4area.",
+          "description": "In tropical ground: mushrooms, butterflies, boulders and fungus. Nobody is here. Ways on: p1H5Area and p1I4Area.",
           "spaces": [
             {
               "id": "p1H4area_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1H4area.\nNobody is here.\nWays on: p1H5Area and p1I4area.",
+              "text": "You are in p1H4area.\nIn tropical ground: mushrooms, butterflies, boulders and fungus.\nNobody is here.\nWays on: p1H5Area and p1I4Area.",
               "options": [
                 {
                   "label": "Go to p1H5Area",
                   "goto": "p1H4area_to_p1H5Area"
                 },
                 {
-                  "label": "Go to p1I4area",
-                  "goto": "p1H4area_to_p1I4area"
+                  "label": "Go to p1I4Area",
+                  "goto": "p1H4area_to_p1I4Area"
                 }
               ]
             },
@@ -2084,14 +2084,14 @@
               ]
             },
             {
-              "id": "p1H4area_to_p1I4area",
+              "id": "p1H4area_to_p1I4Area",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "p1I4area",
-                "p1I4area_hub"
+                "p1I4Area",
+                "p1I4Area_hub"
               ],
-              "text": "You head out for p1I4area.",
+              "text": "You head out for p1I4Area.",
               "options": [
                 {
                   "label": "Go",
@@ -2103,13 +2103,13 @@
         },
         {
           "name": "p1H5Area",
-          "description": "Nobody is here. Ways on: g5BoatNorth and p1H4area.",
+          "description": "In tropical ground, with loot. Nobody is here. Ways on: g5BoatNorth and p1H4area.",
           "spaces": [
             {
               "id": "p1H5Area_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1H5Area.\nNobody is here.\nWays on: g5BoatNorth and p1H4area.",
+              "text": "You are in p1H5Area.\nIn tropical ground, with loot.\nNobody is here.\nWays on: g5BoatNorth and p1H4area.",
               "options": [
                 {
                   "label": "Go to g5BoatNorth",
@@ -2156,27 +2156,27 @@
           ]
         },
         {
-          "name": "p1I4area",
-          "description": "Nobody is here. Ways on: p1H4area and p1I3area.",
+          "name": "p1I4Area",
+          "description": "In tropical ground: trees, a rail fence, hay and boulders. Nobody is here. Ways on: p1H4area and p1_I3_Area.",
           "spaces": [
             {
-              "id": "p1I4area_hub",
+              "id": "p1I4Area_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1I4area.\nNobody is here.\nWays on: p1H4area and p1I3area.",
+              "text": "You are in p1I4Area.\nIn tropical ground: trees, a rail fence, hay and boulders.\nNobody is here.\nWays on: p1H4area and p1_I3_Area.",
               "options": [
                 {
                   "label": "Go to p1H4area",
-                  "goto": "p1I4area_to_p1H4area"
+                  "goto": "p1I4Area_to_p1H4area"
                 },
                 {
-                  "label": "Go to p1I3area",
-                  "goto": "p1I4area_to_p1I3area"
+                  "label": "Go to p1_I3_Area",
+                  "goto": "p1I4Area_to_p1_I3_Area"
                 }
               ]
             },
             {
-              "id": "p1I4area_to_p1H4area",
+              "id": "p1I4Area_to_p1H4area",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -2187,23 +2187,23 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "p1I4area_hub"
+                  "goto": "p1I4Area_hub"
                 }
               ]
             },
             {
-              "id": "p1I4area_to_p1I3area",
+              "id": "p1I4Area_to_p1_I3_Area",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "p1I3area",
-                "p1I3area_hub"
+                "p1_I3_Area",
+                "p1_I3_Area_hub"
               ],
-              "text": "You head out for p1I3area.",
+              "text": "You head out for p1_I3_Area.",
               "options": [
                 {
                   "label": "Go",
-                  "goto": "p1I4area_hub"
+                  "goto": "p1I4Area_hub"
                 }
               ]
             }

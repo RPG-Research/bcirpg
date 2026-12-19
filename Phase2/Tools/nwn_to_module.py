@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import struct
 import sys
 from collections import Counter
@@ -282,12 +283,144 @@ def read_area_contents(data):
 
 # ---------------------------------------------------------------- building
 
+# ---------------------------------------------------------------- wording
+#
+# An area in the original is a picture, not a paragraph. The ARE file keeps a
+# name and nothing else: its Comments field is empty in twenty of this
+# module's twenty-one areas. What the file does keep is what was put into the
+# area - its placeables - and the tileset it was built from, and those two say
+# enough for a player to know where they are standing.
+#
+# The tileset names are the ones the Aurora toolset lists. They are checked
+# against nwn.wiki's tileset table rather than guessed, because a wrong one
+# would put a desert under the player's feet.
+TILESET_SETTING = {
+    "ttf01": "the forest",
+    "ttd01": "the desert",
+    "ttz01": "tropical ground",
+    "tno01": "the castle grounds",
+    "tic01": "the castle",
+    "tin01": "the city",
+}
+
+# A placeable template's resref read as what a player would call the thing.
+# The first marker found in a resref wins, so a pointed word is listed before
+# the general word inside it (a dead tree before trees, a broken chair before
+# chairs). The tier decides what a description leads with: 0 is what the area
+# is made of, 1 is the fittings standing in it, which matter less.
+SCENERY = (
+    ("deadtree", "a dead tree", 0),
+    ("dragonskull", "a dragon's skull", 0),
+    ("stump", "a stump", 0),
+    ("palm", "palms", 0),
+    ("kelp", "kelp", 0),
+    ("moss", "moss", 0),
+    ("fern", "ferns", 0),
+    ("bush", "bushes", 0),
+    ("tree", "trees", 0),
+    ("mshroom", "mushrooms", 0),
+    ("mushroom", "mushrooms", 0),
+    ("mushrm", "mushrooms", 0),
+    ("fungus", "fungus", 0),
+    ("cacti", "cacti", 0),
+    ("cactus", "cacti", 0),
+    ("butterfl", "butterflies", 0),
+    ("tracks", "tracks", 0),
+    ("driftwd", "driftwood", 0),
+    ("pebble", "pebbles", 0),
+    ("stone", "stones", 0),
+    ("boulder", "boulders", 0),
+    ("rock", "rocks", 0),
+    ("rubble", "rubble", 0),
+    ("broken", "broken furniture", 0),
+    ("hole", "a hole in the floor", 0),
+    ("lootbag", "loot", 0),
+    ("tres_", "treasure", 0),
+    ("chest", "a chest", 0),
+    ("ropecoil", "coiled rope", 0),
+    ("campfr", "a campfire", 0),
+    ("fencerural", "a rail fence", 0),
+    ("hayb", "hay", 0),
+    ("smokemag", "smoke", 0),
+    ("mist", "mist", 0),
+    ("gong", "a gong", 0),
+    ("easel", "an easel", 0),
+    ("bubbles", "bubbles", 1),
+    ("mirror", "mirrors", 1),
+    ("chandelier", "candles", 1),
+    ("candelabra", "candles", 1),
+    ("torch", "torches", 1),
+    ("keg", "casks", 1),
+    ("barrel", "a barrel", 1),
+    ("jar", "jars", 1),
+    ("urn", "urns", 1),
+    ("vase", "vases", 1),
+    ("flower", "flowers", 1),
+    ("pottedplant", "a potted plant", 1),
+    ("rug", "rugs", 1),
+    ("chair", "chairs", 1),
+    ("bench", "benches", 1),
+    ("stool", "a stool", 1),
+    ("couch", "a couch", 1),
+    ("table", "a table", 1),
+    ("book", "books", 1),
+)
+
+
+def _scenery_of(placeables, limit=4):
+    """What the props in an area read as, most telling first.
+
+    Counted by the phrase they map to, then ranked by tier and how many there
+    are, so an area's own ground beats the furniture standing on it and the
+    commonest of each kind is named first. Only the first few are kept: a
+    description is a sentence, not an inventory.
+    """
+    groups, order = {}, []
+    for placeable in placeables:
+        resref = str(placeable.get("TemplateResRef") or "").lower()
+        for marker, phrase, tier in SCENERY:
+            if marker in resref:
+                if phrase not in groups:
+                    groups[phrase] = [0, tier, len(order)]
+                    order.append(phrase)
+                groups[phrase][0] += 1
+                break
+    ranked = sorted(groups, key=lambda phrase: (groups[phrase][1], -groups[phrase][0],
+                                                groups[phrase][2]))
+    return ranked[:limit]
+
+
+def _sentence(words):
+    """A list of things as one sentence: "a b and c." with the first word capped."""
+    listed = _and_list(words)
+    return "%s." % (listed[0].upper() + listed[1:]) if listed else ""
+
+
 def _and_list(words):
     """Words joined the way a person lists them: "a", "a and b", "a, b and c"."""
     words = [w for w in words if w]
     if len(words) < 2:
         return words[0] if words else ""
     return "%s and %s" % (", ".join(words[:-1]), words[-1])
+
+
+# The name the Aurora toolset gives an area before anyone renames it. An area
+# still carrying one was never named by its author, so its Name is used instead.
+PLACEHOLDER_TAG = re.compile(r"^area\d*$", re.I)
+
+
+def _authored_name(areas, resref):
+    """What to call an area: its author's handle, or its Name if it has none.
+
+    A handle that is empty, carries the toolset's placeholder, or is shared
+    with another area names nothing, so the area's own Name is preferred then.
+    """
+    tags = Counter(str(a["tag"]).strip() for a in areas.values())
+    area = areas[resref]
+    tag = str(area["tag"]).strip()
+    if tag and tags[tag] == 1 and not PLACEHOLDER_TAG.match(tag):
+        return tag
+    return (str(area["name"]).strip() or str(area["resref"]).strip() or resref)
 
 
 def _unique(name, taken, fallback):
@@ -439,10 +572,12 @@ def build_module(source_path, module_id, system, region_name, resources):
     region_display, _ = _unique(region_name, taken, "Region")
     names = {}
     for resref in sorted(areas):
-        # The area's Name is what the original shows a player; Tag is the
-        # author's internal handle, and three areas here were left at the
-        # toolset's placeholder ("Area001") while still carrying a real Name.
-        source_name = areas[resref]["name"] or areas[resref]["tag"] or resref
+        # An area's Tag is the author's own handle for it, and the name this
+        # module's doors and scripts know it by; its Name is what the game
+        # shows a player. The handle is kept - the original's players would
+        # know these places by it - except where an author left one at the
+        # toolset's placeholder. Three areas here are called "Area001".
+        source_name = _authored_name(areas, resref)
         loc_name, renamed = _unique(source_name, taken, resref)
         if renamed:
             report["renamed_locations"].append(loc_name)
@@ -517,8 +652,23 @@ def build_module(source_path, module_id, system, region_name, resources):
             options = [{"label": "There is nothing here to do.", "goto": hub_id}]
 
         # An area with no description of its own still says what a player can
-        # see in it: who is here, and where each way out leads.
+        # see in it: the ground it is built on, what stands on that ground,
+        # who is here, and where each way out leads.
+        setting = TILESET_SETTING.get(str(areas[resref].get("tileset", "")).lower(), "")
+        scene = _scenery_of(c.get("placeables", []))
+        if setting and len(scene) > 1:
+            where = "In %s: %s." % (setting, _and_list(scene))
+        elif setting and scene:
+            # One thing in the area is not a list: it reads as an aside.
+            where = "In %s, with %s." % (setting, scene[0])
+        elif setting:
+            where = "In %s." % setting
+        else:
+            where = _sentence(scene)
+
         about = ["You are in %s." % loc_name]
+        if where:
+            about.append(where)
         about.append("Here: %s." % _and_list(who) if who else "Nobody is here.")
         if exits:
             about.append("Ways on: %s." % _and_list(exits))
@@ -547,6 +697,10 @@ def build_module(source_path, module_id, system, region_name, resources):
             back = entry_area
         portal = "%s_leave" % slug_of(resref)
         loc["spaces"][0]["options"].append({"label": "Leave", "goto": portal})
+        # The way back is a line like any other way out, so the text says it too.
+        leads_on = "Ways on: %s." % names[back]
+        loc["spaces"][0]["text"] = "%s\n%s" % (loc["spaces"][0]["text"], leads_on)
+        loc["description"] = "%s %s" % (loc["description"], leads_on)
         loc["spaces"].append({
             "id": portal, "action": "ChangeLocation",
             "action_params": [region_display, names[back], hub_of(back)],
