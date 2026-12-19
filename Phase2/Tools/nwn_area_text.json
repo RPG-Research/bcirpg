@@ -1,0 +1,30 @@
+{
+  "_notes": [
+    "Hand-written text for the areas of an NWN module, by the area's resref in the",
+    "module (the .are file's name, shown as a location's resref by",
+    "nwn_to_module.py's report). The converter prefers what is here over what it",
+    "can work out for itself, so an area can be described properly without the",
+    "description being lost the next time the module is converted.",
+    "",
+    "  title        the area's name in the game. Left out, the converter uses the",
+    "               author's own handle for the area.",
+    "  description  what the area looks like. Left out, the converter describes it",
+    "               from the ground it is built on and the props in it, which is",
+    "               thin: a converted area has whatever picture its props draw.",
+    "",
+    "Either field may be left empty, and an empty field counts as left out, so the",
+    "entry below shows the shape without saying anything. A field that is here and",
+    "filled in stands in for the composed line only: who is in the area, and where",
+    "each way out of it leads, are always read from the module, so those stay true",
+    "as the module changes underneath the words.",
+    "",
+    "A key that names no area of the module being converted is reported by the run",
+    "rather than ignored, so a misspelled resref does not quietly lose its text."
+  ],
+  "areas": {
+    "g9_tutorialship": {
+      "title": "",
+      "description": ""
+    }
+  }
+}

@@ -44,10 +44,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import struct
 import sys
 from collections import Counter
+
+# Where hand-written area text is looked for when none is named on the command
+# line. It sits beside this tool rather than beside the module it describes:
+# the game lists every .json in its modules directory as a module, so a sidecar
+# kept there would be offered to a player as one.
+DEFAULT_AREA_TEXT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                 "nwn_area_text.json")
 
 # ---------------------------------------------------------------- GFF / ERF
 
@@ -404,6 +412,35 @@ def _and_list(words):
     return "%s and %s" % (", ".join(words[:-1]), words[-1])
 
 
+def read_area_text(path):
+    """Hand-written text for areas, if there is a file of it.
+
+    The shape is {"areas": {"<area resref>": {"title": ..., "description":
+    ...}}}, and a key beginning with an underscore is a note to the reader, not
+    an area. Either field may be left out, and a title or description left
+    empty counts as left out, so the file can show its shape without saying
+    anything. A missing file is not an error: the converter composes text from
+    the module instead, and says so.
+    """
+    if not path or not os.path.isfile(path):
+        return {}
+    with open(path) as f:
+        data = json.load(f)
+    if not isinstance(data, dict) or not isinstance(data.get("areas"), dict):
+        raise ValueError("%s: no 'areas' object" % path)
+    written = {}
+    for resref, text in data["areas"].items():
+        if str(resref).startswith("_"):
+            continue
+        if not isinstance(text, dict):
+            raise ValueError("%s: '%s' is not an object with a title or a description"
+                             % (path, resref))
+        fields = {str(k): str(v).strip() for k, v in text.items() if v}
+        if fields:
+            written[str(resref)] = fields
+    return written
+
+
 # The name the Aurora toolset gives an area before anyone renames it. An area
 # still carrying one was never named by its author, so its Name is used instead.
 PLACEHOLDER_TAG = re.compile(r"^area\d*$", re.I)
@@ -508,7 +545,7 @@ def _conversation_spaces(dialogue, branch, back_goto, report):
     return spaces
 
 
-def build_module(source_path, module_id, system, region_name, resources):
+def build_module(source_path, module_id, system, region_name, resources, area_text=None):
     """Turn the parsed resources into a module document plus a report.
 
     The shape follows the original rather than flattening it. A location is an
@@ -527,12 +564,13 @@ def build_module(source_path, module_id, system, region_name, resources):
         "entry_area": "", "door_links": 0, "self_links": 0,
         "unresolved_links": [], "empty_areas": [],
         "placed_conversations": [], "unplaced_conversations": [],
-        "left_by_script": [],
+        "left_by_script": [], "written_area_text": [], "text_for_no_area": [],
         "reachable_areas": 0, "unreachable_areas": [],
     }
 
     areas, dialogues, creatures = {}, {}, []
     contents, ifo, item_count = {}, {}, 0
+    area_text = area_text or {}
     for resref, magic, data in resources:
         try:
             if magic == "ARE":
@@ -578,7 +616,8 @@ def build_module(source_path, module_id, system, region_name, resources):
         # know these places by it - except where an author left one at the
         # toolset's placeholder. Three areas here are called "Area001".
         source_name = _authored_name(areas, resref)
-        loc_name, renamed = _unique(source_name, taken, resref)
+        loc_name, renamed = _unique(area_text.get(resref, {}).get("title", "") or source_name,
+                                    taken, resref)
         if renamed:
             report["renamed_locations"].append(loc_name)
         names[resref] = loc_name
@@ -602,6 +641,7 @@ def build_module(source_path, module_id, system, region_name, resources):
         loc_name, slug = names[resref], slug_of(resref)
         hub_id = hub_of(resref)
         c = contents.get(resref, {})
+        written = area_text.get(resref, {})
         options, spaces = [], []
         who = []
 
@@ -665,6 +705,12 @@ def build_module(source_path, module_id, system, region_name, resources):
             where = "In %s." % setting
         else:
             where = _sentence(scene)
+
+        # Hand-written text stands in for the composed scene and nothing else:
+        # who is here and where the ways out lead are read from the module, so
+        # they stay true as the module changes under the words.
+        if written.get("description"):
+            where = written["description"]
 
         about = ["You are in %s." % loc_name]
         if where:
@@ -789,6 +835,10 @@ def build_module(source_path, module_id, system, region_name, resources):
     report["dialogues"] = sorted(dialogues)
     report["creatures"] = ["%s (%s)" % (c["first_name"], c["tag"])
                            for c in creatures if c["first_name"]]
+    report["written_area_text"] = sorted(r for r in area_text if r in areas)
+    # A key the source does not have is a typo or an area that has gone: both
+    # are worth saying rather than dropping the text without a word.
+    report["text_for_no_area"] = sorted(r for r in area_text if r not in areas)
 
     doc = {
         "version": "module-schema-draft-1",
@@ -964,11 +1014,16 @@ def main(argv=None):
     ap.add_argument("--system", default="D20", help="the system every number is written in")
     ap.add_argument("--region", default="Ilmatar", help="the region's display name")
     ap.add_argument("--check", action="store_true", help="validate the document after writing")
+    ap.add_argument("--text", default=DEFAULT_AREA_TEXT,
+                    help="hand-written area text to prefer over what the module says "
+                         "(default: %(default)s)")
     args = ap.parse_args(argv)
 
     resources = erf_resources(args.source)
     kinds = Counter(m for _r, m, _d in resources)
-    doc, report = build_module(args.source, args.module_id, args.system, args.region, resources)
+    area_text = read_area_text(args.text)
+    doc, report = build_module(args.source, args.module_id, args.system, args.region,
+                               resources, area_text)
 
     with open(args.output, "w") as f:
         json.dump(doc, f, indent=2)
@@ -994,6 +1049,13 @@ def main(argv=None):
         if report["unplaced_conversations"] else ""))
     print("  substituted: %d empty lines, %d empty labels"
           % (report["empty_entry_texts"], report["empty_reply_labels"]))
+    if report["written_area_text"]:
+        print("  hand-written area text: %d of %d areas%s" % (
+            len(report["written_area_text"]), len(report["areas"]),
+            " (" + ", ".join(report["written_area_text"]) + ")"))
+    if report["text_for_no_area"]:
+        print("  hand-written text names no area of this module: %s"
+              % ", ".join(report["text_for_no_area"]))
     if report["left_by_script"]:
         print("  areas the original leaves by script, given a way back: %s"
               % ", ".join(report["left_by_script"]))
