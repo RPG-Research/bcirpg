@@ -507,6 +507,18 @@ def _compass(here, there):
     return "-".join(part for part in (north_south, east_west) if part)
 
 
+def _says_direction(name, way):
+    """Whether a place's own name already gives the direction to it.
+
+    A name written by hand may carry the compass itself - "North of the ship",
+    "The southern woods" - and an option saying "Go north to North of the ship"
+    says it twice. The direction is dropped when any word of the name begins
+    with a word of it, as "southern" begins with "south".
+    """
+    words = [word.lower() for word in str(name).split()]
+    return any(word.startswith(part) for part in way.split("-") for word in words)
+
+
 def _and_list(words):
     """Words joined the way a person lists them: "a", "a and b", "a, b and c"."""
     words = [w for w in words if w]
@@ -810,13 +822,18 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         for target in sorted(targets, key=lambda r: names[r]):
             portal = "%s_to_%s" % (slug, slug_of(target))
             # Which way it lies, when the original's own names put both areas
-            # on its map. An exit off the map keeps the plain wording.
+            # on its map - unless the way it lies is already in the name.
             way = _compass(squares[resref], squares[target])
+            if way and _says_direction(names[target], way):
+                way = ""
             if way:
                 options.append({"label": "Go %s to %s" % (way, names[target]), "goto": portal})
             else:
                 options.append({"label": "Go to %s" % names[target], "goto": portal})
-                report["exits_without_a_direction"] += 1
+                if not _compass(squares[resref], squares[target]):
+                    # Counted only when there was no direction to give at all;
+                    # a name that says the way itself is not a gap.
+                    report["exits_without_a_direction"] += 1
             spaces.append({
                 "id": portal, "action": "ChangeLocation",
                 "action_params": [region_display, names[target], hub_of(target)],
