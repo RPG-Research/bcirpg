@@ -187,12 +187,19 @@ static func load_path(path: String) -> Dictionary:
 	return out
 
 
-#FUNCTION: Every save in a directory
+#FUNCTION: Every save in a directory, most recent first
 #Params: the directory, usually DEFAULT_DIR
 #Returns: one record per *.json file: {path, ok, name, module_id, character,
-#	saved_at, error}, so the load screen can list a file it cannot read too
+#	saved_at, written_at, error}, so the load screen can list a file it cannot
+#	read too
 #Notes: A file that does not load is kept with its first error rather than
 #	hidden: a broken save is something the player should see and delete.
+#	The order is by when the save was written, newest first, because that is
+#	what a player is looking for at a load screen - and because the order a
+#	directory hands its files back in is not the order they were written, and
+#	can differ between machines. A save's own date is what it says it was
+#	written; a file that cannot be read has none, so the file's own time stands
+#	in for it.
 static func list_saves(dir_path: String = DEFAULT_DIR) -> Array:
 	var saves = []
 	var dir = Directory.new()
@@ -207,7 +214,8 @@ static func list_saves(dir_path: String = DEFAULT_DIR) -> Array:
 			var path = dir_path + "/" + entry
 			var read = load_path(path)
 			var record = {"path": path, "ok": read.ok, "name": entry.get_basename(),
-				"module_id": "", "character": "", "saved_at": {}, "error": ""}
+				"module_id": "", "character": "", "saved_at": {}, "written_at": 0,
+				"error": ""}
 			if read.ok:
 				record["name"] = str(read.doc.get("name", record["name"]))
 				record["module_id"] = str(read.doc.module.get("id", ""))
@@ -215,10 +223,39 @@ static func list_saves(dir_path: String = DEFAULT_DIR) -> Array:
 				record["saved_at"] = read.doc.get("saved_at", {})
 			else:
 				record["error"] = str(read.errors[0])
+			record["written_at"] = written_at(record)
 			saves.append(record)
 		entry = dir.get_next()
 	dir.list_dir_end()
+	saves.sort_custom(NewestFirst.new(), "before")
 	return saves
+
+
+#FUNCTION: When a save was written, as a number that can be sorted
+#Params: a record from list_saves
+#Returns: seconds since the epoch, as the save's own date, or the file's time
+#	when the save states none - a file that cannot be read states nothing
+#Notes: The save's date is what the game recorded when it wrote the file; the
+#	file's own time is when the bytes landed on disk, which a copy or a backup
+#	restore can move. The save's word is therefore taken first, and the file's
+#	only where there is no word to take.
+static func written_at(record: Dictionary) -> int:
+	var stamp = record.get("saved_at")
+	if typeof(stamp) == TYPE_DICTIONARY and stamp.has("year"):
+		return OS.get_unix_time_from_datetime(stamp)
+	var file = File.new()
+	if file.file_exists(str(record.get("path", ""))):
+		return file.get_modified_time(str(record["path"]))
+	return 0
+
+
+#Why sorting is written this way: Array.sort_custom wants an object holding the
+#	comparison, and a static function has no self to hand it, so the comparison
+#	lives in a class of its own. Earlier records are not compared, so saves
+#	written in the same second keep the order they were found in.
+class NewestFirst:
+	func before(a: Dictionary, b: Dictionary) -> bool:
+		return int(a.get("written_at", 0)) > int(b.get("written_at", 0))
 
 
 #FUNCTION: Delete a save
