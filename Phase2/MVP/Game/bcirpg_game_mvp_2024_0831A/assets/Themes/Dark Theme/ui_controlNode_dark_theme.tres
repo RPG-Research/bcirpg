@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=11 format=2]
+[gd_resource type="Theme" load_steps=12 format=2]
 
 [ext_resource path="res://assets/Themes/Dark Theme/sbf_black.tres" type="StyleBox" id=1]
 [ext_resource path="res://assets/liberation_serif_30pt.tres" type="DynamicFont" id=2]
@@ -38,6 +38,14 @@ corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id=11]
+bg_color = Color( 0, 0, 0, 1 )
+border_width_left = 1
+border_width_top = 28
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color( 1, 1, 1, 0.2 )
 
 [resource]
 resource_name = "Dark Theme"
@@ -215,4 +223,4 @@ VScrollBar/styles/scroll_focus = SubResource( 8 )
 WindowDialog/colors/title_color = Color( 1, 1, 1, 1 )
 WindowDialog/constants/title_height = 28
 WindowDialog/fonts/title_font = ExtResource( 3 )
-WindowDialog/styles/panel = ExtResource( 1 )
+WindowDialog/styles/panel = SubResource( 11 )
