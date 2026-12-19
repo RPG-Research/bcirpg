@@ -25,7 +25,7 @@
               "text": "You are in Sebastian's camp.\nSebastian's things, left in a bag under the trees where he means to come back for them. The rain keeps on.\nNobody is here.\nWays on: the beach, the southern woods and the western woods.",
               "options": [
                 {
-                  "label": "Take the door to the beach",
+                  "label": "Go north-east to the beach",
                   "goto": "Sebastian's_camp_to_The_beach"
                 },
                 {
@@ -46,7 +46,7 @@
                 "The beach",
                 "The_beach_hub"
               ],
-              "text": "You take the door north-east, towards the beach.",
+              "text": "You head north-east towards the beach.",
               "options": [
                 {
                   "label": "Go",
@@ -185,7 +185,7 @@
               "text": "You are in Castle Exterior.\nIn the castle grounds, in occasional rain and wind.\nNobody is here.\nWays on: Great Hall Castle and the beach.",
               "options": [
                 {
-                  "label": "Take the door to Great Hall Castle",
+                  "label": "Go to Great Hall Castle",
                   "goto": "Castle_Exterior_to_Great_Hall_Castle"
                 },
                 {
@@ -202,7 +202,7 @@
                 "Great Hall Castle",
                 "Great_Hall_Castle_hub"
               ],
-              "text": "You take the door towards Great Hall Castle.",
+              "text": "You head out for Great Hall Castle.",
               "options": [
                 {
                   "label": "Go",
@@ -297,7 +297,7 @@
                   "goto": "The_southern_woods_to_Sebastian's_camp"
                 },
                 {
-                  "label": "Take the door to the woods",
+                  "label": "Go north to the woods",
                   "goto": "The_southern_woods_to_The_woods"
                 }
               ]
@@ -326,7 +326,7 @@
                 "The woods",
                 "The_woods_hub"
               ],
-              "text": "You take the door north, towards the woods.",
+              "text": "You head north towards the woods.",
               "options": [
                 {
                   "label": "Go",
@@ -766,7 +766,7 @@
                   "goto": "Great_Hall_Castle__fixed_katana_e02"
                 },
                 {
-                  "label": "Take the door to Castle Exterior",
+                  "label": "Go to Castle Exterior",
                   "goto": "Great_Hall_Castle_to_Castle_Exterior"
                 },
                 {
@@ -783,7 +783,7 @@
                 "Castle Exterior",
                 "Castle_Exterior_hub"
               ],
-              "text": "You take the door towards Castle Exterior.",
+              "text": "You head out for Castle Exterior.",
               "options": [
                 {
                   "label": "Go",
@@ -1086,7 +1086,7 @@
                   "goto": "Caliban's_ground__calibanf6_e00"
                 },
                 {
-                  "label": "Take the door to the scrub",
+                  "label": "Go south to the scrub",
                   "goto": "Caliban's_ground_to_The_scrub"
                 },
                 {
@@ -1103,7 +1103,7 @@
                 "The scrub",
                 "The_scrub_hub"
               ],
-              "text": "You take the door south, towards the scrub.",
+              "text": "You head south towards the scrub.",
               "options": [
                 {
                   "label": "Go",
@@ -1566,7 +1566,7 @@
                   "goto": "The_woods__figure1_e00"
                 },
                 {
-                  "label": "Take the door to the southern woods",
+                  "label": "Go to the southern woods",
                   "goto": "The_woods_to_The_southern_woods"
                 },
                 {
@@ -1574,7 +1574,7 @@
                   "goto": "The_woods_to_The_western_woods"
                 },
                 {
-                  "label": "Take the door to p1_E8",
+                  "label": "Go north to p1_E8",
                   "goto": "The_woods_to_p1_E8"
                 }
               ]
@@ -1587,7 +1587,7 @@
                 "The southern woods",
                 "The_southern_woods_hub"
               ],
-              "text": "You take the door towards the southern woods.",
+              "text": "You head out for the southern woods.",
               "options": [
                 {
                   "label": "Go",
@@ -1619,7 +1619,7 @@
                 "p1_E8",
                 "p1_E8_hub"
               ],
-              "text": "You take the door north, towards p1_E8.",
+              "text": "You head north towards p1_E8.",
               "options": [
                 {
                   "label": "Go",

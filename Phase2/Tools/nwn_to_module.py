@@ -288,7 +288,13 @@ def read_area_contents(data):
     return {
         "creatures": [pick(c, ("Tag", "FirstName", "Conversation", "ScriptDialogue"))
                       for c in items("Creature List")],
-        "doors": [pick(d, ("Tag", "LinkedTo", "LinkedToModule")) for d in items("Door List")],
+        # A door is read with its model as well as its link: the model is what
+        # says whether it is a door a player sees or one of the toolset's
+        # invisible transitions, and the description is the author's own word
+        # for it where there is one.
+        "doors": [pick(d, ("Tag", "LinkedTo", "LinkedToModule", "TemplateResRef",
+                           "Description", "LocName", "GenericType_New"))
+                  for d in items("Door List")],
         "triggers": [pick(t, ("Tag", "LinkedTo", "LinkedToModule", "TransitionDestin"))
                      for t in items("TriggerList")],
         "waypoints": [pick(w, ("Tag", "LinkedTo", "LinkedToModule")) for w in items("WaypointList")],
@@ -519,6 +525,27 @@ def _says_direction(name, way):
     return any(word.startswith(part) for part in way.split("-") for word in words)
 
 
+# The toolset's own name for a transition door: an invisible object whose only
+# job is to link two areas. It is a door in the file and not a door in a room.
+TRANSITION_DOOR = re.compile(r"ttr", re.I)
+
+
+def _is_a_door(obj):
+    """Whether a door object is a door a player can be told to take.
+
+    The original has two kinds of doorway. A transition door is invisible - the
+    toolset names its models for the job (nw_door_ttr_25 and the like) and the
+    author writes nothing on it. Anything else was meant to be seen: the wooden
+    door in the ship that Stephano talks about, the stone door in the scrub
+    that the module describes as "Bound in iron strips, this stone door hangs
+    heavily upon its stout hinges." A door with words written on it is a door
+    whatever model it wears.
+    """
+    if str(obj.get("Description") or "").strip():
+        return True
+    return not TRANSITION_DOOR.search(str(obj.get("TemplateResRef") or ""))
+
+
 def _inline(name):
     """A place's name as it reads inside a sentence.
 
@@ -694,7 +721,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "placed_conversations": [], "unplaced_conversations": [],
         "left_by_script": [], "written_area_text": [], "text_for_no_area": [],
         "silent_creatures": [], "nameless_creatures": [],
-        "exits_without_a_direction": 0,
+        "exits_without_a_direction": 0, "exits_through_a_door": 0,
         "reachable_areas": 0, "unreachable_areas": [],
     }
 
@@ -834,7 +861,11 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                 else:
                     # Doors are read first, so a link reachable both ways is
                     # offered as the door, which is the one a player can see.
-                    targets.setdefault(owner, kind)
+                    # A transition door is a way on, not a door to take.
+                    if kind == "doors" and _is_a_door(obj):
+                        targets[owner] = "door"
+                    else:
+                        targets.setdefault(owner, "way")
                     inbound.setdefault(owner, set()).add(resref)
         exits = [_inline(names[r]) for r in sorted(targets, key=lambda r: names[r])]
         for target in sorted(targets, key=lambda r: names[r]):
@@ -849,9 +880,10 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                 report["exits_without_a_direction"] += 1
             elif _says_direction(names[target], way):
                 way = ""
-            if targets[target] == "doors":
+            if targets[target] == "door":
                 # The original's own way of putting it: Stephano tells a player
                 # to take the door behind them, not to walk north-west.
+                report["exits_through_a_door"] += 1
                 options.append({"label": "Take the door to %s" % to_name, "goto": portal})
                 portal_text = ("You take the door %s, towards %s." % (way, to_name) if way
                                else "You take the door towards %s." % to_name)
@@ -1259,6 +1291,8 @@ def main(argv=None):
     if report["text_for_no_area"]:
         print("  hand-written text names no area of this module: %s"
               % ", ".join(report["text_for_no_area"]))
+    print("  exits through a door the author meant a player to see: %d of %d"
+          % (report["exits_through_a_door"], report["door_links"]))
     if report["exits_without_a_direction"]:
         print("  exits with no direction to give (an area off the author's map): %d"
               % report["exits_without_a_direction"])
