@@ -519,6 +519,19 @@ def _says_direction(name, way):
     return any(word.startswith(part) for part in way.split("-") for word in words)
 
 
+def _inline(name):
+    """A place's name as it reads inside a sentence.
+
+    A hand-written name may begin with an article - The ship, The beach, The
+    woods - and a capital in the middle of a line ("You are in The ship") reads
+    as a mistake. The name keeps its capital as a name, on the location and in
+    the places the game reads it, and loses it where a sentence carries it.
+    """
+    if str(name).split(" ", 1)[0] in ("The", "A", "An"):
+        return name[0].lower() + name[1:]
+    return name
+
+
 def _and_list(words):
     """Words joined the way a person lists them: "a", "a and b", "a, b and c"."""
     words = [w for w in words if w]
@@ -802,7 +815,10 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
 
         # Where you can go. Each door out resolves to the area holding the object
         # it names; a door onto the same area, and one naming something absent,
-        # are reported rather than turned into a move.
+        # are reported rather than turned into a move. Which kind of thing it is
+        # is kept: the original has both visible doors and invisible triggers,
+        # never both for one link, and a door is something a player is told to
+        # take while a trigger is a way on.
         targets = {}
         for kind in ("doors", "triggers"):
             for obj in c.get(kind, []):
@@ -816,29 +832,39 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                 elif owner == resref:
                     report["self_links"] += 1
                 else:
-                    targets.setdefault(owner, []).append(obj.get("Tag"))
+                    # Doors are read first, so a link reachable both ways is
+                    # offered as the door, which is the one a player can see.
+                    targets.setdefault(owner, kind)
                     inbound.setdefault(owner, set()).add(resref)
-        exits = [names[r] for r in sorted(targets, key=lambda r: names[r])]
+        exits = [_inline(names[r]) for r in sorted(targets, key=lambda r: names[r])]
         for target in sorted(targets, key=lambda r: names[r]):
             portal = "%s_to_%s" % (slug, slug_of(target))
+            to_name = _inline(names[target])
             # Which way it lies, when the original's own names put both areas
             # on its map - unless the way it lies is already in the name.
             way = _compass(squares[resref], squares[target])
-            if way and _says_direction(names[target], way):
+            if not way:
+                # Counted when there was no direction to give at all; a name
+                # that says the way itself is not a gap.
+                report["exits_without_a_direction"] += 1
+            elif _says_direction(names[target], way):
                 way = ""
-            if way:
-                options.append({"label": "Go %s to %s" % (way, names[target]), "goto": portal})
+            if targets[target] == "doors":
+                # The original's own way of putting it: Stephano tells a player
+                # to take the door behind them, not to walk north-west.
+                options.append({"label": "Take the door to %s" % to_name, "goto": portal})
+                portal_text = ("You take the door %s, towards %s." % (way, to_name) if way
+                               else "You take the door towards %s." % to_name)
+            elif way:
+                options.append({"label": "Go %s to %s" % (way, to_name), "goto": portal})
+                portal_text = "You head %s towards %s." % (way, to_name)
             else:
-                options.append({"label": "Go to %s" % names[target], "goto": portal})
-                if not _compass(squares[resref], squares[target]):
-                    # Counted only when there was no direction to give at all;
-                    # a name that says the way itself is not a gap.
-                    report["exits_without_a_direction"] += 1
+                options.append({"label": "Go to %s" % to_name, "goto": portal})
+                portal_text = "You head out for %s." % to_name
             spaces.append({
                 "id": portal, "action": "ChangeLocation",
                 "action_params": [region_display, names[target], hub_of(target)],
-                "text": "You head %s towards %s." % (way, names[target]) if way
-                        else "You head out for %s." % names[target],
+                "text": portal_text,
                 "options": [{"label": "Go", "goto": hub_id}],
             })
 
@@ -867,7 +893,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         if written.get("description"):
             where = written["description"]
 
-        about = ["You are in %s." % loc_name]
+        about = ["You are in %s." % _inline(loc_name)]
         if where:
             about.append(where)
         if who:
@@ -911,7 +937,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         portal = "%s_leave" % slug_of(resref)
         loc["spaces"][0]["options"].append({"label": "Leave", "goto": portal})
         # The way back is a line like any other way out, so the text says it too.
-        leads_on = "Ways on: %s." % names[back]
+        leads_on = "Ways on: %s." % _inline(names[back])
         loc["spaces"][0]["text"] = "%s\n%s" % (loc["spaces"][0]["text"], leads_on)
         loc["description"] = "%s %s" % (loc["description"], leads_on)
         loc["spaces"].append({

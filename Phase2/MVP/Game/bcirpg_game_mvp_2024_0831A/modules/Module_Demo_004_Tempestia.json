@@ -16,24 +16,24 @@
       "locations": [
         {
           "name": "Sebastian's camp",
-          "description": "Sebastian's things, left in a bag under the trees where he means to come back for them. The rain keeps on. Nobody is here. Ways on: The beach, The southern woods and The western woods.",
+          "description": "Sebastian's things, left in a bag under the trees where he means to come back for them. The rain keeps on. Nobody is here. Ways on: the beach, the southern woods and the western woods.",
           "spaces": [
             {
               "id": "Sebastian's_camp_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Sebastian's camp.\nSebastian's things, left in a bag under the trees where he means to come back for them. The rain keeps on.\nNobody is here.\nWays on: The beach, The southern woods and The western woods.",
+              "text": "You are in Sebastian's camp.\nSebastian's things, left in a bag under the trees where he means to come back for them. The rain keeps on.\nNobody is here.\nWays on: the beach, the southern woods and the western woods.",
               "options": [
                 {
-                  "label": "Go north-east to The beach",
+                  "label": "Take the door to the beach",
                   "goto": "Sebastian's_camp_to_The_beach"
                 },
                 {
-                  "label": "Go east to The southern woods",
+                  "label": "Go east to the southern woods",
                   "goto": "Sebastian's_camp_to_The_southern_woods"
                 },
                 {
-                  "label": "Go north to The western woods",
+                  "label": "Go north to the western woods",
                   "goto": "Sebastian's_camp_to_The_western_woods"
                 }
               ]
@@ -46,7 +46,7 @@
                 "The beach",
                 "The_beach_hub"
               ],
-              "text": "You head north-east towards The beach.",
+              "text": "You take the door north-east, towards the beach.",
               "options": [
                 {
                   "label": "Go",
@@ -62,7 +62,7 @@
                 "The southern woods",
                 "The_southern_woods_hub"
               ],
-              "text": "You head east towards The southern woods.",
+              "text": "You head east towards the southern woods.",
               "options": [
                 {
                   "label": "Go",
@@ -78,7 +78,7 @@
                 "The western woods",
                 "The_western_woods_hub"
               ],
-              "text": "You head north towards The western woods.",
+              "text": "You head north towards the western woods.",
               "options": [
                 {
                   "label": "Go",
@@ -176,20 +176,20 @@
         },
         {
           "name": "Castle Exterior",
-          "description": "In the castle grounds, in occasional rain and wind. Nobody is here. Ways on: Great Hall Castle and The beach.",
+          "description": "In the castle grounds, in occasional rain and wind. Nobody is here. Ways on: Great Hall Castle and the beach.",
           "spaces": [
             {
               "id": "Castle_Exterior_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Castle Exterior.\nIn the castle grounds, in occasional rain and wind.\nNobody is here.\nWays on: Great Hall Castle and The beach.",
+              "text": "You are in Castle Exterior.\nIn the castle grounds, in occasional rain and wind.\nNobody is here.\nWays on: Great Hall Castle and the beach.",
               "options": [
                 {
-                  "label": "Go to Great Hall Castle",
+                  "label": "Take the door to Great Hall Castle",
                   "goto": "Castle_Exterior_to_Great_Hall_Castle"
                 },
                 {
-                  "label": "Go to The beach",
+                  "label": "Go to the beach",
                   "goto": "Castle_Exterior_to_The_beach"
                 }
               ]
@@ -202,7 +202,7 @@
                 "Great Hall Castle",
                 "Great_Hall_Castle_hub"
               ],
-              "text": "You head out for Great Hall Castle.",
+              "text": "You take the door towards Great Hall Castle.",
               "options": [
                 {
                   "label": "Go",
@@ -218,7 +218,7 @@
                 "The beach",
                 "The_beach_hub"
               ],
-              "text": "You head out for The beach.",
+              "text": "You head out for the beach.",
               "options": [
                 {
                   "label": "Go",
@@ -230,20 +230,20 @@
         },
         {
           "name": "The western woods",
-          "description": "In the forest. Nobody is here. Ways on: Sebastian's camp and The woods.",
+          "description": "In the forest. Nobody is here. Ways on: Sebastian's camp and the woods.",
           "spaces": [
             {
               "id": "The_western_woods_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in The western woods.\nIn the forest.\nNobody is here.\nWays on: Sebastian's camp and The woods.",
+              "text": "You are in the western woods.\nIn the forest.\nNobody is here.\nWays on: Sebastian's camp and the woods.",
               "options": [
                 {
                   "label": "Go south to Sebastian's camp",
                   "goto": "The_western_woods_to_Sebastian's_camp"
                 },
                 {
-                  "label": "Go east to The woods",
+                  "label": "Go east to the woods",
                   "goto": "The_western_woods_to_The_woods"
                 }
               ]
@@ -272,7 +272,7 @@
                 "The woods",
                 "The_woods_hub"
               ],
-              "text": "You head east towards The woods.",
+              "text": "You head east towards the woods.",
               "options": [
                 {
                   "label": "Go",
@@ -284,20 +284,20 @@
         },
         {
           "name": "The southern woods",
-          "description": "In the forest. Nobody is here. Ways on: Sebastian's camp and The woods.",
+          "description": "In the forest. Nobody is here. Ways on: Sebastian's camp and the woods.",
           "spaces": [
             {
               "id": "The_southern_woods_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in The southern woods.\nIn the forest.\nNobody is here.\nWays on: Sebastian's camp and The woods.",
+              "text": "You are in the southern woods.\nIn the forest.\nNobody is here.\nWays on: Sebastian's camp and the woods.",
               "options": [
                 {
                   "label": "Go west to Sebastian's camp",
                   "goto": "The_southern_woods_to_Sebastian's_camp"
                 },
                 {
-                  "label": "Go north to The woods",
+                  "label": "Take the door to the woods",
                   "goto": "The_southern_woods_to_The_woods"
                 }
               ]
@@ -326,7 +326,7 @@
                 "The woods",
                 "The_woods_hub"
               ],
-              "text": "You head north towards The woods.",
+              "text": "You take the door north, towards the woods.",
               "options": [
                 {
                   "label": "Go",
@@ -338,20 +338,20 @@
         },
         {
           "name": "The beach",
-          "description": "Where the boat lands and the island's paths begin. One path leads towards the castle; others lead inland. Nobody is here. Ways on: Castle Exterior, The scrub, p1_E8 and p1_G7.",
+          "description": "Where the boat lands and the island's paths begin. One path leads towards the castle; others lead inland. Nobody is here. Ways on: Castle Exterior, the scrub, p1_E8 and p1_G7.",
           "spaces": [
             {
               "id": "The_beach_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in The beach.\nWhere the boat lands and the island's paths begin. One path leads towards the castle; others lead inland.\nNobody is here.\nWays on: Castle Exterior, The scrub, p1_E8 and p1_G7.",
+              "text": "You are in the beach.\nWhere the boat lands and the island's paths begin. One path leads towards the castle; others lead inland.\nNobody is here.\nWays on: Castle Exterior, the scrub, p1_E8 and p1_G7.",
               "options": [
                 {
-                  "label": "Go to Castle Exterior",
+                  "label": "Take the door to Castle Exterior",
                   "goto": "The_beach_to_Castle_Exterior"
                 },
                 {
-                  "label": "Go north to The scrub",
+                  "label": "Go north to the scrub",
                   "goto": "The_beach_to_The_scrub"
                 },
                 {
@@ -372,7 +372,7 @@
                 "Castle Exterior",
                 "Castle_Exterior_hub"
               ],
-              "text": "You head out for Castle Exterior.",
+              "text": "You take the door towards Castle Exterior.",
               "options": [
                 {
                   "label": "Go",
@@ -388,7 +388,7 @@
                 "The scrub",
                 "The_scrub_hub"
               ],
-              "text": "You head north towards The scrub.",
+              "text": "You head north towards the scrub.",
               "options": [
                 {
                   "label": "Go",
@@ -486,13 +486,13 @@
         },
         {
           "name": "The ship",
-          "description": "Below decks, at night. A door leads up to the deck, and past that, the beach. Here: Trinculo, Sebastian and Stephano. King Alonso is here, and has nothing to say. Ways on: The beach.",
+          "description": "Below decks, at night. A door leads up to the deck, and past that, the beach. Here: Trinculo, Sebastian and Stephano. King Alonso is here, and has nothing to say. Ways on: the beach.",
           "spaces": [
             {
               "id": "The_ship_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in The ship.\nBelow decks, at night. A door leads up to the deck, and past that, the beach.\nHere: Trinculo, Sebastian and Stephano.\nKing Alonso is here, and has nothing to say.\nWays on: The beach.",
+              "text": "You are in the ship.\nBelow decks, at night. A door leads up to the deck, and past that, the beach.\nHere: Trinculo, Sebastian and Stephano.\nKing Alonso is here, and has nothing to say.\nWays on: the beach.",
               "options": [
                 {
                   "label": "Talk to Trinculo",
@@ -507,7 +507,7 @@
                   "goto": "The_ship__p1_g1_tut_steph_e00"
                 },
                 {
-                  "label": "Go north-west to The beach",
+                  "label": "Take the door to the beach",
                   "goto": "The_ship_to_The_beach"
                 },
                 {
@@ -525,7 +525,7 @@
                 "The beach",
                 "The_beach_hub"
               ],
-              "text": "You head north-west towards The beach.",
+              "text": "You take the door north-west, towards the beach.",
               "options": [
                 {
                   "label": "Go",
@@ -766,11 +766,11 @@
                   "goto": "Great_Hall_Castle__fixed_katana_e02"
                 },
                 {
-                  "label": "Go to Castle Exterior",
+                  "label": "Take the door to Castle Exterior",
                   "goto": "Great_Hall_Castle_to_Castle_Exterior"
                 },
                 {
-                  "label": "Go to Prospero's abode",
+                  "label": "Take the door to Prospero's abode",
                   "goto": "Great_Hall_Castle_to_Prospero's_abode"
                 }
               ]
@@ -783,7 +783,7 @@
                 "Castle Exterior",
                 "Castle_Exterior_hub"
               ],
-              "text": "You head out for Castle Exterior.",
+              "text": "You take the door towards Castle Exterior.",
               "options": [
                 {
                   "label": "Go",
@@ -799,7 +799,7 @@
                 "Prospero's abode",
                 "Prospero's_abode_hub"
               ],
-              "text": "You head out for Prospero's abode.",
+              "text": "You take the door towards Prospero's abode.",
               "options": [
                 {
                   "label": "Go",
@@ -1019,20 +1019,20 @@
         },
         {
           "name": "p1_E8",
-          "description": "In the forest. Nobody is here. Ways on: The beach and The woods.",
+          "description": "In the forest. Nobody is here. Ways on: the beach and the woods.",
           "spaces": [
             {
               "id": "p1_E8_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1_E8.\nIn the forest.\nNobody is here.\nWays on: The beach and The woods.",
+              "text": "You are in p1_E8.\nIn the forest.\nNobody is here.\nWays on: the beach and the woods.",
               "options": [
                 {
-                  "label": "Go east to The beach",
+                  "label": "Go east to the beach",
                   "goto": "p1_E8_to_The_beach"
                 },
                 {
-                  "label": "Go south to The woods",
+                  "label": "Go south to the woods",
                   "goto": "p1_E8_to_The_woods"
                 }
               ]
@@ -1045,7 +1045,7 @@
                 "The beach",
                 "The_beach_hub"
               ],
-              "text": "You head east towards The beach.",
+              "text": "You head east towards the beach.",
               "options": [
                 {
                   "label": "Go",
@@ -1061,7 +1061,7 @@
                 "The woods",
                 "The_woods_hub"
               ],
-              "text": "You head south towards The woods.",
+              "text": "You head south towards the woods.",
               "options": [
                 {
                   "label": "Go",
@@ -1073,24 +1073,24 @@
         },
         {
           "name": "Caliban's ground",
-          "description": "Dead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean. Caliban is out here looking for something edible. Here: Caliban. Ways on: The scrub and p1F5Area.",
+          "description": "Dead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean. Caliban is out here looking for something edible. Here: Caliban. Ways on: the scrub and p1F5Area.",
           "spaces": [
             {
               "id": "Caliban's_ground_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Caliban's ground.\nDead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean. Caliban is out here looking for something edible.\nHere: Caliban.\nWays on: The scrub and p1F5Area.",
+              "text": "You are in Caliban's ground.\nDead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean. Caliban is out here looking for something edible.\nHere: Caliban.\nWays on: the scrub and p1F5Area.",
               "options": [
                 {
                   "label": "Talk to Caliban",
                   "goto": "Caliban's_ground__calibanf6_e00"
                 },
                 {
-                  "label": "Go south to The scrub",
+                  "label": "Take the door to the scrub",
                   "goto": "Caliban's_ground_to_The_scrub"
                 },
                 {
-                  "label": "Go north to p1F5Area",
+                  "label": "Take the door to p1F5Area",
                   "goto": "Caliban's_ground_to_p1F5Area"
                 }
               ]
@@ -1103,7 +1103,7 @@
                 "The scrub",
                 "The_scrub_hub"
               ],
-              "text": "You head south towards The scrub.",
+              "text": "You take the door south, towards the scrub.",
               "options": [
                 {
                   "label": "Go",
@@ -1119,7 +1119,7 @@
                 "p1F5Area",
                 "p1F5Area_hub"
               ],
-              "text": "You head north towards p1F5Area.",
+              "text": "You take the door north, towards p1F5Area.",
               "options": [
                 {
                   "label": "Go",
@@ -1289,16 +1289,16 @@
         },
         {
           "name": "p1_G7",
-          "description": "In tropical ground. Nobody is here. Ways on: The beach and p1_G6_subArea.",
+          "description": "In tropical ground. Nobody is here. Ways on: the beach and p1_G6_subArea.",
           "spaces": [
             {
               "id": "p1_G7_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1_G7.\nIn tropical ground.\nNobody is here.\nWays on: The beach and p1_G6_subArea.",
+              "text": "You are in p1_G7.\nIn tropical ground.\nNobody is here.\nWays on: the beach and p1_G6_subArea.",
               "options": [
                 {
-                  "label": "Go south-west to The beach",
+                  "label": "Go south-west to the beach",
                   "goto": "p1_G7_to_The_beach"
                 },
                 {
@@ -1315,7 +1315,7 @@
                 "The beach",
                 "The_beach_hub"
               ],
-              "text": "You head south-west towards The beach.",
+              "text": "You head south-west towards the beach.",
               "options": [
                 {
                   "label": "Go",
@@ -1343,24 +1343,24 @@
         },
         {
           "name": "The kelp shore",
-          "description": "In tropical ground: palms, trees, kelp and boulders. Here: Trinculo. Sailor is here, and has nothing to say. Ways on: The beach and The hay field.",
+          "description": "In tropical ground: palms, trees, kelp and boulders. Here: Trinculo. Sailor is here, and has nothing to say. Ways on: the beach and the hay field.",
           "spaces": [
             {
               "id": "The_kelp_shore_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in The kelp shore.\nIn tropical ground: palms, trees, kelp and boulders.\nHere: Trinculo.\nSailor is here, and has nothing to say.\nWays on: The beach and The hay field.",
+              "text": "You are in the kelp shore.\nIn tropical ground: palms, trees, kelp and boulders.\nHere: Trinculo.\nSailor is here, and has nothing to say.\nWays on: the beach and the hay field.",
               "options": [
                 {
                   "label": "Talk to Trinculo",
                   "goto": "The_kelp_shore__p1i3conv_trnculo_e06"
                 },
                 {
-                  "label": "Go south-west to The beach",
+                  "label": "Take the door to the beach",
                   "goto": "The_kelp_shore_to_The_beach"
                 },
                 {
-                  "label": "Go south to The hay field",
+                  "label": "Go south to the hay field",
                   "goto": "The_kelp_shore_to_The_hay_field"
                 }
               ]
@@ -1373,7 +1373,7 @@
                 "The beach",
                 "The_beach_hub"
               ],
-              "text": "You head south-west towards The beach.",
+              "text": "You take the door south-west, towards the beach.",
               "options": [
                 {
                   "label": "Go",
@@ -1389,7 +1389,7 @@
                 "The hay field",
                 "The_hay_field_hub"
               ],
-              "text": "You head south towards The hay field.",
+              "text": "You head south towards the hay field.",
               "options": [
                 {
                   "label": "Go",
@@ -1553,28 +1553,28 @@
         },
         {
           "name": "The woods",
-          "description": "The trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in. Here: Ariel. Ways on: The southern woods, The western woods and p1_E8.",
+          "description": "The trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in. Here: Ariel. Ways on: the southern woods, the western woods and p1_E8.",
           "spaces": [
             {
               "id": "The_woods_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in The woods.\nThe trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in.\nHere: Ariel.\nWays on: The southern woods, The western woods and p1_E8.",
+              "text": "You are in the woods.\nThe trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in.\nHere: Ariel.\nWays on: the southern woods, the western woods and p1_E8.",
               "options": [
                 {
                   "label": "Talk to Ariel",
                   "goto": "The_woods__figure1_e00"
                 },
                 {
-                  "label": "Go to The southern woods",
+                  "label": "Take the door to the southern woods",
                   "goto": "The_woods_to_The_southern_woods"
                 },
                 {
-                  "label": "Go to The western woods",
+                  "label": "Go to the western woods",
                   "goto": "The_woods_to_The_western_woods"
                 },
                 {
-                  "label": "Go north to p1_E8",
+                  "label": "Take the door to p1_E8",
                   "goto": "The_woods_to_p1_E8"
                 }
               ]
@@ -1587,7 +1587,7 @@
                 "The southern woods",
                 "The_southern_woods_hub"
               ],
-              "text": "You head out for The southern woods.",
+              "text": "You take the door towards the southern woods.",
               "options": [
                 {
                   "label": "Go",
@@ -1603,7 +1603,7 @@
                 "The western woods",
                 "The_western_woods_hub"
               ],
-              "text": "You head out for The western woods.",
+              "text": "You head out for the western woods.",
               "options": [
                 {
                   "label": "Go",
@@ -1619,7 +1619,7 @@
                 "p1_E8",
                 "p1_E8_hub"
               ],
-              "text": "You head north towards p1_E8.",
+              "text": "You take the door north, towards p1_E8.",
               "options": [
                 {
                   "label": "Go",
@@ -1667,20 +1667,20 @@
         },
         {
           "name": "Stephano's camp",
-          "description": "A campfire among the rocks and driftwood, where Stephano stopped on his way to look for the others. Here: Stephano. Ways on: The beach and p1F5Area.",
+          "description": "A campfire among the rocks and driftwood, where Stephano stopped on his way to look for the others. Here: Stephano. Ways on: the beach and p1F5Area.",
           "spaces": [
             {
               "id": "Stephano's_camp_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Stephano's camp.\nA campfire among the rocks and driftwood, where Stephano stopped on his way to look for the others.\nHere: Stephano.\nWays on: The beach and p1F5Area.",
+              "text": "You are in Stephano's camp.\nA campfire among the rocks and driftwood, where Stephano stopped on his way to look for the others.\nHere: Stephano.\nWays on: the beach and p1F5Area.",
               "options": [
                 {
                   "label": "Talk to Stephano",
                   "goto": "Stephano's_camp__p1f4shipstephano_e00"
                 },
                 {
-                  "label": "Go south to The beach",
+                  "label": "Take the door to the beach",
                   "goto": "Stephano's_camp_to_The_beach"
                 },
                 {
@@ -1697,7 +1697,7 @@
                 "The beach",
                 "The_beach_hub"
               ],
-              "text": "You head south towards The beach.",
+              "text": "You take the door south, towards the beach.",
               "options": [
                 {
                   "label": "Go",
@@ -1899,24 +1899,24 @@
         },
         {
           "name": "The scrub",
-          "description": "Tracks cross the scrub, and an animal is caught in rope here, whining. Here: Dog. Ways on: Caliban's ground and The beach.",
+          "description": "Tracks cross the scrub, and an animal is caught in rope here, whining. Here: Dog. Ways on: Caliban's ground and the beach.",
           "spaces": [
             {
               "id": "The_scrub_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in The scrub.\nTracks cross the scrub, and an animal is caught in rope here, whining.\nHere: Dog.\nWays on: Caliban's ground and The beach.",
+              "text": "You are in the scrub.\nTracks cross the scrub, and an animal is caught in rope here, whining.\nHere: Dog.\nWays on: Caliban's ground and the beach.",
               "options": [
                 {
                   "label": "Talk to Dog",
                   "goto": "The_scrub__p1_f7_inj_dog_e05"
                 },
                 {
-                  "label": "Go north to Caliban's ground",
+                  "label": "Take the door to Caliban's ground",
                   "goto": "The_scrub_to_Caliban's_ground"
                 },
                 {
-                  "label": "Go south to The beach",
+                  "label": "Take the door to the beach",
                   "goto": "The_scrub_to_The_beach"
                 }
               ]
@@ -1929,7 +1929,7 @@
                 "Caliban's ground",
                 "Caliban's_ground_hub"
               ],
-              "text": "You head north towards Caliban's ground.",
+              "text": "You take the door north, towards Caliban's ground.",
               "options": [
                 {
                   "label": "Go",
@@ -1945,7 +1945,7 @@
                 "The beach",
                 "The_beach_hub"
               ],
-              "text": "You head south towards The beach.",
+              "text": "You take the door south, towards the beach.",
               "options": [
                 {
                   "label": "Go",
@@ -2049,16 +2049,16 @@
         },
         {
           "name": "The mushroom grove",
-          "description": "In tropical ground, in wind: mushrooms, butterflies, boulders and fungus. Something is here. Ways on: The hay field and p1H5Area.",
+          "description": "In tropical ground, in wind: mushrooms, butterflies, boulders and fungus. Something is here. Ways on: the hay field and p1H5Area.",
           "spaces": [
             {
               "id": "The_mushroom_grove_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in The mushroom grove.\nIn tropical ground, in wind: mushrooms, butterflies, boulders and fungus.\nSomething is here.\nWays on: The hay field and p1H5Area.",
+              "text": "You are in the mushroom grove.\nIn tropical ground, in wind: mushrooms, butterflies, boulders and fungus.\nSomething is here.\nWays on: the hay field and p1H5Area.",
               "options": [
                 {
-                  "label": "Go east to The hay field",
+                  "label": "Go east to the hay field",
                   "goto": "The_mushroom_grove_to_The_hay_field"
                 },
                 {
@@ -2075,7 +2075,7 @@
                 "The hay field",
                 "The_hay_field_hub"
               ],
-              "text": "You head east towards The hay field.",
+              "text": "You head east towards the hay field.",
               "options": [
                 {
                   "label": "Go",
@@ -2103,20 +2103,20 @@
         },
         {
           "name": "p1H5Area",
-          "description": "In tropical ground, with loot. Nobody is here. Ways on: North of the ship and The mushroom grove.",
+          "description": "In tropical ground, with loot. Nobody is here. Ways on: North of the ship and the mushroom grove.",
           "spaces": [
             {
               "id": "p1H5Area_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1H5Area.\nIn tropical ground, with loot.\nNobody is here.\nWays on: North of the ship and The mushroom grove.",
+              "text": "You are in p1H5Area.\nIn tropical ground, with loot.\nNobody is here.\nWays on: North of the ship and the mushroom grove.",
               "options": [
                 {
                   "label": "Go west to North of the ship",
                   "goto": "p1H5Area_to_North_of_the_ship"
                 },
                 {
-                  "label": "Go north to The mushroom grove",
+                  "label": "Go north to the mushroom grove",
                   "goto": "p1H5Area_to_The_mushroom_grove"
                 }
               ]
@@ -2145,7 +2145,7 @@
                 "The mushroom grove",
                 "The_mushroom_grove_hub"
               ],
-              "text": "You head north towards The mushroom grove.",
+              "text": "You head north towards the mushroom grove.",
               "options": [
                 {
                   "label": "Go",
@@ -2157,20 +2157,20 @@
         },
         {
           "name": "The hay field",
-          "description": "In tropical ground: trees, a rail fence, hay and boulders. Nobody is here. Ways on: The kelp shore and The mushroom grove.",
+          "description": "In tropical ground: trees, a rail fence, hay and boulders. Nobody is here. Ways on: the kelp shore and the mushroom grove.",
           "spaces": [
             {
               "id": "The_hay_field_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in The hay field.\nIn tropical ground: trees, a rail fence, hay and boulders.\nNobody is here.\nWays on: The kelp shore and The mushroom grove.",
+              "text": "You are in the hay field.\nIn tropical ground: trees, a rail fence, hay and boulders.\nNobody is here.\nWays on: the kelp shore and the mushroom grove.",
               "options": [
                 {
-                  "label": "Go north to The kelp shore",
+                  "label": "Go north to the kelp shore",
                   "goto": "The_hay_field_to_The_kelp_shore"
                 },
                 {
-                  "label": "Go west to The mushroom grove",
+                  "label": "Go west to the mushroom grove",
                   "goto": "The_hay_field_to_The_mushroom_grove"
                 }
               ]
@@ -2183,7 +2183,7 @@
                 "The kelp shore",
                 "The_kelp_shore_hub"
               ],
-              "text": "You head north towards The kelp shore.",
+              "text": "You head north towards the kelp shore.",
               "options": [
                 {
                   "label": "Go",
@@ -2199,7 +2199,7 @@
                 "The mushroom grove",
                 "The_mushroom_grove_hub"
               ],
-              "text": "You head west towards The mushroom grove.",
+              "text": "You head west towards the mushroom grove.",
               "options": [
                 {
                   "label": "Go",
