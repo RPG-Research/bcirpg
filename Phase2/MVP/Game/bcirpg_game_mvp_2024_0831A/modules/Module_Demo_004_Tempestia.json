@@ -347,7 +347,7 @@
               "text": "You are in the beach.\nWhere the boat lands and the island's paths begin. One path leads towards the castle; others lead inland.\nNobody is here.\nWays on: Castle Exterior, the scrub, p1_E8 and p1_G7.",
               "options": [
                 {
-                  "label": "Take the door to Castle Exterior",
+                  "label": "Go to Castle Exterior",
                   "goto": "The_beach_to_Castle_Exterior"
                 },
                 {
@@ -372,7 +372,7 @@
                 "Castle Exterior",
                 "Castle_Exterior_hub"
               ],
-              "text": "You take the door towards Castle Exterior.",
+              "text": "You head out for Castle Exterior.",
               "options": [
                 {
                   "label": "Go",
@@ -770,7 +770,7 @@
                   "goto": "Great_Hall_Castle_to_Castle_Exterior"
                 },
                 {
-                  "label": "Take the door to Prospero's abode",
+                  "label": "Go to Prospero's abode",
                   "goto": "Great_Hall_Castle_to_Prospero's_abode"
                 }
               ]
@@ -799,7 +799,7 @@
                 "Prospero's abode",
                 "Prospero's_abode_hub"
               ],
-              "text": "You take the door towards Prospero's abode.",
+              "text": "You head out for Prospero's abode.",
               "options": [
                 {
                   "label": "Go",
@@ -1090,7 +1090,7 @@
                   "goto": "Caliban's_ground_to_The_scrub"
                 },
                 {
-                  "label": "Take the door to p1F5Area",
+                  "label": "Go north to p1F5Area",
                   "goto": "Caliban's_ground_to_p1F5Area"
                 }
               ]
@@ -1119,7 +1119,7 @@
                 "p1F5Area",
                 "p1F5Area_hub"
               ],
-              "text": "You take the door north, towards p1F5Area.",
+              "text": "You head north towards p1F5Area.",
               "options": [
                 {
                   "label": "Go",
@@ -1356,7 +1356,7 @@
                   "goto": "The_kelp_shore__p1i3conv_trnculo_e06"
                 },
                 {
-                  "label": "Take the door to the beach",
+                  "label": "Go south-west to the beach",
                   "goto": "The_kelp_shore_to_The_beach"
                 },
                 {
@@ -1373,7 +1373,7 @@
                 "The beach",
                 "The_beach_hub"
               ],
-              "text": "You take the door south-west, towards the beach.",
+              "text": "You head south-west towards the beach.",
               "options": [
                 {
                   "label": "Go",
@@ -1680,7 +1680,7 @@
                   "goto": "Stephano's_camp__p1f4shipstephano_e00"
                 },
                 {
-                  "label": "Take the door to the beach",
+                  "label": "Go south to the beach",
                   "goto": "Stephano's_camp_to_The_beach"
                 },
                 {
@@ -1697,7 +1697,7 @@
                 "The beach",
                 "The_beach_hub"
               ],
-              "text": "You take the door south, towards the beach.",
+              "text": "You head south towards the beach.",
               "options": [
                 {
                   "label": "Go",
@@ -1912,11 +1912,11 @@
                   "goto": "The_scrub__p1_f7_inj_dog_e05"
                 },
                 {
-                  "label": "Take the door to Caliban's ground",
+                  "label": "Go north to Caliban's ground",
                   "goto": "The_scrub_to_Caliban's_ground"
                 },
                 {
-                  "label": "Take the door to the beach",
+                  "label": "Go south to the beach",
                   "goto": "The_scrub_to_The_beach"
                 }
               ]
@@ -1929,7 +1929,7 @@
                 "Caliban's ground",
                 "Caliban's_ground_hub"
               ],
-              "text": "You take the door north, towards Caliban's ground.",
+              "text": "You head north towards Caliban's ground.",
               "options": [
                 {
                   "label": "Go",
@@ -1945,7 +1945,7 @@
                 "The beach",
                 "The_beach_hub"
               ],
-              "text": "You take the door south, towards the beach.",
+              "text": "You head south towards the beach.",
               "options": [
                 {
                   "label": "Go",
