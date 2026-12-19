@@ -234,7 +234,15 @@ def read_area(data):
     return {"tag": str(root.get("Tag") or "").strip(),
             "name": str(root.get("Name") or "").strip(),
             "resref": str(root.get("ResRef") or "").strip(),
-            "tileset": str(root.get("Tileset") or "").strip()}
+            "tileset": str(root.get("Tileset") or "").strip(),
+            # What the area's sky is set to. The chances are percentages, so a
+            # hundred is rain that is always falling and twenty is rain that
+            # comes and goes; wind is a strength rather than a chance.
+            "is_night": int(root.get("IsNight") or 0),
+            "chance_rain": int(root.get("ChanceRain") or 0),
+            "chance_snow": int(root.get("ChanceSnow") or 0),
+            "chance_lightning": int(root.get("ChanceLightning") or 0),
+            "wind_power": int(root.get("WindPower") or 0)}
 
 
 def read_creature(data):
@@ -373,6 +381,32 @@ SCENERY = (
     ("table", "a table", 1),
     ("book", "books", 1),
 )
+
+
+def _setting_clause(area):
+    """Where an area is, when it is, and what its sky is doing.
+
+    The original records these and never says them: an area is night or day,
+    and carries a percentage chance of rain, snow and lightning plus a wind
+    strength. Read as a place - "the forest at night, in rain" - they are most
+    of what a text game has instead of a picture.
+    """
+    clause = TILESET_SETTING.get(str(area.get("tileset", "")).lower(), "")
+    if area.get("is_night"):
+        clause += " at night"
+    weather = []
+    for key, word in (("chance_rain", "rain"), ("chance_snow", "snow"),
+                      ("chance_lightning", "lightning")):
+        chance = int(area.get(key) or 0)
+        if chance >= 100:
+            weather.append(word)
+        elif chance > 0:
+            weather.append("occasional %s" % word)
+    if area.get("wind_power"):
+        weather.append("wind")
+    if weather:
+        clause += ", in %s" % _and_list(weather)
+    return clause
 
 
 def _scenery_of(placeables, limit=4):
@@ -565,6 +599,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "unresolved_links": [], "empty_areas": [],
         "placed_conversations": [], "unplaced_conversations": [],
         "left_by_script": [], "written_area_text": [], "text_for_no_area": [],
+        "silent_creatures": [], "nameless_creatures": [],
         "reachable_areas": 0, "unreachable_areas": [],
     }
 
@@ -643,20 +678,39 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         c = contents.get(resref, {})
         written = area_text.get(resref, {})
         options, spaces = [], []
-        who = []
+        who, silent, occupants = [], [], 0
 
         # Who is here. A placed creature carries its conversation in
-        # Conversation, which names a dialogue this module holds.
+        # Conversation, which names a dialogue this module holds. One that
+        # names none is still standing in the area: it is listed as being
+        # here, so a room's people are all of its people, and said to have
+        # nothing to say, so its name is not a door that opens on nothing.
         for creature in c.get("creatures", []):
             convo = _conversation_of(creature, dialogues)
-            if not convo:
-                continue
-            placed.add(convo)
-            first = dialogues[convo]["starting"][0] if dialogues[convo]["starting"] else 0
-            name = creature.get("FirstName") or creature.get("Tag")
-            who.append(name)
-            options.append({"label": "Talk to %s" % name,
-                            "goto": "%s__%s_e%02d" % (slug, convo, first)})
+            given = str(creature.get("FirstName") or "").strip()
+            if convo:
+                placed.add(convo)
+                first = dialogues[convo]["starting"][0] if dialogues[convo]["starting"] else 0
+                # An option needs something to call the speaker, so a creature
+                # the author left unnamed falls back to the handle it was
+                # placed under, which is at least the author's own word.
+                label = given or str(creature.get("Tag") or "someone").strip()
+                who.append(label)
+                options.append({"label": "Talk to %s" % label,
+                                "goto": "%s__%s_e%02d" % (slug, convo, first)})
+            elif given:
+                # Present, but carries no dialogue: named apart from the people
+                # above, who can be talked to.
+                silent.append(given)
+                report["silent_creatures"].append("%s in %s" % (given, loc_name))
+            else:
+                # Somewhere in the area is a creature the module never named -
+                # one of the original's ambient things. Its handle is an engine
+                # resref, which is not a name to put in front of a player, so
+                # the area says something is here and the run says what it is.
+                occupants += 1
+                report["nameless_creatures"].append(
+                    "%s in %s" % (str(creature.get("Tag") or "?").strip(), loc_name))
 
         # Where you can go. Each door out resolves to the area holding the object
         # it names; a door onto the same area, and one naming something absent,
@@ -694,7 +748,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # An area with no description of its own still says what a player can
         # see in it: the ground it is built on, what stands on that ground,
         # who is here, and where each way out leads.
-        setting = TILESET_SETTING.get(str(areas[resref].get("tileset", "")).lower(), "")
+        setting = _setting_clause(areas[resref])
         scene = _scenery_of(c.get("placeables", []))
         if setting and len(scene) > 1:
             where = "In %s: %s." % (setting, _and_list(scene))
@@ -715,7 +769,19 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         about = ["You are in %s." % loc_name]
         if where:
             about.append(where)
-        about.append("Here: %s." % _and_list(who) if who else "Nobody is here.")
+        if who:
+            about.append("Here: %s." % _and_list(who))
+        elif occupants:
+            about.append("Something is here.")
+        else:
+            about.append("Nobody is here.")
+        if silent:
+            # Named separately rather than in the line above, so a name is not
+            # read twice and it is clear this is someone present, not someone
+            # who can be spoken to.
+            about.append("%s %s here, and %s nothing to say."
+                         % (_and_list(silent), "are" if len(silent) > 1 else "is",
+                            "have" if len(silent) > 1 else "has"))
         if exits:
             about.append("Ways on: %s." % _and_list(exits))
 
@@ -1049,6 +1115,12 @@ def main(argv=None):
         if report["unplaced_conversations"] else ""))
     print("  substituted: %d empty lines, %d empty labels"
           % (report["empty_entry_texts"], report["empty_reply_labels"]))
+    if report["silent_creatures"]:
+        print("  creatures standing in an area with nothing to say: %d (%s)"
+              % (len(report["silent_creatures"]), "; ".join(report["silent_creatures"])))
+    if report["nameless_creatures"]:
+        print("  creatures the module never named (an area says only that something is here): %s"
+              % "; ".join(report["nameless_creatures"]))
     if report["written_area_text"]:
         print("  hand-written area text: %d of %d areas%s" % (
             len(report["written_area_text"]), len(report["areas"]),

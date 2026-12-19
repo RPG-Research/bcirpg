@@ -16,17 +16,17 @@
       "locations": [
         {
           "name": "d10Sebastian",
-          "description": "In the forest, with loot. Nobody is here. Ways on: F8_homebase, d9SebastianWest and e10SebastianSouth.",
+          "description": "In the forest, in rain and wind, with loot. Nobody is here. Ways on: The beach, d9SebastianWest and e10SebastianSouth.",
           "spaces": [
             {
               "id": "d10Sebastian_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in d10Sebastian.\nIn the forest, with loot.\nNobody is here.\nWays on: F8_homebase, d9SebastianWest and e10SebastianSouth.",
+              "text": "You are in d10Sebastian.\nIn the forest, in rain and wind, with loot.\nNobody is here.\nWays on: The beach, d9SebastianWest and e10SebastianSouth.",
               "options": [
                 {
-                  "label": "Go to F8_homebase",
-                  "goto": "d10Sebastian_to_F8_homebase"
+                  "label": "Go to The beach",
+                  "goto": "d10Sebastian_to_The_beach"
                 },
                 {
                   "label": "Go to d9SebastianWest",
@@ -39,14 +39,14 @@
               ]
             },
             {
-              "id": "d10Sebastian_to_F8_homebase",
+              "id": "d10Sebastian_to_The_beach",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "F8_homebase",
-                "F8_homebase_hub"
+                "The beach",
+                "The_beach_hub"
               ],
-              "text": "You head out for F8_homebase.",
+              "text": "You head out for The beach.",
               "options": [
                 {
                   "label": "Go",
@@ -90,13 +90,13 @@
         },
         {
           "name": "B12_Final_Boss",
-          "description": "In the castle. Here: Prospero. Ways on: greatHallCastle.",
+          "description": "In the castle at night. Here: Prospero. Ways on: greatHallCastle.",
           "spaces": [
             {
               "id": "B12_Final_Boss_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in B12_Final_Boss.\nIn the castle.\nHere: Prospero.\nWays on: greatHallCastle.",
+              "text": "You are in B12_Final_Boss.\nIn the castle at night.\nHere: Prospero.\nWays on: greatHallCastle.",
               "options": [
                 {
                   "label": "Talk to Prospero",
@@ -176,17 +176,17 @@
         },
         {
           "name": "Castle Exterior",
-          "description": "In the castle grounds. Nobody is here. Ways on: F8_homebase and greatHallCastle.",
+          "description": "In the castle grounds, in occasional rain and wind. Nobody is here. Ways on: The beach and greatHallCastle.",
           "spaces": [
             {
               "id": "Castle_Exterior_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Castle Exterior.\nIn the castle grounds.\nNobody is here.\nWays on: F8_homebase and greatHallCastle.",
+              "text": "You are in Castle Exterior.\nIn the castle grounds, in occasional rain and wind.\nNobody is here.\nWays on: The beach and greatHallCastle.",
               "options": [
                 {
-                  "label": "Go to F8_homebase",
-                  "goto": "Castle_Exterior_to_F8_homebase"
+                  "label": "Go to The beach",
+                  "goto": "Castle_Exterior_to_The_beach"
                 },
                 {
                   "label": "Go to greatHallCastle",
@@ -195,14 +195,14 @@
               ]
             },
             {
-              "id": "Castle_Exterior_to_F8_homebase",
+              "id": "Castle_Exterior_to_The_beach",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "F8_homebase",
-                "F8_homebase_hub"
+                "The beach",
+                "The_beach_hub"
               ],
-              "text": "You head out for F8_homebase.",
+              "text": "You head out for The beach.",
               "options": [
                 {
                   "label": "Go",
@@ -337,35 +337,35 @@
           ]
         },
         {
-          "name": "F8_homebase",
-          "description": "In tropical ground. Nobody is here. Ways on: Castle Exterior, F7, p1_E8 and p1_G7.",
+          "name": "The beach",
+          "description": "Where the boat lands and the island's paths begin. One path leads towards the castle; others lead inland. Nobody is here. Ways on: Castle Exterior, F7, p1_E8 and p1_G7.",
           "spaces": [
             {
-              "id": "F8_homebase_hub",
+              "id": "The_beach_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in F8_homebase.\nIn tropical ground.\nNobody is here.\nWays on: Castle Exterior, F7, p1_E8 and p1_G7.",
+              "text": "You are in The beach.\nWhere the boat lands and the island's paths begin. One path leads towards the castle; others lead inland.\nNobody is here.\nWays on: Castle Exterior, F7, p1_E8 and p1_G7.",
               "options": [
                 {
                   "label": "Go to Castle Exterior",
-                  "goto": "F8_homebase_to_Castle_Exterior"
+                  "goto": "The_beach_to_Castle_Exterior"
                 },
                 {
                   "label": "Go to F7",
-                  "goto": "F8_homebase_to_F7"
+                  "goto": "The_beach_to_F7"
                 },
                 {
                   "label": "Go to p1_E8",
-                  "goto": "F8_homebase_to_p1_E8"
+                  "goto": "The_beach_to_p1_E8"
                 },
                 {
                   "label": "Go to p1_G7",
-                  "goto": "F8_homebase_to_p1_G7"
+                  "goto": "The_beach_to_p1_G7"
                 }
               ]
             },
             {
-              "id": "F8_homebase_to_Castle_Exterior",
+              "id": "The_beach_to_Castle_Exterior",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -376,12 +376,12 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "F8_homebase_hub"
+                  "goto": "The_beach_hub"
                 }
               ]
             },
             {
-              "id": "F8_homebase_to_F7",
+              "id": "The_beach_to_F7",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -392,12 +392,12 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "F8_homebase_hub"
+                  "goto": "The_beach_hub"
                 }
               ]
             },
             {
-              "id": "F8_homebase_to_p1_E8",
+              "id": "The_beach_to_p1_E8",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -408,12 +408,12 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "F8_homebase_hub"
+                  "goto": "The_beach_hub"
                 }
               ]
             },
             {
-              "id": "F8_homebase_to_p1_G7",
+              "id": "The_beach_to_p1_G7",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -424,7 +424,7 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "F8_homebase_hub"
+                  "goto": "The_beach_hub"
                 }
               ]
             }
@@ -486,13 +486,13 @@
         },
         {
           "name": "The ship",
-          "description": "Below decks, at night. A door leads up to the deck, and past that, the beach. Here: Trinculo, Sebastian and Stephano. Ways on: F8_homebase.",
+          "description": "Below decks, at night. A door leads up to the deck, and past that, the beach. Here: Trinculo, Sebastian and Stephano. King Alonso is here, and has nothing to say. Ways on: The beach.",
           "spaces": [
             {
               "id": "The_ship_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in The ship.\nBelow decks, at night. A door leads up to the deck, and past that, the beach.\nHere: Trinculo, Sebastian and Stephano.\nWays on: F8_homebase.",
+              "text": "You are in The ship.\nBelow decks, at night. A door leads up to the deck, and past that, the beach.\nHere: Trinculo, Sebastian and Stephano.\nKing Alonso is here, and has nothing to say.\nWays on: The beach.",
               "options": [
                 {
                   "label": "Talk to Trinculo",
@@ -507,8 +507,8 @@
                   "goto": "The_ship__p1_g1_tut_steph_e00"
                 },
                 {
-                  "label": "Go to F8_homebase",
-                  "goto": "The_ship_to_F8_homebase"
+                  "label": "Go to The beach",
+                  "goto": "The_ship_to_The_beach"
                 },
                 {
                   "label": "Unplaced conversations",
@@ -518,14 +518,14 @@
               "start": true
             },
             {
-              "id": "The_ship_to_F8_homebase",
+              "id": "The_ship_to_The_beach",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "F8_homebase",
-                "F8_homebase_hub"
+                "The beach",
+                "The_beach_hub"
               ],
-              "text": "You head out for F8_homebase.",
+              "text": "You head out for The beach.",
               "options": [
                 {
                   "label": "Go",
@@ -749,13 +749,13 @@
         },
         {
           "name": "greatHallCastle",
-          "description": "In the castle: treasure, broken furniture, hay and rubble. Here: King and Katana. Ways on: B12_Final_Boss and Castle Exterior.",
+          "description": "In the castle at night: treasure, broken furniture, hay and rubble. Here: King and Katana. Ways on: B12_Final_Boss and Castle Exterior.",
           "spaces": [
             {
               "id": "greatHallCastle_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in greatHallCastle.\nIn the castle: treasure, broken furniture, hay and rubble.\nHere: King and Katana.\nWays on: B12_Final_Boss and Castle Exterior.",
+              "text": "You are in greatHallCastle.\nIn the castle at night: treasure, broken furniture, hay and rubble.\nHere: King and Katana.\nWays on: B12_Final_Boss and Castle Exterior.",
               "options": [
                 {
                   "label": "Talk to King",
@@ -1019,21 +1019,21 @@
         },
         {
           "name": "p1_E8",
-          "description": "In the forest. Nobody is here. Ways on: E9 and F8_homebase.",
+          "description": "In the forest. Nobody is here. Ways on: E9 and The beach.",
           "spaces": [
             {
               "id": "p1_E8_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1_E8.\nIn the forest.\nNobody is here.\nWays on: E9 and F8_homebase.",
+              "text": "You are in p1_E8.\nIn the forest.\nNobody is here.\nWays on: E9 and The beach.",
               "options": [
                 {
                   "label": "Go to E9",
                   "goto": "p1_E8_to_E9"
                 },
                 {
-                  "label": "Go to F8_homebase",
-                  "goto": "p1_E8_to_F8_homebase"
+                  "label": "Go to The beach",
+                  "goto": "p1_E8_to_The_beach"
                 }
               ]
             },
@@ -1054,14 +1054,14 @@
               ]
             },
             {
-              "id": "p1_E8_to_F8_homebase",
+              "id": "p1_E8_to_The_beach",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "F8_homebase",
-                "F8_homebase_hub"
+                "The beach",
+                "The_beach_hub"
               ],
-              "text": "You head out for F8_homebase.",
+              "text": "You head out for The beach.",
               "options": [
                 {
                   "label": "Go",
@@ -1289,17 +1289,17 @@
         },
         {
           "name": "p1_G7",
-          "description": "In tropical ground. Nobody is here. Ways on: F8_homebase and p1_G6_subArea.",
+          "description": "In tropical ground. Nobody is here. Ways on: The beach and p1_G6_subArea.",
           "spaces": [
             {
               "id": "p1_G7_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1_G7.\nIn tropical ground.\nNobody is here.\nWays on: F8_homebase and p1_G6_subArea.",
+              "text": "You are in p1_G7.\nIn tropical ground.\nNobody is here.\nWays on: The beach and p1_G6_subArea.",
               "options": [
                 {
-                  "label": "Go to F8_homebase",
-                  "goto": "p1_G7_to_F8_homebase"
+                  "label": "Go to The beach",
+                  "goto": "p1_G7_to_The_beach"
                 },
                 {
                   "label": "Go to p1_G6_subArea",
@@ -1308,14 +1308,14 @@
               ]
             },
             {
-              "id": "p1_G7_to_F8_homebase",
+              "id": "p1_G7_to_The_beach",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "F8_homebase",
-                "F8_homebase_hub"
+                "The beach",
+                "The_beach_hub"
               ],
-              "text": "You head out for F8_homebase.",
+              "text": "You head out for The beach.",
               "options": [
                 {
                   "label": "Go",
@@ -1343,21 +1343,21 @@
         },
         {
           "name": "p1_I3_Area",
-          "description": "In tropical ground: palms, trees, kelp and boulders. Here: Trinculo. Ways on: F8_homebase and p1I4Area.",
+          "description": "In tropical ground: palms, trees, kelp and boulders. Here: Trinculo. Sailor is here, and has nothing to say. Ways on: The beach and p1I4Area.",
           "spaces": [
             {
               "id": "p1_I3_Area_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1_I3_Area.\nIn tropical ground: palms, trees, kelp and boulders.\nHere: Trinculo.\nWays on: F8_homebase and p1I4Area.",
+              "text": "You are in p1_I3_Area.\nIn tropical ground: palms, trees, kelp and boulders.\nHere: Trinculo.\nSailor is here, and has nothing to say.\nWays on: The beach and p1I4Area.",
               "options": [
                 {
                   "label": "Talk to Trinculo",
                   "goto": "p1_I3_Area__p1i3conv_trnculo_e06"
                 },
                 {
-                  "label": "Go to F8_homebase",
-                  "goto": "p1_I3_Area_to_F8_homebase"
+                  "label": "Go to The beach",
+                  "goto": "p1_I3_Area_to_The_beach"
                 },
                 {
                   "label": "Go to p1I4Area",
@@ -1366,14 +1366,14 @@
               ]
             },
             {
-              "id": "p1_I3_Area_to_F8_homebase",
+              "id": "p1_I3_Area_to_The_beach",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "F8_homebase",
-                "F8_homebase_hub"
+                "The beach",
+                "The_beach_hub"
               ],
-              "text": "You head out for F8_homebase.",
+              "text": "You head out for The beach.",
               "options": [
                 {
                   "label": "Go",
@@ -1667,21 +1667,21 @@
         },
         {
           "name": "p1F4Area",
-          "description": "In the desert: rocks, boulders, trees and driftwood. Here: Stephano. Ways on: F8_homebase and p1F5Area.",
+          "description": "In the desert: rocks, boulders, trees and driftwood. Here: Stephano. Ways on: The beach and p1F5Area.",
           "spaces": [
             {
               "id": "p1F4Area_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1F4Area.\nIn the desert: rocks, boulders, trees and driftwood.\nHere: Stephano.\nWays on: F8_homebase and p1F5Area.",
+              "text": "You are in p1F4Area.\nIn the desert: rocks, boulders, trees and driftwood.\nHere: Stephano.\nWays on: The beach and p1F5Area.",
               "options": [
                 {
                   "label": "Talk to Stephano",
                   "goto": "p1F4Area__p1f4shipstephano_e00"
                 },
                 {
-                  "label": "Go to F8_homebase",
-                  "goto": "p1F4Area_to_F8_homebase"
+                  "label": "Go to The beach",
+                  "goto": "p1F4Area_to_The_beach"
                 },
                 {
                   "label": "Go to p1F5Area",
@@ -1690,14 +1690,14 @@
               ]
             },
             {
-              "id": "p1F4Area_to_F8_homebase",
+              "id": "p1F4Area_to_The_beach",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "F8_homebase",
-                "F8_homebase_hub"
+                "The beach",
+                "The_beach_hub"
               ],
-              "text": "You head out for F8_homebase.",
+              "text": "You head out for The beach.",
               "options": [
                 {
                   "label": "Go",
@@ -1899,13 +1899,13 @@
         },
         {
           "name": "F7",
-          "description": "In the desert: tracks, ferns, trees and bushes. Here: Dog. Ways on: F6 and F8_homebase.",
+          "description": "In the desert: tracks, ferns, trees and bushes. Here: Dog. Ways on: F6 and The beach.",
           "spaces": [
             {
               "id": "F7_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in F7.\nIn the desert: tracks, ferns, trees and bushes.\nHere: Dog.\nWays on: F6 and F8_homebase.",
+              "text": "You are in F7.\nIn the desert: tracks, ferns, trees and bushes.\nHere: Dog.\nWays on: F6 and The beach.",
               "options": [
                 {
                   "label": "Talk to Dog",
@@ -1916,8 +1916,8 @@
                   "goto": "F7_to_F6"
                 },
                 {
-                  "label": "Go to F8_homebase",
-                  "goto": "F7_to_F8_homebase"
+                  "label": "Go to The beach",
+                  "goto": "F7_to_The_beach"
                 }
               ]
             },
@@ -1938,14 +1938,14 @@
               ]
             },
             {
-              "id": "F7_to_F8_homebase",
+              "id": "F7_to_The_beach",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "F8_homebase",
-                "F8_homebase_hub"
+                "The beach",
+                "The_beach_hub"
               ],
-              "text": "You head out for F8_homebase.",
+              "text": "You head out for The beach.",
               "options": [
                 {
                   "label": "Go",
@@ -2049,13 +2049,13 @@
         },
         {
           "name": "p1H4area",
-          "description": "In tropical ground: mushrooms, butterflies, boulders and fungus. Nobody is here. Ways on: p1H5Area and p1I4Area.",
+          "description": "In tropical ground, in wind: mushrooms, butterflies, boulders and fungus. Something is here. Ways on: p1H5Area and p1I4Area.",
           "spaces": [
             {
               "id": "p1H4area_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1H4area.\nIn tropical ground: mushrooms, butterflies, boulders and fungus.\nNobody is here.\nWays on: p1H5Area and p1I4Area.",
+              "text": "You are in p1H4area.\nIn tropical ground, in wind: mushrooms, butterflies, boulders and fungus.\nSomething is here.\nWays on: p1H5Area and p1I4Area.",
               "options": [
                 {
                   "label": "Go to p1H5Area",
