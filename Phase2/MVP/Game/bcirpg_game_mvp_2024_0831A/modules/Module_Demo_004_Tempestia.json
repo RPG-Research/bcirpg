@@ -230,17 +230,17 @@
         },
         {
           "name": "d9SebastianWest",
-          "description": "In the forest. Nobody is here. Ways on: E9 and d10Sebastian.",
+          "description": "In the forest. Nobody is here. Ways on: The woods and d10Sebastian.",
           "spaces": [
             {
               "id": "d9SebastianWest_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in d9SebastianWest.\nIn the forest.\nNobody is here.\nWays on: E9 and d10Sebastian.",
+              "text": "You are in d9SebastianWest.\nIn the forest.\nNobody is here.\nWays on: The woods and d10Sebastian.",
               "options": [
                 {
-                  "label": "Go to E9",
-                  "goto": "d9SebastianWest_to_E9"
+                  "label": "Go to The woods",
+                  "goto": "d9SebastianWest_to_The_woods"
                 },
                 {
                   "label": "Go to d10Sebastian",
@@ -249,14 +249,14 @@
               ]
             },
             {
-              "id": "d9SebastianWest_to_E9",
+              "id": "d9SebastianWest_to_The_woods",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "E9",
-                "E9_hub"
+                "The woods",
+                "The_woods_hub"
               ],
-              "text": "You head out for E9.",
+              "text": "You head out for The woods.",
               "options": [
                 {
                   "label": "Go",
@@ -284,17 +284,17 @@
         },
         {
           "name": "e10SebastianSouth",
-          "description": "In the forest. Nobody is here. Ways on: E9 and d10Sebastian.",
+          "description": "In the forest. Nobody is here. Ways on: The woods and d10Sebastian.",
           "spaces": [
             {
               "id": "e10SebastianSouth_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in e10SebastianSouth.\nIn the forest.\nNobody is here.\nWays on: E9 and d10Sebastian.",
+              "text": "You are in e10SebastianSouth.\nIn the forest.\nNobody is here.\nWays on: The woods and d10Sebastian.",
               "options": [
                 {
-                  "label": "Go to E9",
-                  "goto": "e10SebastianSouth_to_E9"
+                  "label": "Go to The woods",
+                  "goto": "e10SebastianSouth_to_The_woods"
                 },
                 {
                   "label": "Go to d10Sebastian",
@@ -303,14 +303,14 @@
               ]
             },
             {
-              "id": "e10SebastianSouth_to_E9",
+              "id": "e10SebastianSouth_to_The_woods",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "E9",
-                "E9_hub"
+                "The woods",
+                "The_woods_hub"
               ],
-              "text": "You head out for E9.",
+              "text": "You head out for The woods.",
               "options": [
                 {
                   "label": "Go",
@@ -1019,37 +1019,21 @@
         },
         {
           "name": "p1_E8",
-          "description": "In the forest. Nobody is here. Ways on: E9 and The beach.",
+          "description": "In the forest. Nobody is here. Ways on: The beach and The woods.",
           "spaces": [
             {
               "id": "p1_E8_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1_E8.\nIn the forest.\nNobody is here.\nWays on: E9 and The beach.",
+              "text": "You are in p1_E8.\nIn the forest.\nNobody is here.\nWays on: The beach and The woods.",
               "options": [
-                {
-                  "label": "Go to E9",
-                  "goto": "p1_E8_to_E9"
-                },
                 {
                   "label": "Go to The beach",
                   "goto": "p1_E8_to_The_beach"
-                }
-              ]
-            },
-            {
-              "id": "p1_E8_to_E9",
-              "action": "ChangeLocation",
-              "action_params": [
-                "Ilmatar",
-                "E9",
-                "E9_hub"
-              ],
-              "text": "You head out for E9.",
-              "options": [
+                },
                 {
-                  "label": "Go",
-                  "goto": "p1_E8_hub"
+                  "label": "Go to The woods",
+                  "goto": "p1_E8_to_The_woods"
                 }
               ]
             },
@@ -1062,6 +1046,22 @@
                 "The_beach_hub"
               ],
               "text": "You head out for The beach.",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "p1_E8_hub"
+                }
+              ]
+            },
+            {
+              "id": "p1_E8_to_The_woods",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "The woods",
+                "The_woods_hub"
+              ],
+              "text": "You head out for The woods.",
               "options": [
                 {
                   "label": "Go",
@@ -1552,35 +1552,35 @@
           ]
         },
         {
-          "name": "E9",
-          "description": "In the forest. Here: Ariel. Ways on: d9SebastianWest, e10SebastianSouth and p1_E8.",
+          "name": "The woods",
+          "description": "The trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in. Here: Ariel. Ways on: d9SebastianWest, e10SebastianSouth and p1_E8.",
           "spaces": [
             {
-              "id": "E9_hub",
+              "id": "The_woods_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in E9.\nIn the forest.\nHere: Ariel.\nWays on: d9SebastianWest, e10SebastianSouth and p1_E8.",
+              "text": "You are in The woods.\nThe trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in.\nHere: Ariel.\nWays on: d9SebastianWest, e10SebastianSouth and p1_E8.",
               "options": [
                 {
                   "label": "Talk to Ariel",
-                  "goto": "E9__figure1_e00"
+                  "goto": "The_woods__figure1_e00"
                 },
                 {
                   "label": "Go to d9SebastianWest",
-                  "goto": "E9_to_d9SebastianWest"
+                  "goto": "The_woods_to_d9SebastianWest"
                 },
                 {
                   "label": "Go to e10SebastianSouth",
-                  "goto": "E9_to_e10SebastianSouth"
+                  "goto": "The_woods_to_e10SebastianSouth"
                 },
                 {
                   "label": "Go to p1_E8",
-                  "goto": "E9_to_p1_E8"
+                  "goto": "The_woods_to_p1_E8"
                 }
               ]
             },
             {
-              "id": "E9_to_d9SebastianWest",
+              "id": "The_woods_to_d9SebastianWest",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -1591,12 +1591,12 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "E9_hub"
+                  "goto": "The_woods_hub"
                 }
               ]
             },
             {
-              "id": "E9_to_e10SebastianSouth",
+              "id": "The_woods_to_e10SebastianSouth",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -1607,12 +1607,12 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "E9_hub"
+                  "goto": "The_woods_hub"
                 }
               ]
             },
             {
-              "id": "E9_to_p1_E8",
+              "id": "The_woods_to_p1_E8",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -1623,43 +1623,43 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "E9_hub"
+                  "goto": "The_woods_hub"
                 }
               ]
             },
             {
-              "id": "E9__figure1_e00",
+              "id": "The_woods__figure1_e00",
               "action": "ShowText",
               "action_params": [],
               "text": "The woods rise up around you and you feel as though there are distant whispers. Between two trees up ahead, you swear you can make out the figure of a person.",
               "options": [
                 {
                   "label": "Huh...?",
-                  "goto": "E9__figure1_e01"
+                  "goto": "The_woods__figure1_e01"
                 }
               ]
             },
             {
-              "id": "E9__figure1_e01",
+              "id": "The_woods__figure1_e01",
               "action": "ShowText",
               "action_params": [],
               "text": "You approach the figure. As you get closer, it seems as though what you saw disappears into the darkness of the forest. You start to think you were mistaken.",
               "options": [
                 {
                   "label": "I'm so sure that I saw someone... Or some thing...",
-                  "goto": "E9__figure1_end"
+                  "goto": "The_woods__figure1_end"
                 }
               ]
             },
             {
-              "id": "E9__figure1_end",
+              "id": "The_woods__figure1_end",
               "action": "ShowText",
               "action_params": [],
               "text": "The conversation ends.",
               "options": [
                 {
                   "label": "Take your leave.",
-                  "goto": "E9_hub"
+                  "goto": "The_woods_hub"
                 }
               ]
             }

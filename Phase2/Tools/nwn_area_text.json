@@ -29,6 +29,10 @@
     "f8_homebase": {
       "title": "The beach",
       "description": "Where the boat lands and the island's paths begin. One path leads towards the castle; others lead inland."
+    },
+    "p1e9v2": {
+      "title": "The woods",
+      "description": "The trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in."
     }
   }
 }
