@@ -27,11 +27,8 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-margin_left = -119.0
-margin_top = -152.0
-margin_right = 119.0
-margin_bottom = 152.0
-rect_scale = Vector2( 1.04675, 1.07389 )
+grow_horizontal = 2
+grow_vertical = 2
 
 [node name="But_NewGame" parent="VBoxContainer" instance=ExtResource( 1 )]
 margin_right = 238.0
