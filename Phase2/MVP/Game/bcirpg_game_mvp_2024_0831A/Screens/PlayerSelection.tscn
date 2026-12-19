@@ -30,52 +30,31 @@ __meta__ = {
 }
 
 [node name="ModuleRow" type="VBoxContainer" parent="VBoxContainer"]
-margin_right = 238.0
-margin_bottom = 68.0
 
 [node name="ModuleLabel" type="Label" parent="VBoxContainer/ModuleRow"]
-margin_right = 238.0
-margin_bottom = 24.0
 text = "Module: (default)"
 clip_text = true
 
 [node name="But_ChooseModule" type="Button" parent="VBoxContainer/ModuleRow"]
-margin_top = 28.0
-margin_right = 238.0
-margin_bottom = 68.0
 text = "Choose Module..."
 
 [node name="GenreRow" type="HBoxContainer" parent="VBoxContainer"]
-margin_top = 72.0
-margin_right = 238.0
-margin_bottom = 112.0
 custom_constants/separation = 8
 
 [node name="GenreLabel" type="Label" parent="VBoxContainer/GenreRow"]
 rect_min_size = Vector2( 60, 40 )
-margin_right = 60.0
-margin_bottom = 40.0
 text = "Genre:"
 valign = 1
 
 [node name="GenreOption" type="OptionButton" parent="VBoxContainer/GenreRow"]
-margin_left = 68.0
-margin_right = 238.0
-margin_bottom = 40.0
 rect_min_size = Vector2( 170, 40 )
 size_flags_horizontal = 3
 
 [node name="But_Characters" parent="VBoxContainer" instance=ExtResource( 1 )]
-margin_top = 116.0
-margin_right = 238.0
-margin_bottom = 215.0
 text = "Characters"
 next_scene_path = "res://Screens/CharacterEditor.tscn"
 
 [node name="But_MainMenu" parent="VBoxContainer" instance=ExtResource( 1 )]
-margin_top = 219.0
-margin_right = 238.0
-margin_bottom = 318.0
 text = "Main Menu"
 next_scene_path = "res://Screens/MenuScreen.tscn"
 

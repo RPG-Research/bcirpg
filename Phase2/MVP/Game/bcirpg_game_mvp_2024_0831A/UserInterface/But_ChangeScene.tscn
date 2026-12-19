@@ -5,7 +5,7 @@
 [node name="But_ChangeScene" type="Button"]
 margin_right = 130.0
 margin_bottom = 24.0
-size_flags_vertical = 3
+size_flags_vertical = 1
 text = "New Game"
 script = ExtResource( 1 )
 

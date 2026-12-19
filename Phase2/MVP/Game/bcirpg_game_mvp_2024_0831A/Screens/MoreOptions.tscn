@@ -31,8 +31,6 @@ __meta__ = {
 }
 
 [node name="But_ResumeGame" type="Button" parent="VBoxContainer"]
-margin_right = 238.0
-margin_bottom = 36.0
 text = "Resume Game"
 script = ExtResource( 2 )
 __meta__ = {
@@ -40,30 +38,18 @@ __meta__ = {
 }
 
 [node name="But_SaveGame" parent="VBoxContainer" instance=ExtResource( 1 )]
-margin_top = 40.0
-margin_right = 238.0
-margin_bottom = 125.0
 text = "Save Game"
 next_scene_path = "res://Screens/SaveGame.tscn"
 
 [node name="But_ShowHistory" parent="VBoxContainer" instance=ExtResource( 1 )]
-margin_top = 129.0
-margin_right = 238.0
-margin_bottom = 214.0
 text = "Show History"
 next_scene_path = "res://Screens/HistoryViewer.tscn"
 
 [node name="But_Chat" parent="VBoxContainer" instance=ExtResource( 1 )]
-margin_top = 218.0
-margin_right = 238.0
-margin_bottom = 303.0
 text = "Chat"
 next_scene_path = "res://Screens/MenuScreen.tscn"
 
 [node name="But_MainMenu" parent="VBoxContainer" instance=ExtResource( 1 )]
-margin_top = 307.0
-margin_right = 238.0
-margin_bottom = 393.0
 text = "Main Menu"
 next_scene_path = "res://Screens/MenuScreen.tscn"
 
