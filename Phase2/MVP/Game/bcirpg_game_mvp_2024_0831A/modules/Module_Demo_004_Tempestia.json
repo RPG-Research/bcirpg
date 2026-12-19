@@ -5,7 +5,7 @@
   "_notes": [
     "Converted from Phase1/P1_Ilmatar_Masterv5c_DKM_updates.mod by Phase2/Tools/nwn_to_module.py.",
     "Phase 1 of this project built The Tempest as a Neverwinter Nights module; this is that adventure in the bcirpg module format.",
-    "One location per area, opening where the original opened (G9_tutorialShip). An area offers the doors out of it and the people in it, and a conversation plays inside the area it happens in.",
+    "One location per area, opening where the original opened (The ship). An area offers the doors out of it and the people in it, and a conversation plays inside the area it happens in.",
     "NWN areas carry no prose, so an area's line is synthesised and its description is empty. The dialogue is the original text.",
     "Empty dialogue lines in the source became '\u2026' for text and '[Continue]' for a label."
   ],
@@ -485,40 +485,40 @@
           ]
         },
         {
-          "name": "G9_tutorialShip",
-          "description": "In the city. Here: Trinculo, Sebastian and Stephano. Ways on: F8_homebase.",
+          "name": "The ship",
+          "description": "Below decks, at night. A door leads up to the deck, and past that, the beach. Here: Trinculo, Sebastian and Stephano. Ways on: F8_homebase.",
           "spaces": [
             {
-              "id": "G9_tutorialShip_hub",
+              "id": "The_ship_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in G9_tutorialShip.\nIn the city.\nHere: Trinculo, Sebastian and Stephano.\nWays on: F8_homebase.",
+              "text": "You are in The ship.\nBelow decks, at night. A door leads up to the deck, and past that, the beach.\nHere: Trinculo, Sebastian and Stephano.\nWays on: F8_homebase.",
               "options": [
                 {
                   "label": "Talk to Trinculo",
-                  "goto": "G9_tutorialShip__p1_g1_tut2_trink_e00"
+                  "goto": "The_ship__p1_g1_tut2_trink_e00"
                 },
                 {
                   "label": "Talk to Sebastian",
-                  "goto": "G9_tutorialShip__p1_g1_tut_sebtin_e00"
+                  "goto": "The_ship__p1_g1_tut_sebtin_e00"
                 },
                 {
                   "label": "Talk to Stephano",
-                  "goto": "G9_tutorialShip__p1_g1_tut_steph_e00"
+                  "goto": "The_ship__p1_g1_tut_steph_e00"
                 },
                 {
                   "label": "Go to F8_homebase",
-                  "goto": "G9_tutorialShip_to_F8_homebase"
+                  "goto": "The_ship_to_F8_homebase"
                 },
                 {
                   "label": "Unplaced conversations",
-                  "goto": "G9_tutorialShip_to_unplaced"
+                  "goto": "The_ship_to_unplaced"
                 }
               ],
               "start": true
             },
             {
-              "id": "G9_tutorialShip_to_F8_homebase",
+              "id": "The_ship_to_F8_homebase",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -529,208 +529,208 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "G9_tutorialShip_hub"
+                  "goto": "The_ship_hub"
                 }
               ]
             },
             {
-              "id": "G9_tutorialShip__p1_g1_tut2_trink_e00",
+              "id": "The_ship__p1_g1_tut2_trink_e00",
               "action": "ShowText",
               "action_params": [],
               "text": "Hello, my name is Trinculo, a pleasure to meet you.",
               "options": [
                 {
                   "label": "Can you tell me anything important?",
-                  "goto": "G9_tutorialShip__p1_g1_tut2_trink_e01"
+                  "goto": "The_ship__p1_g1_tut2_trink_e01"
                 }
               ]
             },
             {
-              "id": "G9_tutorialShip__p1_g1_tut2_trink_e01",
+              "id": "The_ship__p1_g1_tut2_trink_e01",
               "action": "ShowText",
               "action_params": [],
               "text": "Why yes I can. To open your map, press 'M' and press 'I' to open up your inventory.",
               "options": [
                 {
                   "label": "Thank you. Anything else?",
-                  "goto": "G9_tutorialShip__p1_g1_tut2_trink_e02"
+                  "goto": "The_ship__p1_g1_tut2_trink_e02"
                 }
               ]
             },
             {
-              "id": "G9_tutorialShip__p1_g1_tut2_trink_e02",
+              "id": "The_ship__p1_g1_tut2_trink_e02",
               "action": "ShowText",
               "action_params": [],
               "text": "Try talking to Sebastian, he may know a thing or two. Or you can talk to Stephano if you want to move on.",
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "G9_tutorialShip__p1_g1_tut2_trink_end"
+                  "goto": "The_ship__p1_g1_tut2_trink_end"
                 }
               ]
             },
             {
-              "id": "G9_tutorialShip__p1_g1_tut2_trink_end",
+              "id": "The_ship__p1_g1_tut2_trink_end",
               "action": "ShowText",
               "action_params": [],
               "text": "The conversation ends.",
               "options": [
                 {
                   "label": "Take your leave.",
-                  "goto": "G9_tutorialShip_hub"
+                  "goto": "The_ship_hub"
                 }
               ]
             },
             {
-              "id": "G9_tutorialShip__p1_g1_tut_sebtin_e00",
+              "id": "The_ship__p1_g1_tut_sebtin_e00",
               "action": "ShowText",
               "action_params": [],
               "text": "Hello, my name is Sebastian.",
               "options": [
                 {
                   "label": "I was told you could teach me something?",
-                  "goto": "G9_tutorialShip__p1_g1_tut_sebtin_e01"
+                  "goto": "The_ship__p1_g1_tut_sebtin_e01"
                 }
               ]
             },
             {
-              "id": "G9_tutorialShip__p1_g1_tut_sebtin_e01",
+              "id": "The_ship__p1_g1_tut_sebtin_e01",
               "action": "ShowText",
               "action_params": [],
               "text": "Yes. I can teach you about combat.",
               "options": [
                 {
                   "label": "Why would I need to know how to fight?",
-                  "goto": "G9_tutorialShip__p1_g1_tut_sebtin_e02"
+                  "goto": "The_ship__p1_g1_tut_sebtin_e02"
                 }
               ]
             },
             {
-              "id": "G9_tutorialShip__p1_g1_tut_sebtin_e02",
+              "id": "The_ship__p1_g1_tut_sebtin_e02",
               "action": "ShowText",
               "action_params": [],
               "text": "It's more of a last resort than anything else. It's important to know how to defend yourself.",
               "options": [
                 {
                   "label": "What do I do then?",
-                  "goto": "G9_tutorialShip__p1_g1_tut_sebtin_e03"
+                  "goto": "The_ship__p1_g1_tut_sebtin_e03"
                 }
               ]
             },
             {
-              "id": "G9_tutorialShip__p1_g1_tut_sebtin_e03",
+              "id": "The_ship__p1_g1_tut_sebtin_e03",
               "action": "ShowText",
               "action_params": [],
               "text": "First, go into your inventory and make sure that you have weapons equipped into your weapon slot.",
               "options": [
                 {
                   "label": "[NEXT]",
-                  "goto": "G9_tutorialShip__p1_g1_tut_sebtin_e04"
+                  "goto": "The_ship__p1_g1_tut_sebtin_e04"
                 }
               ]
             },
             {
-              "id": "G9_tutorialShip__p1_g1_tut_sebtin_e04",
+              "id": "The_ship__p1_g1_tut_sebtin_e04",
               "action": "ShowText",
               "action_params": [],
               "text": "Then after making sure you have equipped it, then you right click on the thing you want to attack and select the \"fight\" option.",
               "options": [
                 {
                   "label": "[NEXT]",
-                  "goto": "G9_tutorialShip__p1_g1_tut_sebtin_e05"
+                  "goto": "The_ship__p1_g1_tut_sebtin_e05"
                 }
               ]
             },
             {
-              "id": "G9_tutorialShip__p1_g1_tut_sebtin_e05",
+              "id": "The_ship__p1_g1_tut_sebtin_e05",
               "action": "ShowText",
               "action_params": [],
               "text": "If you can use spells, you can also cast a spell on things that you want as well, just right click and select the \"cast spell\" option",
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "G9_tutorialShip__p1_g1_tut_sebtin_end"
+                  "goto": "The_ship__p1_g1_tut_sebtin_end"
                 }
               ]
             },
             {
-              "id": "G9_tutorialShip__p1_g1_tut_sebtin_end",
+              "id": "The_ship__p1_g1_tut_sebtin_end",
               "action": "ShowText",
               "action_params": [],
               "text": "The conversation ends.",
               "options": [
                 {
                   "label": "Take your leave.",
-                  "goto": "G9_tutorialShip_hub"
+                  "goto": "The_ship_hub"
                 }
               ]
             },
             {
-              "id": "G9_tutorialShip__p1_g1_tut_steph_e00",
+              "id": "The_ship__p1_g1_tut_steph_e00",
               "action": "ShowText",
               "action_params": [],
               "text": "Hello, my name is Stephano.",
               "options": [
                 {
                   "label": "What can you teach me?",
-                  "goto": "G9_tutorialShip__p1_g1_tut_steph_e01"
+                  "goto": "The_ship__p1_g1_tut_steph_e01"
                 }
               ]
             },
             {
-              "id": "G9_tutorialShip__p1_g1_tut_steph_e01",
+              "id": "The_ship__p1_g1_tut_steph_e01",
               "action": "ShowText",
               "action_params": [],
               "text": "Nothing much that the others can't teach you. Did you talk to them?",
               "options": [
                 {
                   "label": "Yes",
-                  "goto": "G9_tutorialShip__p1_g1_tut_steph_e03"
+                  "goto": "The_ship__p1_g1_tut_steph_e03"
                 },
                 {
                   "label": "No",
-                  "goto": "G9_tutorialShip__p1_g1_tut_steph_e02"
+                  "goto": "The_ship__p1_g1_tut_steph_e02"
                 }
               ]
             },
             {
-              "id": "G9_tutorialShip__p1_g1_tut_steph_e02",
+              "id": "The_ship__p1_g1_tut_steph_e02",
               "action": "ShowText",
               "action_params": [],
               "text": "I see. Make sure that you talk to the others first, they have important stuff to talk to you about.",
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "G9_tutorialShip__p1_g1_tut_steph_end"
+                  "goto": "The_ship__p1_g1_tut_steph_end"
                 }
               ]
             },
             {
-              "id": "G9_tutorialShip__p1_g1_tut_steph_e03",
+              "id": "The_ship__p1_g1_tut_steph_e03",
               "action": "ShowText",
               "action_params": [],
               "text": "I see. Why don't you take that door behind you to go to the top of the deck?",
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "G9_tutorialShip__p1_g1_tut_steph_end"
+                  "goto": "The_ship__p1_g1_tut_steph_end"
                 }
               ]
             },
             {
-              "id": "G9_tutorialShip__p1_g1_tut_steph_end",
+              "id": "The_ship__p1_g1_tut_steph_end",
               "action": "ShowText",
               "action_params": [],
               "text": "The conversation ends.",
               "options": [
                 {
                   "label": "Take your leave.",
-                  "goto": "G9_tutorialShip_hub"
+                  "goto": "The_ship_hub"
                 }
               ]
             },
             {
-              "id": "G9_tutorialShip_to_unplaced",
+              "id": "The_ship_to_unplaced",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -741,7 +741,7 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "G9_tutorialShip_hub"
+                  "goto": "The_ship_hub"
                 }
               ]
             }
@@ -2794,8 +2794,8 @@
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "G9_tutorialShip",
-                "G9_tutorialShip_hub"
+                "The ship",
+                "The_ship_hub"
               ],
               "text": "You leave the conversations behind and go back the way you came.",
               "options": [
