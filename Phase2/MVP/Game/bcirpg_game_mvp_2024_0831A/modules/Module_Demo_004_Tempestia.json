@@ -1,0 +1,3381 @@
+{
+  "version": "module-schema-draft-1",
+  "module": "Module_Demo_004_Tempestia",
+  "system": "BFRPG",
+  "_notes": [
+    "Converted from Phase1/P1_Ilmatar_Masterv5c_DKM_updates.mod by Phase2/Tools/nwn_to_module.py.",
+    "Phase 1 of this project built The Tempest as a Neverwinter Nights module; this is that adventure in the bcirpg module format.",
+    "NWN areas carry no prose, so area locations have an empty description and a synthesised hub line. The dialogue is the original text.",
+    "Empty dialogue lines in the source became '\u2026' for text and '[Continue]' for a label."
+  ],
+  "regions": [
+    {
+      "name": "Ilmatar",
+      "description": "The island of the Phase 1 Neverwinter Nights adventure.",
+      "locations": [
+        {
+          "name": "Travel",
+          "description": "Where the adventure's parts are gathered. The original had no such place: NWN joined its areas with doors, which a text module cannot copy.",
+          "spaces": [
+            {
+              "id": "start",
+              "start": true,
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The Tempest. Choose where to go; every place in the original module is listed here.",
+              "options": [
+                {
+                  "label": "d10Sebastian (area)",
+                  "goto": "to_d10Sebastian"
+                },
+                {
+                  "label": "B12_Final_Boss (area)",
+                  "goto": "to_B12_Final_Boss"
+                },
+                {
+                  "label": "Area001 (area)",
+                  "goto": "to_Area001"
+                },
+                {
+                  "label": "d9SebastianWest (area)",
+                  "goto": "to_d9SebastianWest"
+                },
+                {
+                  "label": "e10SebastianSouth (area)",
+                  "goto": "to_e10SebastianSouth"
+                },
+                {
+                  "label": "F8_homebase (area)",
+                  "goto": "to_F8_homebase"
+                },
+                {
+                  "label": "g5BoatNorth (area)",
+                  "goto": "to_g5BoatNorth"
+                },
+                {
+                  "label": "G9_tutorialShip (area)",
+                  "goto": "to_G9_tutorialShip"
+                },
+                {
+                  "label": "greatHallCastle (area)",
+                  "goto": "to_greatHallCastle"
+                },
+                {
+                  "label": "p1_E8 (area)",
+                  "goto": "to_p1_E8"
+                },
+                {
+                  "label": "Area001 (2) (area)",
+                  "goto": "to_Area001_(2)"
+                },
+                {
+                  "label": "p1_G6_subArea (area)",
+                  "goto": "to_p1_G6_subArea"
+                },
+                {
+                  "label": "p1_G7 (area)",
+                  "goto": "to_p1_G7"
+                },
+                {
+                  "label": "p1_I3_Area (area)",
+                  "goto": "to_p1_I3_Area"
+                },
+                {
+                  "label": "Area001 (3) (area)",
+                  "goto": "to_Area001_(3)"
+                },
+                {
+                  "label": "p1F4Area (area)",
+                  "goto": "to_p1F4Area"
+                },
+                {
+                  "label": "p1F5Area (area)",
+                  "goto": "to_p1F5Area"
+                },
+                {
+                  "label": "F7 (area)",
+                  "goto": "to_F7"
+                },
+                {
+                  "label": "p1H4area (area)",
+                  "goto": "to_p1H4area"
+                },
+                {
+                  "label": "p1H5Area (area)",
+                  "goto": "to_p1H5Area"
+                },
+                {
+                  "label": "p1I4Area (area)",
+                  "goto": "to_p1I4Area"
+                },
+                {
+                  "label": "b11convokingal (conversation)",
+                  "goto": "to_b11convokingal"
+                },
+                {
+                  "label": "calibanf6 (conversation)",
+                  "goto": "to_calibanf6"
+                },
+                {
+                  "label": "door (conversation)",
+                  "goto": "to_door"
+                },
+                {
+                  "label": "figure1 (conversation)",
+                  "goto": "to_figure1"
+                },
+                {
+                  "label": "figure2 (conversation)",
+                  "goto": "to_figure2"
+                },
+                {
+                  "label": "fixed_alanso (conversation)",
+                  "goto": "to_fixed_alanso"
+                },
+                {
+                  "label": "fixed_katana (conversation)",
+                  "goto": "to_fixed_katana"
+                },
+                {
+                  "label": "p1_b12_final_ft (conversation)",
+                  "goto": "to_p1_b12_final_ft"
+                },
+                {
+                  "label": "p1_f7_fruit_tree (conversation)",
+                  "goto": "to_p1_f7_fruit_tree"
+                },
+                {
+                  "label": "p1_f7_inj_dog (conversation)",
+                  "goto": "to_p1_f7_inj_dog"
+                },
+                {
+                  "label": "p1_g1_tut2_trink (conversation)",
+                  "goto": "to_p1_g1_tut2_trink"
+                },
+                {
+                  "label": "p1_g1_tut_sebtin (conversation)",
+                  "goto": "to_p1_g1_tut_sebtin"
+                },
+                {
+                  "label": "p1_g1_tut_steph (conversation)",
+                  "goto": "to_p1_g1_tut_steph"
+                },
+                {
+                  "label": "p1_g9_tut_trin (conversation)",
+                  "goto": "to_p1_g9_tut_trin"
+                },
+                {
+                  "label": "p1d10seb_dialog1 (conversation)",
+                  "goto": "to_p1d10seb_dialog1"
+                },
+                {
+                  "label": "p1f4shipstephano (conversation)",
+                  "goto": "to_p1f4shipstephano"
+                },
+                {
+                  "label": "p1i3conv_trnculo (conversation)",
+                  "goto": "to_p1i3conv_trnculo"
+                }
+              ]
+            },
+            {
+              "id": "to_d10Sebastian",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "d10Sebastian",
+                "d10Sebastian_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_B12_Final_Boss",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "B12_Final_Boss",
+                "B12_Final_Boss_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_Area001",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Area001",
+                "Area001_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_d9SebastianWest",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "d9SebastianWest",
+                "d9SebastianWest_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_e10SebastianSouth",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "e10SebastianSouth",
+                "e10SebastianSouth_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_F8_homebase",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "F8_homebase",
+                "F8_homebase_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_g5BoatNorth",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "g5BoatNorth",
+                "g5BoatNorth_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_G9_tutorialShip",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "G9_tutorialShip",
+                "G9_tutorialShip_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_greatHallCastle",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "greatHallCastle",
+                "greatHallCastle_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1_E8",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1_E8",
+                "p1_E8_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_Area001_(2)",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Area001 (2)",
+                "Area001_(2)_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1_G6_subArea",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1_G6_subArea",
+                "p1_G6_subArea_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1_G7",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1_G7",
+                "p1_G7_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1_I3_Area",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1_I3_Area",
+                "p1_I3_Area_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_Area001_(3)",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Area001 (3)",
+                "Area001_(3)_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1F4Area",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1F4Area",
+                "p1F4Area_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1F5Area",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1F5Area",
+                "p1F5Area_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_F7",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "F7",
+                "F7_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1H4area",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1H4area",
+                "p1H4area_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1H5Area",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1H5Area",
+                "p1H5Area_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1I4Area",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1I4Area",
+                "p1I4Area_hub"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_b11convokingal",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "b11convokingal",
+                "b11convokingal_e04"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_calibanf6",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "calibanf6",
+                "calibanf6_e00"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_door",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "door",
+                "door_e00"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_figure1",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "figure1",
+                "figure1_e00"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_figure2",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "figure2",
+                "figure2_e00"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_fixed_alanso",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "fixed_alanso",
+                "fixed_alanso_e04"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_fixed_katana",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "fixed_katana",
+                "fixed_katana_e02"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1_b12_final_ft",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1_b12_final_ft",
+                "p1_b12_final_ft_e00"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1_f7_fruit_tree",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1_f7_fruit_tree",
+                "p1_f7_fruit_tree_e00"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1_f7_inj_dog",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1_f7_inj_dog",
+                "p1_f7_inj_dog_e05"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1_g1_tut2_trink",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1_g1_tut2_trink",
+                "p1_g1_tut2_trink_e00"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1_g1_tut_sebtin",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1_g1_tut_sebtin",
+                "p1_g1_tut_sebtin_e00"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1_g1_tut_steph",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1_g1_tut_steph",
+                "p1_g1_tut_steph_e00"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1_g9_tut_trin",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1_g9_tut_trin",
+                "p1_g9_tut_trin_e00"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1d10seb_dialog1",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1d10seb_dialog1",
+                "p1d10seb_dialog1_e18"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1f4shipstephano",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1f4shipstephano",
+                "p1f4shipstephano_e00"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            },
+            {
+              "id": "to_p1i3conv_trnculo",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "p1i3conv_trnculo",
+                "p1i3conv_trnculo_e06"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "start"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "d10Sebastian",
+          "description": "",
+          "spaces": [
+            {
+              "id": "d10Sebastian_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in d10Sebastian.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "d10Sebastian_leave"
+                }
+              ]
+            },
+            {
+              "id": "d10Sebastian_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "d10Sebastian_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "B12_Final_Boss",
+          "description": "",
+          "spaces": [
+            {
+              "id": "B12_Final_Boss_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in B12_Final_Boss.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "B12_Final_Boss_leave"
+                }
+              ]
+            },
+            {
+              "id": "B12_Final_Boss_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "B12_Final_Boss_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Area001",
+          "description": "",
+          "spaces": [
+            {
+              "id": "Area001_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in Area001.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "Area001_leave"
+                }
+              ]
+            },
+            {
+              "id": "Area001_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "Area001_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "d9SebastianWest",
+          "description": "",
+          "spaces": [
+            {
+              "id": "d9SebastianWest_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in d9SebastianWest.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "d9SebastianWest_leave"
+                }
+              ]
+            },
+            {
+              "id": "d9SebastianWest_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "d9SebastianWest_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "e10SebastianSouth",
+          "description": "",
+          "spaces": [
+            {
+              "id": "e10SebastianSouth_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in e10SebastianSouth.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "e10SebastianSouth_leave"
+                }
+              ]
+            },
+            {
+              "id": "e10SebastianSouth_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "e10SebastianSouth_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "F8_homebase",
+          "description": "",
+          "spaces": [
+            {
+              "id": "F8_homebase_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in F8_homebase.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "F8_homebase_leave"
+                }
+              ]
+            },
+            {
+              "id": "F8_homebase_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "F8_homebase_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "g5BoatNorth",
+          "description": "",
+          "spaces": [
+            {
+              "id": "g5BoatNorth_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in g5BoatNorth.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "g5BoatNorth_leave"
+                }
+              ]
+            },
+            {
+              "id": "g5BoatNorth_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "g5BoatNorth_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "G9_tutorialShip",
+          "description": "",
+          "spaces": [
+            {
+              "id": "G9_tutorialShip_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in G9_tutorialShip.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "G9_tutorialShip_leave"
+                }
+              ]
+            },
+            {
+              "id": "G9_tutorialShip_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "G9_tutorialShip_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "greatHallCastle",
+          "description": "",
+          "spaces": [
+            {
+              "id": "greatHallCastle_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in greatHallCastle.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "greatHallCastle_leave"
+                }
+              ]
+            },
+            {
+              "id": "greatHallCastle_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "greatHallCastle_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1_E8",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1_E8_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in p1_E8.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1_E8_leave"
+                }
+              ]
+            },
+            {
+              "id": "p1_E8_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1_E8_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Area001 (2)",
+          "description": "",
+          "spaces": [
+            {
+              "id": "Area001_(2)_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in Area001 (2).",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "Area001_(2)_leave"
+                }
+              ]
+            },
+            {
+              "id": "Area001_(2)_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "Area001_(2)_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1_G6_subArea",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1_G6_subArea_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in p1_G6_subArea.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1_G6_subArea_leave"
+                }
+              ]
+            },
+            {
+              "id": "p1_G6_subArea_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1_G6_subArea_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1_G7",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1_G7_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in p1_G7.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1_G7_leave"
+                }
+              ]
+            },
+            {
+              "id": "p1_G7_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1_G7_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1_I3_Area",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1_I3_Area_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in p1_I3_Area.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1_I3_Area_leave"
+                }
+              ]
+            },
+            {
+              "id": "p1_I3_Area_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1_I3_Area_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Area001 (3)",
+          "description": "",
+          "spaces": [
+            {
+              "id": "Area001_(3)_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in Area001 (3).",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "Area001_(3)_leave"
+                }
+              ]
+            },
+            {
+              "id": "Area001_(3)_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "Area001_(3)_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1F4Area",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1F4Area_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in p1F4Area.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1F4Area_leave"
+                }
+              ]
+            },
+            {
+              "id": "p1F4Area_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1F4Area_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1F5Area",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1F5Area_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in p1F5Area.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1F5Area_leave"
+                }
+              ]
+            },
+            {
+              "id": "p1F5Area_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1F5Area_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "F7",
+          "description": "",
+          "spaces": [
+            {
+              "id": "F7_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in F7.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "F7_leave"
+                }
+              ]
+            },
+            {
+              "id": "F7_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "F7_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1H4area",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1H4area_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in p1H4area.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1H4area_leave"
+                }
+              ]
+            },
+            {
+              "id": "p1H4area_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1H4area_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1H5Area",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1H5Area_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in p1H5Area.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1H5Area_leave"
+                }
+              ]
+            },
+            {
+              "id": "p1H5Area_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1H5Area_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1I4Area",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1I4Area_hub",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You are in p1I4Area.",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1I4Area_leave"
+                }
+              ]
+            },
+            {
+              "id": "p1I4Area_leave",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1I4Area_hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "b11convokingal",
+          "description": "",
+          "spaces": [
+            {
+              "id": "b11convokingal_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Greetings <FirstName>! What do you wish to know?",
+              "options": [
+                {
+                  "label": "What can you tell me about Prospero?",
+                  "goto": "b11convokingal_e03"
+                },
+                {
+                  "label": "What is up with this Journal?",
+                  "goto": "b11convokingal_e01"
+                }
+              ]
+            },
+            {
+              "id": "b11convokingal_e01",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Dear God....",
+              "options": [
+                {
+                  "label": "Is everything ok?",
+                  "goto": "b11convokingal_e02"
+                }
+              ]
+            },
+            {
+              "id": "b11convokingal_e02",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "I feared that someone would see this. It is true what these words say. Prospero had his title removed and was deserted on this shab isle. I wish for you to proceed with caution, as I know Prospero is quite the dualist.",
+              "options": [
+                {
+                  "label": "Say nothing more.",
+                  "goto": "b11convokingal_end"
+                }
+              ]
+            },
+            {
+              "id": "b11convokingal_e03",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "I feel that you should respect his privacy, being his guest after all.",
+              "options": [
+                {
+                  "label": "Sorry about the misunderstanding.",
+                  "goto": "b11convokingal_end"
+                }
+              ]
+            },
+            {
+              "id": "b11convokingal_e04",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Hello <FullName>! Prospero and I have been waiting for you.",
+              "options": [
+                {
+                  "label": "Good to know. Can I have some information about has happened?",
+                  "goto": "b11convokingal_e05"
+                }
+              ]
+            },
+            {
+              "id": "b11convokingal_e05",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "What do you wish to know?",
+              "options": [
+                {
+                  "label": "What all can you tell me about Prospero?",
+                  "goto": "b11convokingal_e07"
+                },
+                {
+                  "label": "Do you know about this Journal?",
+                  "goto": "b11convokingal_e06"
+                }
+              ]
+            },
+            {
+              "id": "b11convokingal_e06",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "I feared that someone would see this. It is true what these words say. Prospero had his title removed and was deserted on this shab isle. I wish for you to proceed with caution, as I know Prospero is quite the dualist.",
+              "options": [
+                {
+                  "label": "Thank you for telling the truth.",
+                  "goto": "b11convokingal_end"
+                }
+              ]
+            },
+            {
+              "id": "b11convokingal_e07",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Nothing more than you already know....",
+              "options": [
+                {
+                  "label": "I see....",
+                  "goto": "b11convokingal_end"
+                }
+              ]
+            },
+            {
+              "id": "b11convokingal_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "b11convokingal_exit"
+                }
+              ]
+            },
+            {
+              "id": "b11convokingal_exit",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "b11convokingal_end"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "calibanf6",
+          "description": "",
+          "spaces": [
+            {
+              "id": "calibanf6_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Ah... A new face.",
+              "options": [
+                {
+                  "label": "Hello there.",
+                  "goto": "calibanf6_e01"
+                }
+              ]
+            },
+            {
+              "id": "calibanf6_e01",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Hmmm... Hello stranger.",
+              "options": [
+                {
+                  "label": "Who are you?",
+                  "goto": "calibanf6_e02"
+                }
+              ]
+            },
+            {
+              "id": "calibanf6_e02",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "My name is Caliban.",
+              "options": [
+                {
+                  "label": "What are you doing out here Caliban?",
+                  "goto": "calibanf6_e03"
+                }
+              ]
+            },
+            {
+              "id": "calibanf6_e03",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "I am gathering ingredients for dinner. Did you happen to see any edible fruits on your way here?",
+              "options": [
+                {
+                  "label": "Why yes I have. I believe I passed by an orange tree along the path.",
+                  "goto": "calibanf6_e06"
+                },
+                {
+                  "label": "I'm not sure, I wasn't really looking for something to eat.",
+                  "goto": "calibanf6_e05"
+                },
+                {
+                  "label": "(Lie) No I haven't seen anything edible since I got here.",
+                  "goto": "calibanf6_e04"
+                }
+              ]
+            },
+            {
+              "id": "calibanf6_e04",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Hmmm... I see. Well I must go I need to find something edible on this island.",
+              "options": [
+                {
+                  "label": "[Continue]",
+                  "goto": "calibanf6_end"
+                }
+              ]
+            },
+            {
+              "id": "calibanf6_e05",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "... Let's hope you pay attention to your surroundings next time.",
+              "options": [
+                {
+                  "label": "You continue on your own.",
+                  "goto": "calibanf6_end"
+                }
+              ]
+            },
+            {
+              "id": "calibanf6_e06",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Excellent, Master will be pleased.",
+              "options": [
+                {
+                  "label": "*He briskly walks away in the direction you pointed.*",
+                  "goto": "calibanf6_end"
+                }
+              ]
+            },
+            {
+              "id": "calibanf6_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "calibanf6_exit"
+                }
+              ]
+            },
+            {
+              "id": "calibanf6_exit",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "calibanf6_end"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "door",
+          "description": "",
+          "spaces": [
+            {
+              "id": "door_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Entering this door will take you back to the ship.",
+              "options": [
+                {
+                  "label": "[Continue]",
+                  "goto": "door_end"
+                }
+              ]
+            },
+            {
+              "id": "door_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "door_exit"
+                }
+              ]
+            },
+            {
+              "id": "door_exit",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "door_end"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "figure1",
+          "description": "",
+          "spaces": [
+            {
+              "id": "figure1_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The woods rise up around you and you feel as though there are distant whispers. Between two trees up ahead, you swear you can make out the figure of a person.",
+              "options": [
+                {
+                  "label": "Huh...?",
+                  "goto": "figure1_e01"
+                }
+              ]
+            },
+            {
+              "id": "figure1_e01",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You approach the figure. As you get closer, it seems as though what you saw disappears into the darkness of the forest. You start to think you were mistaken.",
+              "options": [
+                {
+                  "label": "I'm so sure that I saw someone... Or some thing...",
+                  "goto": "figure1_end"
+                }
+              ]
+            },
+            {
+              "id": "figure1_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "figure1_exit"
+                }
+              ]
+            },
+            {
+              "id": "figure1_exit",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "figure1_end"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "figure2",
+          "description": "",
+          "spaces": [
+            {
+              "id": "figure2_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You approach the trees where the figure was. You decide to look around the area a little more. At the bottom of a tree, you see something glimmer.",
+              "options": [
+                {
+                  "label": "Oh, what is this?",
+                  "goto": "figure2_e01"
+                }
+              ]
+            },
+            {
+              "id": "figure2_e01",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You dig around in the mud and pull out a key. You don't know what it is for.",
+              "options": [
+                {
+                  "label": "I wonder what this is for?",
+                  "goto": "figure2_e02"
+                }
+              ]
+            },
+            {
+              "id": "figure2_e02",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You continue on your way.",
+              "options": [
+                {
+                  "label": "This key doesn't look very special...",
+                  "goto": "figure2_e03"
+                }
+              ]
+            },
+            {
+              "id": "figure2_e03",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The woods continue to press around you, and the farther in you go, the more it feels like you are being watched.",
+              "options": [
+                {
+                  "label": "Okay time to go. This is getting really creepy.",
+                  "goto": "figure2_end"
+                }
+              ]
+            },
+            {
+              "id": "figure2_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "figure2_exit"
+                }
+              ]
+            },
+            {
+              "id": "figure2_exit",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "figure2_end"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "fixed_alanso",
+          "description": "",
+          "spaces": [
+            {
+              "id": "fixed_alanso_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Greetings <FullName>. Prospero and I have been looking foward to seeing you. What can I do for our guest?",
+              "options": [
+                {
+                  "label": "Good to know. Greetings as well. Can I have some information about has happened?",
+                  "goto": "fixed_alanso_e01"
+                }
+              ]
+            },
+            {
+              "id": "fixed_alanso_e01",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "What do you wish to know <FirstName>?",
+              "options": [
+                {
+                  "label": "What all can you tell me about this journal?",
+                  "goto": "fixed_alanso_e03"
+                },
+                {
+                  "label": "What all can you tell me about Prospero?",
+                  "goto": "fixed_alanso_e02"
+                }
+              ]
+            },
+            {
+              "id": "fixed_alanso_e02",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Nothing more than you already know....",
+              "options": [
+                {
+                  "label": "Sorry to bother...",
+                  "goto": "fixed_alanso_end"
+                }
+              ]
+            },
+            {
+              "id": "fixed_alanso_e03",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Dear God.... I feared that someone would see this. It is true what these words say. Prospero had his title removed and was deserted on this shab isle. I wish for you to proceed with caution, as I know Prospero is quite the dualist.",
+              "options": [
+                {
+                  "label": "Thank you for telling the truth.",
+                  "goto": "fixed_alanso_end"
+                }
+              ]
+            },
+            {
+              "id": "fixed_alanso_e04",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Hello Again <FirstName>! What can I do for you?",
+              "options": [
+                {
+                  "label": "Can I ask you some more questions?",
+                  "goto": "fixed_alanso_e05"
+                }
+              ]
+            },
+            {
+              "id": "fixed_alanso_e05",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "What do you wish to know now <FirstName>?",
+              "options": [
+                {
+                  "label": "What all can you tell me about this journal?",
+                  "goto": "fixed_alanso_e07"
+                },
+                {
+                  "label": "What else can you tell me about Prospero?",
+                  "goto": "fixed_alanso_e06"
+                }
+              ]
+            },
+            {
+              "id": "fixed_alanso_e06",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "I feel that you should respect his privacy, being his guest after all.",
+              "options": [
+                {
+                  "label": "Ok. I will be going now.",
+                  "goto": "fixed_alanso_end"
+                }
+              ]
+            },
+            {
+              "id": "fixed_alanso_e07",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Dear God.... I feared that someone would see this. It is true what these words say. Prospero had his title removed and was deserted on this shab isle. I wish for you to proceed with caution, as I know Prospero is quite the dualist.",
+              "options": [
+                {
+                  "label": "Thank you for telling me the truth.",
+                  "goto": "fixed_alanso_end"
+                }
+              ]
+            },
+            {
+              "id": "fixed_alanso_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "fixed_alanso_exit"
+                }
+              ]
+            },
+            {
+              "id": "fixed_alanso_exit",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "fixed_alanso_end"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "fixed_katana",
+          "description": "",
+          "spaces": [
+            {
+              "id": "fixed_katana_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "What do you seek from me, Two Legs?",
+              "options": [
+                {
+                  "label": "I seek to know something about what has happened on this isle. The truth....",
+                  "goto": "fixed_katana_e01"
+                }
+              ]
+            },
+            {
+              "id": "fixed_katana_e01",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "I see, You seek that which has taken Arms, Legs, Speech, and Hearing. Information, Truths, and the like. What do you wish to know, will require the Katana to ponder. Come back once you are ready to confront your enemy.",
+              "options": [
+                {
+                  "label": "Sure thing Katana.",
+                  "goto": "fixed_katana_end"
+                }
+              ]
+            },
+            {
+              "id": "fixed_katana_e02",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Hello again, Two Legs...\nWhat do truth do you seek at this time?",
+              "options": [
+                {
+                  "label": "What can you tel me about Prospero?",
+                  "goto": "fixed_katana_e05"
+                },
+                {
+                  "label": "What can you tell me about Alanso?",
+                  "goto": "fixed_katana_e04"
+                },
+                {
+                  "label": "What can you tell me about this castle?",
+                  "goto": "fixed_katana_e03"
+                }
+              ]
+            },
+            {
+              "id": "fixed_katana_e03",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Katana displays several images in quick succession. You gather from those images, that Alonso was involved with Prospero somehow.",
+              "options": [
+                {
+                  "label": "Thank you,",
+                  "goto": "fixed_katana_end"
+                }
+              ]
+            },
+            {
+              "id": "fixed_katana_e04",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Katana's story shows you images, relating to the castle. From what you can tell, the castle is tied to Prospero by magic.",
+              "options": [
+                {
+                  "label": "Thank you.",
+                  "goto": "fixed_katana_end"
+                }
+              ]
+            },
+            {
+              "id": "fixed_katana_e05",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Once you ask Katana about Prospero, you see a series of images. You gather that Prospero used to be nobility and had his title taken away from him.",
+              "options": [
+                {
+                  "label": "Hmm... I will have to think about that...",
+                  "goto": "fixed_katana_end"
+                }
+              ]
+            },
+            {
+              "id": "fixed_katana_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "fixed_katana_exit"
+                }
+              ]
+            },
+            {
+              "id": "fixed_katana_exit",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "fixed_katana_end"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1_b12_final_ft",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1_b12_final_ft_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "So, you have finally come to my humble abode. I'm glad that you managed to get here.",
+              "options": [
+                {
+                  "label": "Why would you be glad to see us?",
+                  "goto": "p1_b12_final_ft_e01"
+                }
+              ]
+            },
+            {
+              "id": "p1_b12_final_ft_e01",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "I thought anyone associated with the King is a wicked and evil person, but you have proven me wrong.",
+              "options": [
+                {
+                  "label": "So you were the one who trapped us here on this island?!",
+                  "goto": "p1_b12_final_ft_e02"
+                }
+              ]
+            },
+            {
+              "id": "p1_b12_final_ft_e02",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Yes. I was acting out of revenge and evil. You have proven to be better than that, and for that I will let you go.",
+              "options": [
+                {
+                  "label": "Say nothing more.",
+                  "goto": "p1_b12_final_ft_end"
+                }
+              ]
+            },
+            {
+              "id": "p1_b12_final_ft_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "p1_b12_final_ft_exit"
+                }
+              ]
+            },
+            {
+              "id": "p1_b12_final_ft_exit",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1_b12_final_ft_end"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1_f7_fruit_tree",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1_f7_fruit_tree_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "There is fruit growing on the tree... Are those oranges?",
+              "options": [
+                {
+                  "label": "Say nothing more.",
+                  "goto": "p1_f7_fruit_tree_end"
+                }
+              ]
+            },
+            {
+              "id": "p1_f7_fruit_tree_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "p1_f7_fruit_tree_exit"
+                }
+              ]
+            },
+            {
+              "id": "p1_f7_fruit_tree_exit",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1_f7_fruit_tree_end"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1_f7_inj_dog",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1_f7_inj_dog_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "*whines*",
+              "options": [
+                {
+                  "label": "This canine seems to be caught in some rope hindering its movement.",
+                  "goto": "p1_f7_inj_dog_e01"
+                }
+              ]
+            },
+            {
+              "id": "p1_f7_inj_dog_e01",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "*whine*",
+              "options": [
+                {
+                  "label": "[[Help the animal !!]]",
+                  "goto": "p1_f7_inj_dog_e04"
+                },
+                {
+                  "label": "[[Leave the animal alone]]",
+                  "goto": "p1_f7_inj_dog_e03"
+                },
+                {
+                  "label": "[[Kill the animal]]",
+                  "goto": "p1_f7_inj_dog_e02"
+                }
+              ]
+            },
+            {
+              "id": "p1_f7_inj_dog_e02",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You kill the animal for reasons best known to yourself.",
+              "options": [
+                {
+                  "label": "[Continue]",
+                  "goto": "p1_f7_inj_dog_end"
+                }
+              ]
+            },
+            {
+              "id": "p1_f7_inj_dog_e03",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You decide to leave the animal to its own business and continue on your way.",
+              "options": [
+                {
+                  "label": "[Continue]",
+                  "goto": "p1_f7_inj_dog_end"
+                }
+              ]
+            },
+            {
+              "id": "p1_f7_inj_dog_e04",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You feel bad for the creature and release it from the ropes. After resting for a bit, it gets back up and trots off into the rocks.",
+              "options": [
+                {
+                  "label": "[Continue]",
+                  "goto": "p1_f7_inj_dog_end"
+                }
+              ]
+            },
+            {
+              "id": "p1_f7_inj_dog_e05",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "*Bark*",
+              "options": [
+                {
+                  "label": "Say nothing more.",
+                  "goto": "p1_f7_inj_dog_end"
+                }
+              ]
+            },
+            {
+              "id": "p1_f7_inj_dog_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "p1_f7_inj_dog_exit"
+                }
+              ]
+            },
+            {
+              "id": "p1_f7_inj_dog_exit",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1_f7_inj_dog_end"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1_g1_tut2_trink",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1_g1_tut2_trink_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Hello, my name is Trinculo, a pleasure to meet you.",
+              "options": [
+                {
+                  "label": "Can you tell me anything important?",
+                  "goto": "p1_g1_tut2_trink_e01"
+                }
+              ]
+            },
+            {
+              "id": "p1_g1_tut2_trink_e01",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Why yes I can. To open your map, press 'M' and press 'I' to open up your inventory.",
+              "options": [
+                {
+                  "label": "Thank you. Anything else?",
+                  "goto": "p1_g1_tut2_trink_e02"
+                }
+              ]
+            },
+            {
+              "id": "p1_g1_tut2_trink_e02",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Try talking to Sebastian, he may know a thing or two. Or you can talk to Stephano if you want to move on.",
+              "options": [
+                {
+                  "label": "[Continue]",
+                  "goto": "p1_g1_tut2_trink_end"
+                }
+              ]
+            },
+            {
+              "id": "p1_g1_tut2_trink_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "p1_g1_tut2_trink_exit"
+                }
+              ]
+            },
+            {
+              "id": "p1_g1_tut2_trink_exit",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1_g1_tut2_trink_end"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1_g1_tut_sebtin",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1_g1_tut_sebtin_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Hello, my name is Sebastian.",
+              "options": [
+                {
+                  "label": "I was told you could teach me something?",
+                  "goto": "p1_g1_tut_sebtin_e01"
+                }
+              ]
+            },
+            {
+              "id": "p1_g1_tut_sebtin_e01",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Yes. I can teach you about combat.",
+              "options": [
+                {
+                  "label": "Why would I need to know how to fight?",
+                  "goto": "p1_g1_tut_sebtin_e02"
+                }
+              ]
+            },
+            {
+              "id": "p1_g1_tut_sebtin_e02",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "It's more of a last resort than anything else. It's important to know how to defend yourself.",
+              "options": [
+                {
+                  "label": "What do I do then?",
+                  "goto": "p1_g1_tut_sebtin_e03"
+                }
+              ]
+            },
+            {
+              "id": "p1_g1_tut_sebtin_e03",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "First, go into your inventory and make sure that you have weapons equipped into your weapon slot.",
+              "options": [
+                {
+                  "label": "[NEXT]",
+                  "goto": "p1_g1_tut_sebtin_e04"
+                }
+              ]
+            },
+            {
+              "id": "p1_g1_tut_sebtin_e04",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Then after making sure you have equipped it, then you right click on the thing you want to attack and select the \"fight\" option.",
+              "options": [
+                {
+                  "label": "[NEXT]",
+                  "goto": "p1_g1_tut_sebtin_e05"
+                }
+              ]
+            },
+            {
+              "id": "p1_g1_tut_sebtin_e05",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "If you can use spells, you can also cast a spell on things that you want as well, just right click and select the \"cast spell\" option",
+              "options": [
+                {
+                  "label": "[Continue]",
+                  "goto": "p1_g1_tut_sebtin_end"
+                }
+              ]
+            },
+            {
+              "id": "p1_g1_tut_sebtin_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "p1_g1_tut_sebtin_exit"
+                }
+              ]
+            },
+            {
+              "id": "p1_g1_tut_sebtin_exit",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1_g1_tut_sebtin_end"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1_g1_tut_steph",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1_g1_tut_steph_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Hello, my name is Stephano.",
+              "options": [
+                {
+                  "label": "What can you teach me?",
+                  "goto": "p1_g1_tut_steph_e01"
+                }
+              ]
+            },
+            {
+              "id": "p1_g1_tut_steph_e01",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Nothing much that the others can't teach you. Did you talk to them?",
+              "options": [
+                {
+                  "label": "Yes",
+                  "goto": "p1_g1_tut_steph_e03"
+                },
+                {
+                  "label": "No",
+                  "goto": "p1_g1_tut_steph_e02"
+                }
+              ]
+            },
+            {
+              "id": "p1_g1_tut_steph_e02",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "I see. Make sure that you talk to the others first, they have important stuff to talk to you about.",
+              "options": [
+                {
+                  "label": "[Continue]",
+                  "goto": "p1_g1_tut_steph_end"
+                }
+              ]
+            },
+            {
+              "id": "p1_g1_tut_steph_e03",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "I see. Why don't you take that door behind you to go to the top of the deck?",
+              "options": [
+                {
+                  "label": "[Continue]",
+                  "goto": "p1_g1_tut_steph_end"
+                }
+              ]
+            },
+            {
+              "id": "p1_g1_tut_steph_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "p1_g1_tut_steph_exit"
+                }
+              ]
+            },
+            {
+              "id": "p1_g1_tut_steph_exit",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1_g1_tut_steph_end"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1_g9_tut_trin",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1_g9_tut_trin_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Here is how you speak to people: you can click on them using the Left Mouse button, or Right Click on them and find the \"Talk\" option.",
+              "options": [
+                {
+                  "label": "[Continue]",
+                  "goto": "p1_g9_tut_trin_end"
+                }
+              ]
+            },
+            {
+              "id": "p1_g9_tut_trin_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "p1_g9_tut_trin_exit"
+                }
+              ]
+            },
+            {
+              "id": "p1_g9_tut_trin_exit",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1_g9_tut_trin_end"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1d10seb_dialog1",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1d10seb_dialog1_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "A familiar-looking figure races up on you from the woods. He screams: \"A pox o' your throat, you bawling, blasphemous,\nincharitable dog!\" It looks like he's going to charge right into you. Do you:",
+              "options": [
+                {
+                  "label": "[Brace for impact]",
+                  "goto": "p1d10seb_dialog1_e02"
+                },
+                {
+                  "label": "[Step to the side]",
+                  "goto": "p1d10seb_dialog1_e01"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e01",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "[You move just in time to see Sebastian hurtle past you, presumably in his attempt to punch you.]",
+              "options": [
+                {
+                  "label": "He spins around with a crazed look in his eyes.",
+                  "goto": "p1d10seb_dialog1_e03"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e02",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You tense up and get ready for the blow. You get punched, but you figure it would have hurt more if you hadn't been prepared. As it turns out, the person punching you is Sebastian, from the ship...",
+              "options": [
+                {
+                  "label": "He spins around with a crazed look in his eyes.",
+                  "goto": "p1d10seb_dialog1_e03"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e03",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You say:",
+              "options": [
+                {
+                  "label": "\"Hello Sebastian! You must have made a mistake -- did you not recognize me? It is me, <FullName>!\"",
+                  "goto": "p1d10seb_dialog1_e08"
+                },
+                {
+                  "label": "\"Sebastian, what were you doing? Why would you attack a colleague from the boat? Are you asking for trouble?\"",
+                  "goto": "p1d10seb_dialog1_e06"
+                },
+                {
+                  "label": "[Attempt to use your combat skills to trip Sebastian]",
+                  "goto": "p1d10seb_dialog1_e04"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e04",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "You slide to the side, sticking out your leg. He catches on it and falls to the ground.",
+              "options": [
+                {
+                  "label": "[Strike out -- across Sebastian's face]",
+                  "goto": "p1d10seb_dialog1_e15"
+                },
+                {
+                  "label": "[Help him up.]",
+                  "goto": "p1d10seb_dialog1_e05"
+                },
+                {
+                  "label": "[Wait for him to get up.]",
+                  "goto": "p1d10seb_dialog1_e05"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e05",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"What? <LastName> you... why do you strike me? You have taken it wiselier than I meant you should. \"",
+              "options": [
+                {
+                  "label": "Say nothing more.",
+                  "goto": "p1d10seb_dialog1_end"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e06",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "He looks at you in silence.  He might be thinking, or he might just be looking at you, nonplussed.",
+              "options": [
+                {
+                  "label": "\"Sebastian, it is not acceptable to strike out at a stranger. You are fortunate I did not attack you, and I am armed.\"",
+                  "goto": "p1d10seb_dialog1_e07"
+                },
+                {
+                  "label": "Farewell.",
+                  "goto": "p1d10seb_dialog1_e12"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e07",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"Huh. Fortunate indeed, against so potent a <class>... \"",
+              "options": [
+                {
+                  "label": "[Strike out -- across Sebastian's face]",
+                  "goto": "p1d10seb_dialog1_e15"
+                },
+                {
+                  "label": "Farewell.",
+                  "goto": "p1d10seb_dialog1_e12"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e08",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"<FirstName>? Oh... uh... apologies.  I did not recognize you.  It is dark in this wood.\"",
+              "options": [
+                {
+                  "label": "\"Sebastian, how did you get here?\"",
+                  "goto": "p1d10seb_dialog1_e09"
+                },
+                {
+                  "label": "\"Hm. We should return to the ship at once.\" [You had enough of him and wish to take him back to the ship in silence.]",
+                  "goto": "p1d10seb_dialog1_end"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e09",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"A most high miracle! When the ship wrecked I came ashore to see where we had come, and I felt someone watching.  I called out, but the figure retreated before me like a coward.  I chased after -- but this figure... kept vanishing...\"",
+              "options": [
+                {
+                  "label": "[Continue]",
+                  "goto": "p1d10seb_dialog1_e10"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e10",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"Always ahead of me.  I got lost here in the woods and set a camp with what I had.  But still, I felt that presence is here... with me.  When I saw you here in the clearing I thought you were that spy at last.\"",
+              "options": [
+                {
+                  "label": "[Continue]",
+                  "goto": "p1d10seb_dialog1_e11"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e11",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Ask him:",
+              "options": [
+                {
+                  "label": "\"Can you describe the figure?  What did it look like?\"",
+                  "goto": "p1d10seb_dialog1_e16"
+                },
+                {
+                  "label": "\"Why attack first? Did you try to call out?\"",
+                  "goto": "p1d10seb_dialog1_e14"
+                },
+                {
+                  "label": "Farewell.",
+                  "goto": "p1d10seb_dialog1_e12"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e12",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Wait <FirstName> -- do you know the way back to the boat? I have some things at my camp I could give you for reward.",
+              "options": [
+                {
+                  "label": "Yes, I think so. [You tell him the way.]",
+                  "goto": "p1d10seb_dialog1_e13"
+                },
+                {
+                  "label": "No. Explore around, the island isn't that large.",
+                  "goto": "p1d10seb_dialog1_end"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e13",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "He sets off at once, but then stops. \"Take my things,\" he says. Pointing towards a fire at a nearby camp. \"Ha, ha, ha! So, you're paid.\" And he leaves.",
+              "options": [
+                {
+                  "label": "Say nothing more.",
+                  "goto": "p1d10seb_dialog1_end"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e14",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"I... it must have been the wreck. Yes, the drama of that crash has filled me with a spirit of vengeance! <FirstName>, do you not feel the desire to strike out?\"",
+              "options": [
+                {
+                  "label": "[Strike out -- across Sebastian's face]",
+                  "goto": "p1d10seb_dialog1_e15"
+                },
+                {
+                  "label": "[Ask him more questions.]",
+                  "goto": "p1d10seb_dialog1_e11"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e15",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"OUCH! What...? <FirstName> why would you do that to me? I am a nobleman! We are comrades are we not? I should not have stricken thee, no but...? Leave me be!\"",
+              "options": [
+                {
+                  "label": "Say nothing more.",
+                  "goto": "p1d10seb_dialog1_end"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e16",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"It was... human-shaped?  It stayed ahead of me like a coward, hiding in the shadows.  I was enfuriated by it -- the audacity to spy on me, to run from me.  Anyone who would do that deserves nothing but the sword or the bottom of my boot.\"",
+              "options": [
+                {
+                  "label": "[Ask him more questions.]",
+                  "goto": "p1d10seb_dialog1_e11"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e17",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"More of you, <FullName>. I'm out of patience.\"",
+              "options": [
+                {
+                  "label": "\"Hello Sebastian! You must have made a mistake -- did you not recognize me? It is me, <FullName>!\"",
+                  "goto": "p1d10seb_dialog1_e08"
+                },
+                {
+                  "label": "\"Sebastian, what were you doing? Why would you attack a colleague from the boat? Are you asking for trouble?\"",
+                  "goto": "p1d10seb_dialog1_e06"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_e18",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "\"I am content back at the boat <FullName>. You have shown me the way back here. If you have not yet, find my things at my camp site. There is a key in there that may be of use to you. Ha, ha, ha! So, you're paid.\" And he turns away.",
+              "options": [
+                {
+                  "label": "Say nothing more.",
+                  "goto": "p1d10seb_dialog1_end"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "p1d10seb_dialog1_exit"
+                }
+              ]
+            },
+            {
+              "id": "p1d10seb_dialog1_exit",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1d10seb_dialog1_end"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1f4shipstephano",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1f4shipstephano_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Oh hello there. I didn't see you walk up. What are you doing over this way?",
+              "options": [
+                {
+                  "label": "I've been adventuring this island. There seem to be many mysterys.",
+                  "goto": "p1f4shipstephano_e01"
+                }
+              ]
+            },
+            {
+              "id": "p1f4shipstephano_e01",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Yeah very strange things have been happening",
+              "options": [
+                {
+                  "label": "You should come back to the ship with me, Stephano. (You will return to the ship in silence.)",
+                  "goto": "p1f4shipstephano_e05"
+                },
+                {
+                  "label": "What happened?",
+                  "goto": "p1f4shipstephano_e02"
+                },
+                {
+                  "label": "Say nothing.",
+                  "goto": "p1f4shipstephano_end"
+                }
+              ]
+            },
+            {
+              "id": "p1f4shipstephano_e02",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "There was a storm when the ship was beached. I left to see how everyone else had fared. I didn't run into anyone, but felt a presence calling me to this area. When I got here there was no one to be found.",
+              "options": [
+                {
+                  "label": "Have you seen anyone else?",
+                  "goto": "p1f4shipstephano_e04"
+                },
+                {
+                  "label": "Have you seen any points of interest?",
+                  "goto": "p1f4shipstephano_e03"
+                },
+                {
+                  "label": "You should come back to the ship with me, Stephano. (You will return to the ship in silence.)",
+                  "goto": "p1f4shipstephano_e05"
+                },
+                {
+                  "label": "Say nothing.",
+                  "goto": "p1f4shipstephano_end"
+                }
+              ]
+            },
+            {
+              "id": "p1f4shipstephano_e03",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "I haven't seen much in this area. Well, now that you mention it there may have been some strange shadows in the woods on my way over here.",
+              "options": [
+                {
+                  "label": "Have you seen anyone else?",
+                  "goto": "p1f4shipstephano_e04"
+                },
+                {
+                  "label": "Say nothing.",
+                  "goto": "p1f4shipstephano_end"
+                },
+                {
+                  "label": "You should come back to the ship with me, Stephano. (You will return to the ship in silence.)",
+                  "goto": "p1f4shipstephano_e05"
+                }
+              ]
+            },
+            {
+              "id": "p1f4shipstephano_e04",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "I felt a presence as if I was being watched, but couldn't tell by whom. I distantly heard what sounded like a woman's voice in the distance.",
+              "options": [
+                {
+                  "label": "Have you seen any points of interest?",
+                  "goto": "p1f4shipstephano_e03"
+                },
+                {
+                  "label": "Say nothing.",
+                  "goto": "p1f4shipstephano_end"
+                },
+                {
+                  "label": "You should come back to the ship with me, Stephano. (You will return to the ship in silence.)",
+                  "goto": "p1f4shipstephano_e05"
+                }
+              ]
+            },
+            {
+              "id": "p1f4shipstephano_e05",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Alright I will meet with you back at the ship. I really do wish we knew more about this island.",
+              "options": [
+                {
+                  "label": "[Continue]",
+                  "goto": "p1f4shipstephano_end"
+                }
+              ]
+            },
+            {
+              "id": "p1f4shipstephano_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "p1f4shipstephano_exit"
+                }
+              ]
+            },
+            {
+              "id": "p1f4shipstephano_exit",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1f4shipstephano_end"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "p1i3conv_trnculo",
+          "description": "",
+          "spaces": [
+            {
+              "id": "p1i3conv_trnculo_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Sea this sailor right here? It seems like life on the oceans has made him salty.",
+              "options": [
+                {
+                  "label": "Hey hey hey. What's going on here?",
+                  "goto": "p1i3conv_trnculo_e02"
+                },
+                {
+                  "label": "(Stand by and do nothing)",
+                  "goto": "p1i3conv_trnculo_end"
+                },
+                {
+                  "label": "[To sailor] Sailor! I'm sure Trinculo's face could use a punch or two.",
+                  "goto": "p1i3conv_trnculo_e01"
+                }
+              ]
+            },
+            {
+              "id": "p1i3conv_trnculo_e01",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "A punch?? Kelp! This is getting out of sand!",
+              "options": [
+                {
+                  "label": "[To sailor] Actually, maybe voilence was uncalled for. I'm sorry. I feel partly responsible.",
+                  "goto": "p1i3conv_trnculo_end"
+                },
+                {
+                  "label": "(Sit back...)",
+                  "goto": "p1i3conv_trnculo_end"
+                },
+                {
+                  "label": "[To sailor] Looks like one punch wasn't enough. Feel free to get in another one.",
+                  "goto": "p1i3conv_trnculo_end"
+                }
+              ]
+            },
+            {
+              "id": "p1i3conv_trnculo_e02",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "[[Sailor]] Trinculo is bombarding me with these puns despite me asking him to stop.",
+              "options": [
+                {
+                  "label": "Trinculo, is this correct?",
+                  "goto": "p1i3conv_trnculo_e03"
+                }
+              ]
+            },
+            {
+              "id": "p1i3conv_trnculo_e03",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "What a load of carp!",
+              "options": [
+                {
+                  "label": "Surely there must be room for diplomacy. Trinculo, can we stop with the puns - at least around the sailor?",
+                  "goto": "p1i3conv_trnculo_e05"
+                },
+                {
+                  "label": "Are there more, or shell we stop?",
+                  "goto": "p1i3conv_trnculo_e04"
+                },
+                {
+                  "label": "[To sailor] Ah, now everything makes sense. One punch should solve all this.",
+                  "goto": "p1i3conv_trnculo_end"
+                }
+              ]
+            },
+            {
+              "id": "p1i3conv_trnculo_e04",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Saving my puns would be the shellfish thing to do. Set sail in the endless ocean of puns we shell!",
+              "options": [
+                {
+                  "label": "Oh buoy..",
+                  "goto": "p1i3conv_trnculo_end"
+                }
+              ]
+            },
+            {
+              "id": "p1i3conv_trnculo_e05",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Ahh.. okay, okay. Maybe I did go overboard with them - no pun intended! And don't call me Shirley.",
+              "options": [
+                {
+                  "label": "Thank you, TRINCULO.",
+                  "goto": "p1i3conv_trnculo_end"
+                }
+              ]
+            },
+            {
+              "id": "p1i3conv_trnculo_e06",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The sailor has ofishally left.",
+              "options": [
+                {
+                  "label": "(Go back to the boat with Trinculo)",
+                  "goto": "p1i3conv_trnculo_end"
+                },
+                {
+                  "label": "Why did you leave after the shipwreck?",
+                  "goto": "p1i3conv_trnculo_e07"
+                }
+              ]
+            },
+            {
+              "id": "p1i3conv_trnculo_e07",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The storm that caused the shipwreck wasn't the most enjoyable event in the world, so naturally I departed. I did, however, stay along the coast. Then I stumbled upon the sailor. Since he was on land, I assumed he'd at least be fishing for puns - guess not.",
+              "options": [
+                {
+                  "label": "Did you happen to see anyone else?",
+                  "goto": "p1i3conv_trnculo_e08"
+                },
+                {
+                  "label": "Let's return to the ship.",
+                  "goto": "p1i3conv_trnculo_end"
+                }
+              ]
+            },
+            {
+              "id": "p1i3conv_trnculo_e08",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "There was so much commocean that I darted straight ahead and never looked back. Nonetheless, I swear I saw something running towards the woods as I left the ship.",
+              "options": [
+                {
+                  "label": "(Go back to the boat with Trinculo)",
+                  "goto": "p1i3conv_trnculo_end"
+                }
+              ]
+            },
+            {
+              "id": "p1i3conv_trnculo_end",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "The conversation ends.",
+              "options": [
+                {
+                  "label": "Take your leave.",
+                  "goto": "p1i3conv_trnculo_exit"
+                }
+              ]
+            },
+            {
+              "id": "p1i3conv_trnculo_exit",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "Travel",
+                "start"
+              ],
+              "text": "",
+              "options": [
+                {
+                  "label": "Leave",
+                  "goto": "p1i3conv_trnculo_end"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "items": {
+    "item_definitions": []
+  }
+}
