@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=14 format=2]
+[gd_resource type="Theme" load_steps=17 format=2]
 
 [ext_resource path="res://assets/Themes/Dark Theme/sbf_black.tres" type="StyleBox" id=1]
 [ext_resource path="res://assets/liberation_serif_30pt.tres" type="DynamicFont" id=2]
@@ -70,6 +70,42 @@ content_margin_top = 7.0
 content_margin_bottom = 7.0
 bg_color = Color( 1, 1, 1, 0.12 )
 
+[sub_resource type="StyleBoxFlat" id=14]
+content_margin_left = 6.0
+content_margin_right = 6.0
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+bg_color = Color( 0, 0, 0, 1 )
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color( 1, 1, 1, 0.2 )
+
+[sub_resource type="StyleBoxFlat" id=15]
+content_margin_left = 6.0
+content_margin_right = 6.0
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+bg_color = Color( 1, 1, 1, 0.08 )
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color( 1, 1, 1, 0.2 )
+
+[sub_resource type="StyleBoxFlat" id=16]
+content_margin_left = 6.0
+content_margin_right = 6.0
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+bg_color = Color( 1, 1, 1, 0.04 )
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color( 1, 1, 1, 0.1 )
+
 [resource]
 resource_name = "Dark Theme"
 Button/colors/font_color = Color( 1, 1, 1, 1 )
@@ -79,10 +115,10 @@ Button/colors/font_color_hover = Color( 1, 1, 1, 1 )
 Button/colors/font_color_pressed = Color( 1, 1, 1, 1 )
 Button/constants/hseparation = 2
 Button/fonts/font = ExtResource( 2 )
-Button/styles/disabled = SubResource( 7 )
+Button/styles/disabled = SubResource( 16 )
 Button/styles/focus = ExtResource( 5 )
-Button/styles/hover = SubResource( 6 )
-Button/styles/normal = ExtResource( 1 )
+Button/styles/hover = SubResource( 15 )
+Button/styles/normal = SubResource( 14 )
 Button/styles/pressed = ExtResource( 5 )
 CheckBox/colors/font_color = Color( 1, 1, 1, 1 )
 CheckBox/colors/font_color_disabled = Color( 1, 1, 1, 0.35 )
@@ -91,11 +127,11 @@ CheckBox/colors/font_color_hover = Color( 1, 1, 1, 1 )
 CheckBox/colors/font_color_pressed = Color( 1, 1, 1, 1 )
 CheckBox/constants/hseparation = 10
 CheckBox/fonts/font = ExtResource( 3 )
-CheckBox/styles/disabled = SubResource( 7 )
+CheckBox/styles/disabled = SubResource( 16 )
 CheckBox/styles/focus = ExtResource( 5 )
-CheckBox/styles/hover = SubResource( 6 )
+CheckBox/styles/hover = SubResource( 15 )
 CheckBox/styles/hover_pressed = ExtResource( 5 )
-CheckBox/styles/normal = ExtResource( 1 )
+CheckBox/styles/normal = SubResource( 14 )
 CheckBox/styles/pressed = ExtResource( 5 )
 HBoxContainer/constants/separation = 4
 HScrollBar/styles/grabber = SubResource( 9 )
@@ -154,10 +190,10 @@ OptionButton/colors/font_color_pressed = Color( 1, 1, 1, 1 )
 OptionButton/constants/arrow_margin = 10
 OptionButton/constants/hseparation = 2
 OptionButton/fonts/font = ExtResource( 2 )
-OptionButton/styles/disabled = SubResource( 7 )
+OptionButton/styles/disabled = SubResource( 16 )
 OptionButton/styles/focus = ExtResource( 5 )
-OptionButton/styles/hover = SubResource( 6 )
-OptionButton/styles/normal = ExtResource( 1 )
+OptionButton/styles/hover = SubResource( 15 )
+OptionButton/styles/normal = SubResource( 14 )
 OptionButton/styles/pressed = ExtResource( 5 )
 Panel/styles/panel = ExtResource( 1 )
 PanelContainer/styles/panel = ExtResource( 1 )
