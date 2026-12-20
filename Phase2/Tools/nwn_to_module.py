@@ -27,7 +27,9 @@ What it maps
     a DLG Reply (a player choice)         an option on that space; its label is the
                                           reply text, its goto the space the reply
                                           leads to
-    a reply with no follow-up entry       an option to the dialogue's end space
+    a reply with no follow-up entry       an option back out - to the area the
+                                          conversation happens in, or through the
+                                          door the conversation was carried by
     module travel                         a "Travel" location whose hub space offers
                                           a ChangeLocation portal per destination
 
@@ -65,6 +67,12 @@ CEXOSTRING, RESREF, CEXOLOCSTRING, VOID, STRUCT, LIST = range(10, 16)
 END_SCRIPT_PLACEHOLDER = "nw_walk_wp"          # fired when a conversation ends
 EMPTY_LINE_TEXT = "…"                     # a space may hold an empty text
 CONTINUE_LABEL = "[Continue]"                  # a label may not be empty
+
+# The events a script on a thing would start its conversation from: a door's
+#   failed open or its click while open, a placeable's use. Nothing else plays a
+#   Conversation field, so a thing with none of these set carries a line the
+#   original never spoke.
+STARTER_EVENTS = ("OnUsed", "OnClick", "OnFailToOpen", "OnAreaTransitionClick")
 
 
 class Gff:
@@ -302,14 +310,16 @@ def read_area_contents(data):
         # one out of Sebastian's camp asks before it sends a player through -
         # which is a thing a player does in the area, not a way on.
         "doors": [pick(d, ("Tag", "LinkedTo", "LinkedToModule", "TemplateResRef",
-                           "Description", "LocName", "GenericType_New", "Conversation"))
+                           "Description", "LocName", "GenericType_New", "Conversation")
+                          + STARTER_EVENTS)
                   for d in items("Door List")],
         "triggers": [pick(t, ("Tag", "LinkedTo", "LinkedToModule", "TransitionDestin"))
                      for t in items("TriggerList")],
         "waypoints": [pick(w, ("Tag", "LinkedTo", "LinkedToModule")) for w in items("WaypointList")],
         #A placeable carries one the same way: the fruit tree in the scrub says
         #something when it is looked at, and the field is on the tree.
-        "placeables": [pick(p, ("Tag", "LocName", "TemplateResRef", "Conversation"))
+        "placeables": [pick(p, ("Tag", "LocName", "TemplateResRef", "Conversation")
+                            + STARTER_EVENTS)
                        for p in items("Placeable List")],
         #Sounds placed in the area: ambient and positional ones, named by the
         #toolset for what makes them (WaterPoolSmall) rather than by their sound.
@@ -752,6 +762,19 @@ def _object_conversation(obj, dialogues):
     return name if name in dialogues else ""
 
 
+def _starts_its_conversation(obj):
+    """Whether a script on the thing is what starts the conversation it carries.
+
+    A thing's Conversation field is only the .dlg that ActionStartConversation
+    plays - it does not play itself. The toolset leaves a door's transition and a
+    placeable's use to their scripts, so a door with no OnFailToOpen or OnClick,
+    and a placeable with no OnUsed, is one whose line the original never spoke,
+    however the field is filled in. The text is still carried - it is the
+    author's - and the run says which ones nothing starts.
+    """
+    return any(obj.get(event) for event in STARTER_EVENTS)
+
+
 def _object_label(obj, dialogue):
     """What to call the thing a conversation hangs on, for the option that
     offers it.
@@ -773,12 +796,18 @@ def _conversation_spaces(dialogue, branch, back_goto, report):
     across the whole document.
 
     An entry is a space; its replies are that space's options; a reply leads to
-    the space of the entry it names, or to the end when it leads nowhere. The
-    conversation's last space offers the way back, which is an ordinary option
-    because the conversation lives in the location it was entered from.
-    """
-    end_id = "%s_end" % branch
+    the space of the entry it names, or back out when it leads nowhere: to
+    `back_goto`, which is the place the conversation was entered from - or, for a
+    conversation a door carries, through that door, which is where using it led.
 
+    A conversation has no end space. The original ended one by having a reply
+    with no follow-up entry - the engine closed the dialogue and ran the DLG's
+    EndConversation script, saying nothing - and a module document has no
+    conversation to close, only spaces inside the location it happens in. Making
+    the end a space of its own said "The conversation ends." in the way of the
+    text behind it, and cost a press: the reply that leads nowhere is already a
+    way out, and it reads as one ("Farewell.", "Say nothing more.").
+    """
     def space_id(i):
         return "%s_e%02d" % (branch, i)
 
@@ -805,20 +834,15 @@ def _conversation_spaces(dialogue, branch, back_goto, report):
                         options.append({"label": label if n == 0 else "%s (%d)" % (label, n + 1),
                                         "goto": space_id(target)})
                 else:
-                    options.append({"label": label, "goto": end_id})
+                    options.append({"label": label, "goto": back_goto})
         else:
-            options.append({"label": "Say nothing more.", "goto": end_id})
+            options.append({"label": "Say nothing more.", "goto": back_goto})
         spaces.append({"id": space_id(i), "action": "ShowText", "action_params": [],
                        "text": text, "options": options})
 
     report["unreachable_entries"] += sum(
         1 for i in range(len(dialogue["entries"])) if i not in reached)
 
-    spaces.append({
-        "id": end_id, "action": "ShowText", "action_params": [],
-        "text": "The conversation ends.",
-        "options": [{"label": "Take your leave.", "goto": back_goto}],
-    })
     return spaces
 
 
@@ -844,6 +868,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "left_by_script": [], "written_area_text": [], "text_for_no_area": [],
         "silent_creatures": [], "nameless_creatures": [], "spawned_creatures": [],
         "conversations_with_things": [],
+        "conversations_nothing_starts": [],
         "exits_without_a_direction": 0, "exits_through_a_door": 0,
         "areas_with_sounds": [],
         "reachable_areas": 0, "unreachable_areas": [],
@@ -1019,6 +1044,9 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # asks before it sends a player through - and the field sits on the
         # object, where a creature's does. It is a thing to do in the area, so
         # it is offered among what the area holds rather than as a way on.
+        # Kept whether or not the original played it: a Conversation field is
+        # only what ActionStartConversation plays, and on a thing that is a
+        # script's job, so the run names the ones nothing starts.
         for obj in c.get("placeables", []) + c.get("doors", []):
             convo = _object_conversation(obj, dialogues)
             if not convo or convo in offered:
@@ -1026,6 +1054,9 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             offered.add(convo)
             placed.add(convo)
             report["conversations_with_things"].append("%s in %s" % (convo, loc_name))
+            if not _starts_its_conversation(obj):
+                report["conversations_nothing_starts"].append(
+                    "%s on %s in %s" % (convo, str(obj.get("Tag") or "a thing"), loc_name))
             options.append({"label": _object_label(obj, dialogues[convo]),
                             "goto": "%s__%s_e%02d" % (slug, convo, _starting_index(dialogues[convo]))})
 
@@ -1186,13 +1217,24 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         carried += [convo for _blueprint, convo in spawned.get(resref, [])]
         carried += [_object_conversation(obj, dialogues)
                     for obj in c_here.get("placeables", []) + c_here.get("doors", [])]
+        # Where a conversation a door carries ends: through the door, because
+        # that is what using it did. The portal named here is the one this area's
+        # own hub offers for the same door, so the conversation and the way on
+        # lead to the same place - and a door that leads nowhere, or onto the
+        # area it stands in, keeps the hub, as a conversation on a thing does.
+        door_through = {}
+        for obj in c_here.get("doors", []):
+            convo = _object_conversation(obj, dialogues)
+            owner = tag_owner.get(str(obj.get("LinkedTo") or ""))
+            if convo and owner and owner != resref:
+                door_through[convo] = "%s_to_%s" % (slug, slug_of(owner))
         for convo in carried:
             if not convo or convo in done_here or convo not in placed:
                 continue                       # two carriers may hold one conversation
             done_here.add(convo)
             locations_by_name[names[resref]]["spaces"].extend(
                 _conversation_spaces(dialogues[convo], "%s__%s" % (slug, convo),
-                                     hub_of(resref), report))
+                                     door_through.get(convo, hub_of(resref)), report))
 
     report["placed_conversations"] = sorted(placed)
 
@@ -1483,6 +1525,11 @@ def main(argv=None):
         print("  conversations carried by a thing rather than a person: %d (%s)"
               % (len(report["conversations_with_things"]),
                  ", ".join(report["conversations_with_things"])))
+    if report["conversations_nothing_starts"]:
+        print("  of those, ones no script on the thing starts, so the original "
+              "never spoke them - kept for their text: %d (%s)"
+              % (len(report["conversations_nothing_starts"]),
+                 "; ".join(report["conversations_nothing_starts"])))
     if report["spawned_creatures"]:
         print("  creatures the module ships but never places, put where their "
               "blueprint's square says: %d (%s)"

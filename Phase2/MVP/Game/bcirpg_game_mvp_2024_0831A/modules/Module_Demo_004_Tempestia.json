@@ -182,7 +182,7 @@
               "options": [
                 {
                   "label": "Say nothing more.",
-                  "goto": "Sebastian's_camp__p1d10seb_dialog1_end"
+                  "goto": "Sebastian's_camp_hub"
                 }
               ]
             },
@@ -230,7 +230,7 @@
                 },
                 {
                   "label": "\"Hm. We should return to the ship at once.\" [You had enough of him and wish to take him back to the ship in silence.]",
-                  "goto": "Sebastian's_camp__p1d10seb_dialog1_end"
+                  "goto": "Sebastian's_camp_hub"
                 }
               ]
             },
@@ -290,7 +290,7 @@
                 },
                 {
                   "label": "No. Explore around, the island isn't that large.",
-                  "goto": "Sebastian's_camp__p1d10seb_dialog1_end"
+                  "goto": "Sebastian's_camp_hub"
                 }
               ]
             },
@@ -302,7 +302,7 @@
               "options": [
                 {
                   "label": "Say nothing more.",
-                  "goto": "Sebastian's_camp__p1d10seb_dialog1_end"
+                  "goto": "Sebastian's_camp_hub"
                 }
               ]
             },
@@ -330,7 +330,7 @@
               "options": [
                 {
                   "label": "Say nothing more.",
-                  "goto": "Sebastian's_camp__p1d10seb_dialog1_end"
+                  "goto": "Sebastian's_camp_hub"
                 }
               ]
             },
@@ -370,18 +370,6 @@
               "options": [
                 {
                   "label": "Say nothing more.",
-                  "goto": "Sebastian's_camp__p1d10seb_dialog1_end"
-                }
-              ]
-            },
-            {
-              "id": "Sebastian's_camp__p1d10seb_dialog1_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
                   "goto": "Sebastian's_camp_hub"
                 }
               ]
@@ -394,19 +382,7 @@
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "Sebastian's_camp__door_end"
-                }
-              ]
-            },
-            {
-              "id": "Sebastian's_camp__door_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
-                  "goto": "Sebastian's_camp_hub"
+                  "goto": "Sebastian's_camp_to_The_beach"
                 }
               ]
             }
@@ -480,18 +456,6 @@
               "options": [
                 {
                   "label": "Say nothing more.",
-                  "goto": "Prospero's_abode__p1_b12_final_ft_end"
-                }
-              ]
-            },
-            {
-              "id": "Prospero's_abode__p1_b12_final_ft_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
                   "goto": "Prospero's_abode_hub"
                 }
               ]
@@ -889,18 +853,6 @@
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "The_ship__p1_g1_tut2_trink_end"
-                }
-              ]
-            },
-            {
-              "id": "The_ship__p1_g1_tut2_trink_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
                   "goto": "The_ship_hub"
                 }
               ]
@@ -973,18 +925,6 @@
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "The_ship__p1_g1_tut_sebtin_end"
-                }
-              ]
-            },
-            {
-              "id": "The_ship__p1_g1_tut_sebtin_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
                   "goto": "The_ship_hub"
                 }
               ]
@@ -1025,7 +965,7 @@
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "The_ship__p1_g1_tut_steph_end"
+                  "goto": "The_ship_hub"
                 }
               ]
             },
@@ -1037,18 +977,6 @@
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "The_ship__p1_g1_tut_steph_end"
-                }
-              ]
-            },
-            {
-              "id": "The_ship__p1_g1_tut_steph_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
                   "goto": "The_ship_hub"
                 }
               ]
@@ -1167,7 +1095,7 @@
               "options": [
                 {
                   "label": "Sorry to bother...",
-                  "goto": "Great_Hall_Castle__fixed_alanso_end"
+                  "goto": "Great_Hall_Castle_hub"
                 }
               ]
             },
@@ -1179,7 +1107,7 @@
               "options": [
                 {
                   "label": "Thank you for telling the truth.",
-                  "goto": "Great_Hall_Castle__fixed_alanso_end"
+                  "goto": "Great_Hall_Castle_hub"
                 }
               ]
             },
@@ -1219,7 +1147,7 @@
               "options": [
                 {
                   "label": "Ok. I will be going now.",
-                  "goto": "Great_Hall_Castle__fixed_alanso_end"
+                  "goto": "Great_Hall_Castle_hub"
                 }
               ]
             },
@@ -1231,18 +1159,6 @@
               "options": [
                 {
                   "label": "Thank you for telling me the truth.",
-                  "goto": "Great_Hall_Castle__fixed_alanso_end"
-                }
-              ]
-            },
-            {
-              "id": "Great_Hall_Castle__fixed_alanso_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
                   "goto": "Great_Hall_Castle_hub"
                 }
               ]
@@ -1267,7 +1183,7 @@
               "options": [
                 {
                   "label": "Sure thing Katana.",
-                  "goto": "Great_Hall_Castle__fixed_katana_end"
+                  "goto": "Great_Hall_Castle_hub"
                 }
               ]
             },
@@ -1299,7 +1215,7 @@
               "options": [
                 {
                   "label": "Thank you,",
-                  "goto": "Great_Hall_Castle__fixed_katana_end"
+                  "goto": "Great_Hall_Castle_hub"
                 }
               ]
             },
@@ -1311,7 +1227,7 @@
               "options": [
                 {
                   "label": "Thank you.",
-                  "goto": "Great_Hall_Castle__fixed_katana_end"
+                  "goto": "Great_Hall_Castle_hub"
                 }
               ]
             },
@@ -1323,18 +1239,6 @@
               "options": [
                 {
                   "label": "Hmm... I will have to think about that...",
-                  "goto": "Great_Hall_Castle__fixed_katana_end"
-                }
-              ]
-            },
-            {
-              "id": "Great_Hall_Castle__fixed_katana_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
                   "goto": "Great_Hall_Castle_hub"
                 }
               ]
@@ -1515,7 +1419,7 @@
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "Caliban's_ground__calibanf6_end"
+                  "goto": "Caliban's_ground_hub"
                 }
               ]
             },
@@ -1527,7 +1431,7 @@
               "options": [
                 {
                   "label": "You continue on your own.",
-                  "goto": "Caliban's_ground__calibanf6_end"
+                  "goto": "Caliban's_ground_hub"
                 }
               ]
             },
@@ -1539,18 +1443,6 @@
               "options": [
                 {
                   "label": "*He briskly walks away in the direction you pointed.*",
-                  "goto": "Caliban's_ground__calibanf6_end"
-                }
-              ]
-            },
-            {
-              "id": "Caliban's_ground__calibanf6_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
                   "goto": "Caliban's_ground_hub"
                 }
               ]
@@ -1733,7 +1625,7 @@
                 },
                 {
                   "label": "(Stand by and do nothing)",
-                  "goto": "The_kelp_shore__p1i3conv_trnculo_end"
+                  "goto": "The_kelp_shore_hub"
                 },
                 {
                   "label": "[To sailor] Sailor! I'm sure Trinculo's face could use a punch or two.",
@@ -1749,15 +1641,15 @@
               "options": [
                 {
                   "label": "[To sailor] Actually, maybe voilence was uncalled for. I'm sorry. I feel partly responsible.",
-                  "goto": "The_kelp_shore__p1i3conv_trnculo_end"
+                  "goto": "The_kelp_shore_hub"
                 },
                 {
                   "label": "(Sit back...)",
-                  "goto": "The_kelp_shore__p1i3conv_trnculo_end"
+                  "goto": "The_kelp_shore_hub"
                 },
                 {
                   "label": "[To sailor] Looks like one punch wasn't enough. Feel free to get in another one.",
-                  "goto": "The_kelp_shore__p1i3conv_trnculo_end"
+                  "goto": "The_kelp_shore_hub"
                 }
               ]
             },
@@ -1789,7 +1681,7 @@
                 },
                 {
                   "label": "[To sailor] Ah, now everything makes sense. One punch should solve all this.",
-                  "goto": "The_kelp_shore__p1i3conv_trnculo_end"
+                  "goto": "The_kelp_shore_hub"
                 }
               ]
             },
@@ -1801,7 +1693,7 @@
               "options": [
                 {
                   "label": "Oh buoy..",
-                  "goto": "The_kelp_shore__p1i3conv_trnculo_end"
+                  "goto": "The_kelp_shore_hub"
                 }
               ]
             },
@@ -1813,7 +1705,7 @@
               "options": [
                 {
                   "label": "Thank you, TRINCULO.",
-                  "goto": "The_kelp_shore__p1i3conv_trnculo_end"
+                  "goto": "The_kelp_shore_hub"
                 }
               ]
             },
@@ -1825,7 +1717,7 @@
               "options": [
                 {
                   "label": "(Go back to the boat with Trinculo)",
-                  "goto": "The_kelp_shore__p1i3conv_trnculo_end"
+                  "goto": "The_kelp_shore_hub"
                 },
                 {
                   "label": "Why did you leave after the shipwreck?",
@@ -1845,7 +1737,7 @@
                 },
                 {
                   "label": "Let's return to the ship.",
-                  "goto": "The_kelp_shore__p1i3conv_trnculo_end"
+                  "goto": "The_kelp_shore_hub"
                 }
               ]
             },
@@ -1857,18 +1749,6 @@
               "options": [
                 {
                   "label": "(Go back to the boat with Trinculo)",
-                  "goto": "The_kelp_shore__p1i3conv_trnculo_end"
-                }
-              ]
-            },
-            {
-              "id": "The_kelp_shore__p1i3conv_trnculo_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
                   "goto": "The_kelp_shore_hub"
                 }
               ]
@@ -1971,18 +1851,6 @@
               "options": [
                 {
                   "label": "I'm so sure that I saw someone... Or some thing...",
-                  "goto": "The_woods__figure1_end"
-                }
-              ]
-            },
-            {
-              "id": "The_woods__figure1_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
                   "goto": "The_woods_hub"
                 }
               ]
@@ -2073,7 +1941,7 @@
                 },
                 {
                   "label": "Say nothing.",
-                  "goto": "Stephano's_camp__p1f4shipstephano_end"
+                  "goto": "Stephano's_camp_hub"
                 }
               ]
             },
@@ -2097,7 +1965,7 @@
                 },
                 {
                   "label": "Say nothing.",
-                  "goto": "Stephano's_camp__p1f4shipstephano_end"
+                  "goto": "Stephano's_camp_hub"
                 }
               ]
             },
@@ -2113,7 +1981,7 @@
                 },
                 {
                   "label": "Say nothing.",
-                  "goto": "Stephano's_camp__p1f4shipstephano_end"
+                  "goto": "Stephano's_camp_hub"
                 },
                 {
                   "label": "You should come back to the ship with me, Stephano. (You will return to the ship in silence.)",
@@ -2133,7 +2001,7 @@
                 },
                 {
                   "label": "Say nothing.",
-                  "goto": "Stephano's_camp__p1f4shipstephano_end"
+                  "goto": "Stephano's_camp_hub"
                 },
                 {
                   "label": "You should come back to the ship with me, Stephano. (You will return to the ship in silence.)",
@@ -2149,18 +2017,6 @@
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "Stephano's_camp__p1f4shipstephano_end"
-                }
-              ]
-            },
-            {
-              "id": "Stephano's_camp__p1f4shipstephano_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
                   "goto": "Stephano's_camp_hub"
                 }
               ]
@@ -2321,7 +2177,7 @@
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "The_scrub__p1_f7_inj_dog_end"
+                  "goto": "The_scrub_hub"
                 }
               ]
             },
@@ -2333,7 +2189,7 @@
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "The_scrub__p1_f7_inj_dog_end"
+                  "goto": "The_scrub_hub"
                 }
               ]
             },
@@ -2345,7 +2201,7 @@
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "The_scrub__p1_f7_inj_dog_end"
+                  "goto": "The_scrub_hub"
                 }
               ]
             },
@@ -2357,18 +2213,6 @@
               "options": [
                 {
                   "label": "Say nothing more.",
-                  "goto": "The_scrub__p1_f7_inj_dog_end"
-                }
-              ]
-            },
-            {
-              "id": "The_scrub__p1_f7_inj_dog_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
                   "goto": "The_scrub_hub"
                 }
               ]
@@ -2381,18 +2225,6 @@
               "options": [
                 {
                   "label": "Say nothing more.",
-                  "goto": "The_scrub__p1_f7_fruit_tree_end"
-                }
-              ]
-            },
-            {
-              "id": "The_scrub__p1_f7_fruit_tree_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
                   "goto": "The_scrub_hub"
                 }
               ]
@@ -2625,7 +2457,7 @@
               "options": [
                 {
                   "label": "Say nothing more.",
-                  "goto": "unplaced__b11convokingal_end"
+                  "goto": "Unplaced_conversations_hub"
                 }
               ]
             },
@@ -2637,7 +2469,7 @@
               "options": [
                 {
                   "label": "Sorry about the misunderstanding.",
-                  "goto": "unplaced__b11convokingal_end"
+                  "goto": "Unplaced_conversations_hub"
                 }
               ]
             },
@@ -2677,7 +2509,7 @@
               "options": [
                 {
                   "label": "Thank you for telling the truth.",
-                  "goto": "unplaced__b11convokingal_end"
+                  "goto": "Unplaced_conversations_hub"
                 }
               ]
             },
@@ -2689,18 +2521,6 @@
               "options": [
                 {
                   "label": "I see....",
-                  "goto": "unplaced__b11convokingal_end"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__b11convokingal_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
                   "goto": "Unplaced_conversations_hub"
                 }
               ]
@@ -2749,18 +2569,6 @@
               "options": [
                 {
                   "label": "Okay time to go. This is getting really creepy.",
-                  "goto": "unplaced__figure2_end"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__figure2_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
                   "goto": "Unplaced_conversations_hub"
                 }
               ]
@@ -2773,18 +2581,6 @@
               "options": [
                 {
                   "label": "[Continue]",
-                  "goto": "unplaced__p1_g9_tut_trin_end"
-                }
-              ]
-            },
-            {
-              "id": "unplaced__p1_g9_tut_trin_end",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "The conversation ends.",
-              "options": [
-                {
-                  "label": "Take your leave.",
                   "goto": "Unplaced_conversations_hub"
                 }
               ]
