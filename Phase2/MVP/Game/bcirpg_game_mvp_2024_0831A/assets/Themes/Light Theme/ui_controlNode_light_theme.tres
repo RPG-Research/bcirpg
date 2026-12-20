@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=13 format=2]
+[gd_resource type="Theme" load_steps=14 format=2]
 
 [ext_resource path="res://assets/Themes/Light Theme/sbf_white.tres" type="StyleBox" id=1]
 [ext_resource path="res://assets/liberation_serif_30pt.tres" type="DynamicFont" id=2]
@@ -26,6 +26,10 @@ border_color = Color( 0, 0, 0, 0.1 )
 bg_color = Color( 0, 0, 0, 0.12 )
 
 [sub_resource type="StyleBoxFlat" id=9]
+content_margin_left = 7.0
+content_margin_right = 7.0
+content_margin_top = 7.0
+content_margin_bottom = 7.0
 bg_color = Color( 0, 0, 0, 0.35 )
 corner_radius_top_left = 4
 corner_radius_top_right = 4
@@ -33,6 +37,10 @@ corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
 [sub_resource type="StyleBoxFlat" id=10]
+content_margin_left = 7.0
+content_margin_right = 7.0
+content_margin_top = 7.0
+content_margin_bottom = 7.0
 bg_color = Color( 0, 0, 0, 0.55 )
 corner_radius_top_left = 4
 corner_radius_top_right = 4
@@ -54,6 +62,13 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color( 0, 0, 0, 0.2 )
+
+[sub_resource type="StyleBoxFlat" id=13]
+content_margin_left = 7.0
+content_margin_right = 7.0
+content_margin_top = 7.0
+content_margin_bottom = 7.0
+bg_color = Color( 0, 0, 0, 0.12 )
 
 [resource]
 resource_name = "Light Theme"
@@ -86,8 +101,8 @@ HBoxContainer/constants/separation = 4
 HScrollBar/styles/grabber = SubResource( 9 )
 HScrollBar/styles/grabber_highlight = SubResource( 10 )
 HScrollBar/styles/grabber_pressed = SubResource( 10 )
-HScrollBar/styles/scroll = SubResource( 8 )
-HScrollBar/styles/scroll_focus = SubResource( 8 )
+HScrollBar/styles/scroll = SubResource( 13 )
+HScrollBar/styles/scroll_focus = SubResource( 13 )
 HSlider/styles/grabber_area = SubResource( 8 )
 HSlider/styles/grabber_area_highlight = SubResource( 8 )
 HSlider/styles/slider = SubResource( 8 )
@@ -226,8 +241,8 @@ VBoxContainer/constants/separation = 4
 VScrollBar/styles/grabber = SubResource( 9 )
 VScrollBar/styles/grabber_highlight = SubResource( 10 )
 VScrollBar/styles/grabber_pressed = SubResource( 10 )
-VScrollBar/styles/scroll = SubResource( 8 )
-VScrollBar/styles/scroll_focus = SubResource( 8 )
+VScrollBar/styles/scroll = SubResource( 13 )
+VScrollBar/styles/scroll_focus = SubResource( 13 )
 WindowDialog/colors/title_color = Color( 0, 0, 0, 1 )
 WindowDialog/constants/title_height = 28
 WindowDialog/fonts/title_font = ExtResource( 3 )
