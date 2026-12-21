@@ -133,6 +133,9 @@ the game offers no options, so nothing is half-loaded.
   play-through — the game records every response it shows in the `History` singleton, and the
   history viewer pages through those same responses — but nothing writes it into a save, and a
   new game or a loaded save starts with an empty history.
+- Where the play-through has **been**: `place` says where it is, and there is no set of places
+  reached. Nothing keeps one — `Locale.visited` is declared and un-used — so a map has nothing to
+  read yet, and where such a set would live is `ScriptsAndState.md` §4 q8.
 
 ## Open questions
 

@@ -51,13 +51,52 @@ therefore be read rather than guessed, and it is small. It sorts into five kinds
 | a person moved | `AssignCommand(oTrinculo, ActionForceMoveToObject(oBeachWP));` — `p1i3s_t_wlk_away`, "// Trinculo heads back to the ship" | someone walks off, or arrives. `p1i3s_s_wlk_away` moves the sailor to the same waypoint; `ariel_e9` starts a conversation when the player comes near |
 | a thing happening | `ApplyEffectToObject(DURATION_TYPE_INSTANT, eDeath, OBJECT_SELF)` — `deaddog_f7`; `ActionSpeakString("Choose your next words wisely, Trinculo..")` — `p1i3scrpt_sailor`, on the sailor noticing the player | a death, or a line said with nobody to hear it as a conversation |
 
-Two things about the source are worth stating plainly, because they shape everything below.
+Three things about the source are worth stating plainly, because they shape everything below.
 
-**Nothing in Tempest fires on entering a place.** All 21 area files carry no event at all:
+**No script in Tempest fires on entering a place.** All 21 area files carry no event at all:
 every `On*` field is empty. What the author wrote hangs on a creature, on a thing, or on a line
 of a conversation — never on a square, and (except Sebastian's `p1d10seb_onheart` and
 `p1d10seb_onspawn`) never on a blueprint either: every other creature carries the engine's own
 defaults, `nw_c2_default*` and `x2_def_*`, which are NWN's behaviour rather than this module's.
+
+**What does fire on entering a place is an encounter, and the module places five.** An encounter
+is a toolset object rather than a script: it holds a polygon (`Geometry`, in coordinates relative
+to its own position) and five event fields of its own, all empty here, and NWN's engine spawns the
+creatures inside it when a player walks in. Every arrival the module actually performs is one of
+these, which is why no area needed an `OnEntered`:
+
+| where | the encounter's own template | what actually spawns |
+| --- | --- | --- |
+| Sebastian's camp | `p1d10sebastianbl` | `guard001`, one, `SingleSpawn` — Sebastian |
+| Sebastian's camp | `nw_aniambwild` | badgers and boars, up to eight |
+| Sebastian's west | `nw_trolls` | trolls, six, three kinds |
+| Sebastian's south | `nw_elementalhigh` | "Elemental, High Group", level variants |
+| The kelp shore | `nw_verminbeet` | `p1h5crab`, CR 2.0 — the crab, up to two |
+
+(The areas are `area001` twice, then `d9sebastianwest`, `e10sebastiansout`, `p1h5area`.)
+
+The last one is the shape to remember: `SpawnOption` 1 (single-shot — it fires once),
+`PlayerOnly` 1, `Reset` 0 and `Respawns` 0 (it never fires again). Nothing stands on that stretch
+of shore when the game begins; the first player to cross it brings a crab, and killing the crab
+brings nothing back. The other four are the same mechanism over the engine's own stock templates,
+sized to the party by `DifficultyIndex` into NWN's `encdifficulty.2da`, which is data this module
+does not carry.
+
+The source's one other way of putting someone somewhere is a script that creates them, and the
+module ships exactly one: `p1d10_trigger`, whose own header says "OnEnter: this should spawn the
+Sebastian NPC at waypoint. He will then progress to player, and when close, commence dialogue."
+It is a copy of the Lexicon's `CreateObject` example — the comments still call its target a
+chicken — and it creates a creature from the resref `p1D10SebastianBlueprint`, which is the *tag
+of the encounter above* rather than a creature blueprint, and names a waypoint (`CHICKEN_POINT`)
+that no other resource mentions. Nothing in the module runs it: no area, trigger, door, creature
+or conversation names `p1d10_trigger`. So it is a script the author wrote and never wired up, and
+it is why this module's arrivals are the encounters' and not a script's.
+
+No encounter can be read by a module document yet, so the crab is one of the five creature
+definitions no placement names (with the mirror and the three doubles of Trinculo, Stephano and
+Sebastian); the run's single guess in that direction — Sebastian, "put where their blueprint's
+square says" — is a reading of his conversation's map square, and it happens to land in the area
+whose encounter above fires him.
 
 **State here is "what has happened to me".** Every flag the author set is on `GetPCSpeaker()` —
 `WeMet`, `nFirstSpokenWith`, `iTalkedToSebastian`, `SR_Init` — and not one is on a place or on
@@ -122,8 +161,8 @@ The rules, and where each comes from:
   name a definition it does not hold, so each of those 25 is copied into it under the source's
   own resref, the only handle such a blueprint has. Where the source says nothing about the
   blueprint — 13 of the 14 items and all 11 creatures — the copy carries what it is called from
-  the converter's own table, or nothing but an id where that says nothing either, and the run
-  reports what it could not name for the author rather than coining words out of NWN's palette.
+  the converter's own table, which now names every one of them, rather than coining words out of
+  NWN's palette.
 - **A name is written only where the module gives one** — a placement's `LocalizedName`, a
   placeable's `LocName`, a blueprint's first name, and only where it is not the tag read back.
   Five of the 28 item definitions are named by the source (Sebastian's Rage, Sebastian's Key, Odd
@@ -192,7 +231,11 @@ The rules, and where each comes from:
   an inventory to open (#126).
 - **What is not written**: scenery — a fruit tree, a bed — which the text still reads from the
   props as it always has; and a door or placeable that carries a conversation, which is already
-  an option, or a way on. A record is for what a later piece will act on.
+  an option, or a way on. A record is for what a later piece will act on. The worked example is
+  the one in Caliban's ground (`p1_f6caliban`): the hand-written sentence calls it "a dragon's
+  skull picked clean", and the module really does place one there — `x0_dragonskull`, tag
+  `DragonSkull`, the only dragon's skull in the module — but nothing is inside it and no event
+  reaches it, so it exists for a player as those words and nothing else (§5).
 
 As the run reports it: **15 people** standing in spaces, and **27 things** placed — 18 inside
 five containers, 3 more containers empty, and 1 on a creature (the creature the module never
@@ -235,6 +278,8 @@ way — what is left of 5 is a thing leaving the room, and what it is when it do
 | 4 | 23 of the 28 item definitions and 11 of the 17 creature definitions carry nothing but an id: the module is self-contained now, but for NWN's stock blueprints it has no words to be self-contained *with*, and a player shown one of them is shown a machine key. **Answered**: the converter names them from `NAMES` on the way in (§2), which is where an author puts words to the rest — all 23 things ("a gem", "a potion", "a creature's weapon") and all 11 people. None is left for the author's own word: the last, `nw_it_crewps031`, has no word of its own in its resref, so it is named by what the module does with it — the crab wears it. The names are the source's handle read aloud, so a thing is "a gem" and not which gem, and a person is "a traveller" and not anyone in particular. | #120, #125 |
 | 5 | Do the records replace the composed text or sit beside it? 21 of 21 areas carry hand-written prose, and the composed scene is still the converter's fallback for the ones that do not. Answered for the half this work has reached: who is here is the records', and the composed text no longer says it (piece 2). Whether the scene itself stops being composed is open. | #125 |
 | 6 | Does a use live on the item (`ItemSchemas.md`'s `uses[]`) or on the space's options? The key opens a chest by the chest's own rule, which is neither. | #126 |
+| 7 | How does the document say a space fills after the game has begun — a person who arrives, or a thing that appears — when the source's only way of saying it is an encounter (§1)? The document holds no polygon and no trigger, so the granularity it does have is "the player comes into this space", and an arrival that has happened is state, the same kind as a chest that stays unlocked (q1). Whatever the shape is, it has to carry **a thing as well as a person**: an occupant and a provision are both a placement of a definition (§2), so a thing that arrives must not be a second mechanism. The source cannot help here — no script in the module creates, gives, takes or destroys an item, and the one script that creates anything at all is the unwired `p1d10_trigger` (§1) — so a thing's only state in the original is a chest's lock. Nor does the source show a second arrival: the crab's encounter is single-shot (`Reset` 0, `Respawns` 0), so nothing here says whether a space may fill more than once, or whether what arrives can leave again. | #125 |
+| 8 | Does a play-through remember where it has been? Nothing does today, and nothing in the source either — every flag the author set is on the speaker (§1) and none is a place. A save's `place` is one position, not a history (`SaveSchema.md`); `Locale.visited` is declared and, as its own file says, "currently un-used" — nothing in the game reads or writes it (`UserInterface/Locale.gd:40`); and the `History` singleton, the only thing a play-through accumulates, is memory only. A set of places reached is **the world's state rather than the character's** — the same call q1 asks for — so it belongs beside `place` in the save, keyed the way `place` is (region and location display names, matched case-insensitively), and not in the character document, which is a sheet and an inventory. It is the one shape here that asks nothing of the module: every move already goes through `change_node()` or `_relocate_to()`/`_set_place()`, so there is a single place to record a visit, and the document already states the map — 22 locations in Ilmatar, 46 distinct ways between them, every one of them reachable, each portal space's `ChangeLocation` naming region, location and space — so a map can be drawn from what is already here. Two things it would leave off or do without: the converter's bucket `Unplaced conversations` (17 conversation spaces, itself a destination once), which is not a place on an island, and any x or y, which §5 rules out — so a map here is a graph of places and ways rather than a picture. No issue names a map; #127 is where such a set would persist. | #127 |
 
 ## 5. What is not needed
 
@@ -245,8 +290,29 @@ way — what is left of 5 is a thing leaving the room, and what it is when it do
 - **Bytecode.** A module document runs no script, and nothing here reads a `.ncs`: where a
   script exists only compiled, there is nothing to convert. This module ships the source of
   every one of its scripts, which is why the vocabulary above could be read at all.
-- **Entering a place.** This module has no area event to convert, and a space's text is shown
-  when the player arrives — which is what "on entering" would have meant.
+- **Entering a place, as an area's own event.** All 21 area files carry no `On*` field, so there is
+  nothing of the area's to convert; a space's text is shown when the player arrives, which is what
+  "on entering" would have meant for the text. What *does* fire on entering a place here is an
+  encounter — a different object, not the area's — and that is §4 q7.
+- **Scenery, as anything but prose.** NWN has no scenery object to model: one of the toolset's
+  nine categories of objects is placeables, and scenery is what a builder calls one with the
+  `Static` box ticked — it "becomes part of the tile where it is located and no longer interacts
+  in the module in any way", and a script assigned to it "will not run" (*The Aurora Toolset
+  Manual* v1.06 §8.3.1 G). A placeable has no verbs of its own either, which the same chapter
+  spells out: a player can use it (`OnUsed` fires only with `Useable` ticked, and only while the
+  object is not also a container), open it (a container's click opens the inventory instead), bash
+  it while it is not a plot, or examine its name and description — and the manual gates examining
+  on that same `Useable` box. Everything else is a script the builder attaches; a `Conversation`
+  on a placeable is inert until an `OnUsed` script starts it (§8.5.1), which is why the converter
+  reads a placeable's events beside its dialogue. So the dragon's skull in Caliban's ground —
+  `Static` 1, `Useable` 0, `HasInventory` 0, every event field empty, and `Conversation`,
+  `LocName` and `Description` the same — cannot be clicked, examined, opened or used by anyone,
+  and a player who somehow took its 15 hit points would be told nothing. It is exactly the prop
+  the manual says to make static, and there is nothing here for the document to hold. What would
+  make it a record is the source's own lever rather than our code: tick `Useable` and then
+  `Has Inventory` (the toolset allows the second only after the first) and the converter carries
+  it as a provision (§2), which is how the great hall's barrel and jars came in — empty
+  containers, carried for being containers and named in the room's own line.
 
 ## 6. What holds it
 
