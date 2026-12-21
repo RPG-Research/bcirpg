@@ -143,7 +143,9 @@ static func _thing_name(thing: Dictionary, items) -> String:
 #	would be contradicted by the line under it, and "something is here" would
 #	say what the name already says. A person is shown as the placement named
 #	them, and as their definition names them where the area gave no name of its
-#	own.
+#	own. The line about the silent ones is a sentence of the composer's own, so
+#	it is begun with a capital, which is what a name of a kind needs and what a
+#	person's own name already has.
 static func here_lines(occupants, definitions) -> Array:
 	if typeof(occupants) != TYPE_ARRAY:
 		return []
@@ -168,10 +170,20 @@ static func here_lines(occupants, definitions) -> Array:
 	elif silent.empty():
 		lines.append("Nobody is here.")
 	if not silent.empty():
-		lines.append("%s %s here, and %s nothing to say."
+		lines.append(_sentence("%s %s here, and %s nothing to say."
 			% [_and_list(silent), "are" if silent.size() > 1 else "is",
-				"have" if silent.size() > 1 else "has"])
+				"have" if silent.size() > 1 else "has"]))
 	return lines
+
+
+# A line the composer writes as a sentence, begun with a capital: this one starts
+# with the name, and the name of a kind is lower case - "a seagull is here" is
+# not how a sentence starts - while a person's own name already is ("King Alonso
+# is here") and is left exactly as it stands.
+static func _sentence(text: String) -> String:
+	if text.empty():
+		return text
+	return text.substr(0, 1).to_upper() + text.substr(1)
 
 
 # What a player is shown for a person: what the area typed over the blueprint,

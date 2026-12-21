@@ -952,6 +952,26 @@ NAMES = {
     "nw_it_mpotion020": "a potion",
     "nw_it_mpotion021": "a potion",
     "nw_it_mring001": "a ring",
+    # NWN's stock creatures, named the same way and read just as rarely: what a
+    # person is *called* is the placement's word, and the author typed Trinculo,
+    # King, Sailor and Dog over these eleven appearances, so a name here is only
+    # ever reached by someone an area never named - the seagull in the mushroom
+    # grove. The two nw_gyp* resrefs are the appearances the source's own word
+    # for is a slur, so they are named the neutral word for the same kind of
+    # stock figure rather than nothing: a definition is what a person *is*, and
+    # the people wearing these appearances are already named by the areas they
+    # stand in (Trinculo on the ship and the kelp shore, Ariel in the woods).
+    "nw_beggmale": "a beggar",
+    "nw_comfemale": "a commoner",
+    "nw_commale": "a commoner",
+    "nw_dog": "a dog",
+    "nw_guard": "a guard",
+    "nw_gypmale": "a traveller",
+    "nw_gypsy007": "a traveller",
+    "nw_humsailor": "a sailor",
+    "nw_noblmale": "a nobleman",
+    "nw_seagullwalk": "a seagull",
+    "nw_shopkeep": "a shopkeeper",
 }
 
 
@@ -2165,8 +2185,8 @@ def main(argv=None):
         print("  creatures standing in an area with nothing to say: %d (%s)"
               % (len(report["silent_creatures"]), "; ".join(report["silent_creatures"])))
     if report["nameless_creatures"]:
-        print("  creatures the module never named (an area says only that something is here): %s"
-              % "; ".join(report["nameless_creatures"]))
+        print("  creatures an area places with no name of its own, so their definition is "
+              "the only word on them: %s" % "; ".join(report["nameless_creatures"]))
     if report["written_area_text"]:
         print("  hand-written area text: %d of %d areas%s" % (
             len(report["written_area_text"]), len(report["areas"]),

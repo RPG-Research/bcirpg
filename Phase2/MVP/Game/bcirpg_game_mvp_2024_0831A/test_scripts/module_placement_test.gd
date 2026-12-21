@@ -30,6 +30,10 @@
 #	    or not anyone is standing in it - and the game's own line built from
 #	    those records names every person the module names, so the words a player
 #	    reads are the ones the module used to carry, written once
+#	  * and nobody standing in a space is left nameless: a stock appearance the
+#	    author renamed is named by the placement, the one area that names nobody
+#	    is named by the definition the converter's table wrote, and no room is
+#	    reduced to saying that something is here
 #	  * and the same for what is here: every thing the original placed is named
 #	    in the line built for its space, by the name the module carries for it
 #	The records are read at play: this is pieces 1 and 2 of
@@ -179,9 +183,13 @@ func _run() -> void:
 
 	# The lines the game builds from those records are the lines the module used
 	# to carry: every person the module names is named in the line built for
-	# their space, a space holding only people it never named says something is
-	# here, and the prose around them is untouched - followed from the document
-	# through the Locale the reader builds, which is the way the game reads it.
+	# their space, and nobody is left nameless - the author typed a name over
+	# every stock appearance but one, and the definitions the converter's table
+	# named cover that one, so no space is reduced to saying that something is
+	# here (which a hand-written module's space still would, and which
+	# module_text_test exercises on its own fixtures). The prose around them is
+	# untouched - followed from the document through the Locale the reader
+	# builds, which is the way the game reads it.
 	var creature_map = {}
 	for definition in creatures:
 		creature_map[str(definition.get("id", ""))] = definition
@@ -193,6 +201,7 @@ func _run() -> void:
 	var named_in_words = 0
 	var unread_records = 0
 	var prose_changed = 0
+	var unnamed_people = 0
 	for whose in holdings:
 		var space_doc = whose["space"]
 		if not space_doc.has("occupants"):
@@ -205,7 +214,6 @@ func _run() -> void:
 		var built = ModuleText.space_text(space.locale_description, space.occupants,
 			space.provisions, creature_map, item_map)
 		var named = []
-		var unnamed = 0
 		for person in space.occupants:
 			if typeof(person) != TYPE_DICTIONARY:
 				continue
@@ -213,15 +221,20 @@ func _run() -> void:
 			if shown != "":
 				named.append(shown)
 			else:
-				unnamed += 1
+				unnamed_people += 1
+				print("        %s: %s is here with no name at all"
+					% [space_doc.get("id"), person.get("id")])
 		for name in named:
-			if built.find(name) < 0:
+			# Compared without case: a name of a kind that opens the line the
+			# composer writes ("A seagull is here, and has nothing to say.") is
+			# capitalized by the composer, and the name itself is lower case.
+			if built.to_lower().find(name.to_lower()) < 0:
 				named_in_words += 1
 				print("        %s: the words built for it do not name %s"
 					% [space_doc.get("id"), name])
-		if unnamed > 0 and named.empty() and built.find("Something is here.") < 0:
+		if built.find("Something is here.") >= 0:
 			unnamed_in_words += 1
-			print("        %s: nobody is named here, and the words do not say something is"
+			print("        %s: the words say only that something is here"
 				% space_doc.get("id"))
 		if _last_line(built) != _last_line(str(space_doc["text"])):
 			prose_changed += 1
@@ -229,8 +242,8 @@ func _run() -> void:
 				% space_doc.get("id"))
 	_check(unread_records == 0, "the reader carries the people each space records")
 	_check(named_in_words == 0, "every person the module names is named in the words built for their space")
-	_check(unnamed_in_words == 0,
-		"and a space holding only people the module never named says something is here")
+	_check(unnamed_people == 0 and unnamed_in_words == 0,
+		"and nobody is left nameless: the placement's name or the definition's, so no space is reduced to saying that something is here")
 	_check(prose_changed == 0, "and the prose the module wrote is left as it is")
 
 	# -- and what is here is the game's to say, from the same records
@@ -378,6 +391,17 @@ func _run() -> void:
 		% creatures.size())
 	_check(creatures.size() == 17,
 		"the module's six own creature blueprints are defined, and the eleven stock ones it places")
+
+	# The stock ones are named the way the stock things are: by the converter's
+	# table, out of what the resref itself says, since a person's name is the
+	# placement's word and these are what is left where an area gave none.
+	var gull = _definition(creatures, "nw_seagullwalk")
+	_check(gull != null and str(gull.get("name", {}).get("default", "")) == "a seagull",
+		"a stock creature the source never named is shown as the kind its resref says it is")
+	for id in ["nw_gypmale", "nw_gypsy007"]:
+		var kind = _definition(creatures, id)
+		_check(kind != null and str(kind.get("name", {}).get("default", "")) == "a traveller",
+			"and %s, the appearance the source's own word for is a slur, is named the neutral word for the kind instead" % id)
 
 	# The five nothing places are here too: a definition may exist unplaced, which
 	# is the whole reason the section exists.

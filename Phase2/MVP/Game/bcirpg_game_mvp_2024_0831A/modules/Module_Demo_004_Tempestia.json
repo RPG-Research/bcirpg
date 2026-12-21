@@ -3061,37 +3061,70 @@
         }
       },
       {
-        "id": "nw_beggmale"
+        "id": "nw_beggmale",
+        "name": {
+          "default": "a beggar"
+        }
       },
       {
-        "id": "nw_comfemale"
+        "id": "nw_comfemale",
+        "name": {
+          "default": "a commoner"
+        }
       },
       {
-        "id": "nw_commale"
+        "id": "nw_commale",
+        "name": {
+          "default": "a commoner"
+        }
       },
       {
-        "id": "nw_dog"
+        "id": "nw_dog",
+        "name": {
+          "default": "a dog"
+        }
       },
       {
-        "id": "nw_guard"
+        "id": "nw_guard",
+        "name": {
+          "default": "a guard"
+        }
       },
       {
-        "id": "nw_gypmale"
+        "id": "nw_gypmale",
+        "name": {
+          "default": "a traveller"
+        }
       },
       {
-        "id": "nw_gypsy007"
+        "id": "nw_gypsy007",
+        "name": {
+          "default": "a traveller"
+        }
       },
       {
-        "id": "nw_humsailor"
+        "id": "nw_humsailor",
+        "name": {
+          "default": "a sailor"
+        }
       },
       {
-        "id": "nw_noblmale"
+        "id": "nw_noblmale",
+        "name": {
+          "default": "a nobleman"
+        }
       },
       {
-        "id": "nw_seagullwalk"
+        "id": "nw_seagullwalk",
+        "name": {
+          "default": "a seagull"
+        }
       },
       {
-        "id": "nw_shopkeep"
+        "id": "nw_shopkeep",
+        "name": {
+          "default": "a shopkeeper"
+        }
       }
     ]
   }

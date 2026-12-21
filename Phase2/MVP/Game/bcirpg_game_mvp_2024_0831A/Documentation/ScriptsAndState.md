@@ -17,8 +17,9 @@ its `Locale`, and `ModuleText.space_text` builds the lines about them from those
 space is shown — the same place that fills in the tokens a module names the character with — so the
 module no longer writes the sentence twice, and a line stays true after someone has moved. What is
 here is read the same way and at the same moment: a room's things are named from the same records
-(`ModuleText.what_lines`), and the converter names the things the source could not, so a room says
-"a chest and a heap of gold" rather than a resref. Nothing acts on the records yet: nothing moves a
+(`ModuleText.what_lines`), and the converter names the things and the people the source could not,
+so a room says "a chest and a heap of gold" rather than a resref and a grove with a bird in it says
+"A seagull is here" rather than that something is. Nothing acts on the records yet: nothing moves a
 person or a thing and nothing takes one, which is piece 4 and the rest of piece 5. Pieces 3–5 are
 plan, and the shapes they need are §4's open decisions.
 
@@ -141,8 +142,26 @@ The rules, and where each comes from:
   what the source's own handle says and no more — the resrefs say a gem is a gem, not which gem,
   and NWN's data files are not on this machine to ask — so 22 of the 23 are named
   ("a barrel", "a heap of gold", "a chest" for each of the three chests, "a potion", "a gem") and
-  one, `nw_it_crewps031`, is left alone because nothing in the module says what it is. The run
-  reports both counts, and names what is left for the author.
+  one, `nw_it_crewps031`, is left alone because nothing in the module says what it is. The eleven
+  stock creatures are the same job one section over, and the same table takes them, but a person's
+  word is the placement's: the author typed `Trinculo`, `King`, `Sailor` and `Dog` over eleven of
+  these appearances and left one area naming nobody, so a creature's definition is only ever read
+  for that one — the seagull in the mushroom grove, "a seagull". All eleven are named that way, by
+  what the resref says the kind is ("a beggar", "a commoner", "a dog", "a guard", "a sailor", "a
+  nobleman", "a seagull", "a shopkeeper"), and the two `nw_gyp*` resrefs — the appearances whose
+  source word is a slur — take the neutral word for the same kind of stock figure, "a traveller".
+  They are types, not the two people the module casts with them: those are named by the areas they
+  stand in (Trinculo on the ship and the kelp shore, Ariel in the woods), and a definition named
+  after one placement's character would call the next stranger holding that appearance by their
+  name — which is exactly the confusion §4 q2 is about. The run reports both counts, and names
+  what is left for the author.
+- **A kind is a common noun, so a line that opens with one is a sentence.** Naming a stock
+  creature rather than a person gives the game a name in lower case — "a seagull" — and the line
+  the composer writes for silent company starts with the name, so it would read "a seagull is
+  here". `ModuleText._sentence` gives that one line its capital, and leaves a person's own name
+  exactly as it stands ("King Alonso is here, and has nothing to say."). Nothing else about the
+  composed text changes: what a space says around those lines is still the module's own words,
+  character for character.
 - **The blueprint's words go on the definition and the placement's on the placement.** An
   occupant carries `name` and `conversation` where the area supplies them — the author typed
   `Trinculo` over a stock appearance, or gave the placement its own dialogue — and the one
@@ -181,9 +200,11 @@ Nothing dangles: every placement and every occupant names a definition its own s
 and the run reports no caveat. From those records the game now says the words the converter
 used to write into the text — the people for all 162 spaces of the converted module, character
 for character, against the document as it stood before this was done — so what a player reads has
-not changed, and there is one place left to change it. The things are the one deliberate
-difference: the converter used to write the room's things into the text under their ids, and the
-room now says them by name, which is what the `NAMES` table is for.
+not changed, and there is one place left to change it. The names are the one deliberate
+difference: a room used to be told what it held under the ids of the things in it, and a place
+whose only company an area never named used to be told that something was there — the room now
+says "a chest and a heap of gold" and the grove "A seagull is here, and has nothing to say.",
+which is what the `NAMES` table is for.
 
 ## 3. The five pieces
 
@@ -208,7 +229,7 @@ way — what is left of 5 is a thing leaving the room, and what it is when it do
 | 1 | Is a flag the character's or the world's? The original's are all the character's (`GetPCSpeaker()`), which is what a save's character document holds; a chest that has been unlocked once is the island's. Do both exist, and which does a line set by default? | #127 |
 | 2 | Is a person an identity or a placement? The module places a `Trinculo` on the ship and a `TRINCULO` on the kelp shore — one man in two chapters, two records, and the source's `GetObjectByTag("TRINCULO")` finds one of them. The creatures section answers the first half — a definition is an identity, an occupant a placement of it — but not this one: both of those placements name the module's own copies of two different stock blueprints, so the two Trinculos still share nothing but a display name. Whether an author would rather define one person and place him twice is open. | #125 |
 | 3 | Does the document say what a thing *is* or what this one is? The wax seal is placed under a name and a description, and the module ships no blueprint for it, so the copy of that stock ring took the placement's words as its own — right while one placement names it, and wrong the moment two disagree, which is why a blueprint its placements name two ways is defined with none of them. A placement's own name and description still have no field. The creature side drew the line the other way — an occupant keeps the words its placement supplies — and the item side has not. | #125 |
-| 4 | 23 of the 28 item definitions and 11 of the 17 creature definitions carry nothing but an id: the module is self-contained now, but for NWN's stock blueprints it has no words to be self-contained *with*, and a player shown one of them is shown a machine key. **Answered for the things**: the converter names them from `NAMES` on the way in (§2), which is where an author puts words to the rest, and 1 of the 23 is left — a resref that says nothing. The eleven creatures are the same job with a harder question in it: they are what fourteen standing people are, and naming a person's kind is the author's wording, not the source's. | #120, #125 |
+| 4 | 23 of the 28 item definitions and 11 of the 17 creature definitions carry nothing but an id: the module is self-contained now, but for NWN's stock blueprints it has no words to be self-contained *with*, and a player shown one of them is shown a machine key. **Answered**: the converter names them from `NAMES` on the way in (§2), which is where an author puts words to the rest — 22 of the 23 things ("a gem", "a potion") and all 11 people. One is left for the author's own word: `nw_it_crewps031`, whose resref says nothing. The names are the source's handle read aloud, so a thing is "a gem" and not which gem, and a person is "a traveller" and not anyone in particular. | #120, #125 |
 | 5 | Do the records replace the composed text or sit beside it? 21 of 21 areas carry hand-written prose, and the composed scene is still the converter's fallback for the ones that do not. Answered for the half this work has reached: who is here is the records', and the composed text no longer says it (piece 2). Whether the scene itself stops being composed is open. | #125 |
 | 6 | Does a use live on the item (`ItemSchemas.md`'s `uses[]`) or on the space's options? The key opens a chest by the chest's own rule, which is neither. | #126 |
 
@@ -226,26 +247,29 @@ way — what is left of 5 is a thing leaving the room, and what it is when it do
 
 ## 6. What holds it
 
-- `test_scripts/module_placement_test.gd` — 40 checks over the converted module: that it reads
+- `test_scripts/module_placement_test.gd` — 43 checks over the converted module: that it reads
   and validates, that every record is the shape the schema states and a definition id is in the
   item schema's alphabet, that a person's conversation is one their space actually offers, that
   a container holds what was put in it, that the things the original left in its holders are the
   things the document holds (the key inside the sack in Sebastian's camp, the seven things in
   the chest by the jail), that the module is self-contained — **every** placement and every
   occupant names a definition its own section holds, a stock blueprint included — that the names
-  the source could not give are the converter's table's (a gem is "a gem", and the one resref
-  nothing can be read from is left as it is), and that the words come from the records: every
-  space holding what is here states who is here, none of them writes the sentence itself, the
-  line the game builds for one names everyone the module named there, and every thing it holds is
-  named in the line built for the room it is in:
+  the source could not give are the converter's table's (a gem is "a gem", a seagull is "a
+  seagull", a traveller is the appearance whose source word is a slur, and the one resref
+  nothing can be read from is left as it is), and that the
+  words come from the records: every space holding what is here states who is here, none of them
+  writes the sentence itself, the line the game builds for one names everyone the module named
+  there, nobody standing in a space is left nameless, and every thing it holds is named in the
+  line built for the room it is in:
   `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . -s res://test_scripts/module_placement_test.gd`
-- `test_scripts/module_text_test.gd` — 32 checks on the one place a module's words become the
+- `test_scripts/module_text_test.gd` — 34 checks on the one place a module's words become the
   player's: the tokens a module names the character with, and the lines built from a space's
   records. Where a person's name and dialogue come from, that a space stating nobody is here says
   so while one stating nothing is left alone, that the lines go where the converter's own words
-  went — before the `Ways on:` line, or at the end where there is none — and the same for the
-  things: a name where the module has one, the definition's id where it has none, one line for
-  them all, after the people, and the prose untouched where the space holds nothing.
+  went — before the `Ways on:` line, or at the end where there is none — what a person shown as a
+  kind is called and how the sentence that opens with one begins, and the same for the things: a
+  name where the module has one, the definition's id where it has none, one line for them all,
+  after the people, and the prose untouched where the space holds nothing.
   `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . -s res://test_scripts/module_text_test.gd`
 - `test_scripts/module_document_test.gd` — the reader's own checks, which now include the
   creatures section, the items section and a space's occupants and provisions: the records are
@@ -261,7 +285,7 @@ way — what is left of 5 is a thing leaving the room, and what it is when it do
   It reports no caveat now: the file it writes holds no reference its own two sections cannot
   resolve, in items or in creatures. It says how many definitions it named from its `NAMES`
   table and lists what it could not name at all, so the author knows where the table wants a
-  word — 1 item and 11 creatures, today.
+  word — 1 thing, today.
   `python3 Phase2/Tools/nwn_to_module.py Phase1/P1_Ilmatar_Masterv5c_DKM_updates.mod Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/modules/Module_Demo_004_Tempestia.json --system BFRPG --check`
 - `test_scripts/shipped_modules_test.gd` — the converted module still opens, every goto
   resolves, and every `ChangeLocation` names a place that exists.

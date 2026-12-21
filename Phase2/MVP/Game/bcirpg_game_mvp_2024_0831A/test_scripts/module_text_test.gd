@@ -19,6 +19,10 @@
 #	    out of its prose: the names go where the converter's own words went, a
 #	    person is named by the placement and then by their blueprint, and a
 #	    space that states nobody, or states nothing at all, is told apart
+#	  * a person the module shows as a kind rather than by name - "a seagull",
+#	    the word the converter's table gives a stock creature an area never
+#	    named - is named the same way, and a line that begins with one begins as
+#	    a sentence does
 #	  * what is here the same way: every thing the space holds is listed by the
 #	    module's name for it, and by the id of the definition it was placed from
 #	    where the module has no name for it
@@ -131,6 +135,21 @@ func _run() -> void:
 	_check(ModuleText.space_text(prose, two_silent, null, people, {}).find(
 		"King Alonso and Sailor are here, and have nothing to say.") >= 0,
 		"people with nothing to say are named, and left at that")
+
+	#What the converter names a stock creature is a kind rather than a person's
+	#own name, so the line the composer starts with one is a sentence and begins
+	#with a capital - while a name that already has one is left exactly as it
+	#stands (nwn_to_module.py NAMES, ScriptsAndState.md §2).
+	var kinds = {"nw_seagullwalk": {"id": "nw_seagullwalk", "name": {"default": "a seagull"}},
+		"nw_humsailor": {"id": "nw_humsailor", "name": {"default": "a sailor"},
+			"conversation": "p1i3conv_trnculo"}}
+	var gull = {"id": "nw_seagullwalk", "creature": "nw_seagullwalk"}
+	_check(ModuleText.here_lines([gull], kinds) ==
+		["A seagull is here, and has nothing to say."],
+		"a person the module shows as a kind is named by their definition, in a sentence that begins as one")
+	_check(ModuleText.here_lines([gull, {"id": "SAILOR", "creature": "nw_humsailor"}], kinds) ==
+		["Here: a sailor.", "A seagull is here, and has nothing to say."],
+		"and a kind that can be spoken to is named the way any other person is")
 
 	#What a space holds is said the same way and from the same kind of records:
 	#the module places things rather than writing them into its prose, and a
