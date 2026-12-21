@@ -2837,7 +2837,10 @@
         }
       },
       {
-        "id": "nw_it_crewps031"
+        "id": "nw_it_crewps031",
+        "name": {
+          "default": "a creature's weapon"
+        }
       },
       {
         "id": "p1d10sebsclub",

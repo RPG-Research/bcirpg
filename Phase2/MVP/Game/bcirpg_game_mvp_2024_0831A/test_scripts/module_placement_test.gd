@@ -340,8 +340,9 @@ func _run() -> void:
 	# The stock blueprints are defined here rather than left dangling: NWN's
 	# palette is not part of this module, so the module holds its own copy,
 	# carrying whatever the source says about it and, where it says nothing, the
-	# name the converter's table gives it (nwn_to_module.py NAMES). What is left
-	# unnamed is what nobody could read, and the run names it for the author.
+	# name the converter's table gives it (nwn_to_module.py NAMES). That covers
+	# every one of them - the reader of a stock blueprint has no source to ask -
+	# so no definition reaches a space as an id.
 	var named = _definition(definitions, "it_mring035")
 	_check(named != null and str(named.get("name", {}).get("default", "")) == "Wax Seal" and \
 			str(named.get("description", {}).get("default", "")) == "A strange object",
@@ -350,9 +351,10 @@ func _run() -> void:
 	_check(bare != null and \
 			str(bare.get("name", {}).get("default", "")) == "a gem" and not bare.has("description"),
 		"and one the source named nowhere is defined with the name the converter's table gives it, and nothing else")
-	var unreadable = _definition(definitions, "nw_it_crewps031")
-	_check(unreadable != null and not unreadable.has("name"),
-		"while a blueprint whose resref says nothing to name it by is left for the author, id and all")
+	var worn = _definition(definitions, "nw_it_crewps031")
+	_check(worn != null and \
+			str(worn.get("name", {}).get("default", "")) == "a creature's weapon" and not worn.has("description"),
+		"and the one the module wears instead of placing - the crab's own attack - is named by what the creature equips it as")
 
 	# A definition may stand unplaced: the module ships three item blueprints and
 	# five creature blueprints that no placement names.

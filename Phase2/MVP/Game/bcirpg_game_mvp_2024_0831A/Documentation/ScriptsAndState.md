@@ -138,11 +138,14 @@ The rules, and where each comes from:
   by definition id — a placed thing by its tag, a blueprint by its resref — and writes a name into
   every definition that has none of its own, so a name the source *does* carry is never overruled.
   It lives there rather than in the module so that a re-run of the conversion writes the same
-  document: names typed into a converted module are lost the next time its `.mod` is. It names by
-  what the source's own handle says and no more — the resrefs say a gem is a gem, not which gem,
-  and NWN's data files are not on this machine to ask — so 22 of the 23 are named
-  ("a barrel", "a heap of gold", "a chest" for each of the three chests, "a potion", "a gem") and
-  one, `nw_it_crewps031`, is left alone because nothing in the module says what it is. The eleven
+  document: names typed into a converted module are lost the next time its `.mod` is. Mostly it
+  names by what the source's own handle says and no more — the resrefs say a gem is a gem, not
+  which gem, and NWN's data files are not on this machine to ask — so a barrel is "a barrel", each
+  of the three chests is "a chest", and a potion is "a potion". Where the handle says nothing at
+  all, the module's own records have to answer: `it_crewps025` is placed by no area, but the
+  module's crab blueprint equips it (`EquippedRes`, the list a creature's own natural attack is
+  worn in), so it is named for what it is worn as, "a creature's weapon". All 23 carry a name now,
+  and no definition reaches a space as a machine key. The eleven
   stock creatures are the same job one section over, and the same table takes them, but a person's
   word is the placement's: the author typed `Trinculo`, `King`, `Sailor` and `Dog` over eleven of
   these appearances and left one area naming nobody, so a creature's definition is only ever read
@@ -153,8 +156,8 @@ The rules, and where each comes from:
   They are types, not the two people the module casts with them: those are named by the areas they
   stand in (Trinculo on the ship and the kelp shore, Ariel in the woods), and a definition named
   after one placement's character would call the next stranger holding that appearance by their
-  name — which is exactly the confusion §4 q2 is about. The run reports both counts, and names
-  what is left for the author.
+  name — which is exactly the confusion §4 q2 is about. The run reports both counts, and any
+  definition it could not name at all, which is the table asking for a word.
 - **A kind is a common noun, so a line that opens with one is a sentence.** Naming a stock
   creature rather than a person gives the game a name in lower case — "a seagull" — and the line
   the composer writes for silent company starts with the name, so it would read "a seagull is
@@ -229,7 +232,7 @@ way — what is left of 5 is a thing leaving the room, and what it is when it do
 | 1 | Is a flag the character's or the world's? The original's are all the character's (`GetPCSpeaker()`), which is what a save's character document holds; a chest that has been unlocked once is the island's. Do both exist, and which does a line set by default? | #127 |
 | 2 | Is a person an identity or a placement? The module places a `Trinculo` on the ship and a `TRINCULO` on the kelp shore — one man in two chapters, two records, and the source's `GetObjectByTag("TRINCULO")` finds one of them. The creatures section answers the first half — a definition is an identity, an occupant a placement of it — but not this one: both of those placements name the module's own copies of two different stock blueprints, so the two Trinculos still share nothing but a display name. Whether an author would rather define one person and place him twice is open. | #125 |
 | 3 | Does the document say what a thing *is* or what this one is? The wax seal is placed under a name and a description, and the module ships no blueprint for it, so the copy of that stock ring took the placement's words as its own — right while one placement names it, and wrong the moment two disagree, which is why a blueprint its placements name two ways is defined with none of them. A placement's own name and description still have no field. The creature side drew the line the other way — an occupant keeps the words its placement supplies — and the item side has not. | #125 |
-| 4 | 23 of the 28 item definitions and 11 of the 17 creature definitions carry nothing but an id: the module is self-contained now, but for NWN's stock blueprints it has no words to be self-contained *with*, and a player shown one of them is shown a machine key. **Answered**: the converter names them from `NAMES` on the way in (§2), which is where an author puts words to the rest — 22 of the 23 things ("a gem", "a potion") and all 11 people. One is left for the author's own word: `nw_it_crewps031`, whose resref says nothing. The names are the source's handle read aloud, so a thing is "a gem" and not which gem, and a person is "a traveller" and not anyone in particular. | #120, #125 |
+| 4 | 23 of the 28 item definitions and 11 of the 17 creature definitions carry nothing but an id: the module is self-contained now, but for NWN's stock blueprints it has no words to be self-contained *with*, and a player shown one of them is shown a machine key. **Answered**: the converter names them from `NAMES` on the way in (§2), which is where an author puts words to the rest — all 23 things ("a gem", "a potion", "a creature's weapon") and all 11 people. None is left for the author's own word: the last, `nw_it_crewps031`, has no word of its own in its resref, so it is named by what the module does with it — the crab wears it. The names are the source's handle read aloud, so a thing is "a gem" and not which gem, and a person is "a traveller" and not anyone in particular. | #120, #125 |
 | 5 | Do the records replace the composed text or sit beside it? 21 of 21 areas carry hand-written prose, and the composed scene is still the converter's fallback for the ones that do not. Answered for the half this work has reached: who is here is the records', and the composed text no longer says it (piece 2). Whether the scene itself stops being composed is open. | #125 |
 | 6 | Does a use live on the item (`ItemSchemas.md`'s `uses[]`) or on the space's options? The key opens a chest by the chest's own rule, which is neither. | #126 |
 
@@ -255,8 +258,8 @@ way — what is left of 5 is a thing leaving the room, and what it is when it do
   the chest by the jail), that the module is self-contained — **every** placement and every
   occupant names a definition its own section holds, a stock blueprint included — that the names
   the source could not give are the converter's table's (a gem is "a gem", a seagull is "a
-  seagull", a traveller is the appearance whose source word is a slur, and the one resref
-  nothing can be read from is left as it is), and that the
+  seagull", a traveller is the appearance whose source word is a slur, and the one resref with no
+  word of its own is named for what the crab equips it as), and that the
   words come from the records: every space holding what is here states who is here, none of them
   writes the sentence itself, the line the game builds for one names everyone the module named
   there, nobody standing in a space is left nameless, and every thing it holds is named in the
@@ -284,8 +287,8 @@ way — what is left of 5 is a thing leaving the room, and what it is when it do
 - The converter's own run, which reports what it read and refuses a document the game would.
   It reports no caveat now: the file it writes holds no reference its own two sections cannot
   resolve, in items or in creatures. It says how many definitions it named from its `NAMES`
-  table and lists what it could not name at all, so the author knows where the table wants a
-  word — 1 thing, today.
+  table, and would list anything it could not name at all, so the author knows where the table
+  wants a word — nothing, today.
   `python3 Phase2/Tools/nwn_to_module.py Phase1/P1_Ilmatar_Masterv5c_DKM_updates.mod Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/modules/Module_Demo_004_Tempestia.json --system BFRPG --check`
 - `test_scripts/shipped_modules_test.gd` — the converted module still opens, every goto
   resolves, and every `ChangeLocation` names a place that exists.

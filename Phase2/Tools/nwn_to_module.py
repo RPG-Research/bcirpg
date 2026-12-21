@@ -936,6 +936,9 @@ NAMES = {
     "p1h5lootbag": "a loot bag",
     # Blueprints the module ships, named by the resref's own word.
     "castlekey": "a castle key",
+    # The one shipped thing the module wears rather than places: it_crewps025 is
+    # what the crab blueprint equips, in the slot a creature's own attack goes.
+    "nw_it_crewps031": "a creature's weapon",
     # NWN's stock palette, named by what the resref says the thing is and no
     # more: which potion, and which gem, is in NWN's data files.
     "nw_it_creitem005": "a creature's kit",
