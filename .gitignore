@@ -1,1 +1,8 @@
 .DS_Store
+
+#Python's bytecode caches, written beside the tools it runs (Phase2/Tools has
+#	several). They are not needed by anyone who clones this: the interpreter
+#	writes them again on the next run, and a cache belongs to the interpreter
+#	version that made it, so carried ones are wrong for another machine.
+__pycache__/
+*.pyc
