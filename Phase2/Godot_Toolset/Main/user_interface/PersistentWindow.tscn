@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=2]
+[gd_scene load_steps=8 format=2]
 
 [ext_resource path="res://user_interface/resize_parent.gd" type="Script" id=1]
 [ext_resource path="res://user_interface/move_parent.gd" type="Script" id=2]
@@ -8,6 +8,14 @@
 
 [sub_resource type="StyleBoxFlat" id=1]
 bg_color = Color( 0.85, 0.85, 0.85, 1 )
+border_width_bottom = 1
+border_color = Color( 0.13, 0.13, 0.15, 1 )
+
+[sub_resource type="StyleBoxFlat" id=2]
+draw_center = false
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
 border_width_bottom = 1
 border_color = Color( 0.13, 0.13, 0.15, 1 )
 
@@ -152,5 +160,15 @@ script = ExtResource( 5 )
 text = "x"
 icon_align = 1
 script = ExtResource( 3 )
+
+[node name="Edge" type="Panel" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+margin_left = -10.0
+margin_top = -25.0
+margin_right = 10.0
+margin_bottom = 10.0
+mouse_filter = 2
+custom_styles/panel = SubResource( 2 )
 
 [connection signal="button_up" from="Row/close window" to="Row/close window" method="_on_close_window_button_up"]

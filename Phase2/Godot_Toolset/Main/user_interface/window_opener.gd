@@ -19,10 +19,13 @@ const SCENE_META := "scene_path"
 # Opens a window holding `content` in `host`, and returns the panel the caller
 # owns. Where the window sits is the caller's business: a menu button leaves the
 # panel where it opens, a screen opening one beside itself sets its anchors.
+# The window's edge is raised once the content is in, because the content draws
+# to the window's own edge and would otherwise cover the outline with its own.
 static func open(host: Node, content: Node, title: String) -> Control:
 	var panel = PANEL.instance()
 	panel.add_child(content)
 	panel.set_window_title(title)
+	panel.raise_edge()
 	host.add_child(panel)
 	return panel
 

@@ -1,6 +1,7 @@
 #PERSISTENT WINDOW:
 #	The panel every wizard is hosted in. It carries the chrome: a drag strip,
-#	resize edges and the window buttons.
+#	resize edges, the window buttons, and the one-pixel edge the whole window is
+#	outlined with.
 #	Maximising is remembered, so the toggle restores where the panel was, and any
 #	minimum size a hosted scene asked for is put back on restore.
 #	The panel says when the state changes, so the window button's arrow turns over
@@ -8,9 +9,9 @@
 #	title bar.
 #	The title bar's height follows the theme rather than a fixed number of pixels:
 #	a bigger type makes taller window buttons, and a bar that stayed 26px would
-#	cut them off. The bar, the panel's body and the top borders are fitted to the
-#	buttons whenever the theme changes, and a maximised panel keeps the bar's
-#	height above it.
+#	cut them off. The bar, the panel's body, the window's edge and the top borders
+#	are fitted to the buttons whenever the theme changes, and a maximised panel
+#	keeps the bar's height above it.
 
 extends Control
 
@@ -86,6 +87,10 @@ func fit_chrome() -> void:
 		grip.margin_top = top
 		grip.margin_bottom = grip_bottom
 	get_node("Panel").margin_top = top
+	# The window's edge is its outermost line and covers the same rect as the
+	# body, so it starts where the body starts: at the top of the bar, which is
+	# where the window's own top edge is at every size the themed type asks for.
+	get_node("Edge").margin_top = top
 	get_node("Row").margin_top = -(height + CHROME_ROW_MARGIN)
 	chrome_bezel_top = height + CHROME_BAR_MARGIN + CHROME_BEZEL_GAP
 	if is_maximized():
@@ -101,6 +106,18 @@ func _button_height() -> float:
 	if surface == null:
 		return CHROME_BUTTON_HEIGHT
 	return surface.get_combined_minimum_size().y
+
+
+#FUNCTION: Put the edge over the content
+#Params: nothing
+#Returns: nothing
+#Notes: A hosted scene draws to the window's own edge - the text and the band a
+#	window holds reach the same rect the edge does - so the edge is drawn last or
+#	the content covers the window's outline with its own. The opener calls this
+#	once the content is in, and a window whose content is replaced calls it
+#	again.
+func raise_edge() -> void:
+	get_node("Edge").raise()
 
 
 # The panel asks whatever content it holds before it goes, the way a document

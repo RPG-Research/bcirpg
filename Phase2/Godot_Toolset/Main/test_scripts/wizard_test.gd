@@ -858,6 +858,30 @@ func _ready() -> void:
 	_check(preview_text.text.begins_with("{\n") and preview_text.text.find("\n  \"") >= 0,
 		"the JSON is pretty-printed")
 	_check(preview_text.text.find("test_wand") >= 0, "the view shows the current file")
+
+	# The note's band follows the theme the way the wizard's own band does: the
+	# note is drawn in the app's type, so a band fixed at the 26px the scene was
+	# built at cuts it off at every larger size the app draws. The band's bottom is
+	# the window's own bottom edge and stays there; its top is what moves.
+	var scale_before = UiScale.scale
+	var preview_bar = viewer.json_preview.get_node("StatusBar")
+	var preview_note = preview_bar.get_node("Label")
+	_check(preview_bar.margin_top == preview_bar.margin_bottom - (preview_note.get_combined_minimum_size().y + 6.0),
+		"the note's band is as tall as the note's own type")
+	UiScale.set_scale(2.0)
+	preview_panel.theme = UiScale.make_theme()
+	yield(get_tree(), "idle_frame")
+	var tall_note = preview_note.get_combined_minimum_size().y
+	_check(tall_note > 20.0, "the note's type is drawn larger than the default")
+	_check(preview_bar.margin_top == preview_bar.margin_bottom - (tall_note + 6.0),
+		"and a theme put on the screen above refits the band to it")
+	_check(preview_bar.margin_bottom == 10.0, "and the band's bottom stays on the window's own edge")
+	_check(preview_text.margin_bottom == preview_bar.margin_top - 6.0,
+		"and the text stops above the taller band")
+	UiScale.set_scale(scale_before)
+	preview_panel.theme = UiScale.make_theme()
+	yield(get_tree(), "idle_frame")
+
 	viewer._on_view_json()
 	_check(preview_panel == viewer.json_preview.get_parent(), "a second press refreshes the same window")
 	preview_panel.free()

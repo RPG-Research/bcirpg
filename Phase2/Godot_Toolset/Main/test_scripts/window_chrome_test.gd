@@ -10,6 +10,7 @@ extends Node
 const PANEL = preload("res://user_interface/PersistentWindow.tscn")
 const RefusingContent = preload("res://test_scripts/close_refusing_content.gd")
 const MENU = preload("res://screens/main_menu.tscn")
+const OPENER = preload("res://user_interface/window_opener.gd")
 
 var failures = 0
 # The pointer's place and the buttons held down, so each synthetic event carries
@@ -176,6 +177,38 @@ func _ready() -> void:
 	_check(panel.get_node("Panel").margin_right - row.margin_right == row.get_constant("separation"),
 		"the space past the buttons matches the space between them")
 
+	# The window is outlined: a window standing over a band of the same grey its
+	# own title bar is made of is otherwise a form with no edge to it, which is
+	# what the app's dialogs avoid with the one-pixel edge their frame draws
+	# (UiScale.make_dialog_frame). The outline covers the rect the body does,
+	# because that rect is the window's own silhouette - the chrome is drawn
+	# outside this panel's rect - and it is the same edge the title bar draws
+	# along its bottom, closed round the rest of the window.
+	var edge = panel.get_node("Edge")
+	var edge_style = edge.get_stylebox("panel")
+	_check(edge is Panel, "the window's edge is a stylebox panel")
+	_check(edge_style.border_width_left == 1 and edge_style.border_width_right == 1
+		and edge_style.border_width_top == 1 and edge_style.border_width_bottom == 1,
+		"the window is outlined on all four sides")
+	_check(not edge_style.draw_center, "the outline is a line rather than a panel")
+	_check(edge_style.border_color == bar_style.border_color,
+		"the outline is the edge the title bar draws along its bottom")
+	_check(edge.margin_top == frame.margin_top and edge.margin_left == frame.margin_left
+		and edge.margin_right == frame.margin_right and edge.margin_bottom == frame.margin_bottom,
+		"the outline covers the window's own rect")
+	_check(edge.mouse_filter == 2, "the outline does not take the pointer")
+	_check(edge.get_index() > panel.get_node("Row").get_index(),
+		"the outline is drawn above the window's buttons")
+
+	# Content a hosted scene draws reaches the window's own edge, so the outline
+	# has to come after it: what the opener hands back holds a scene whose own
+	# edge would otherwise be the last thing drawn over the window's outline.
+	var held_scene = Control.new()
+	var outlined_window = OPENER.open(self, held_scene, "Outlined")
+	_check(outlined_window.get_node("Edge").get_index() > held_scene.get_index(),
+		"a window the opener builds draws its outline over the content")
+	outlined_window.free()
+
 	# The button's face is an arrow, drawn by the script because the built-in font
 	# carries no arrow glyphs, and it turns over with the panel's state.
 	var max_button = panel.get_node("Row/maximize window")
@@ -240,6 +273,8 @@ func _ready() -> void:
 		"and the buttons' row is still exactly one button tall")
 	_check(large.get_node("Panel").margin_top == large_strip.margin_top,
 		"and the form begins where the bar begins")
+	_check(large.get_node("Edge").margin_top == large_strip.margin_top,
+		"and the window's outline begins where the bar begins")
 	var large_arrow = large.get_node("Row/maximize window").icon
 	_check(large_arrow.get_width() == 15 and large_arrow.get_height() == 8,
 		"and the arrow is drawn bigger to fit the button")
