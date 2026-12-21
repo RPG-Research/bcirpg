@@ -11,6 +11,8 @@
 extends Node
 
 const Game_Scene = preload("res://gamePlay/Game.tscn")
+const CharacterDocumentHelper = preload("res://gamePlay/CharacterDocument.gd")
+const CharacterTemplate = preload("res://globalScripts/playerCharacterTemplate.gd")
 
 var failures = 0
 var game = null
@@ -29,9 +31,20 @@ func _run() -> void:
 	#The shipped default leaves the player unnamed, and this test is about the
 	#line that names them, so give the settings a name to carry.
 	settings.inputName = "Probe Player"
+	#A save has to name the character it holds, and a game is started from a
+	#	character the new game screen chose: write one the way the character
+	#	screen writes it, and hand the game its path the way that screen does.
+	var session = get_node("/root/GameCurrent")
+	var character_path = _write_character("Probe Character")
+	session.pending_character_path = character_path
 	game = Game_Scene.instance()
 	add_child(game)
 	yield(get_tree(), "idle_frame")
+
+	_check(get_node("/root/PlayerCharacter").pc.name == "Probe Character",
+		"the game plays the character the new game screen chose")
+	_check(str(session.pending_character_path) == "",
+		"and the choice is consumed, so the next game does not start with it")
 
 	#The player's statement is in the session's history, so a session's log says
 	#who played it and what they said about risk.
@@ -44,7 +57,10 @@ func _run() -> void:
 
 	#And the same block goes into the save the game would write.
 	var state = game.get_save_state("start test")
-	_check(state.ok, "the game can be saved once its opening space is showing")
+	#Says something the game would actually write, not just that it is ready to:
+	#the document itself has to pass the checks a save is written under.
+	_check(state.ok and GameSaveHelper.validate(state.doc).empty(),
+		"the game can be saved once its opening space is showing")
 	_check(state.doc.get("player", {}).get("risk_threshold") == float(settings.riskFactor),
 		"and the save records the same risk threshold")
 	_check(str(state.doc.get("player", {}).get("name")) == str(settings.inputName),
@@ -53,18 +69,59 @@ func _run() -> void:
 	#A save from before the block existed loads and keeps the settings' answer.
 	var older = state.doc.duplicate(true)
 	older.erase("player")
-	game.load_game_save(_write_save(older))
-	_check(game.played_player.get("risk_threshold") == float(settings.riskFactor),
-		"loading a save with no player block falls back to the player's settings")
+	var older_path = _write_save(older)
+	_check(older_path != "", "a save written without the player block is still accepted")
+	if older_path != "":
+		game.load_game_save(older_path)
+		_check(game.played_player.get("risk_threshold") == float(settings.riskFactor),
+			"loading a save with no player block falls back to the player's settings")
+
+	#A save whose module has moved still loads: the game looks for the module by the
+	#name the save records and then by the id it names, not only where it used to be.
+	var moved = state.doc.duplicate(true)
+	moved.module.path = "res://somewhere/" + str(moved.module.id) + ".json"
+	var moved_path = _write_save(moved)
+	_check(moved_path != "", "a save naming a module path that has moved is accepted")
+	if moved_path != "":
+		game.load_game_save(moved_path)
+		_check(str(game.loaded_module.get("id", "")) == str(moved.module.id),
+			"and the game finds the module where the game keeps it now")
+
+	#The game focuses its first option by a deferred call. Let it land while the
+	#tree is still here: at exit it would run against a node already taken out of
+	#it, which the engine reports and nothing can act on.
+	yield(get_tree(), "idle_frame")
+
+
+# A character document in user://characters, the way the character screen writes
+# one: the game is handed its path and reads what is in it.
+func _write_character(name_text: String) -> String:
+	var template = CharacterTemplate.new()
+	template.id = CharacterDocumentHelper.default_id(name_text)
+	template.name = name_text
+	template.system = "OPEND6"
+	var path = CharacterDocumentHelper.file_path(
+		CharacterDocumentHelper.DEFAULT_DIR, template.id)
+	var written = CharacterDocumentHelper.save_to(
+		path, CharacterDocumentHelper.document(template))
+	if not written.ok:
+		print("      (the character would not write: " + str(written.errors) + ")")
+		return ""
+	return path
+
+
+const GameSaveHelper = preload("res://gamePlay/GameSave.gd")
 
 
 func _write_save(doc: Dictionary) -> String:
 	var path = "user://game_start_test.json"
 	var result = GameSaveHelper.save_to(path, doc)
-	return path if result.ok else ""
-
-
-const GameSaveHelper = preload("res://gamePlay/GameSave.gd")
+	if not result.ok:
+		#Say why, rather than handing the game an empty path and letting the read
+		#fail on it: that is how the reason went missing the first time.
+		print("      (the save would not write: " + str(result.errors) + ")")
+		return ""
+	return path
 
 
 func _mentions(texts: Array, needle: String) -> bool:

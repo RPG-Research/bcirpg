@@ -1,0 +1,30 @@
+[gd_scene format=2]
+
+[node name="GameEnded" type="Panel"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+__meta__ = {
+"_edit_use_anchors_": false
+}
+
+[node name="MarginContainer" type="MarginContainer" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+custom_constants/margin_right = 20
+custom_constants/margin_top = 10
+custom_constants/margin_left = 20
+custom_constants/margin_bottom = 20
+
+[node name="Rows" type="VBoxContainer" parent="MarginContainer"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+alignment = 1
+custom_constants/separation = 10
+
+[node name="Heading" type="Label" parent="MarginContainer/Rows"]
+text = "The game has ended."
+align = 1
+
+[node name="Words" type="Label" parent="MarginContainer/Rows"]
+text = "You can close this tab."
+align = 1

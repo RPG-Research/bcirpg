@@ -112,11 +112,24 @@ place for identity, system, charges or inventory. The character's own file is th
 above; the exported csv is named after the character's id rather than the typed display name,
 which is what the old writer's own comment asked for.
 
-## The editor
+## The picker, and the editor
+
+A character is chosen on `Screens/CharacterPicker.tscn/.gd`: it lists the documents in
+`user://characters` (`CharacterDocument.list_characters`) by name and system, with a file that
+will not read listed disabled and carrying its error. **Choose** hands the document's path to the
+new game screen, which is where the game is started; **New Character…** opens the editor on a
+blank sheet and returns here, so what was just saved is in the list. Nothing is read into the
+character by this screen: it says *which* character, and the Game scene applies it when the game
+starts (`GameCurrent.pending_character_path`).
 
 `Screens/CharacterEditor.tscn/.gd` is the game's one character screen (the pair it replaces —
 `Character_Add` and `ImportCharacter` — was #111). It edits the live character
-(`/root/PlayerCharacter`), which is what Start Game plays and what a save embeds:
+(`/root/PlayerCharacter`), which is what the game plays and what a save embeds. It does not
+start a game: the new game screen chooses the module, the genre and the character, and carries
+the **Start Game** button, so a character prepared here is played from there. The picker is its
+only door — the main menu carries no Characters entry — so **Back** returns to whatever opened
+it (`GameCurrent.return_path`), which is the picker. Its actions are one stack down the left
+side, the game's screen convention, with the system picker and the sheet beside it:
 
 - the **system picker** comes from `GSP.get_game_options()`, starting on the character's own
   system, or the player's setting for a character that does not have one yet. Switching systems
@@ -127,10 +140,9 @@ which is what the old writer's own comment asked for.
   fields. Converted backend values (`Game_Name` of `NA`) are not rows: the conversion writes them
   again when the sheet is read.
 - **Open** takes a `.json` document (applied to the character, picker follows its system) or a
-  `.csv` sheet (shown in rows, to be read in on Save). **Save** writes the document, **Export
-  CSV** writes the sheet in its notation, and **Start Game** plays the character in the
-  singleton — so a document that was opened, or a sheet that was saved, is what play begins
-  from.
+  `.csv` sheet (shown in rows, to be read in on Save). **Save** writes the document, and **Export
+  CSV** writes the sheet in its notation — so a document that was opened, or a sheet that was
+  saved, is what play begins from when the new game screen starts it.
 
 ## Not here yet
 
@@ -144,6 +156,6 @@ which is what the old writer's own comment asked for.
 
 | # | question |
 | --- | --- |
-| 1 | Should a character that is not in the middle of a game be listed and picked anywhere besides the editor's Open dialog — a character list from the main menu, the way saves have Load Game? |
+| 1 | A character is listed and picked on the picker, which is where one is made and where the editor is reached from. Should a character also be editable from that list — the way the saves list is only a list, and editing one is the game's business — rather than only replaceable by importing another document? |
 | 2 | Does `system` belong in the document at all, or should the sheet record the notation per capability? One per character matches one per module, and a foreign sheet imports in one system at a time. |
 | 3 | The editor's system picker offers `GSP.get_game_options()` — the systems the library lists, which may have no converter (`ItemSchemas.md` §11, question 13). Should the game refuse a system it cannot convert, or accept it as a notation it displays unchanged? |

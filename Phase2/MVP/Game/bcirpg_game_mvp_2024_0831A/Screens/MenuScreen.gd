@@ -1,12 +1,41 @@
 #MENUSCREEN:
-#	Script purely to grab focus for tabbing control
+#	The game's entry screen: play, the multiplayer screen, the settings screen,
+#	what this is, and quitting. What a game needs before it can start - a module,
+#	a genre, a character - is asked by the screen that starts one
+#	(Screens/SinglePlayer and Screens/PlayerSelection), not here: this screen only
+#	says where to go.
+#	Quit is the one entry that can end something: a game left set aside by More
+#	Options is still running, so quitting goes through GameCurrent's question.
 
 extends Control
 
-onready var settings = get_node("/root/GlobalSaveInstance").settingsInstance
+#About is the one entry with nothing to go to: it puts a dialog up over this
+#	screen rather than opening another.
+const AboutDialog = preload("res://Screens/AboutDialog.tscn")
+
+#The one dialog this screen puts up, kept so a second press reuses it.
+var about_dialog = null
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
-	theme=load(settings.themeFile)
-	GlobalSaveInstance.load_fontSize(theme)
-	$VBoxContainer/But_NewGame.call_deferred("grab_focus")
+	$VBoxContainer/But_SinglePlayer.call_deferred("grab_focus")
+
+
+#FUNCTION: Say what this is and which version of it
+#Params: None
+#Returns: Nothing; the About dialog is put up over this screen
+#Notes: The dialog is a child of this screen rather than of the root, which is
+#	what gives it the player's theme: a Control under a screen inherits the theme
+#	the screen is drawing in, and the singleton only hands a theme to the Controls
+#	on the root (see Screens/QuitPrompt, which is shown from the root and is
+#	handed one). The version is written once, in that dialog - it used to sit in
+#	the corner of this screen and two others, at a different size in each.
+#	The dialog is exclusive (Godot 3.5: popup_exclusive, set in its own scene),
+#	so while it is up the menu behind it takes no input. Tab is what a two-key
+#	player has, and without that Tab walks straight out of an open dialog and
+#	onto a menu button nobody can see the focus on.
+func _on_But_About_button_up() -> void:
+	if about_dialog == null or not is_instance_valid(about_dialog):
+		about_dialog = AboutDialog.instance()
+		add_child(about_dialog)
+	about_dialog.popup_centered_minsize()

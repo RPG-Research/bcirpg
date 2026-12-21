@@ -26,6 +26,10 @@ const FileNames = preload("res://gamePlay/FileNames.gd")
 
 const SUPPORTED_VERSION = 1
 const DEFAULT_DIR = "user://saves"
+#The slot the game writes by itself as a play-through goes. One fixed name,
+#	because it is written at every space: a name carrying the date, the way a
+#	named slot's does, would leave a file per space.
+const AUTOSAVE_NAME = "Autosave"
 
 #FUNCTION: Build a save document
 #Params: the slot name, {id, path, version?} for the module, {region,
@@ -294,6 +298,16 @@ static func save_file_path(dir_path: String, save_name: String) -> String:
 	return dir_path + "/" + safe_name(save_name) + ".json"
 
 
+#FUNCTION: Where the game's own save is kept
+#Params: the directory, usually DEFAULT_DIR
+#Returns: "<directory>/Autosave.json"
+#Notes: It is a save like any other - the load screen lists it and plays it - and
+#	the only thing that sets it apart is that the game writes it without being
+#	asked, so it is where a play-through a closed tab interrupted is found.
+static func autosave_path(dir_path: String = DEFAULT_DIR) -> String:
+	return save_file_path(dir_path, AUTOSAVE_NAME)
+
+
 #FUNCTION: A slot name that is safe as a file name
 #Params: the name the player typed
 #Returns: the name with anything outside [A-Za-z0-9 _.-] replaced, and "save"
@@ -303,11 +317,15 @@ static func safe_name(save_name: String) -> String:
 
 
 #FUNCTION: A name to suggest when saving
-#Params: the module id and the character name
-#Returns: "<module> - <character> - <YYYY-MM-DD HH-MM>"
-static func default_name(module_id: String, character_name: String) -> String:
+#Params: the module id
+#Returns: "<module> - <YYYY-MM-DD HH:MM>"
+#Notes: The slot name is what the file is called and what the Load Game screen
+#	lists, so it says which module the play-through is in and when it was written.
+#	Who the character is belongs in the save, not in the name of the file holding
+#	them: a save is the play-through, and the character in it can be renamed.
+static func default_name(module_id: String) -> String:
 	var now = OS.get_datetime()
-	return "%s - %s - %s" % [module_id, character_name, format_date(now)]
+	return "%s - %s" % [module_id, format_date(now)]
 
 
 #FUNCTION: A date as text

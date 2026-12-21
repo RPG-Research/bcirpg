@@ -19,6 +19,9 @@ const OD6_SHEET = "res://_userFiles/characterFiles_2025_1123ABU/FalstaffOD6_data
 const PLAYER_SETTING = "OPEND6"
 const PERCENTILE = "BCIRPG_PERCENTILE"
 const SHEET_DIR = "user://characters"
+#Where this screen is opened from, and where it goes when nothing opened it.
+const PICKER_PATH = "res://Screens/CharacterPicker.tscn"
+const MENU_SCENE = "res://Screens/MenuScreen.tscn"
 
 var failures = 0
 var editor = null
@@ -190,7 +193,42 @@ func _run() -> void:
 		"a document that does not validate is refused with what is wrong with it")
 	_check(_labels().size() > 0, "and the sheet that was open is left alone")
 
+	#A new character, asked for the way the character picker asks for one: the
+	#	live character is whoever was made last, and a new one must not inherit
+	#	them.
+	var session = get_node("/root/GameCurrent")
+	pc.name = "Whoever Was Last"
+	pc.id = "whoever_was_last"
+	pc.system = PERCENTILE
+	pc.populate_default_character()
+	session.new_character = true
+	session.return_path = PICKER_PATH
+	_reopen()
+	_check(str(pc.name) == "" and str(pc.id) == "" and pc.player_capabilities.empty(),
+		"a new character starts blank, not as whoever was made last")
+	_check(_picker_system() == PLAYER_SETTING,
+		"and is edited in the player's setting, having no system of its own")
+	_check(editor.get_node("Actions/But_Cancel").next_scene_path == PICKER_PATH,
+		"Back goes where this screen was opened from")
+	_check(not session.new_character and session.return_path == "",
+		"and both are read once, not left pending for the next screen")
+
+	_reopen()
+	_check(editor.get_node("Actions/But_Cancel").next_scene_path == MENU_SCENE,
+		"a screen nothing opened goes back to the menu")
+
 	print("--- %d failure(s) ---" % failures)
+
+
+#FUNCTION: Open the screen again
+#Params: None
+#Returns: Nothing; the editor under test is a new one
+#Notes: A screen is changed to, not kept, so what it reads at the start is read
+#	again here rather than poked at on the one already open.
+func _reopen() -> void:
+	editor.queue_free()
+	editor = Editor_Scene.instance()
+	add_child(editor)
 
 
 #A character document as something outside this game would write it: no

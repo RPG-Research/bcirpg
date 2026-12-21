@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=2]
+
+[ext_resource path="res://gamePlay/But_SetGameAside.gd" type="Script" id=1]
+
+[node name="But_SetGameAside" type="Button"]
+script = ExtResource( 1 )
+
+[connection signal="button_up" from="." to="." method="_on_button_up"]

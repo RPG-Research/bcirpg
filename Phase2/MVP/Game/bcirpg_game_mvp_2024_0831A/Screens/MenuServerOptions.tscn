@@ -30,39 +30,31 @@ __meta__ = {
 }
 
 [node name="But_Multi_Join" type="Button" parent="VBoxContainer"]
+hint_tooltip = "Multiplayer is not built yet."
+disabled = true
 text = "Join Multiplayer"
 __meta__ = {
 "_edit_use_anchors_": false
 }
 
 [node name="But_Login_Server" parent="VBoxContainer" instance=ExtResource( 1 )]
+hint_tooltip = "Multiplayer is not built yet."
+disabled = true
 text = "Login to Server"
 script = null
 
 [node name="But_Host_Game" parent="VBoxContainer" instance=ExtResource( 1 )]
+hint_tooltip = "Multiplayer is not built yet."
+disabled = true
 text = "Host Game"
 script = null
 
 [node name="But_Search_Join" parent="VBoxContainer" instance=ExtResource( 1 )]
+hint_tooltip = "Multiplayer is not built yet."
+disabled = true
 text = "Search and Join Game"
 script = null
 
 [node name="But_MainMenu" parent="VBoxContainer" instance=ExtResource( 1 )]
 text = "Main Menu"
 next_scene_path = "res://Screens/MenuScreen.tscn"
-
-[node name="Version" type="Label" parent="."]
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-margin_left = -177.0
-margin_top = -44.0
-margin_right = -5.0
-margin_bottom = -6.0
-text = "Version: 0.0.0"
-__meta__ = {
-"_edit_use_anchors_": false
-}
-
-[connection signal="button_up" from="VBoxContainer/But_Multi_Join" to="VBoxContainer/But_Multi_Join" method="_on_But_ResumeGame_button_up"]

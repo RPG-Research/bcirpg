@@ -307,8 +307,9 @@ def read_area_contents(data):
         # says whether it is a door a player sees or one of the toolset's
         # invisible transitions, and the description is the author's own word
         # for it where there is one. A door can also carry a conversation - the
-        # one out of Sebastian's camp asks before it sends a player through -
-        # which is a thing a player does in the area, not a way on.
+        # one out of Sebastian's camp has one - which is a thing a player does in
+        # the area, not a way on, and only where a script on the door starts it:
+        # hence the events, read alongside the dialogue.
         "doors": [pick(d, ("Tag", "LinkedTo", "LinkedToModule", "TemplateResRef",
                            "Description", "LocName", "GenericType_New", "Conversation")
                           + STARTER_EVENTS)
@@ -316,8 +317,9 @@ def read_area_contents(data):
         "triggers": [pick(t, ("Tag", "LinkedTo", "LinkedToModule", "TransitionDestin"))
                      for t in items("TriggerList")],
         "waypoints": [pick(w, ("Tag", "LinkedTo", "LinkedToModule")) for w in items("WaypointList")],
-        #A placeable carries one the same way: the fruit tree in the scrub says
-        #something when it is looked at, and the field is on the tree.
+        #A placeable carries one the same way - the fruit tree in the scrub has
+        #one - and the field, with the events that would start it, sits on the
+        #tree.
         "placeables": [pick(p, ("Tag", "LocName", "TemplateResRef", "Conversation")
                             + STARTER_EVENTS)
                        for p in items("Placeable List")],
@@ -540,8 +542,8 @@ def _compass(here, there):
 def _says_direction(name, way):
     """Whether a place's own name already gives the direction to it.
 
-    A name written by hand may carry the compass itself - "North of the ship",
-    "The southern woods" - and an option saying "Go north to North of the ship"
+    A name written by hand may carry the compass itself - "The southern woods",
+    "The western woods" - and an option saying "Go south to the southern woods"
     says it twice. The direction is dropped when any word of the name begins
     with a word of it, as "southern" begins with "south".
     """
@@ -769,8 +771,9 @@ def _starts_its_conversation(obj):
     plays - it does not play itself. The toolset leaves a door's transition and a
     placeable's use to their scripts, so a door with no OnFailToOpen or OnClick,
     and a placeable with no OnUsed, is one whose line the original never spoke,
-    however the field is filled in. The text is still carried - it is the
-    author's - and the run says which ones nothing starts.
+    however the field is filled in. Such a dialogue is not offered as something
+    to do in the area; it is left to the conversations nothing carries, which is
+    where the text of a line no player can reach is kept.
     """
     return any(obj.get(event) for event in STARTER_EVENTS)
 
@@ -1040,23 +1043,24 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
 
         # A conversation can hang on a thing as well as on a person: the toolset
         # gives a placeable or a door one when using it should say something -
-        # the fruit tree in the scrub, the door out of Sebastian's camp, which
-        # asks before it sends a player through - and the field sits on the
-        # object, where a creature's does. It is a thing to do in the area, so
-        # it is offered among what the area holds rather than as a way on.
-        # Kept whether or not the original played it: a Conversation field is
-        # only what ActionStartConversation plays, and on a thing that is a
-        # script's job, so the run names the ones nothing starts.
+        # the door out of Sebastian's camp, which asks before it sends a player
+        # through - and the field sits on the object, where a creature's does.
+        # Where a script on the thing is what starts it, it is a thing to do in
+        # the area, so it is offered among what the area holds rather than as a
+        # way on; where nothing starts it, the thing is a thing and its dialogue
+        # joins the conversations nothing carries, rather than offering a line a
+        # player of the original could not have heard.
         for obj in c.get("placeables", []) + c.get("doors", []):
             convo = _object_conversation(obj, dialogues)
             if not convo or convo in offered:
                 continue
-            offered.add(convo)
-            placed.add(convo)
-            report["conversations_with_things"].append("%s in %s" % (convo, loc_name))
             if not _starts_its_conversation(obj):
                 report["conversations_nothing_starts"].append(
                     "%s on %s in %s" % (convo, str(obj.get("Tag") or "a thing"), loc_name))
+                continue
+            offered.add(convo)
+            placed.add(convo)
+            report["conversations_with_things"].append("%s in %s" % (convo, loc_name))
             options.append({"label": _object_label(obj, dialogues[convo]),
                             "goto": "%s__%s_e%02d" % (slug, convo, _starting_index(dialogues[convo]))})
 
@@ -1526,8 +1530,8 @@ def main(argv=None):
               % (len(report["conversations_with_things"]),
                  ", ".join(report["conversations_with_things"])))
     if report["conversations_nothing_starts"]:
-        print("  of those, ones no script on the thing starts, so the original "
-              "never spoke them - kept for their text: %d (%s)"
+        print("  conversations a thing carries that no script on it starts, so not "
+              "offered - left to the conversations nothing carries: %d (%s)"
               % (len(report["conversations_nothing_starts"]),
                  "; ".join(report["conversations_nothing_starts"])))
     if report["spawned_creatures"]:

@@ -1,0 +1,324 @@
+<title>BCI-RPG Module Graph</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* BCI-RPG Module Graph
+   Layout: one reading column; the graph figure runs full width and scrolls on its own.
+   Colour: cool slate ground, indigo accent, amber for filler, red for dead ends.
+   Type: Space Grotesk display / Inter body / JetBrains Mono for ids and labels. */
+:root {
+  --bg: #F6F7F9; --panel: #FFFFFF; --fg: #16181D; --fg-dim: #5A626F;
+  --line: #D8DDE5; --rule: #E7EAEF; --accent: #3B4EA8; --accent-soft: #ECEEFA;
+  --warn: #96601A; --warn-soft: #FBF2E2; --dead: #A23540; --dead-soft: #FAECEE;
+  --ok: #2C6B50; --shadow: 0 1px 2px rgba(20,24,32,.05), 0 8px 24px rgba(20,24,32,.05);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101216; --panel: #171A21; --fg: #E7E9EE; --fg-dim: #9AA2B0;
+    --line: #2C313B; --rule: #22262E; --accent: #93A0F0; --accent-soft: #1D2132;
+    --warn: #DFA94C; --warn-soft: #2A2317; --dead: #E38A95; --dead-soft: #2B1D20;
+    --ok: #6FB897; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.28);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101216; --panel: #171A21; --fg: #E7E9EE; --fg-dim: #9AA2B0;
+  --line: #2C313B; --rule: #22262E; --accent: #93A0F0; --accent-soft: #1D2132;
+  --warn: #DFA94C; --warn-soft: #2A2317; --dead: #E38A95; --dead-soft: #2B1D20;
+  --ok: #6FB897; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.28);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 400 16px/1.62 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 4rem;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 1080px; margin: 0 auto; }
+.prose { max-width: 68ch; }
+
+header { padding-block: 2.75rem 1.75rem; }
+.eyebrow {
+  font: 500 11.5px/1 Inter, sans-serif; letter-spacing: .13em; text-transform: uppercase;
+  color: var(--fg-dim); margin: 0 0 .9rem;
+}
+h1 {
+  font: 700 clamp(1.85rem, 4.4vw, 2.6rem)/1.12 "Space Grotesk", Inter, sans-serif;
+  letter-spacing: -.02em; margin: 0 0 .8rem; text-wrap: balance;
+}
+.standfirst { font-size: 1.06rem; color: var(--fg-dim); margin: 0; max-width: 62ch; }
+.standfirst strong { color: var(--fg); font-weight: 600; }
+
+h2 {
+  font: 700 1.28rem/1.25 "Space Grotesk", Inter, sans-serif; letter-spacing: -.01em;
+  margin: 3rem 0 .7rem; text-wrap: balance;
+}
+h3 { font: 600 1rem/1.35 Inter, sans-serif; margin: 1.9rem 0 .5rem; }
+p { margin: 0 0 1rem; }
+code, .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .86em; }
+code { background: var(--rule); border-radius: 4px; padding: .1em .34em; }
+
+figure { margin: 1.6rem 0 1.2rem; }
+.figscroll { overflow-x: auto; border-radius: 12px; }
+.figscroll svg { display: block; height: auto; max-width: 100%; }
+.figscroll.wide svg { min-width: 940px; }
+.figscroll.narrow svg { min-width: 720px; }
+svg text { font-family: Inter, sans-serif; }
+
+/* --- figure 1 / 2 internals --- */
+.panel rect { fill: var(--panel); stroke: var(--rule); stroke-width: 1; }
+.panel.dim rect { fill: none; stroke: var(--line); stroke-dasharray: 6 5; }
+.panel.unreach rect { fill: none; stroke: var(--dead); stroke-dasharray: 6 5; }
+.ptitle { fill: var(--fg); font: 700 13px "Space Grotesk", Inter, sans-serif; }
+.psub, .pnote { fill: var(--fg-dim); font-size: 11.5px; }
+.panel.unreach .ptitle { fill: var(--dead); }
+.dotrow circle { fill: var(--accent); }
+.dotrow.dim circle { fill: var(--line); }
+
+.node rect { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+.node.act rect { fill: var(--accent-soft); }
+.node.start rect { stroke: var(--ok); stroke-width: 2.2; }
+.node.hub rect { stroke: var(--accent); stroke-width: 2.2; }
+.node.unreach rect { stroke-dasharray: 4 3; }
+.node.na rect { stroke: var(--warn); stroke-width: 2; }
+.node text { fill: var(--fg); font: 500 11.5px "JetBrains Mono", monospace; }
+
+.edge { fill: none; stroke: var(--line); stroke-width: 1.6; }
+.edge.warn { stroke: var(--warn); stroke-width: 2.2; }
+.edge.branch { stroke: var(--accent); stroke-width: 1.9; }
+.edge.jump { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 7 5; }
+.mk-plain { fill: var(--line); }
+.mk-warn { fill: var(--warn); }
+.mk-branch { fill: var(--accent); }
+.mk-jump { fill: var(--accent); }
+.elabel { fill: var(--fg-dim); font-size: 11.5px; }
+.elabel.warn { fill: var(--warn); font-weight: 600; }
+.elabel.jump { fill: var(--accent); font-weight: 600; }
+
+figcaption { margin-top: .85rem; font-size: .875rem; color: var(--fg-dim); max-width: 72ch; }
+figcaption b { color: var(--fg); font-weight: 600; }
+
+.legend {
+  display: grid; gap: .5rem 1.4rem; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  margin: 1.15rem 0 0; padding: 1rem 1.15rem; list-style: none;
+  background: var(--panel); border: 1px solid var(--rule); border-radius: 10px;
+}
+.legend li { display: flex; align-items: center; gap: .6rem; font-size: .84rem; color: var(--fg-dim); }
+.sw { flex: 0 0 auto; width: 26px; height: 14px; border-radius: 3px; border: 1.6px solid var(--line); background: var(--panel); }
+.sw.act { background: var(--accent-soft); }
+.sw.na { border-color: var(--warn); }
+.sw.start { border-color: var(--ok); border-width: 2.2px; }
+.sw.hub { border-color: var(--accent); border-width: 2.2px; }
+.sw.dead { border: 1.6px dashed var(--dead); background: none; }
+.swline { flex: 0 0 auto; width: 26px; height: 0; border-top: 2px solid var(--line); }
+.swline.warn { border-top-color: var(--warn); border-top-width: 2.4px; }
+.swline.branch { border-top-color: var(--accent); }
+.swline.jump { border-top-style: dashed; border-top-color: var(--accent); }
+
+.callout {
+  margin: 1.5rem 0; padding: 1.05rem 1.2rem; border-radius: 10px;
+  background: var(--panel); border: 1px solid var(--rule); border-left: 3px solid var(--accent);
+}
+.callout.warn { border-left-color: var(--warn); }
+.callout p:last-child { margin-bottom: 0; }
+.callout h3 { margin-top: 0; }
+
+.tablewrap { overflow-x: auto; margin: 1.2rem 0; border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: .84rem; }
+th, td { text-align: left; padding: .58rem .8rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+thead th {
+  position: sticky; top: 0; background: var(--panel); z-index: 1;
+  font: 600 11px/1.3 Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-dim);
+  border-bottom: 1px solid var(--line);
+}
+tbody tr:last-child td { border-bottom: 0; }
+td code { background: none; padding: 0; font-size: .95em; }
+td .params { display: block; color: var(--fg-dim); font-family: "JetBrains Mono", monospace; font-size: .82em; margin-top: .15rem; }
+td.tx { max-width: 22ch; color: var(--fg-dim); }
+td.tx em { color: var(--warn); font-style: normal; font-weight: 600; font-family: "JetBrains Mono", monospace; }
+td.opts { min-width: 22ch; }
+.opt { display: block; margin-bottom: .28rem; color: var(--fg); }
+.opt.bad { color: var(--warn); font-weight: 600; }
+.opt .arw { color: var(--fg-dim); margin: 0 .32em; font-weight: 400; }
+.opt code { font-size: .86em; color: var(--fg-dim); }
+.opt.bad code { color: var(--warn); }
+.none { color: var(--fg-dim); font-style: italic; }
+.tag {
+  display: inline-block; margin-left: .45rem; padding: .1em .45em; border-radius: 999px;
+  font: 500 10px/1.5 Inter, sans-serif; letter-spacing: .04em; text-transform: uppercase;
+  border: 1px solid var(--line); color: var(--fg-dim); vertical-align: 1px;
+}
+.tag.warn { color: var(--warn); border-color: var(--warn); }
+.tag.dead { color: var(--dead); border-color: var(--dead); }
+.tag.ok { color: var(--ok); border-color: var(--ok); }
+.tag.hub { color: var(--accent); border-color: var(--accent); }
+
+ul.plain { padding-left: 1.1rem; margin: 0 0 1rem; }
+ul.plain li { margin-bottom: .5rem; }
+footer { margin-top: 3.5rem; padding-top: 1.2rem; border-top: 1px solid var(--rule); font-size: .82rem; color: var(--fg-dim); }
+</style>
+
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">bcirpg · Module_Demo_003_Loc</p>
+  <h1>BCI-RPG Module Graph</h1>
+  <p class="standfirst">Eighteen spaces, three clusters, one hub. The demo module <em>is</em> a directed graph — but reading it as a flat one hides the three things that actually shape play: <strong>scope</strong>, <strong>rolls</strong>, and <strong>conflicts that leave the graph entirely</strong>.</p>
+</header>
+
+<section class="prose">
+  <h2>Is the game flow really a graph?</h2>
+  <p>Yes, in the structural sense: spaces are nodes, and each option's <code>label → goto</code> is a directed edge. All 18 nodes and their edges are the module file, nothing more.</p>
+  <p>But three properties stop it being a plain flat graph, and each one is a real mechanic rather than a caveat:</p>
+  <ul class="plain">
+    <li><b>Edges are scoped.</b> A <code>goto</code> resolves only inside the current location's spaces. Moving between locations happens through a <code>ChangeLocation</code> action, not an option. So it is a graph <em>of</em> locations, each holding its own graph.</li>
+    <li><b>Some edges are chosen by a die roll.</b> <code>Test_003</code> is an <code>AbilityCheck_Conditional</code>: which of its two edges you take depends on an ability check. Structurally it is a branch; dynamically it is a coin the character's stats weight.</li>
+    <li><b>Some edges leave the module.</b> <code>StartSimpleConflict</code> and <code>StartExtendedConflict</code> hand off to a conflict session whose screens are not module spaces at all. The runtime graph is bigger than the file's graph.</li>
+  </ul>
+  <p>Two smaller wrinkles: an action space never renders its own options during play, so several edges are unreachable in practice; and there is one self-loop.</p>
+</section>
+
+<figure>
+  <div class="figscroll wide"><svg viewBox="0 0 1240 660" role="img" aria-label="Directed graph of the 18 module spaces in three clusters. Boat_001 is the hub nearly every space returns to; the two-cluster Waterdeep pair is entered by a ChangeLocation jump; the Tempestuous Seas pair is unreachable from the start.">
+  <defs>
+    <marker id="a-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-plain" d="M 0 1 L 9 5 L 0 9 z"/></marker>
+    <marker id="a-plains" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-plain" d="M 10 1 L 1 5 L 10 9 z"/></marker>
+    <marker id="a-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-warn" d="M 0 1 L 9 5 L 0 9 z"/></marker>
+    <marker id="a-warns" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-warn" d="M 10 1 L 1 5 L 10 9 z"/></marker>
+    <marker id="a-na" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-plain" d="M 0 1 L 9 5 L 0 9 z"/></marker>
+    <marker id="a-nas" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-plain" d="M 10 1 L 1 5 L 10 9 z"/></marker>
+    <marker id="a-branch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-branch" d="M 0 1 L 9 5 L 0 9 z"/></marker>
+    <marker id="a-jump" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mk-jump" d="M 0 1 L 9 5 L 0 9 z"/></marker>
+  </defs>
+
+  <g class="panel "><rect x="14" y="58" width="740" height="500" rx="12"/><text class="ptitle" x="32" y="86">Island of Sorrows</text><text class="psub" x="736" y="86" text-anchor="end">14 spaces · Realm of Tempestia</text></g>
+  <g class="panel "><rect x="790" y="58" width="396" height="230" rx="12"/><text class="ptitle" x="808" y="86">Waterdeep</text><text class="psub" x="1168" y="86" text-anchor="end">2 spaces · Faerun</text></g>
+  <g class="panel unreach"><rect x="790" y="320" width="396" height="230" rx="12"/><text class="ptitle" x="808" y="348">Tempestuous Seas</text><text class="psub" x="1168" y="348" text-anchor="end">2 spaces</text></g>
+  <text class="pnote" x="806" y="536">unreachable from the start space</text>
+
+  <path class="edge plain" d="M 158 150 L 382 110" marker-end="url(#a-plain)"/><path class="edge plain" d="M 158 150 L 382 242" marker-end="url(#a-plain)"/><path class="edge plain" d="M 158 150 L 382 308" marker-end="url(#a-plain)"/><path class="edge plain" d="M 158 150 L 382 374" marker-end="url(#a-plain)"/><path class="edge plain" d="M 158 150 L 382 440" marker-end="url(#a-plain)"/><path class="edge plain" d="M 158 420 L 382 110" marker-end="url(#a-plain)" marker-start="url(#a-plains)"/><path class="edge plain" d="M 158 420 L 382 176" marker-end="url(#a-plain)"/><path class="edge plain" d="M 158 420 L 382 242" marker-end="url(#a-plain)" marker-start="url(#a-plains)"/><path class="edge plain" d="M 158 420 L 382 308" marker-end="url(#a-plain)" marker-start="url(#a-plains)"/><path class="edge plain" d="M 158 420 L 382 374" marker-end="url(#a-plain)" marker-start="url(#a-plains)"/><path class="edge plain" d="M 158 420 L 382 440" marker-end="url(#a-plain)" marker-start="url(#a-plains)"/><path class="edge warn" d="M 158 420 L 612 110" marker-end="url(#a-warn)" marker-start="url(#a-warns)"/><path class="edge warn" d="M 158 420 L 612 176" marker-end="url(#a-warn)" marker-start="url(#a-warns)"/><path class="edge warn" d="M 158 420 L 612 242" marker-end="url(#a-warn)" marker-start="url(#a-warns)"/><path class="edge plain" d="M 158 420 L 612 308" marker-end="url(#a-plain)"/><path class="edge warn" d="M 158 420 L 612 374" marker-end="url(#a-warn)" marker-start="url(#a-warns)"/><path class="edge warn" d="M 158 420 L 612 440" marker-end="url(#a-warn)" marker-start="url(#a-warns)"/><path class="edge branch" d="M 612 308 L 478 110" marker-end="url(#a-branch)"/><path class="edge branch" d="M 612 308 L 478 176" marker-end="url(#a-branch)"/><path class="edge plain" d="M 938 140 L 1042 140" marker-end="url(#a-plain)"/><path class="edge jump" d="M 708 176 L 842 140" marker-end="url(#a-jump)"/><path class="edge jump" d="M 1090 156 L 1210 156 L 1210 620 L 110 620 L 110 436" marker-end="url(#a-jump)"/><path class="edge plain" d="M 948 430 L 1042 430" marker-end="url(#a-plain)"/><path class="edge warn" d="M 1090 414 C 1090 386 1130 386 1130 398 C 1130 410 1114 410 1114 418" marker-end="url(#a-warn)"/>
+  <g class="node start"><rect x="62" y="134" width="96" height="32" rx="7"/><text x="110" y="154" text-anchor="middle">Boat_000</text></g><g class="node hub"><rect x="62" y="404" width="96" height="32" rx="7"/><text x="110" y="424" text-anchor="middle">Boat_001</text></g><g class="node "><rect x="382" y="94" width="96" height="32" rx="7"/><text x="430" y="114" text-anchor="middle">Boat_002</text></g><g class="node "><rect x="382" y="160" width="96" height="32" rx="7"/><text x="430" y="180" text-anchor="middle">Boat_003</text></g><g class="node "><rect x="382" y="226" width="96" height="32" rx="7"/><text x="430" y="246" text-anchor="middle">Shore_001</text></g><g class="node "><rect x="382" y="292" width="96" height="32" rx="7"/><text x="430" y="312" text-anchor="middle">Misc_001</text></g><g class="node "><rect x="382" y="358" width="96" height="32" rx="7"/><text x="430" y="378" text-anchor="middle">Misc_002</text></g><g class="node "><rect x="382" y="424" width="96" height="32" rx="7"/><text x="430" y="444" text-anchor="middle">Misc_003</text></g><g class="node act na"><rect x="612" y="94" width="96" height="32" rx="7"/><text x="660" y="114" text-anchor="middle">Test_000</text></g><g class="node act na"><rect x="612" y="160" width="96" height="32" rx="7"/><text x="660" y="180" text-anchor="middle">Test_001</text></g><g class="node act na"><rect x="612" y="226" width="96" height="32" rx="7"/><text x="660" y="246" text-anchor="middle">Test_002</text></g><g class="node act"><rect x="612" y="292" width="96" height="32" rx="7"/><text x="660" y="312" text-anchor="middle">Test_003</text></g><g class="node act na"><rect x="612" y="358" width="96" height="32" rx="7"/><text x="660" y="378" text-anchor="middle">Test_004</text></g><g class="node act na"><rect x="612" y="424" width="96" height="32" rx="7"/><text x="660" y="444" text-anchor="middle">Test_005</text></g><g class="node "><rect x="842" y="124" width="96" height="32" rx="7"/><text x="890" y="144" text-anchor="middle">The_Wits_End</text></g><g class="node act na"><rect x="1042" y="124" width="96" height="32" rx="7"/><text x="1090" y="144" text-anchor="middle">Resume_000</text></g><g class="node unreach"><rect x="852" y="414" width="96" height="32" rx="7"/><text x="900" y="434" text-anchor="middle">Water_000</text></g><g class="node unreach na"><rect x="1042" y="414" width="96" height="32" rx="7"/><text x="1090" y="434" text-anchor="middle">Water_001</text></g>
+  <text class="elabel" x="905" y="112">Resume your quest</text>
+  <text class="elabel warn" x="1096" y="402" text-anchor="end">“NA”</text>
+  <text class="elabel" x="828" y="196" text-anchor="end">Fight to survive</text>
+  <text class="elabel jump" x="770" y="150" text-anchor="start">ChangeLocation</text>
+  <text class="elabel jump" x="1216" y="300" text-anchor="end">ChangeLocation</text>
+</svg></div>
+  <figcaption><b>The module's game graph.</b> Boxes are spaces, tinted where an action dispatches on entry. Arrows are options; a double head means each space has an option to the other. <code>Boat_001</code> is the hub: 11 options out, 12 inbound, so almost every space leads back to it. The <code>Waterdeep</code> pair is entered only by a <code>ChangeLocation</code> jump, and the <code>Tempestuous Seas</code> pair cannot be reached from the start at all.</figcaption>
+</figure>
+
+<ul class="legend">
+  <li><span class="sw"></span> ShowText space</li>
+  <li><span class="sw act"></span> action space</li>
+  <li><span class="sw hub"></span> hub (Boat_001)</li>
+  <li><span class="sw start"></span> start space</li>
+  <li><span class="sw na"></span> "NA" filler text or label</li>
+  <li><span class="sw dead"></span> unreachable</li>
+  <li><span class="swline"></span> option (goto)</li>
+  <li><span class="swline warn"></span> option labelled "NA"</li>
+  <li><span class="swline branch"></span> branch chosen by a roll</li>
+  <li><span class="swline jump"></span> ChangeLocation jump</li>
+</ul>
+
+<section class="prose">
+  <h2>What the shape reveals</h2>
+  <p>The graph is not balanced. It has one source, one sink, and a few places where the content and the runtime disagree.</p>
+
+  <h3>One hub, one source</h3>
+  <p><code>Boat_001</code> takes 12 of the 19 edges inbound. Six leaves and five test spaces all return to it. <code>Boat_000</code> is the start and has no inbound edge at all; it is reached once, at boot. The two have nearly identical options, which is why <code>Boat_001</code> reads as the real home space and <code>Boat_000</code> as a lobby.</p>
+
+  <h3>Two spaces cannot be reached</h3>
+  <p><code>Water_000</code> and <code>Water_001</code> have no inbound edge from the start space. They are a death sequence that only makes sense if a game begins without a boat, which this module never does. So the whole cluster is dead content, and it is the one place the graph contains a genuine dead end: <code>Water_001</code>'s only option points at <code>Water_001</code>.</p>
+
+  <h3>Seven spaces carry "NA"</h3>
+  <p>Six spaces use the string <code>"NA"</code> as their text, their option label, or both. The module reader requires a non-empty label, so where an author had nothing to say, <code>"NA"</code> is what got typed. None of it shows during play, because an action space's output replaces its text and its options are never rebuilt. All of it shows on <b>save restore</b>, which renders the space directly without running its action.</p>
+
+  <div class="callout warn">
+    <h3>Why you saw "NA"</h3>
+    <p>Your save sits on <code>Test_002</code>, a <code>TestAbilityCheck</code> space whose text and label are both <code>"NA"</code>. <code>load_game_save()</code> calls <code>show_space()</code>, which prints the space's text and options verbatim. Saving mid-action records the action space, and restoring prints its filler.</p>
+  </div>
+
+  <h3>One option is vestigial</h3>
+  <p><code>Resume_000</code> carries an option labelled <code>"NA"</code> pointing at <code>Boat_001</code> — but its action is <code>ChangeLocation</code>, and <code>change_node()</code> dispatches that through <code>_relocate_to()</code> without ever reading the option's destination. The goto is never consulted. It also crosses clusters, which a goto should not do.</p>
+</section>
+
+<figure>
+  <div class="figscroll narrow"><svg viewBox="0 0 900 236" role="img" aria-label="Two resolution scopes. Option destinations resolve only inside the current location's spaces; a ChangeLocation action swaps which scope is current. A goto naming a space outside the current scope does not resolve and silently falls back to the scope's first space.">
+  <defs>
+    <marker id="b-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-plain" d="M 0 1 L 9 5 L 0 9 z"/></marker>
+  </defs>
+  <g class="panel">
+    <rect x="24" y="34" width="330" height="150" rx="12"/>
+    <text class="ptitle" x="42" y="62">current scope</text>
+    <text class="psub" x="336" y="62" text-anchor="end">Island of Sorrows · 14 spaces</text>
+  </g>
+  <g class="panel dim">
+    <rect x="546" y="34" width="330" height="150" rx="12"/>
+    <text class="ptitle" x="564" y="62">other scope</text>
+    <text class="psub" x="858" y="62" text-anchor="end">Waterdeep · 2 spaces</text>
+  </g>
+  <g class="dotrow">
+    <circle cx="60" cy="118" r="6"/><circle cx="88" cy="118" r="6"/><circle cx="116" cy="118" r="6"/>
+    <circle cx="144" cy="118" r="6"/><circle cx="172" cy="118" r="6"/><circle cx="200" cy="118" r="6"/>
+    <circle cx="228" cy="118" r="6"/><circle cx="256" cy="118" r="6"/><circle cx="284" cy="118" r="6"/>
+    <circle cx="312" cy="118" r="6"/>
+    <text class="pnote" x="42" y="158">a goto resolves here</text>
+  </g>
+  <g class="dotrow dim">
+    <circle cx="582" cy="118" r="6"/><circle cx="610" cy="118" r="6"/>
+    <text class="pnote" x="564" y="158">not searched</text>
+  </g>
+  <path class="edge jump" d="M 366 92 L 534 92" marker-end="url(#b-arrow)"/>
+  <text class="elabel jump" x="450" y="82" text-anchor="middle">Test_001 · ChangeLocation</text>
+  <path class="edge jump" d="M 534 140 L 366 140" marker-end="url(#b-arrow)"/>
+  <text class="elabel jump" x="450" y="164" text-anchor="middle">Resume_000 · ChangeLocation</text>
+  <text class="pnote" x="24" y="216">A goto that names a space outside the current scope does not resolve — the game silently falls back to that scope’s first space.</text>
+</svg></div>
+  <figcaption><b>Resolution scope.</b> An option's destination is looked up in the current location's spaces only. <code>ChangeLocation</code> is the sole way to swap which set is current, which is why the graph behaves as three separate graphs joined by two action edges.</figcaption>
+</figure>
+
+<section class="prose">
+  <h2>Every space</h2>
+  <p>Read straight from <code>modules/Module_Demo_003_Loc.json</code>.</p>
+</section>
+
+<div class="tablewrap">
+  <table>
+    <thead>
+      <tr><th>Space</th><th>Location</th><th>Action</th><th>Text</th><th>Options</th></tr>
+    </thead>
+    <tbody>
+<tr><td><code>The_Wits_End</code></td><td>Waterdeep</td><td><code>ShowText</code></td><td class="tx">POOF! You&#x27;ve teleported into a tavern! Fire crackles in the hearth, assorted fantasy characters abound getting food and drinks, eyeing each other suspiciously. You have the sense you&#x27;re not in the Tempest anymore... better get back.</td><td class="opts"><span class="opt">Resume your quest!<span class="arw">→</span><code>Resume_000</code></span></td></tr>
+<tr><td><code>Resume_000</code><span class="tag warn">NA filler</span></td><td>Waterdeep</td><td><code>ChangeLocation</code><span class="params">Realm of Tempestia Island of Sorrows Boat_001</span></td><td class="tx"><em>NA</em></td><td class="opts"><span class="opt bad">NA<span class="arw">→</span><code>Boat_001</code></span></td></tr>
+<tr><td><code>Boat_000</code><span class="tag ok">start</span></td><td>Island of Sorrows</td><td><code>ShowText</code></td><td class="tx">The game has begun! You may select from the options below. You are in a **/boat**. You have been **/shipwrecked**. You can leave the **/boat** through a **/hatch**.</td><td class="opts"><span class="opt">Examine **/boat**<span class="arw">→</span><code>Boat_002</code></span><span class="opt">Exit through **/hatch**<span class="arw">→</span><code>Shore_001</code></span><span class="opt">Play the fiddle!<span class="arw">→</span><code>Misc_001</code></span><span class="opt">Rest<span class="arw">→</span><code>Misc_002</code></span><span class="opt">Meditate<span class="arw">→</span><code>Misc_003</code></span></td></tr>
+<tr><td><code>Boat_001</code><span class="tag hub">hub</span></td><td>Island of Sorrows</td><td><code>ShowText</code></td><td class="tx">The boat rocks gently. You can leave the **/boat** through a **/hatch**. There are also now three new test options.</td><td class="opts"><span class="opt">Examine **/boat**<span class="arw">→</span><code>Boat_002</code></span><span class="opt">Exit through **/hatch**<span class="arw">→</span><code>Shore_001</code></span><span class="opt">Play the fiddle!<span class="arw">→</span><code>Misc_001</code></span><span class="opt">Rest<span class="arw">→</span><code>Misc_002</code></span><span class="opt">Meditate<span class="arw">→</span><code>Misc_003</code></span><span class="opt">Run die roll test<span class="arw">→</span><code>Test_000</code></span><span class="opt">Travel to the Forgotten Realms<span class="arw">→</span><code>Test_001</code></span><span class="opt">Try to lift a heavy weight! (Strength check test.)<span class="arw">→</span><code>Test_002</code></span><span class="opt">Examine the hold more closely? (Intuition check test.)<span class="arw">→</span><code>Test_003</code></span><span class="opt">Start extended conflict (combat test)<span class="arw">→</span><code>Test_004</code></span><span class="opt">Start simple conflict (conflict test)<span class="arw">→</span><code>Test_005</code></span></td></tr>
+<tr><td><code>Boat_002</code></td><td>Island of Sorrows</td><td><code>ShowText</code></td><td class="tx">The **/boat** is old and wrecked.</td><td class="opts"><span class="opt">Continue<span class="arw">→</span><code>Boat_001</code></span></td></tr>
+<tr><td><code>Boat_003</code></td><td>Island of Sorrows</td><td><code>ShowText</code></td><td class="tx">The **/boat** contains a secret room and you&#x27;ve found it! Sadly, it&#x27;s not yet built into the game... check back later!</td><td class="opts"><span class="opt">Continue<span class="arw">→</span><code>Boat_001</code></span></td></tr>
+<tr><td><code>Shore_001</code></td><td>Island of Sorrows</td><td><code>ShowText</code></td><td class="tx">You&#x27;ve reached the shore!</td><td class="opts"><span class="opt">Return to **/boat**<span class="arw">→</span><code>Boat_001</code></span></td></tr>
+<tr><td><code>Misc_001</code></td><td>Island of Sorrows</td><td><code>ShowText</code></td><td class="tx">You pull a fiddle from your sack and play it, while dancing around merrily.  Great fun is had.</td><td class="opts"><span class="opt">Resume your quest<span class="arw">→</span><code>Boat_001</code></span></td></tr>
+<tr><td><code>Misc_002</code></td><td>Island of Sorrows</td><td><code>ShowText</code></td><td class="tx">You pull out a blanket, settle your burdens and take a short rest.</td><td class="opts"><span class="opt">Resume your quest<span class="arw">→</span><code>Boat_001</code></span></td></tr>
+<tr><td><code>Misc_003</code></td><td>Island of Sorrows</td><td><code>ShowText</code></td><td class="tx">You find a quiet corner on the **/boat**, put down your burden, and feel the rocking of the **/boat**.  You rest mind and body, and really I&#x27;m experimenting with options and sizes of them, added via XML here.  So in your meditation you have a vision: a sparrow flies high over the mountains and reveals a castle!  After this reverie, you awake.</td><td class="opts"><span class="opt">Resume your quest<span class="arw">→</span><code>Boat_001</code></span></td></tr>
+<tr><td><code>Test_000</code><span class="tag warn">NA filler</span></td><td>Island of Sorrows</td><td><code>TestDieRollAction</code><span class="params">4 6</span></td><td class="tx"><em>NA</em></td><td class="opts"><span class="opt bad">NA<span class="arw">→</span><code>Boat_001</code></span></td></tr>
+<tr><td><code>Test_001</code><span class="tag warn">NA filler</span></td><td>Island of Sorrows</td><td><code>ChangeLocation</code><span class="params">Faerun Waterdeep The_Wits_End</span></td><td class="tx"><em>NA</em></td><td class="opts"><span class="opt bad">NA<span class="arw">→</span><code>Boat_001</code></span></td></tr>
+<tr><td><code>Test_002</code><span class="tag warn">NA filler</span></td><td>Island of Sorrows</td><td><code>TestAbilityCheck</code><span class="params">ST -10</span></td><td class="tx"><em>NA</em></td><td class="opts"><span class="opt bad">NA<span class="arw">→</span><code>Boat_001</code></span></td></tr>
+<tr><td><code>Test_003</code></td><td>Island of Sorrows</td><td><code>AbilityCheck_Conditional</code><span class="params">IN +10</span></td><td class="tx">You search the hold carefully? (Ability check)</td><td class="opts"><span class="opt">You find nothing interesting.<span class="arw">→</span><code>Boat_002</code></span><span class="opt">A peg on the wall twists in a way you didn&#x27;t expect...<span class="arw">→</span><code>Boat_003</code></span></td></tr>
+<tr><td><code>Test_004</code><span class="tag warn">NA filler</span></td><td>Island of Sorrows</td><td><code>StartExtendedConflict</code><span class="params">Bandit</span></td><td class="tx"><em>NA</em></td><td class="opts"><span class="opt bad">NA<span class="arw">→</span><code>Boat_001</code></span></td></tr>
+<tr><td><code>Test_005</code><span class="tag warn">NA filler</span></td><td>Island of Sorrows</td><td><code>StartSimpleConflict</code><span class="params">Bandit</span></td><td class="tx"><em>NA</em></td><td class="opts"><span class="opt bad">NA<span class="arw">→</span><code>Boat_001</code></span></td></tr>
+<tr><td><code>Water_000</code><span class="tag dead">unreachable</span></td><td>Tempestuous Seas</td><td><code>ShowText</code></td><td class="tx">Dear gods! You&#x27;ve started in a wild sea with no **/boat**! Even if you&#x27;re a skilled swimmer, you won&#x27;t last long, with waves lashing you, storms above, and sea monsters beneath! You can&#x27;t focus to use magic or gear, or even talk.</td><td class="opts"><span class="opt">Fight to survive<span class="arw">→</span><code>Water_001</code></span></td></tr>
+<tr><td><code>Water_001</code><span class="tag dead">unreachable</span><span class="tag warn">NA filler</span></td><td>Tempestuous Seas</td><td><code>ShowText</code></td><td class="tx">You try to survive but cannot. You die.</td><td class="opts"><span class="opt bad">NA<span class="arw">→</span><code>Water_001</code></span></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<footer>
+  Generated from <code>Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/modules/Module_Demo_003_Loc.json</code>. Edge and reachability data computed from the file; the game's own reader <code>gamePlay/ModuleDocument.gd</code> was the reference for how each field is interpreted.
+</footer>
+
+</div>

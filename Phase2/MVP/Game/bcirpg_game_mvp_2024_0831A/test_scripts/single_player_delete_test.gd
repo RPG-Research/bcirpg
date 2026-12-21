@@ -48,10 +48,10 @@ func _run() -> void:
 
 	_check(save_list.get_item_count() == 2, "both saves are listed")
 	_check(play_button.disabled, "and there is nothing to play")
-	#Neither row can be played, so nothing is selected when the screen opens -
+	#Neither row can be played, so nothing is chosen when the screen opens -
 	#and Delete, which is about the file rather than playing it, is not offered
 	#until a row is chosen.
-	_check(delete_button.disabled, "with nothing selected, Delete is not offered")
+	_check(delete_button.disabled, "with nothing chosen, Delete is not offered")
 
 	#The rows are in the order the directory hands them over, which is not the
 	#order they were written, so the row is found by what it says.
@@ -62,10 +62,14 @@ func _run() -> void:
 	_check(str(save_list.get_item_metadata(row)) == broken,
 		"and its row carries the path a delete needs")
 
-	save_list.select(row)
+	#Chosen the way a click chooses it: the row moves the list's selection and the
+	#	screen is told, which is what a click does. The keyboard's own way in - Tab
+	#	to the row, Enter on it - is the two-key test's business, and so is the
+	#	difference between the two, which is that a Tab walk over a row does not
+	#	choose it.
 	screen._on_ItemList_item_selected(row)
 	_check(not delete_button.disabled, "choosing the broken save offers Delete")
-	_check(play_button.disabled and screen.selected_save_path() == "",
+	_check(play_button.disabled and screen.marked_save_path() == "",
 		"and Play refuses it, which is what the row being readable once said")
 
 	screen._on_But_Delete_pressed()

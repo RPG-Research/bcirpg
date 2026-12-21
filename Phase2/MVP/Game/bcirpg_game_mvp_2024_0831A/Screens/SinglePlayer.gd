@@ -11,6 +11,23 @@
 #	(GameCurrent.current_save_path), so the next save replaces it rather than
 #	piling up a second file. What a new game needs - module, genre, character -
 #	is asked on the new game screen this sends the player to.
+#	The four buttons in the bottom row ask for their text and take no more: they
+#	stand in an HBoxContainer, which gives each of them exactly what it asks for,
+#	so their pinned rect_min_size in the scene is a floor for the shipped size
+#	rather than a width. They carry no clip_text for that reason, and should keep
+#	it that way: in Godot 3.5 a Button with clip_text set reports a minimum width
+#	of 0 whatever its text, so the container keeps handing it the floor and the
+#	text is cut off - which is what "New Game..." did at the largest text size.
+#	A Button that fills its container's width - one down a VBoxContainer, like
+#	Continue or those on the new game screen - cannot be cut that way.
+#	Play and Delete are the one place in the game where a row is not the whole
+#	answer - a save can be played or deleted - and for the two keys the game is
+#	held to (Documentation/TwoKeyInterface.md) that cannot be "walk the list, then
+#	Tab to the button": Tab walks the list *and* is the way off it, so leaving it
+#	forward means walking to its last row, and a button reading the selection
+#	would only ever act on that row. The row is chosen instead - Enter on it, or a
+#	click - and the buttons act on the chosen one, which is drawn filled so a
+#	player can see what they are about to play or delete.
 
 extends Control
 
@@ -31,6 +48,11 @@ onready var error_dialog = $ErrorDialog
 
 var saves = []
 var pending_delete = ""
+
+#The save the buttons act on: the row the player chose, or -1 while nothing is
+#	chosen. Not the list's selection - the keyboard's walk moves that, and it has
+#	to walk to the last row to get past the list at all - see _mark().
+var marked = -1
 
 #Where the screen looks for saved games. It is the game's own save directory, and
 #it is a field rather than a constant so a test can point the screen at a
@@ -92,13 +114,14 @@ func _list_saves() -> void:
 		if record.ok and first_readable < 0:
 			first_readable = index
 	empty_label.visible = saves.empty()
-	#select() does not emit item_selected, so the buttons have to be set here too.
-	play_button.disabled = first_readable < 0
+	#The screen rests on the save that reads and rests *choosing* it: a player who
+	#	is reading the screen arrives with something to play, and the buttons say
+	#	what they would act on rather than standing dimmed until the first Tab.
+	#	select() is silent - it does not emit item_selected, so the mark is set
+	#	here rather than left to the list to report.
 	if first_readable >= 0:
 		save_list.select(first_readable)
-	#Delete does not care whether the save reads - the one that will not open is
-	#the one worth being rid of - so it only needs a row to be chosen.
-	delete_button.disabled = save_list.get_selected_items().empty()
+	_mark(first_readable)
 
 
 func _focus_start() -> void:
@@ -127,32 +150,89 @@ func _on_But_Continue_pressed() -> void:
 #Notes: What "playing a save" means is GameCurrent's - the slot becomes the
 #	session's, so the next save writes back to it - and this only hands it over.
 func _on_But_Play_pressed() -> void:
-	var path = selected_save_path()
+	var path = marked_save_path()
 	if path == "":
 		return
 	session.begin_from_save(path)
 	var _err = get_tree().change_scene(GAME_SCENE)
 
 
-#FUNCTION: The save the player has selected
+#FUNCTION: The save the buttons act on
 #Params: None
-#Returns: its path, or "" when nothing readable is selected
-func selected_save_path() -> String:
-	var selected = save_list.get_selected_items()
-	if selected.empty():
+#Returns: its path, or "" when the chosen save cannot be played, or none is chosen
+#Notes: The chosen row, not the list's selection: the selection is where the
+#	keyboard's walk happens to be, and the walk has to reach the last row to
+#	leave the list - see the note at the top of this file.
+func marked_save_path() -> String:
+	if marked < 0 or marked >= saves.size():
 		return ""
-	var index = selected[0]
 	#Only a save that reads can be played, and the row no longer says so by
 	#being disabled - it has to be selectable in order to be deleted - so the
 	#record is what refuses it.
-	if not saves[index].ok:
+	if not saves[marked].ok:
 		return ""
-	return str(save_list.get_item_metadata(index))
+	return str(save_list.get_item_metadata(marked))
 
 
+#FUNCTION: The keyboard walking over the saves
+#Params: index - the row the walk has reached
+#Returns: Nothing; the buttons and the chosen row are left where they were
+#Notes: Not a choice: the walk moves the list's selection because in Godot 3.5
+#	there is no cursor to move on its own, and every Tab that walks also carries
+#	the focus nearer the buttons. Choosing is Enter on the row, or a click, and
+#	ItemList_Controls.walked_by_keyboard is what says which of the two this is.
 func _on_ItemList_item_selected(index: int) -> void:
-	play_button.disabled = not saves[index].ok
-	delete_button.disabled = false
+	if save_list.walked_by_keyboard:
+		return
+	_mark(index)
+
+
+#FUNCTION: Choose the save the buttons act on
+#Params: index - the row that was chosen, or -1 for nothing
+#Returns: Nothing; the row is drawn as chosen and the buttons follow it
+#Notes: What choosing means is behind this: Enter on a row - the list's own
+#	item_activated - and a click both arrive here. Nothing here plays a save: a
+#	row can be played or deleted, so what happens to it is what the button beside
+#	it says, and the row says which one that is by being drawn filled.
+func _mark(index: int) -> void:
+	marked = index
+	_draw_the_mark()
+	#Play refuses a save that cannot be read; Delete is offered for any chosen
+	#	row, because the one that will not open is the one worth being rid of.
+	var plays = index >= 0 and index < saves.size() and saves[index].ok
+	play_button.disabled = not plays
+	delete_button.disabled = index < 0
+
+
+#FUNCTION: Draw which save is chosen
+#Params: None
+#Returns: Nothing; every row is given its colour again
+#Notes: The walk's own highlight cannot say this - it is the same notion of a
+#	current row - so the chosen row is painted instead, which is the one channel
+#	the rows do not otherwise use (a save that cannot be read is dimmed, and that
+#	is its text). A row that is both chosen and walked over is drawn as chosen:
+#	measured, the row's own background goes over the selection's.
+func _draw_the_mark() -> void:
+	var colour = _chosen_colour()
+	for index in save_list.get_item_count():
+		save_list.set_item_custom_bg_color(index,
+			colour if index == marked else Color(0, 0, 0, 0))
+
+
+#FUNCTION: The colour a chosen save is painted in
+#Params: None
+#Returns: the theme's own selected row, made firm
+#Notes: Taken from the theme rather than fixed here, so a theme that changes its
+#	selected row changes this with it - the same reason _dimmed() reads the
+#	list's text colour. The walk is drawn in that colour thinly, so the chosen row
+#	is that colour filled: "the keyboard is here" against "this is the one".
+func _chosen_colour() -> Color:
+	var box = theme.get_stylebox("selected", "ItemList")
+	var colour = theme.get_color("font_color", "ItemList")
+	if box is StyleBoxFlat:
+		colour = box.bg_color
+	colour.a = min(1.0, max(0.35, colour.a * 4.0))
+	return colour
 
 
 #FUNCTION: The colour a save that cannot be read is written in
@@ -166,22 +246,23 @@ func _dimmed() -> Color:
 	return colour
 
 
-#FUNCTION: Ask before deleting the selected save
+#FUNCTION: Ask before deleting the chosen save
 #Params: None
 #Returns: Nothing; the question is put to the player
 #Notes: The save is named in the question, because the row and the file are the
 #	same thing and a player deleting one should see which. A save that cannot be
 #	read says so: with nothing else to do with it, that is the reason to delete.
+#	The chosen row rather than the selected one: Delete is reached by walking the
+#	list to its end, so the selection at that moment is the last row whatever the
+#	player meant - see _mark().
 func _on_But_Delete_pressed() -> void:
-	var selected = save_list.get_selected_items()
-	if selected.empty():
+	if marked < 0 or marked >= saves.size():
 		return
-	var index = selected[0]
-	pending_delete = str(save_list.get_item_metadata(index))
+	pending_delete = str(save_list.get_item_metadata(marked))
 	delete_dialog.dialog_text = ("Delete the saved game \"%s\"?\n\n"
 		+ "The file is removed, and a deleted game cannot be brought back."
 		+ ("\n\nIt cannot be read, so this is the only thing to do with it."
-			if not saves[index].ok else "")) % saves[index].name
+			if not saves[marked].ok else "")) % saves[marked].name
 	delete_dialog.popup_centered_ratio(0.5)
 
 
@@ -203,8 +284,16 @@ func _on_DeleteDialog_confirmed() -> void:
 	_refresh()
 
 
+#FUNCTION: Enter on a save
+#Params: index - the row the keyboard is on
+#Returns: Nothing; that save is chosen, and the buttons beside the list say what
+#	can be done with it
+#Notes: Enter chooses rather than plays. Playing is what the Play button is for,
+#	and the row it acts on has to be chosen somewhere the keyboard can reach:
+#	Enter is the only key a two-button player has left, and the row is where they
+#	are standing when they mean it.
 func _on_ItemList_item_activated(index: int) -> void:
-	_on_But_Play_pressed()
+	_mark(index)
 
 
 #FUNCTION: Set up a new game

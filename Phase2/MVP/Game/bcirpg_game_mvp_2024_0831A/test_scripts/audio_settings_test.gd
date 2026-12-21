@@ -18,8 +18,8 @@ const Settings_Scene = preload("res://Screens/SettingsMenuControl.tscn")
 #until they save their own (see the singleton for the two).
 const SAVED_SETTINGS = "user://PlayerPreferences.cfg"
 const SHIPPED_SETTINGS = "res://_userFiles/PlayerPreferencesDefault.cfg"
-const VOLUME_SLIDER = "SettingsScroll/HBoxContainer/RootVboxGeneralSettings/GeneralSettingsLabel/VBoxContainer/VolumeSlider"
-const BRIGHTNESS_SLIDER = "SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsLabel/VisualControlsVBox/BrightnessSlider"
+const VOLUME_SLIDER = "Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxGeneralSettings/VBoxContainer/VolumeSlider"
+const BRIGHTNESS_SLIDER = "Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsVBox/BrightnessSlider"
 
 #What the singleton applies the setting to: audio bus 0 is Master, and the
 #slider's 10 is the full volume the player is asking for.

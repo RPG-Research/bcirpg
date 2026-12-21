@@ -12,6 +12,9 @@ export (NodePath) var theme_dropdown_path
 #Allows us to set the directory where themes will be looked for
 export var theme_directory_path: String = "res://assets/Themes/"
 
+#Where Back goes when this screen was opened the way the main menu opens it.
+const MENU_SCENE = "res://Screens/MenuScreen.tscn"
+
 onready var saveObject = get_node('/root/GlobalSaveInstance')
 
 onready var genre_dropdown = get_node(genre_dropdown_path)
@@ -31,23 +34,26 @@ onready var GSP = Game_Layer.new()
 var themes_names_paths_dict = {}
 
 # Vars For UI Widgets
-onready var NameVar = get_node('SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/Label/VBoxPlayerPreferances/DisplayNameLineEdit')
+onready var NameVar = get_node('Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances/DisplayNameLineEdit')
 
-onready var NRiskVar = get_node('SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/Label/VBoxPlayerPreferances/VBoxRiskFactor/RiskSlider')
+onready var NRiskVar = get_node('Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxRiskFactor/RiskSlider')
 
-onready var FontVar = get_node("SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsLabel/VisualControlsVBox/FontSizeSlider")
+onready var FontVar = get_node("Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsVBox/FontSizeSlider")
 
-onready var BrightnessVar = get_node('SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsLabel/VisualControlsVBox/BrightnessSlider')
+#The label the slider is under, which says what the step it is on means.
+onready var FontSizeLabel = get_node("Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsVBox/HBoxFontSize/FontLabel")
 
-onready var VolumeVar = get_node("SettingsScroll/HBoxContainer/RootVboxGeneralSettings/GeneralSettingsLabel/VBoxContainer/VolumeSlider")
+onready var BrightnessVar = get_node('Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsVBox/BrightnessSlider')
 
-onready var ClosedCaptionsVar = get_node('SettingsScroll/HBoxContainer/RootVboxGeneralSettings/GeneralSettingsLabel/VBoxContainer/HBoxClosedCaptions/ClosedCaptionsCheckBox')
+onready var VolumeVar = get_node("Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxGeneralSettings/VBoxContainer/VolumeSlider")
 
-onready var saveButton = get_node("HBoxBottomRow/SaveButton")
+onready var ClosedCaptionsVar = get_node('Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxGeneralSettings/VBoxContainer/HBoxClosedCaptions/ClosedCaptionsCheckBox')
+
+onready var saveButton = get_node("Background/MarginContainer/Rows/Header/SaveButton")
 
 #What the screen says back to the player: an empty name is refused, and a refused
 #save that only printed to the console looked like nothing happening at all.
-onready var notice = get_node("Notice")
+onready var notice = get_node("Background/MarginContainer/Rows/Notice")
 
 
 var iniFile = ConfigFile.new()
@@ -66,12 +72,8 @@ func saveToInstance():
 	saveObject.settingsInstance.themeFile = themes_names_paths_dict[theme_dropdown.get_item_text(theme_dropdown.get_selected_id())]
 	#Show the selected theme and text size on this screen now, not on the next
 	#screen the player opens.
-	_apply_theme_and_size()
-	
-	#Trigger re-load of the file name
-	#saveObject.load_settings_file()
-	#theme=load(saveObject.settingsInstance.themeFile)
-	
+	GlobalSaveInstance.apply_display(self)
+
 
 func saveFile():
 	iniFile.set_value("player_preferences", "player_name", NameVar.text)
@@ -113,21 +115,6 @@ func _on_SaveButton_pressed() -> void:
 	saveFile()
 	notice.text = ""
 
-
-#FUNCTION: Draw this screen in the player's theme and text size
-#Params: None
-#Returns: None
-#Notes: Every other screen loads the player's theme when it opens; this one kept
-#	the theme its own scene carries until Save was pressed, so the text size
-#	chosen here - and the theme itself - could not be seen here. Setting the font
-#	size on the loaded theme is how the game applies it everywhere, since screens
-#	share the one theme resource.
-func _apply_theme_and_size() -> void:
-	var chosen = load(saveObject.settingsInstance.themeFile)
-	if chosen == null:
-		return
-	theme = chosen
-	GlobalSaveInstance.load_fontSize(theme)
 
 #FUNCTION: Add Genre Options (to dropdown)
 #Params: None
@@ -236,7 +223,18 @@ func _on_brightness_changed(value: float) -> void:
 
 func _on_font_size_changed(value: float) -> void:
 	saveObject.settingsInstance.fontSize = value
-	_apply_theme_and_size()
+	GlobalSaveInstance.apply_display(self)
+	_show_font_size()
+
+
+#FUNCTION: Say what size the slider is asking for
+#Params: None
+#Returns: None
+#Notes: The value on the slider is a step, not a size: 1.0 is the smallest this
+#	game offers and 4.0 the largest, and what each step means is the ladder in the
+#	singleton. This is what tells the player what they are choosing.
+func _show_font_size() -> void:
+	FontSizeLabel.text = "Font Size: " + str(saveObject.text_size_for(FontVar.value)) + "pt"
 
 func _ready():
 	#Get our initial genre options for dropdown:
@@ -250,6 +248,8 @@ func _ready():
 	NameVar.text = saveObject.settingsInstance.inputName
 	NRiskVar.value = saveObject.settingsInstance.riskFactor
 	FontVar.value = saveObject.settingsInstance.fontSize
+	#The label over the slider says what the step it is on is drawn at.
+	_show_font_size()
 	BrightnessVar.value = saveObject.settingsInstance.brightness
 	VolumeVar.value = saveObject.settingsInstance.volume
 	ClosedCaptionsVar.pressed = saveObject.settingsInstance.bClosedCaptions
@@ -276,8 +276,25 @@ func _ready():
 				theme_dropdown.select(i)
 				break
 
-	#Open in the player's own theme and text size, the way every other screen does.
-	_apply_theme_and_size()
 	notice.text = ""
-	
-	$HBoxBottomRow/But_ChangeScene.call_deferred("grab_focus")
+
+	$Background/MarginContainer/Rows/Header/But_Back.call_deferred("grab_focus")
+
+
+#FUNCTION: Leave the settings screen
+#Params: None
+#Returns: Nothing
+#Notes: Settings is reached from the main menu and from a play, and Back goes
+#	where it came from. Which one that was is in the tree rather than in a field
+#	to keep in step: the menu opens this screen with a scene change, so this
+#	screen is the current scene, and the game screen opens it beside the game
+#	(But_SetGameAside), which leaves no current scene at all - taking the game out
+#	of the tree clears it - and holds the game set aside for the way back.
+func _on_But_Back_button_up() -> void:
+	var session = get_node("/root/GameCurrent")
+	if get_tree().current_scene != self:
+		if session.back_to_game(self):
+			return
+		#A play that is gone leaves nothing to go back to, and the menu is the
+		#	app's home.
+	var _err = get_tree().change_scene(MENU_SCENE)

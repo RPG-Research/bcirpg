@@ -1,68 +1,124 @@
 #PLAYERSELECTION:
-#	Choose the module and genre a new game plays, and how to make its character.
-#	Both choices go into the GameCurrent singleton, which the Game scene
-#	consumes (#127): a save has to name its module, and the genre belongs to the
-#	game rather than to the player, so it is chosen here (defaulting to the
-#	player's setting) rather than read from settings during play.
+#	The new game screen: what a game needs before it can start - the module it
+#	plays, the genre it is played in, and the character who plays it - stated
+#	here rather than implied, with Start offered only once there is a module and
+#	a character to start with (#130).
+#	The genre belongs to the game rather than to the player, so it is chosen here
+#	(defaulting to the player's setting) and read by the Game scene; settings
+#	only supply the default.
+#	The module is chosen from a list of the modules the game can see, which is
+#	the two places ModuleLocations reads - not from a file browser, which a web
+#	build has no filesystem behind. A module the game ships is a module: it is
+#	what plays when the player chooses nothing.
+#	The character is chosen from the characters the player has, and a character
+#	is made there too: the picker is the editor's only door now that the menu
+#	carries none.
 
 extends Control
 
-const ModuleDocument = preload("res://gamePlay/ModuleDocument.gd")
+const ModuleLocations = preload("res://gamePlay/ModuleLocations.gd")
+const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
 const Genre_Layer := preload("res://globalScripts/GAL_Lookups.gd")
-const DEFAULT_MODULE_PATH = "res://_userFiles/Module_Demo_003_Loc.json"
+
+const PICKER_SCENE = "res://Screens/CharacterPicker.tscn"
+const GAME_SCENE = "res://gamePlay/Game.tscn"
 
 onready var GAL = Genre_Layer.new()
 onready var settings = get_node("/root/GlobalSaveInstance").settingsInstance
+onready var session = get_node("/root/GameCurrent")
 onready var module_label = $VBoxContainer/ModuleRow/ModuleLabel
 onready var module_dialog = $ModuleDialog
+onready var module_list = $ModuleDialog/ModulesList
 onready var genre_option = $VBoxContainer/GenreRow/GenreOption
-onready var notice_dialog = $NoticeDialog
+onready var character_label = $VBoxContainer/CharacterRow/CharacterLabel
+onready var start_button = $VBoxContainer/But_StartGame
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
-	theme=load(settings.themeFile)
+	module_dialog.connect("confirmed", self, "_on_ModuleDialog_confirmed")
+	module_list.connect("item_activated", self, "_on_ModulesList_item_activated")
 	_show_current_module()
 	_populate_genres()
-	$VBoxContainer/But_ChoosePlayer.call_deferred("grab_focus")
+	_show_current_character()
+	_update_start()
+	_focus_start()
 
 
+#FUNCTION: Show the module this game would play, and let another be chosen
+#Params: None
+#Returns: Nothing
+#Notes: The list is filled as it is opened, so a module the player has just put
+#	in user://modules is there without the game being restarted. A module that
+#	will not read is listed and disabled: a broken module is something the player
+#	should see.
 func _on_But_ChooseModule_pressed() -> void:
+	_fill_module_list()
+	#The dialog takes most of the screen and the list fills what its title and its
+	#own button leave: a dialog sized exactly to its contents cut the button off at
+	#the larger text sizes, which is the setting this screen exists for.
 	module_dialog.popup_centered_ratio(0.8)
 
 
-#FUNCTION: Module chosen in the file dialog
-#Params: the path picked
+func _fill_module_list() -> void:
+	module_list.clear()
+	var current = _module_path()
+	var select = -1
+	for record in ModuleLocations.list_modules():
+		var text = str(record["name"])
+		if str(record["error"]) != "":
+			text += "  —  cannot be read: " + str(record["error"])
+		module_list.add_item(text)
+		var row = module_list.get_item_count() - 1
+		module_list.set_item_metadata(row, record["path"])
+		module_list.set_item_disabled(row, str(record["error"]) != "")
+		if str(record["path"]) == current:
+			select = row
+	if select >= 0:
+		module_list.select(select)
+
+
+func _on_ModuleDialog_confirmed() -> void:
+	_take_module_selection()
+
+
+func _on_ModulesList_item_activated(_index: int) -> void:
+	_take_module_selection()
+	module_dialog.hide()
+
+
+#FUNCTION: Keep the module the player picked
+#Params: None
 #Returns: Nothing
-#Notes: A file that is not a module document (an items companion, an old flat
-#	module, anything malformed) is refused with the reader's messages rather
-#	than accepted here and failing when the game starts.
-func _on_ModuleDialog_file_selected(path: String) -> void:
-	var read = ModuleDocument.load_path(path)
-	if not read.ok:
-		notice_dialog.dialog_text = "That file is not a module document:\n" + \
-			PoolStringArray(read.errors).join("\n")
-		notice_dialog.popup_centered()
+#Notes: Nothing is chosen from a disabled row: it is a module that did not read,
+#	and the row says why.
+func _take_module_selection() -> void:
+	var rows = module_list.get_selected_items()
+	if rows.empty():
 		return
-	get_node("/root/GameCurrent").pending_module_path = path
-	_set_module_label(_module_name(path, read.doc))
+	var row = rows[0]
+	if module_list.is_item_disabled(row):
+		return
+	session.pending_module_path = str(module_list.get_item_metadata(row))
+	_show_current_module()
+	_update_start()
 
 
 #FUNCTION: Genres from the genre library
 #Params: None
 #Returns: Nothing
-#Notes: The choices are the library's, as the settings screen shows them
-#	(lower case); the game starts in whichever is selected, and the player's
-#	setting is only the starting selection. An empty library leaves the list
-#	empty, and the game then falls back to that setting.
+#Notes: The choices are the library's own names, as the settings screen shows
+#	them; the game starts in whichever is selected, and the player's setting is
+#	only the starting selection. An empty library leaves the list empty, and the
+#	game then falls back to that setting.
 func _populate_genres() -> void:
 	var genres = GAL.get_genre_options()
 	genre_option.clear()
-	var chosen = get_node("/root/GameCurrent").pending_genre
+	var chosen = str(session.pending_genre)
 	if chosen == "":
-		chosen = settings.genre_selection
+		chosen = str(settings.genre_selection)
 	var chosen_index = -1
 	for i in range(genres.size()):
-		genre_option.add_item(str(genres[i]).to_lower())
+		genre_option.add_item(str(genres[i]))
 		genre_option.set_item_metadata(i, str(genres[i]))
 		if str(genres[i]) == chosen:
 			chosen_index = i
@@ -74,26 +130,91 @@ func _populate_genres() -> void:
 func _on_GenreOption_item_selected(index: int) -> void:
 	if index < 0:
 		return
-	get_node("/root/GameCurrent").pending_genre = \
-		str(genre_option.get_item_metadata(index))
+	session.pending_genre = str(genre_option.get_item_metadata(index))
+
+
+#FUNCTION: The character this game would play
+#Params: None
+#Returns: Nothing; the row says the character's name, the system its sheet is
+#	written in, or that none is chosen
+#Notes: The system is shown because it is the character's, not the player's
+#	setting, and it is what the game's rules are read in: a module that needs a
+#	percentile character refuses an OpenD6 one, and saying which it is here is
+#	where that can be seen before play starts.
+func _show_current_character() -> void:
+	var path = str(session.pending_character_path)
+	if path == "" or not File.new().file_exists(path):
+		character_label.text = "Character: not chosen yet"
+		character_label.hint_tooltip = "Choose a character, or make one, before starting."
+		return
+	var read = CharacterDocument.load_path(path)
+	var name_text = str(read.doc.get("name", "")) if read.ok else "(cannot be read)"
+	var system = str(read.doc.get("system", ""))
+	if read.ok and system != "":
+		name_text += "  (" + system + ")"
+	character_label.text = "Character: " + name_text
+	character_label.hint_tooltip = character_label.text
+
+
+func _on_But_ChooseCharacter_pressed() -> void:
+	var _err = get_tree().change_scene(PICKER_SCENE)
+
+
+#FUNCTION: Whether this game can start
+#Params: None
+#Returns: Nothing; Start is disabled until a module and a character are set
+#Notes: Stated once here rather than left to the button: a screen that offers
+#	Start and then plays something else is the defect this replaces.
+func _update_start() -> void:
+	start_button.disabled = _module_path() == "" or not _has_character()
+
+
+func _has_character() -> bool:
+	var path = str(session.pending_character_path)
+	return path != "" and File.new().file_exists(path)
+
+
+#FUNCTION: The module this game would play
+#Params: None
+#Returns: the module the player chose, the one the game ships when none is
+#	chosen, or "" when neither is there
+func _module_path() -> String:
+	var chosen = str(session.pending_module_path)
+	if chosen != "" and File.new().file_exists(chosen):
+		return chosen
+	if File.new().file_exists(ModuleLocations.DEFAULT_PATH):
+		return ModuleLocations.DEFAULT_PATH
+	return ""
 
 
 func _show_current_module() -> void:
-	var path = get_node("/root/GameCurrent").pending_module_path
+	var path = _module_path()
 	if path == "":
-		path = DEFAULT_MODULE_PATH
-	_set_module_label(_module_name(path, null))
-
-
-#The label is clipped to the column; the tooltip carries the whole name.
-func _set_module_label(module_name: String) -> void:
-	module_label.text = "Module: " + module_name
+		module_label.text = "Module: not chosen yet"
+	else:
+		module_label.text = "Module: " + ModuleLocations.module_name(path)
 	module_label.hint_tooltip = module_label.text
 
 
-func _module_name(path: String, doc) -> String:
-	if typeof(doc) == TYPE_DICTIONARY:
-		var id = str(doc.get("module", ""))
-		if id != "":
-			return id
-	return path.get_file()
+#The keyboard starts on the first thing this screen is still missing.
+func _focus_start() -> void:
+	if _module_path() == "":
+		$VBoxContainer/ModuleRow/But_ChooseModule.call_deferred("grab_focus")
+	elif not _has_character():
+		$VBoxContainer/CharacterRow/But_ChooseCharacter.call_deferred("grab_focus")
+	else:
+		start_button.call_deferred("grab_focus")
+
+
+#FUNCTION: Start the game this screen has set up
+#Params: None
+#Returns: Nothing; changes to the Game scene
+#Notes: What is handed over is the module and the genre; the Game scene reads
+#	the character from the path the picker set. What starting a game means is
+#	GameCurrent's, including clearing a save path left over from an earlier game,
+#	which the Game would otherwise load instead of this new one.
+func _on_But_StartGame_pressed() -> void:
+	if start_button.disabled:
+		return
+	session.begin_new_game(_module_path(), str(session.pending_character_path))
+	var _err = get_tree().change_scene(GAME_SCENE)

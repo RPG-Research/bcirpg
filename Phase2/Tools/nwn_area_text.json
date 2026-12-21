@@ -28,7 +28,7 @@
     },
     "f8_homebase": {
       "title": "The beach",
-      "description": "Where the boat lands and the island's paths begin. One path leads towards the castle; others lead inland."
+      "description": "Where the boat lands, at the head of the bay, and the island's paths begin. One path leads towards the castle; others lead inland."
     },
     "p1e9v2": {
       "title": "The woods",
@@ -39,7 +39,10 @@
       "description": "Dead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean. Caliban is out here looking for something edible."
     },
     "greathallcastle": {
-      "title": "Great Hall Castle"
+      "title": "The Great Hall"
+    },
+    "castleexterior2": {
+      "title": "The outer castle"
     },
     "area001": {
       "title": "Sebastian's camp",
@@ -52,7 +55,8 @@
       "title": "The southern woods"
     },
     "g5boatnorth": {
-      "title": "North of the ship"
+      "title": "The cove",
+      "description": "Open ground at the island's north, with a cove cut in beside it. The open sea is past the cove, and the land ends here."
     },
     "p1_i3_area": {
       "title": "The kelp shore"
@@ -73,6 +77,26 @@
     "p1f7": {
       "title": "The scrub",
       "description": "Tracks cross the scrub, and an animal is caught in rope here, whining."
+    },
+    "p1_e8": {
+      "title": "The green shade",
+      "description": "The edge of the wood, where the trees begin. The light comes through green here, and the ground is still half sand."
+    },
+    "p1f5area": {
+      "title": "The dry bed",
+      "description": "A watercourse the rain has left dry. Stones and cracked mud underfoot, and nothing growing in it."
+    },
+    "p1_g6_subarea": {
+      "title": "The north shore",
+      "description": "Open ground at the bay's north end. Short grass, and the sound of water never far off."
+    },
+    "p1_g7": {
+      "title": "The headland",
+      "description": "A rise of open ground where the trees give out. Short grass, bare rock, and the sky overhead."
+    },
+    "p1h5area": {
+      "title": "The long grass",
+      "description": "Open grass, waist high. Somebody's bag lies in among the stalks, where it was dropped."
     }
   }
 }

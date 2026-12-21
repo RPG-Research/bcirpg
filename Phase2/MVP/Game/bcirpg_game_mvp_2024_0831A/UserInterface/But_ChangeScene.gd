@@ -10,7 +10,11 @@ export(String, FILE) var next_scene_path: = ""
 
 
 func _on_But_NewGame_button_up():
-	var _changeResponse = get_tree().change_scene(next_scene_path)
+	#The screen this button is on goes down with the change: one opened over a
+	#	play (the main menu, from the game screen's header) is not the scene
+	#	change_scene would take down, so GameCurrent takes it down - see
+	#	leave_screen.
+	get_node("/root/GameCurrent").leave_screen(self, next_scene_path)
 
 
 func _get_configuration_warning() -> String:

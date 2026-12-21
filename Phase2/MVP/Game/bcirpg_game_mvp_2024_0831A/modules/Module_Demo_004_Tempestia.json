@@ -29,10 +29,6 @@
                   "goto": "Sebastian's_camp__p1d10seb_dialog1_e18"
                 },
                 {
-                  "label": "Entering this door will take you back to the ship.",
-                  "goto": "Sebastian's_camp__door_e00"
-                },
-                {
                   "label": "Go north-east to the beach",
                   "goto": "Sebastian's_camp_to_The_beach"
                 },
@@ -373,30 +369,18 @@
                   "goto": "Sebastian's_camp_hub"
                 }
               ]
-            },
-            {
-              "id": "Sebastian's_camp__door_e00",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "Entering this door will take you back to the ship.",
-              "options": [
-                {
-                  "label": "[Continue]",
-                  "goto": "Sebastian's_camp_to_The_beach"
-                }
-              ]
             }
           ]
         },
         {
           "name": "Prospero's abode",
-          "description": "In the castle at night. Here: Prospero. Ways on: Great Hall Castle.",
+          "description": "In the castle at night. Here: Prospero. Ways on: the Great Hall.",
           "spaces": [
             {
               "id": "Prospero's_abode_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Prospero's abode.\nIn the castle at night.\nHere: Prospero.\nWays on: Great Hall Castle.",
+              "text": "You are in Prospero's abode.\nIn the castle at night.\nHere: Prospero.\nWays on: the Great Hall.",
               "options": [
                 {
                   "label": "Talk to Prospero",
@@ -413,8 +397,8 @@
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "Great Hall Castle",
-                "Great_Hall_Castle_hub"
+                "The Great Hall",
+                "The_Great_Hall_hub"
               ],
               "text": "You leave Prospero's abode behind.",
               "options": [
@@ -463,43 +447,43 @@
           ]
         },
         {
-          "name": "Castle Exterior",
-          "description": "In the castle grounds, in occasional rain and wind. Nobody is here. Ways on: Great Hall Castle and the beach.",
+          "name": "The outer castle",
+          "description": "In the castle grounds, in occasional rain and wind. Nobody is here. Ways on: the Great Hall and the beach.",
           "spaces": [
             {
-              "id": "Castle_Exterior_hub",
+              "id": "The_outer_castle_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Castle Exterior.\nIn the castle grounds, in occasional rain and wind.\nNobody is here.\nWays on: Great Hall Castle and the beach.",
+              "text": "You are in the outer castle.\nIn the castle grounds, in occasional rain and wind.\nNobody is here.\nWays on: the Great Hall and the beach.",
               "options": [
                 {
-                  "label": "Go to Great Hall Castle",
-                  "goto": "Castle_Exterior_to_Great_Hall_Castle"
+                  "label": "Go to the Great Hall",
+                  "goto": "The_outer_castle_to_The_Great_Hall"
                 },
                 {
                   "label": "Go to the beach",
-                  "goto": "Castle_Exterior_to_The_beach"
+                  "goto": "The_outer_castle_to_The_beach"
                 }
               ]
             },
             {
-              "id": "Castle_Exterior_to_Great_Hall_Castle",
+              "id": "The_outer_castle_to_The_Great_Hall",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "Great Hall Castle",
-                "Great_Hall_Castle_hub"
+                "The Great Hall",
+                "The_Great_Hall_hub"
               ],
-              "text": "You head out for Great Hall Castle.",
+              "text": "You head out for the Great Hall.",
               "options": [
                 {
                   "label": "Go",
-                  "goto": "Castle_Exterior_hub"
+                  "goto": "The_outer_castle_hub"
                 }
               ]
             },
             {
-              "id": "Castle_Exterior_to_The_beach",
+              "id": "The_outer_castle_to_The_beach",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -510,7 +494,7 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "Castle_Exterior_hub"
+                  "goto": "The_outer_castle_hub"
                 }
               ]
             }
@@ -626,41 +610,73 @@
         },
         {
           "name": "The beach",
-          "description": "Where the boat lands and the island's paths begin. One path leads towards the castle; others lead inland. Nobody is here. Ways on: Castle Exterior, the scrub, p1_E8 and p1_G7.",
+          "description": "Where the boat lands, at the head of the bay, and the island's paths begin. One path leads towards the castle; others lead inland. Nobody is here. Ways on: the green shade, the headland, the outer castle and the scrub.",
           "spaces": [
             {
               "id": "The_beach_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the beach.\nWhere the boat lands and the island's paths begin. One path leads towards the castle; others lead inland.\nNobody is here.\nWays on: Castle Exterior, the scrub, p1_E8 and p1_G7.",
+              "text": "You are in the beach.\nWhere the boat lands, at the head of the bay, and the island's paths begin. One path leads towards the castle; others lead inland.\nNobody is here.\nWays on: the green shade, the headland, the outer castle and the scrub.",
               "options": [
                 {
-                  "label": "Go to Castle Exterior",
-                  "goto": "The_beach_to_Castle_Exterior"
+                  "label": "Go west to the green shade",
+                  "goto": "The_beach_to_The_green_shade"
+                },
+                {
+                  "label": "Go north-east to the headland",
+                  "goto": "The_beach_to_The_headland"
+                },
+                {
+                  "label": "Go to the outer castle",
+                  "goto": "The_beach_to_The_outer_castle"
                 },
                 {
                   "label": "Go north to the scrub",
                   "goto": "The_beach_to_The_scrub"
-                },
-                {
-                  "label": "Go west to p1_E8",
-                  "goto": "The_beach_to_p1_E8"
-                },
-                {
-                  "label": "Go north-east to p1_G7",
-                  "goto": "The_beach_to_p1_G7"
                 }
               ]
             },
             {
-              "id": "The_beach_to_Castle_Exterior",
+              "id": "The_beach_to_The_green_shade",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "Castle Exterior",
-                "Castle_Exterior_hub"
+                "The green shade",
+                "The_green_shade_hub"
               ],
-              "text": "You head out for Castle Exterior.",
+              "text": "You head west towards the green shade.",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "The_beach_hub"
+                }
+              ]
+            },
+            {
+              "id": "The_beach_to_The_headland",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "The headland",
+                "The_headland_hub"
+              ],
+              "text": "You head north-east towards the headland.",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "The_beach_hub"
+                }
+              ]
+            },
+            {
+              "id": "The_beach_to_The_outer_castle",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "The outer castle",
+                "The_outer_castle_hub"
+              ],
+              "text": "You head out for the outer castle.",
               "options": [
                 {
                   "label": "Go",
@@ -683,90 +699,58 @@
                   "goto": "The_beach_hub"
                 }
               ]
-            },
-            {
-              "id": "The_beach_to_p1_E8",
-              "action": "ChangeLocation",
-              "action_params": [
-                "Ilmatar",
-                "p1_E8",
-                "p1_E8_hub"
-              ],
-              "text": "You head west towards p1_E8.",
-              "options": [
-                {
-                  "label": "Go",
-                  "goto": "The_beach_hub"
-                }
-              ]
-            },
-            {
-              "id": "The_beach_to_p1_G7",
-              "action": "ChangeLocation",
-              "action_params": [
-                "Ilmatar",
-                "p1_G7",
-                "p1_G7_hub"
-              ],
-              "text": "You head north-east towards p1_G7.",
-              "options": [
-                {
-                  "label": "Go",
-                  "goto": "The_beach_hub"
-                }
-              ]
             }
           ]
         },
         {
-          "name": "North of the ship",
-          "description": "In tropical ground. Nobody is here. Ways on: p1H5Area and p1_G6_subArea.",
+          "name": "The cove",
+          "description": "Open ground at the island's north, with a cove cut in beside it. The open sea is past the cove, and the land ends here. Nobody is here. Ways on: the long grass and the north shore.",
           "spaces": [
             {
-              "id": "North_of_the_ship_hub",
+              "id": "The_cove_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in North of the ship.\nIn tropical ground.\nNobody is here.\nWays on: p1H5Area and p1_G6_subArea.",
+              "text": "You are in the cove.\nOpen ground at the island's north, with a cove cut in beside it. The open sea is past the cove, and the land ends here.\nNobody is here.\nWays on: the long grass and the north shore.",
               "options": [
                 {
-                  "label": "Go east to p1H5Area",
-                  "goto": "North_of_the_ship_to_p1H5Area"
+                  "label": "Go east to the long grass",
+                  "goto": "The_cove_to_The_long_grass"
                 },
                 {
-                  "label": "Go south to p1_G6_subArea",
-                  "goto": "North_of_the_ship_to_p1_G6_subArea"
+                  "label": "Go south to the north shore",
+                  "goto": "The_cove_to_The_north_shore"
                 }
               ]
             },
             {
-              "id": "North_of_the_ship_to_p1H5Area",
+              "id": "The_cove_to_The_long_grass",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "p1H5Area",
-                "p1H5Area_hub"
+                "The long grass",
+                "The_long_grass_hub"
               ],
-              "text": "You head east towards p1H5Area.",
+              "text": "You head east towards the long grass.",
               "options": [
                 {
                   "label": "Go",
-                  "goto": "North_of_the_ship_hub"
+                  "goto": "The_cove_hub"
                 }
               ]
             },
             {
-              "id": "North_of_the_ship_to_p1_G6_subArea",
+              "id": "The_cove_to_The_north_shore",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "p1_G6_subArea",
-                "p1_G6_subArea_hub"
+                "The north shore",
+                "The_north_shore_hub"
               ],
-              "text": "You head south towards p1_G6_subArea.",
+              "text": "You head south towards the north shore.",
               "options": [
                 {
                   "label": "Go",
-                  "goto": "North_of_the_ship_hub"
+                  "goto": "The_cove_hub"
                 }
               ]
             }
@@ -1000,51 +984,35 @@
           ]
         },
         {
-          "name": "Great Hall Castle",
-          "description": "In the castle at night: treasure, broken furniture, hay and rubble. You can hear water and steam. Here: King and Katana. Ways on: Castle Exterior and Prospero's abode.",
+          "name": "The Great Hall",
+          "description": "In the castle at night: treasure, broken furniture, hay and rubble. You can hear water and steam. Here: King and Katana. Ways on: Prospero's abode and the outer castle.",
           "spaces": [
             {
-              "id": "Great_Hall_Castle_hub",
+              "id": "The_Great_Hall_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Great Hall Castle.\nIn the castle at night: treasure, broken furniture, hay and rubble.\nYou can hear water and steam.\nHere: King and Katana.\nWays on: Castle Exterior and Prospero's abode.",
+              "text": "You are in the Great Hall.\nIn the castle at night: treasure, broken furniture, hay and rubble.\nYou can hear water and steam.\nHere: King and Katana.\nWays on: Prospero's abode and the outer castle.",
               "options": [
                 {
                   "label": "Talk to King",
-                  "goto": "Great_Hall_Castle__fixed_alanso_e04"
+                  "goto": "The_Great_Hall__fixed_alanso_e04"
                 },
                 {
                   "label": "Talk to Katana",
-                  "goto": "Great_Hall_Castle__fixed_katana_e02"
-                },
-                {
-                  "label": "Go to Castle Exterior",
-                  "goto": "Great_Hall_Castle_to_Castle_Exterior"
+                  "goto": "The_Great_Hall__fixed_katana_e02"
                 },
                 {
                   "label": "Go to Prospero's abode",
-                  "goto": "Great_Hall_Castle_to_Prospero's_abode"
-                }
-              ]
-            },
-            {
-              "id": "Great_Hall_Castle_to_Castle_Exterior",
-              "action": "ChangeLocation",
-              "action_params": [
-                "Ilmatar",
-                "Castle Exterior",
-                "Castle_Exterior_hub"
-              ],
-              "text": "You head out for Castle Exterior.",
-              "options": [
+                  "goto": "The_Great_Hall_to_Prospero's_abode"
+                },
                 {
-                  "label": "Go",
-                  "goto": "Great_Hall_Castle_hub"
+                  "label": "Go to the outer castle",
+                  "goto": "The_Great_Hall_to_The_outer_castle"
                 }
               ]
             },
             {
-              "id": "Great_Hall_Castle_to_Prospero's_abode",
+              "id": "The_Great_Hall_to_Prospero's_abode",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -1055,218 +1023,234 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "Great_Hall_Castle_hub"
+                  "goto": "The_Great_Hall_hub"
                 }
               ]
             },
             {
-              "id": "Great_Hall_Castle__fixed_alanso_e00",
+              "id": "The_Great_Hall_to_The_outer_castle",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "The outer castle",
+                "The_outer_castle_hub"
+              ],
+              "text": "You head out for the outer castle.",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "The_Great_Hall_hub"
+                }
+              ]
+            },
+            {
+              "id": "The_Great_Hall__fixed_alanso_e00",
               "action": "ShowText",
               "action_params": [],
               "text": "Greetings <FullName>. Prospero and I have been looking foward to seeing you. What can I do for our guest?",
               "options": [
                 {
                   "label": "Good to know. Greetings as well. Can I have some information about has happened?",
-                  "goto": "Great_Hall_Castle__fixed_alanso_e01"
+                  "goto": "The_Great_Hall__fixed_alanso_e01"
                 }
               ]
             },
             {
-              "id": "Great_Hall_Castle__fixed_alanso_e01",
+              "id": "The_Great_Hall__fixed_alanso_e01",
               "action": "ShowText",
               "action_params": [],
               "text": "What do you wish to know <FirstName>?",
               "options": [
                 {
                   "label": "What all can you tell me about this journal?",
-                  "goto": "Great_Hall_Castle__fixed_alanso_e03"
+                  "goto": "The_Great_Hall__fixed_alanso_e03"
                 },
                 {
                   "label": "What all can you tell me about Prospero?",
-                  "goto": "Great_Hall_Castle__fixed_alanso_e02"
+                  "goto": "The_Great_Hall__fixed_alanso_e02"
                 }
               ]
             },
             {
-              "id": "Great_Hall_Castle__fixed_alanso_e02",
+              "id": "The_Great_Hall__fixed_alanso_e02",
               "action": "ShowText",
               "action_params": [],
               "text": "Nothing more than you already know....",
               "options": [
                 {
                   "label": "Sorry to bother...",
-                  "goto": "Great_Hall_Castle_hub"
+                  "goto": "The_Great_Hall_hub"
                 }
               ]
             },
             {
-              "id": "Great_Hall_Castle__fixed_alanso_e03",
+              "id": "The_Great_Hall__fixed_alanso_e03",
               "action": "ShowText",
               "action_params": [],
               "text": "Dear God.... I feared that someone would see this. It is true what these words say. Prospero had his title removed and was deserted on this shab isle. I wish for you to proceed with caution, as I know Prospero is quite the dualist.",
               "options": [
                 {
                   "label": "Thank you for telling the truth.",
-                  "goto": "Great_Hall_Castle_hub"
+                  "goto": "The_Great_Hall_hub"
                 }
               ]
             },
             {
-              "id": "Great_Hall_Castle__fixed_alanso_e04",
+              "id": "The_Great_Hall__fixed_alanso_e04",
               "action": "ShowText",
               "action_params": [],
               "text": "Hello Again <FirstName>! What can I do for you?",
               "options": [
                 {
                   "label": "Can I ask you some more questions?",
-                  "goto": "Great_Hall_Castle__fixed_alanso_e05"
+                  "goto": "The_Great_Hall__fixed_alanso_e05"
                 }
               ]
             },
             {
-              "id": "Great_Hall_Castle__fixed_alanso_e05",
+              "id": "The_Great_Hall__fixed_alanso_e05",
               "action": "ShowText",
               "action_params": [],
               "text": "What do you wish to know now <FirstName>?",
               "options": [
                 {
                   "label": "What all can you tell me about this journal?",
-                  "goto": "Great_Hall_Castle__fixed_alanso_e07"
+                  "goto": "The_Great_Hall__fixed_alanso_e07"
                 },
                 {
                   "label": "What else can you tell me about Prospero?",
-                  "goto": "Great_Hall_Castle__fixed_alanso_e06"
+                  "goto": "The_Great_Hall__fixed_alanso_e06"
                 }
               ]
             },
             {
-              "id": "Great_Hall_Castle__fixed_alanso_e06",
+              "id": "The_Great_Hall__fixed_alanso_e06",
               "action": "ShowText",
               "action_params": [],
               "text": "I feel that you should respect his privacy, being his guest after all.",
               "options": [
                 {
                   "label": "Ok. I will be going now.",
-                  "goto": "Great_Hall_Castle_hub"
+                  "goto": "The_Great_Hall_hub"
                 }
               ]
             },
             {
-              "id": "Great_Hall_Castle__fixed_alanso_e07",
+              "id": "The_Great_Hall__fixed_alanso_e07",
               "action": "ShowText",
               "action_params": [],
               "text": "Dear God.... I feared that someone would see this. It is true what these words say. Prospero had his title removed and was deserted on this shab isle. I wish for you to proceed with caution, as I know Prospero is quite the dualist.",
               "options": [
                 {
                   "label": "Thank you for telling me the truth.",
-                  "goto": "Great_Hall_Castle_hub"
+                  "goto": "The_Great_Hall_hub"
                 }
               ]
             },
             {
-              "id": "Great_Hall_Castle__fixed_katana_e00",
+              "id": "The_Great_Hall__fixed_katana_e00",
               "action": "ShowText",
               "action_params": [],
               "text": "What do you seek from me, Two Legs?",
               "options": [
                 {
                   "label": "I seek to know something about what has happened on this isle. The truth....",
-                  "goto": "Great_Hall_Castle__fixed_katana_e01"
+                  "goto": "The_Great_Hall__fixed_katana_e01"
                 }
               ]
             },
             {
-              "id": "Great_Hall_Castle__fixed_katana_e01",
+              "id": "The_Great_Hall__fixed_katana_e01",
               "action": "ShowText",
               "action_params": [],
               "text": "I see, You seek that which has taken Arms, Legs, Speech, and Hearing. Information, Truths, and the like. What do you wish to know, will require the Katana to ponder. Come back once you are ready to confront your enemy.",
               "options": [
                 {
                   "label": "Sure thing Katana.",
-                  "goto": "Great_Hall_Castle_hub"
+                  "goto": "The_Great_Hall_hub"
                 }
               ]
             },
             {
-              "id": "Great_Hall_Castle__fixed_katana_e02",
+              "id": "The_Great_Hall__fixed_katana_e02",
               "action": "ShowText",
               "action_params": [],
               "text": "Hello again, Two Legs...\nWhat do truth do you seek at this time?",
               "options": [
                 {
                   "label": "What can you tel me about Prospero?",
-                  "goto": "Great_Hall_Castle__fixed_katana_e05"
+                  "goto": "The_Great_Hall__fixed_katana_e05"
                 },
                 {
                   "label": "What can you tell me about Alanso?",
-                  "goto": "Great_Hall_Castle__fixed_katana_e04"
+                  "goto": "The_Great_Hall__fixed_katana_e04"
                 },
                 {
                   "label": "What can you tell me about this castle?",
-                  "goto": "Great_Hall_Castle__fixed_katana_e03"
+                  "goto": "The_Great_Hall__fixed_katana_e03"
                 }
               ]
             },
             {
-              "id": "Great_Hall_Castle__fixed_katana_e03",
+              "id": "The_Great_Hall__fixed_katana_e03",
               "action": "ShowText",
               "action_params": [],
               "text": "Katana displays several images in quick succession. You gather from those images, that Alonso was involved with Prospero somehow.",
               "options": [
                 {
                   "label": "Thank you,",
-                  "goto": "Great_Hall_Castle_hub"
+                  "goto": "The_Great_Hall_hub"
                 }
               ]
             },
             {
-              "id": "Great_Hall_Castle__fixed_katana_e04",
+              "id": "The_Great_Hall__fixed_katana_e04",
               "action": "ShowText",
               "action_params": [],
               "text": "Katana's story shows you images, relating to the castle. From what you can tell, the castle is tied to Prospero by magic.",
               "options": [
                 {
                   "label": "Thank you.",
-                  "goto": "Great_Hall_Castle_hub"
+                  "goto": "The_Great_Hall_hub"
                 }
               ]
             },
             {
-              "id": "Great_Hall_Castle__fixed_katana_e05",
+              "id": "The_Great_Hall__fixed_katana_e05",
               "action": "ShowText",
               "action_params": [],
               "text": "Once you ask Katana about Prospero, you see a series of images. You gather that Prospero used to be nobility and had his title taken away from him.",
               "options": [
                 {
                   "label": "Hmm... I will have to think about that...",
-                  "goto": "Great_Hall_Castle_hub"
+                  "goto": "The_Great_Hall_hub"
                 }
               ]
             }
           ]
         },
         {
-          "name": "p1_E8",
-          "description": "In the forest. Nobody is here. Ways on: the beach and the woods.",
+          "name": "The green shade",
+          "description": "The edge of the wood, where the trees begin. The light comes through green here, and the ground is still half sand. Nobody is here. Ways on: the beach and the woods.",
           "spaces": [
             {
-              "id": "p1_E8_hub",
+              "id": "The_green_shade_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1_E8.\nIn the forest.\nNobody is here.\nWays on: the beach and the woods.",
+              "text": "You are in the green shade.\nThe edge of the wood, where the trees begin. The light comes through green here, and the ground is still half sand.\nNobody is here.\nWays on: the beach and the woods.",
               "options": [
                 {
                   "label": "Go east to the beach",
-                  "goto": "p1_E8_to_The_beach"
+                  "goto": "The_green_shade_to_The_beach"
                 },
                 {
                   "label": "Go south to the woods",
-                  "goto": "p1_E8_to_The_woods"
+                  "goto": "The_green_shade_to_The_woods"
                 }
               ]
             },
             {
-              "id": "p1_E8_to_The_beach",
+              "id": "The_green_shade_to_The_beach",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -1277,12 +1261,12 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "p1_E8_hub"
+                  "goto": "The_green_shade_hub"
                 }
               ]
             },
             {
-              "id": "p1_E8_to_The_woods",
+              "id": "The_green_shade_to_The_woods",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -1293,7 +1277,7 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "p1_E8_hub"
+                  "goto": "The_green_shade_hub"
                 }
               ]
             }
@@ -1301,25 +1285,41 @@
         },
         {
           "name": "Caliban's ground",
-          "description": "Dead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean. Caliban is out here looking for something edible. Here: Caliban. Ways on: the scrub and p1F5Area.",
+          "description": "Dead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean. Caliban is out here looking for something edible. Here: Caliban. Ways on: the dry bed and the scrub.",
           "spaces": [
             {
               "id": "Caliban's_ground_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Caliban's ground.\nDead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean. Caliban is out here looking for something edible.\nHere: Caliban.\nWays on: the scrub and p1F5Area.",
+              "text": "You are in Caliban's ground.\nDead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean. Caliban is out here looking for something edible.\nHere: Caliban.\nWays on: the dry bed and the scrub.",
               "options": [
                 {
                   "label": "Talk to Caliban",
                   "goto": "Caliban's_ground__calibanf6_e00"
                 },
                 {
-                  "label": "Go south to the scrub",
-                  "goto": "Caliban's_ground_to_The_scrub"
+                  "label": "Go north to the dry bed",
+                  "goto": "Caliban's_ground_to_The_dry_bed"
                 },
                 {
-                  "label": "Go north to p1F5Area",
-                  "goto": "Caliban's_ground_to_p1F5Area"
+                  "label": "Go south to the scrub",
+                  "goto": "Caliban's_ground_to_The_scrub"
+                }
+              ]
+            },
+            {
+              "id": "Caliban's_ground_to_The_dry_bed",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "The dry bed",
+                "The_dry_bed_hub"
+              ],
+              "text": "You head north towards the dry bed.",
+              "options": [
+                {
+                  "label": "Go",
+                  "goto": "Caliban's_ground_hub"
                 }
               ]
             },
@@ -1332,22 +1332,6 @@
                 "The_scrub_hub"
               ],
               "text": "You head south towards the scrub.",
-              "options": [
-                {
-                  "label": "Go",
-                  "goto": "Caliban's_ground_hub"
-                }
-              ]
-            },
-            {
-              "id": "Caliban's_ground_to_p1F5Area",
-              "action": "ChangeLocation",
-              "action_params": [
-                "Ilmatar",
-                "p1F5Area",
-                "p1F5Area_hub"
-              ],
-              "text": "You head north towards p1F5Area.",
               "options": [
                 {
                   "label": "Go",
@@ -1450,81 +1434,81 @@
           ]
         },
         {
-          "name": "p1_G6_subArea",
-          "description": "In tropical ground. Nobody is here. Ways on: North of the ship and p1_G7.",
+          "name": "The north shore",
+          "description": "Open ground at the bay's north end. Short grass, and the sound of water never far off. Nobody is here. Ways on: the cove and the headland.",
           "spaces": [
             {
-              "id": "p1_G6_subArea_hub",
+              "id": "The_north_shore_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1_G6_subArea.\nIn tropical ground.\nNobody is here.\nWays on: North of the ship and p1_G7.",
+              "text": "You are in the north shore.\nOpen ground at the bay's north end. Short grass, and the sound of water never far off.\nNobody is here.\nWays on: the cove and the headland.",
               "options": [
                 {
-                  "label": "Go to North of the ship",
-                  "goto": "p1_G6_subArea_to_North_of_the_ship"
+                  "label": "Go north to the cove",
+                  "goto": "The_north_shore_to_The_cove"
                 },
                 {
-                  "label": "Go south to p1_G7",
-                  "goto": "p1_G6_subArea_to_p1_G7"
+                  "label": "Go south to the headland",
+                  "goto": "The_north_shore_to_The_headland"
                 }
               ]
             },
             {
-              "id": "p1_G6_subArea_to_North_of_the_ship",
+              "id": "The_north_shore_to_The_cove",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "North of the ship",
-                "North_of_the_ship_hub"
+                "The cove",
+                "The_cove_hub"
               ],
-              "text": "You head out for North of the ship.",
+              "text": "You head north towards the cove.",
               "options": [
                 {
                   "label": "Go",
-                  "goto": "p1_G6_subArea_hub"
+                  "goto": "The_north_shore_hub"
                 }
               ]
             },
             {
-              "id": "p1_G6_subArea_to_p1_G7",
+              "id": "The_north_shore_to_The_headland",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "p1_G7",
-                "p1_G7_hub"
+                "The headland",
+                "The_headland_hub"
               ],
-              "text": "You head south towards p1_G7.",
+              "text": "You head south towards the headland.",
               "options": [
                 {
                   "label": "Go",
-                  "goto": "p1_G6_subArea_hub"
+                  "goto": "The_north_shore_hub"
                 }
               ]
             }
           ]
         },
         {
-          "name": "p1_G7",
-          "description": "In tropical ground. Nobody is here. Ways on: the beach and p1_G6_subArea.",
+          "name": "The headland",
+          "description": "A rise of open ground where the trees give out. Short grass, bare rock, and the sky overhead. Nobody is here. Ways on: the beach and the north shore.",
           "spaces": [
             {
-              "id": "p1_G7_hub",
+              "id": "The_headland_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1_G7.\nIn tropical ground.\nNobody is here.\nWays on: the beach and p1_G6_subArea.",
+              "text": "You are in the headland.\nA rise of open ground where the trees give out. Short grass, bare rock, and the sky overhead.\nNobody is here.\nWays on: the beach and the north shore.",
               "options": [
                 {
                   "label": "Go south-west to the beach",
-                  "goto": "p1_G7_to_The_beach"
+                  "goto": "The_headland_to_The_beach"
                 },
                 {
-                  "label": "Go north to p1_G6_subArea",
-                  "goto": "p1_G7_to_p1_G6_subArea"
+                  "label": "Go to the north shore",
+                  "goto": "The_headland_to_The_north_shore"
                 }
               ]
             },
             {
-              "id": "p1_G7_to_The_beach",
+              "id": "The_headland_to_The_beach",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -1535,23 +1519,23 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "p1_G7_hub"
+                  "goto": "The_headland_hub"
                 }
               ]
             },
             {
-              "id": "p1_G7_to_p1_G6_subArea",
+              "id": "The_headland_to_The_north_shore",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "p1_G6_subArea",
-                "p1_G6_subArea_hub"
+                "The north shore",
+                "The_north_shore_hub"
               ],
-              "text": "You head north towards p1_G6_subArea.",
+              "text": "You head out for the north shore.",
               "options": [
                 {
                   "label": "Go",
-                  "goto": "p1_G7_hub"
+                  "goto": "The_headland_hub"
                 }
               ]
             }
@@ -1757,17 +1741,21 @@
         },
         {
           "name": "The woods",
-          "description": "The trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in. Here: Ariel. Ways on: the southern woods, the western woods and p1_E8.",
+          "description": "The trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in. Here: Ariel. Ways on: the green shade, the southern woods and the western woods.",
           "spaces": [
             {
               "id": "The_woods_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the woods.\nThe trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in.\nHere: Ariel.\nWays on: the southern woods, the western woods and p1_E8.",
+              "text": "You are in the woods.\nThe trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in.\nHere: Ariel.\nWays on: the green shade, the southern woods and the western woods.",
               "options": [
                 {
                   "label": "Talk to Ariel",
                   "goto": "The_woods__figure1_e00"
+                },
+                {
+                  "label": "Go north to the green shade",
+                  "goto": "The_woods_to_The_green_shade"
                 },
                 {
                   "label": "Go to the southern woods",
@@ -1776,10 +1764,22 @@
                 {
                   "label": "Go to the western woods",
                   "goto": "The_woods_to_The_western_woods"
-                },
+                }
+              ]
+            },
+            {
+              "id": "The_woods_to_The_green_shade",
+              "action": "ChangeLocation",
+              "action_params": [
+                "Ilmatar",
+                "The green shade",
+                "The_green_shade_hub"
+              ],
+              "text": "You head north towards the green shade.",
+              "options": [
                 {
-                  "label": "Go north to p1_E8",
-                  "goto": "The_woods_to_p1_E8"
+                  "label": "Go",
+                  "goto": "The_woods_hub"
                 }
               ]
             },
@@ -1816,22 +1816,6 @@
               ]
             },
             {
-              "id": "The_woods_to_p1_E8",
-              "action": "ChangeLocation",
-              "action_params": [
-                "Ilmatar",
-                "p1_E8",
-                "p1_E8_hub"
-              ],
-              "text": "You head north towards p1_E8.",
-              "options": [
-                {
-                  "label": "Go",
-                  "goto": "The_woods_hub"
-                }
-              ]
-            },
-            {
               "id": "The_woods__figure1_e00",
               "action": "ShowText",
               "action_params": [],
@@ -1859,13 +1843,13 @@
         },
         {
           "name": "Stephano's camp",
-          "description": "A campfire among the rocks and driftwood, where Stephano stopped on his way to look for the others. Here: Stephano. Ways on: the beach and p1F5Area.",
+          "description": "A campfire among the rocks and driftwood, where Stephano stopped on his way to look for the others. Here: Stephano. Ways on: the beach and the dry bed.",
           "spaces": [
             {
               "id": "Stephano's_camp_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Stephano's camp.\nA campfire among the rocks and driftwood, where Stephano stopped on his way to look for the others.\nHere: Stephano.\nWays on: the beach and p1F5Area.",
+              "text": "You are in Stephano's camp.\nA campfire among the rocks and driftwood, where Stephano stopped on his way to look for the others.\nHere: Stephano.\nWays on: the beach and the dry bed.",
               "options": [
                 {
                   "label": "Talk to Stephano",
@@ -1876,8 +1860,8 @@
                   "goto": "Stephano's_camp_to_The_beach"
                 },
                 {
-                  "label": "Go south to p1F5Area",
-                  "goto": "Stephano's_camp_to_p1F5Area"
+                  "label": "Go south to the dry bed",
+                  "goto": "Stephano's_camp_to_The_dry_bed"
                 }
               ]
             },
@@ -1898,14 +1882,14 @@
               ]
             },
             {
-              "id": "Stephano's_camp_to_p1F5Area",
+              "id": "Stephano's_camp_to_The_dry_bed",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "p1F5Area",
-                "p1F5Area_hub"
+                "The dry bed",
+                "The_dry_bed_hub"
               ],
-              "text": "You head south towards p1F5Area.",
+              "text": "You head south towards the dry bed.",
               "options": [
                 {
                   "label": "Go",
@@ -2024,27 +2008,27 @@
           ]
         },
         {
-          "name": "p1F5Area",
-          "description": "In the desert. Nobody is here. Ways on: Caliban's ground and Stephano's camp.",
+          "name": "The dry bed",
+          "description": "A watercourse the rain has left dry. Stones and cracked mud underfoot, and nothing growing in it. Nobody is here. Ways on: Caliban's ground and Stephano's camp.",
           "spaces": [
             {
-              "id": "p1F5Area_hub",
+              "id": "The_dry_bed_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1F5Area.\nIn the desert.\nNobody is here.\nWays on: Caliban's ground and Stephano's camp.",
+              "text": "You are in the dry bed.\nA watercourse the rain has left dry. Stones and cracked mud underfoot, and nothing growing in it.\nNobody is here.\nWays on: Caliban's ground and Stephano's camp.",
               "options": [
                 {
                   "label": "Go south to Caliban's ground",
-                  "goto": "p1F5Area_to_Caliban's_ground"
+                  "goto": "The_dry_bed_to_Caliban's_ground"
                 },
                 {
                   "label": "Go north to Stephano's camp",
-                  "goto": "p1F5Area_to_Stephano's_camp"
+                  "goto": "The_dry_bed_to_Stephano's_camp"
                 }
               ]
             },
             {
-              "id": "p1F5Area_to_Caliban's_ground",
+              "id": "The_dry_bed_to_Caliban's_ground",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -2055,12 +2039,12 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "p1F5Area_hub"
+                  "goto": "The_dry_bed_hub"
                 }
               ]
             },
             {
-              "id": "p1F5Area_to_Stephano's_camp",
+              "id": "The_dry_bed_to_Stephano's_camp",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -2071,7 +2055,7 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "p1F5Area_hub"
+                  "goto": "The_dry_bed_hub"
                 }
               ]
             }
@@ -2090,10 +2074,6 @@
                 {
                   "label": "Talk to Dog",
                   "goto": "The_scrub__p1_f7_inj_dog_e05"
-                },
-                {
-                  "label": "There is fruit growing on the tree... Are those oranges?",
-                  "goto": "The_scrub__p1_f7_fruit_tree_e00"
                 },
                 {
                   "label": "Go north to Caliban's ground",
@@ -2216,38 +2196,26 @@
                   "goto": "The_scrub_hub"
                 }
               ]
-            },
-            {
-              "id": "The_scrub__p1_f7_fruit_tree_e00",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "There is fruit growing on the tree... Are those oranges?",
-              "options": [
-                {
-                  "label": "Say nothing more.",
-                  "goto": "The_scrub_hub"
-                }
-              ]
             }
           ]
         },
         {
           "name": "The mushroom grove",
-          "description": "In tropical ground, in wind: mushrooms, butterflies, boulders and fungus. Something is here. Ways on: the hay field and p1H5Area.",
+          "description": "In tropical ground, in wind: mushrooms, butterflies, boulders and fungus. Something is here. Ways on: the hay field and the long grass.",
           "spaces": [
             {
               "id": "The_mushroom_grove_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the mushroom grove.\nIn tropical ground, in wind: mushrooms, butterflies, boulders and fungus.\nSomething is here.\nWays on: the hay field and p1H5Area.",
+              "text": "You are in the mushroom grove.\nIn tropical ground, in wind: mushrooms, butterflies, boulders and fungus.\nSomething is here.\nWays on: the hay field and the long grass.",
               "options": [
                 {
                   "label": "Go east to the hay field",
                   "goto": "The_mushroom_grove_to_The_hay_field"
                 },
                 {
-                  "label": "Go south to p1H5Area",
-                  "goto": "The_mushroom_grove_to_p1H5Area"
+                  "label": "Go south to the long grass",
+                  "goto": "The_mushroom_grove_to_The_long_grass"
                 }
               ]
             },
@@ -2268,14 +2236,14 @@
               ]
             },
             {
-              "id": "The_mushroom_grove_to_p1H5Area",
+              "id": "The_mushroom_grove_to_The_long_grass",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "p1H5Area",
-                "p1H5Area_hub"
+                "The long grass",
+                "The_long_grass_hub"
               ],
-              "text": "You head south towards p1H5Area.",
+              "text": "You head south towards the long grass.",
               "options": [
                 {
                   "label": "Go",
@@ -2286,43 +2254,43 @@
           ]
         },
         {
-          "name": "p1H5Area",
-          "description": "In tropical ground, with loot. Nobody is here. Ways on: North of the ship and the mushroom grove.",
+          "name": "The long grass",
+          "description": "Open grass, waist high. Somebody's bag lies in among the stalks, where it was dropped. Nobody is here. Ways on: the cove and the mushroom grove.",
           "spaces": [
             {
-              "id": "p1H5Area_hub",
+              "id": "The_long_grass_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in p1H5Area.\nIn tropical ground, with loot.\nNobody is here.\nWays on: North of the ship and the mushroom grove.",
+              "text": "You are in the long grass.\nOpen grass, waist high. Somebody's bag lies in among the stalks, where it was dropped.\nNobody is here.\nWays on: the cove and the mushroom grove.",
               "options": [
                 {
-                  "label": "Go west to North of the ship",
-                  "goto": "p1H5Area_to_North_of_the_ship"
+                  "label": "Go west to the cove",
+                  "goto": "The_long_grass_to_The_cove"
                 },
                 {
                   "label": "Go north to the mushroom grove",
-                  "goto": "p1H5Area_to_The_mushroom_grove"
+                  "goto": "The_long_grass_to_The_mushroom_grove"
                 }
               ]
             },
             {
-              "id": "p1H5Area_to_North_of_the_ship",
+              "id": "The_long_grass_to_The_cove",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
-                "North of the ship",
-                "North_of_the_ship_hub"
+                "The cove",
+                "The_cove_hub"
               ],
-              "text": "You head west towards North of the ship.",
+              "text": "You head west towards the cove.",
               "options": [
                 {
                   "label": "Go",
-                  "goto": "p1H5Area_hub"
+                  "goto": "The_long_grass_hub"
                 }
               ]
             },
             {
-              "id": "p1H5Area_to_The_mushroom_grove",
+              "id": "The_long_grass_to_The_mushroom_grove",
               "action": "ChangeLocation",
               "action_params": [
                 "Ilmatar",
@@ -2333,7 +2301,7 @@
               "options": [
                 {
                   "label": "Go",
-                  "goto": "p1H5Area_hub"
+                  "goto": "The_long_grass_hub"
                 }
               ]
             }
@@ -2408,8 +2376,16 @@
                   "goto": "unplaced__b11convokingal_e04"
                 },
                 {
+                  "label": "Entering this door will take you back to the ship.",
+                  "goto": "unplaced__door_e00"
+                },
+                {
                   "label": "You approach the trees where the figure was. You decide to look...",
                   "goto": "unplaced__figure2_e00"
+                },
+                {
+                  "label": "There is fruit growing on the tree... Are those oranges?",
+                  "goto": "unplaced__p1_f7_fruit_tree_e00"
                 },
                 {
                   "label": "Here is how you speak to people: you can click on them using...",
@@ -2526,6 +2502,18 @@
               ]
             },
             {
+              "id": "unplaced__door_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "Entering this door will take you back to the ship.",
+              "options": [
+                {
+                  "label": "[Continue]",
+                  "goto": "Unplaced_conversations_hub"
+                }
+              ]
+            },
+            {
               "id": "unplaced__figure2_e00",
               "action": "ShowText",
               "action_params": [],
@@ -2569,6 +2557,18 @@
               "options": [
                 {
                   "label": "Okay time to go. This is getting really creepy.",
+                  "goto": "Unplaced_conversations_hub"
+                }
+              ]
+            },
+            {
+              "id": "unplaced__p1_f7_fruit_tree_e00",
+              "action": "ShowText",
+              "action_params": [],
+              "text": "There is fruit growing on the tree... Are those oranges?",
+              "options": [
+                {
+                  "label": "Say nothing more.",
                   "goto": "Unplaced_conversations_hub"
                 }
               ]

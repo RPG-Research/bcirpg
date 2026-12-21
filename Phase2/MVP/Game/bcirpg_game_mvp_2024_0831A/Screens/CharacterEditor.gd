@@ -1,6 +1,8 @@
 #CHARACTER EDITOR:
-#	The game's one character screen: build a character, open one, save it, hand
-#	it to play. What Save writes is the character document
+#	The game's one character screen: build a character, open one, save it, or
+#	export it. Starting a game is not this screen's job: the new game screen
+#	chooses the module and the genre, and starts the game. What Save writes is
+#	the character document
 #	(Documentation/CharacterSchema.md) through CharacterDocument — the same
 #	document a save embeds as its character block, and the one the game loads.
 #	CSV is the interchange format, not storage: a sheet written in another system
@@ -15,6 +17,11 @@ extends Control
 
 onready var settings = get_node("/root/GlobalSaveInstance").settingsInstance
 onready var pSingleton = get_node("/root/PlayerCharacter").pc
+onready var session = get_node("/root/GameCurrent")
+
+#Where Back goes when nothing opened this screen: the menu, which is where a
+#	screen with no path back belongs.
+const MENU_SCENE = "res://Screens/MenuScreen.tscn"
 
 const Perc_Cap = preload("res://UserInterface/Capacity.tscn")
 const Cap_New_Button = preload("res://UserInterface/Option.tscn")
@@ -35,16 +42,27 @@ var add_cap_button = null
 const CSV_TEMP_PATH = "user://csv_temp.csv"
 
 func _ready() -> void:
-	theme=load(settings.themeFile)
-	#The menus and the game put the player's text size on the theme they load;
-	#this screen loads the same theme and should read in the same size.
-	GlobalSaveInstance.load_fontSize(theme)
+	#The character picker opens this screen on a new character, and the live
+	#character is whoever was made last: a new one is a blank character document
+	#rather than an inheritance. A blank template's own document is that
+	#document, so the defaults stay where the template states them.
+	if session.new_character:
+		session.new_character = false
+		CharacterDocument.apply(
+			CharacterDocument.document(playerCharacterTemplate.new()), pSingleton)
+	#Back goes where this screen was opened from. The picker is the only door to
+	#it now that the menu carries no Characters entry, and a character made here
+	#is saved and then chosen there.
+	$Actions/But_Cancel.next_scene_path = session.return_path if session.return_path != "" \
+		else MENU_SCENE
+	session.return_path = ""
 	_fill_system_options()
 	_select_system(_starting_system())
 	_populate_output_character_format()
-	#Uncomment this if we want to grab focus on the "Open Character File" option by default
-	#$Header/FileRow/But_OpenFile.call_deferred("grab_focus")
-	$But_Play.call_deferred("grab_focus") #This will grab focus on the "Start Game" option by default
+	#The keyboard starts on the first thing this screen is for: opening a
+	#character. Starting a game is not something this screen does - it is done
+	#from the new game screen, which chooses the module and the genre first.
+	$Actions/But_OpenFile.call_deferred("grab_focus")
 
 func _on_OpenFile_Button_pressed():
 	_open_file_dialog()
@@ -300,7 +318,7 @@ func _populate_preset_character_format(file:File):
 	_add_capability_button()
 
 	# Set focus order for dynamically created LineEdit fields
-	var previous_control = $Header/FileRow/Save_Button
+	var previous_control = $Actions/Save_Button
 	for child in $ScrollContainer/VBoxContainer.get_children():
 		if child is LineEdit:
 			child.focus_previous = previous_control.get_path()
@@ -308,8 +326,8 @@ func _populate_preset_character_format(file:File):
 			previous_control = child
 
 	# Connect the last LineEdit back to the first button
-	if previous_control != $Header/FileRow/Save_Button:
-		previous_control.focus_next = $But_Play.get_path()
+	if previous_control != $Actions/Save_Button:
+		previous_control.focus_next = $Actions/But_OpenFile.get_path()
 
 #FUNCTION populate preset character format (javascript version)
 #Params: string containing the text of the file we read with javascript
@@ -351,7 +369,7 @@ func _on_FileDialog_file_selected(path):
 		file.open(path, File.READ)
 		_populate_preset_character_format(file)
 		file.close()
-	$Header/FileRow/But_OpenFile.call_deferred("grab_focus")
+	$Actions/But_OpenFile.call_deferred("grab_focus")
 
 
 #FUNCTION: Open a character document

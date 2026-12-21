@@ -12,7 +12,7 @@ extends MainLoop
 
 const ModuleDocument = preload("res://gamePlay/ModuleDocument.gd")
 
-const DOC_PATH = "res://_userFiles/Module_Demo_003_Loc.json"
+const DOC_PATH = "res://modules/Module_Demo_003_Loc.json"
 const DIR = "user://module_document_test"
 
 var failures = 0

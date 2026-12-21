@@ -1,0 +1,6 @@
+[gd_scene format=2]
+
+[node name="AboutDialog" type="AcceptDialog"]
+popup_exclusive = true
+window_title = "About"
+dialog_text = "BCIRPG (MVP)\nVersion 0.0.0"

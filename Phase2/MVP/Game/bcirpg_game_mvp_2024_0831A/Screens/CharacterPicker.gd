@@ -1,0 +1,124 @@
+#CHARACTERPICKER:
+#	The characters the player has, and the way to make one. Choosing hands the
+#	document to the new game screen, which starts the game with it: nothing is
+#	read into the character here, so this screen only ever says *which*
+#	character, never what is in one.
+#	A character that will not read is listed with its error and disabled, the way
+#	a save that will not read is - a broken file is something the player should
+#	see rather than something that quietly went missing.
+#	This is the editor's only door: the main menu carries no Characters entry, so
+#	a character is made from the screen a game is started from. New Character...
+#	opens the editor on a blank sheet and comes back here, so what was just saved
+#	is in the list.
+
+extends Control
+
+const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
+
+const NEW_GAME_SCENE = "res://Screens/PlayerSelection.tscn"
+const EDITOR_SCENE = "res://Screens/CharacterEditor.tscn"
+
+onready var session = get_node("/root/GameCurrent")
+onready var character_list = $Background/MarginContainer/Rows/ItemList
+onready var empty_label = $Background/MarginContainer/Rows/EmptyLabel
+onready var choose_button = $Background/MarginContainer/Rows/Buttons/But_Choose
+
+var characters = []
+
+
+func _ready() -> void:
+	_refresh()
+
+
+#FUNCTION: List the characters the player has
+#Params: None
+#Returns: Nothing; the character already chosen for the new game, if any, is
+#	selected, so opening this screen twice does not lose the choice
+func _refresh() -> void:
+	characters = CharacterDocument.list_characters(CharacterDocument.DEFAULT_DIR)
+	character_list.clear()
+	var first_readable = -1
+	var chosen_row = -1
+	var chosen_path = str(session.pending_character_path)
+	for record in characters:
+		var text = ""
+		if record.ok:
+			var name_text = str(record.name)
+			if name_text == "":
+				name_text = str(record.id)
+			text = "%s  —  %s" % [name_text, record.system]
+		else:
+			text = "%s  —  cannot be read: %s" % [record.id, record.error]
+		character_list.add_item(text)
+		var index = character_list.get_item_count() - 1
+		character_list.set_item_metadata(index, record.path)
+		character_list.set_item_disabled(index, not record.ok)
+		if record.ok and first_readable < 0:
+			first_readable = index
+		if str(record.path) == chosen_path:
+			chosen_row = index
+	empty_label.visible = characters.empty()
+	#select() does not emit item_selected, so the button has to be set here too.
+	var select = chosen_row if chosen_row >= 0 else first_readable
+	choose_button.disabled = select < 0
+	if select >= 0:
+		character_list.select(select)
+	_focus_start(select)
+
+
+func _focus_start(selected: int) -> void:
+	if selected >= 0:
+		choose_button.call_deferred("grab_focus")
+	else:
+		$Background/MarginContainer/Rows/Buttons/But_New.call_deferred("grab_focus")
+
+
+func _on_ItemList_item_selected(index: int) -> void:
+	choose_button.disabled = character_list.is_item_disabled(index)
+
+
+func _on_ItemList_item_activated(index: int) -> void:
+	_on_But_Choose_pressed()
+
+
+#FUNCTION: Play this character
+#Params: None
+#Returns: Nothing; the new game screen has the character and starts the game
+func _on_But_Choose_pressed() -> void:
+	var path = chosen_path()
+	if path == "":
+		return
+	session.pending_character_path = path
+	var _err = get_tree().change_scene(NEW_GAME_SCENE)
+
+
+#FUNCTION: The character the player has selected
+#Params: None
+#Returns: its document's path, or "" when nothing readable is selected
+func chosen_path() -> String:
+	var rows = character_list.get_selected_items()
+	if rows.empty():
+		return ""
+	var row = rows[0]
+	if character_list.is_item_disabled(row):
+		return ""
+	return str(character_list.get_item_metadata(row))
+
+
+#FUNCTION: Make a character
+#Params: None
+#Returns: Nothing; the editor is told what to open on, and where to come back to
+#Notes: The editor reads these two when it starts, which is why they are set
+#	here rather than passed: a screen is changed to by path, with no arguments.
+func begin_new_character() -> void:
+	session.new_character = true
+	session.return_path = "res://Screens/CharacterPicker.tscn"
+
+
+func _on_But_New_pressed() -> void:
+	begin_new_character()
+	var _err = get_tree().change_scene(EDITOR_SCENE)
+
+
+func _on_But_Back_pressed() -> void:
+	var _err = get_tree().change_scene(NEW_GAME_SCENE)

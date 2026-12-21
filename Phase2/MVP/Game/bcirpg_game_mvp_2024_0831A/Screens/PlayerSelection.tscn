@@ -1,7 +1,9 @@
-[gd_scene load_steps=4 format=2]
+[gd_scene load_steps=6 format=2]
 
 [ext_resource path="res://UserInterface/But_ChangeScene.tscn" type="PackedScene" id=1]
 [ext_resource path="res://Screens/PlayerSelection.gd" type="Script" id=2]
+[ext_resource path="res://UserInterface/ItemList_Controls.gd" type="Script" id=3]
+[ext_resource path="res://UserInterface/OptionBut_Controls.gd" type="Script" id=4]
 [ext_resource path="res://assets/Themes/Dark Theme/ui_controlNode_dark_theme.tres" type="Theme" id=6]
 
 
@@ -25,9 +27,15 @@ anchor_right = 0.5
 anchor_bottom = 0.5
 grow_horizontal = 2
 grow_vertical = 2
+alignment = 1
+custom_constants/separation = 8
 __meta__ = {
 "_edit_use_anchors_": false
 }
+
+[node name="Title" type="Label" parent="VBoxContainer"]
+text = "New Game"
+align = 1
 
 [node name="ModuleRow" type="VBoxContainer" parent="VBoxContainer"]
 
@@ -36,6 +44,7 @@ text = "Module: (default)"
 clip_text = true
 
 [node name="But_ChooseModule" type="Button" parent="VBoxContainer/ModuleRow"]
+clip_text = true
 text = "Choose Module..."
 
 [node name="GenreRow" type="HBoxContainer" parent="VBoxContainer"]
@@ -49,38 +58,37 @@ valign = 1
 [node name="GenreOption" type="OptionButton" parent="VBoxContainer/GenreRow"]
 rect_min_size = Vector2( 170, 40 )
 size_flags_horizontal = 3
+script = ExtResource( 4 )
 
-[node name="But_Characters" parent="VBoxContainer" instance=ExtResource( 1 )]
-text = "Characters"
-next_scene_path = "res://Screens/CharacterEditor.tscn"
+[node name="CharacterRow" type="VBoxContainer" parent="VBoxContainer"]
 
-[node name="But_MainMenu" parent="VBoxContainer" instance=ExtResource( 1 )]
-text = "Main Menu"
+[node name="CharacterLabel" type="Label" parent="VBoxContainer/CharacterRow"]
+text = "Character: not chosen yet"
+clip_text = true
+
+[node name="But_ChooseCharacter" type="Button" parent="VBoxContainer/CharacterRow"]
+clip_text = true
+text = "Choose Character..."
+
+[node name="But_StartGame" type="Button" parent="VBoxContainer"]
+rect_min_size = Vector2( 420, 40 )
+clip_text = true
+text = "Start Game"
+
+[node name="But_Back" parent="VBoxContainer" instance=ExtResource( 1 )]
+size_flags_vertical = 1
+text = "Back"
 next_scene_path = "res://Screens/MenuScreen.tscn"
 
-[node name="Version" type="Label" parent="."]
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-margin_left = -177.0
-margin_top = -44.0
-margin_right = -5.0
-margin_bottom = -6.0
-text = "Version: 0.0.0"
-__meta__ = {
-"_edit_use_anchors_": false
-}
+[node name="ModuleDialog" type="AcceptDialog" parent="."]
+window_title = "Modules"
+dialog_text = "Choose a module"
 
-[node name="ModuleDialog" type="FileDialog" parent="."]
-access = 0
-mode = 0
-filters = PoolStringArray( "*.json ; Module documents" )
-current_dir = "res://_userFiles"
-
-[node name="NoticeDialog" type="AcceptDialog" parent="."]
-dialog_text = "Module error"
+[node name="ModulesList" type="ItemList" parent="ModuleDialog"]
+rect_min_size = Vector2( 520, 0 )
+script = ExtResource( 3 )
 
 [connection signal="pressed" from="VBoxContainer/ModuleRow/But_ChooseModule" to="." method="_on_But_ChooseModule_pressed"]
 [connection signal="item_selected" from="VBoxContainer/GenreRow/GenreOption" to="." method="_on_GenreOption_item_selected"]
-[connection signal="file_selected" from="ModuleDialog" to="." method="_on_ModuleDialog_file_selected"]
+[connection signal="pressed" from="VBoxContainer/CharacterRow/But_ChooseCharacter" to="." method="_on_But_ChooseCharacter_pressed"]
+[connection signal="pressed" from="VBoxContainer/But_StartGame" to="." method="_on_But_StartGame_pressed"]

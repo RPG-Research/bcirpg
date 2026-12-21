@@ -1,33 +1,13 @@
 #BUT_QUIT:
-# Unique script for ending a game. Will additionally perform or call needed 
-#	shut down and close-out functionality.
+#	Ends the app from the main menu. A game can be set aside while the menu is up
+#	(More Options leaves it in GameCurrent), so quitting asks before it discards
+#	one: the question and what saving would write are GameCurrent's.
 
 extends Button
 
 
-#DKM TEMP: save history is only here temporarily -- needs to move upstream.
-func _on_But_Quit_button_up():
-	#Stops execution but broswer window remains
-	get_tree().quit()
-	
-	#DKM TEMP: temporarily de-activating while working:
-	#For web: redirect result:
-#	if OS.get_name() == "HTML5":
-#		JavaScript.eval("window.location.href='https://rpgresearch.com/'")
-#	else:
-#		var _openReturn= OS.shell_open("https://rpgresearch.com/")
-	
-	
-#JSON: requires dictionaries:
-#func _saveHistory_JSON() -> void:
-#	var history_screens_arr = get_node("/root/History").historyScreensSingleton.output_history_array
-#	var file = File.new()
-#	file.open(history_JSON, File.WRITE)
-#	file.store_string(to_json(history_screens_arr))
-#
-#	file.close()
-#	#	#DKM TEMP: 
-#	print("Saved history array size should be: " + str(history_screens_arr.size()))
+func _on_But_Quit_button_up() -> void:
+	get_node("/root/GameCurrent").ask_to_quit()
 	
 	
 #DKM TEMP:

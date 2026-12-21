@@ -1,6 +1,7 @@
-[gd_scene load_steps=3 format=2]
+[gd_scene load_steps=4 format=2]
 
 [ext_resource path="res://Screens/SinglePlayer.gd" type="Script" id=1]
+[ext_resource path="res://UserInterface/ItemList_Controls.gd" type="Script" id=2]
 [ext_resource path="res://assets/Themes/Dark Theme/ui_controlNode_dark_theme.tres" type="Theme" id=3]
 
 [node name="SinglePlayer" type="Control"]
@@ -43,7 +44,6 @@ align = 1
 [node name="But_Continue" type="Button" parent="Background/MarginContainer/Rows"]
 margin_bottom = 40.0
 rect_min_size = Vector2( 0, 40 )
-clip_text = true
 text = "Continue"
 
 [node name="EmptyLabel" type="Label" parent="Background/MarginContainer/Rows"]
@@ -55,6 +55,7 @@ align = 1
 margin_top = 70.0
 margin_bottom = 500.0
 size_flags_vertical = 3
+script = ExtResource( 2 )
 
 [node name="Buttons" type="HBoxContainer" parent="Background/MarginContainer/Rows"]
 margin_top = 510.0
@@ -64,22 +65,18 @@ alignment = 1
 
 [node name="But_Play" type="Button" parent="Background/MarginContainer/Rows/Buttons"]
 rect_min_size = Vector2( 180, 40 )
-clip_text = true
 text = "Play"
 
 [node name="But_Delete" type="Button" parent="Background/MarginContainer/Rows/Buttons"]
 rect_min_size = Vector2( 140, 40 )
-clip_text = true
 text = "Delete"
 
 [node name="But_NewGame" type="Button" parent="Background/MarginContainer/Rows/Buttons"]
 rect_min_size = Vector2( 180, 40 )
-clip_text = true
 text = "New Game..."
 
 [node name="But_Back" type="Button" parent="Background/MarginContainer/Rows/Buttons"]
 rect_min_size = Vector2( 180, 40 )
-clip_text = true
 text = "Back"
 
 [node name="DeleteDialog" type="ConfirmationDialog" parent="."]

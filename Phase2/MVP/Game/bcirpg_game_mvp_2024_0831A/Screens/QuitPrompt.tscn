@@ -1,0 +1,13 @@
+[gd_scene load_steps=2 format=2]
+
+[ext_resource path="res://Screens/QuitPrompt.gd" type="Script" id=1]
+
+[node name="QuitPrompt" type="ConfirmationDialog"]
+popup_exclusive = true
+margin_right = 420.0
+margin_bottom = 160.0
+rect_min_size = Vector2( 420, 0 )
+window_title = "Quit"
+dialog_text = "Save this game before quitting?"
+dialog_autowrap = true
+script = ExtResource( 1 )

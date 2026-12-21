@@ -1,10 +1,10 @@
 [gd_scene load_steps=4 format=2]
 
-[ext_resource path="res://_toArchive/LoadGame_Legacy.gd" type="Script" id=1]
-[ext_resource path="res://UserInterface/But_ChangeScene.tscn" type="PackedScene" id=2]
+[ext_resource path="res://Screens/CharacterPicker.gd" type="Script" id=1]
+[ext_resource path="res://UserInterface/ItemList_Controls.gd" type="Script" id=2]
 [ext_resource path="res://assets/Themes/Dark Theme/ui_controlNode_dark_theme.tres" type="Theme" id=3]
 
-[node name="LoadGame" type="Control"]
+[node name="CharacterPicker" type="Control"]
 anchor_right = 1.0
 anchor_bottom = 1.0
 theme = ExtResource( 3 )
@@ -38,18 +38,19 @@ __meta__ = {
 
 [node name="Title" type="Label" parent="Background/MarginContainer/Rows"]
 margin_bottom = 40.0
-text = "Load Game"
+text = "Choose a Character"
 align = 1
 
 [node name="EmptyLabel" type="Label" parent="Background/MarginContainer/Rows"]
 margin_bottom = 30.0
-text = "No saved games yet."
+text = "No characters yet. Make one with New Character..."
 align = 1
 
 [node name="ItemList" type="ItemList" parent="Background/MarginContainer/Rows"]
 margin_top = 70.0
 margin_bottom = 500.0
 size_flags_vertical = 3
+script = ExtResource( 2 )
 
 [node name="Buttons" type="HBoxContainer" parent="Background/MarginContainer/Rows"]
 margin_top = 510.0
@@ -57,27 +58,23 @@ margin_bottom = 550.0
 custom_constants/separation = 20
 alignment = 1
 
-[node name="But_Load" type="Button" parent="Background/MarginContainer/Rows/Buttons"]
+[node name="But_Choose" type="Button" parent="Background/MarginContainer/Rows/Buttons"]
 rect_min_size = Vector2( 180, 40 )
-text = "Load"
+clip_text = true
+text = "Choose"
 
-[node name="But_Delete" type="Button" parent="Background/MarginContainer/Rows/Buttons"]
-rect_min_size = Vector2( 180, 40 )
-text = "Delete"
+[node name="But_New" type="Button" parent="Background/MarginContainer/Rows/Buttons"]
+rect_min_size = Vector2( 330, 40 )
+clip_text = true
+text = "New Character..."
 
-[node name="But_Back" parent="Background/MarginContainer/Rows/Buttons" instance=ExtResource( 2 )]
+[node name="But_Back" type="Button" parent="Background/MarginContainer/Rows/Buttons"]
 rect_min_size = Vector2( 180, 40 )
+clip_text = true
 text = "Back"
-next_scene_path = "res://Screens/MenuScreen.tscn"
-
-[node name="DeleteDialog" type="ConfirmationDialog" parent="."]
-window_title = "Delete this saved game?"
-
-[node name="ErrorDialog" type="AcceptDialog" parent="."]
-window_title = "Not deleted"
 
 [connection signal="item_selected" from="Background/MarginContainer/Rows/ItemList" to="." method="_on_ItemList_item_selected"]
 [connection signal="item_activated" from="Background/MarginContainer/Rows/ItemList" to="." method="_on_ItemList_item_activated"]
-[connection signal="pressed" from="Background/MarginContainer/Rows/Buttons/But_Load" to="." method="_on_But_Load_pressed"]
-[connection signal="pressed" from="Background/MarginContainer/Rows/Buttons/But_Delete" to="." method="_on_But_Delete_pressed"]
-[connection signal="confirmed" from="DeleteDialog" to="." method="_on_DeleteDialog_confirmed"]
+[connection signal="pressed" from="Background/MarginContainer/Rows/Buttons/But_Choose" to="." method="_on_But_Choose_pressed"]
+[connection signal="pressed" from="Background/MarginContainer/Rows/Buttons/But_New" to="." method="_on_But_New_pressed"]
+[connection signal="pressed" from="Background/MarginContainer/Rows/Buttons/But_Back" to="." method="_on_But_Back_pressed"]

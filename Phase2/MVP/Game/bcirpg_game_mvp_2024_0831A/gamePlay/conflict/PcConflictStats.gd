@@ -34,8 +34,9 @@ func find_start_problem(required_caps: Array) -> String:
 			missing.append(cap_name)
 	if missing.size() > 0:
 		return ("The character '%s' is missing capabilities this conflict needs: %s. " +
-			"The conflict system currently needs a BCIRPG_PERCENTILE character " +
-			"(choose it under Settings, then save or load the character).") % [str(_pc.name), PoolStringArray(missing).join(", ")]
+			"The conflict system currently needs a BCIRPG_PERCENTILE character: " +
+			"a character is written in a system, so choose one of those on the new " +
+			"game screen, or make one in the character editor and choose it there.") % [str(_pc.name), PoolStringArray(missing).join(", ")]
 	if get_hp() <= 0:
 		return ("The character '%s' has %d Health. Health is calculated from CO when the " +
 			"character is saved, so check the CO score.") % [str(_pc.name), get_hp()]

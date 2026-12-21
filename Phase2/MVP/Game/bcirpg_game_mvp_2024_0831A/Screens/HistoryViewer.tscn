@@ -1,9 +1,8 @@
-[gd_scene load_steps=5 format=2]
+[gd_scene load_steps=4 format=2]
 
 [ext_resource path="res://Screens/HistoryViewer.gd" type="Script" id=1]
-[ext_resource path="res://userInterface/But_ChangeScene.tscn" type="PackedScene" id=2]
+[ext_resource path="res://UserInterface/But_BackToGame.gd" type="Script" id=2]
 [ext_resource path="res://assets/Themes/Dark Theme/ui_controlNode_dark_theme.tres" type="Theme" id=3]
-[ext_resource path="res://Screens/But_HistoryPager.gd" type="Script" id=4]
 
 
 [node name="HistoryViewer" type="Control"]
@@ -36,49 +35,11 @@ margin_right = 1002.0
 margin_bottom = 578.0
 custom_constants/separation = 10
 
-[node name="ItemList" type="ItemList" parent="Background/MarginContainer/Rows"]
-margin_right = 982.0
-margin_bottom = 40.0
-rect_min_size = Vector2( 0, 40 )
+[node name="Header" type="HBoxContainer" parent="Background/MarginContainer/Rows"]
 
-[node name="But_ChangeScene" parent="Background/MarginContainer/Rows/ItemList" instance=ExtResource( 2 )]
-margin_right = 200.0
-margin_bottom = 36.0
-text = "More Options"
-next_scene_path = "res://Screens/MoreOptions.tscn"
-
-[node name="But_HistoryPager" type="Button" parent="Background/MarginContainer/Rows/ItemList"]
-anchor_left = 0.5
-anchor_right = 0.5
-margin_left = -84.0
-margin_right = 115.0
-margin_bottom = 36.0
-text = "History Pager"
-script = ExtResource( 4 )
-__meta__ = {
-"_edit_use_anchors_": false
-}
-
-[node name="Label" type="Label" parent="Background/MarginContainer/Rows/ItemList"]
-anchor_left = 1.0
-anchor_right = 1.0
-margin_left = -194.94
-margin_top = -1.12247
-margin_right = -81.9397
-margin_bottom = 23.8775
-text = "History Page:"
-__meta__ = {
-"_edit_use_anchors_": false
-}
-
-[node name="Page_Display" type="Label" parent="Background/MarginContainer/Rows/ItemList"]
-anchor_left = 1.0
-anchor_right = 1.0
-margin_left = -40.0
-margin_bottom = 25.0
-__meta__ = {
-"_edit_use_anchors_": false
-}
+[node name="But_Back" type="Button" parent="Background/MarginContainer/Rows/Header"]
+text = "Back"
+script = ExtResource( 2 )
 
 [node name="GameInfo" type="PanelContainer" parent="Background/MarginContainer/Rows"]
 margin_top = 50.0
@@ -95,4 +56,19 @@ size_flags_horizontal = 3
 size_flags_vertical = 3
 custom_constants/separation = 20
 
-[connection signal="button_up" from="Background/MarginContainer/Rows/ItemList/But_HistoryPager" to="Background/MarginContainer/Rows/ItemList/But_HistoryPager" method="_on_But_HistoryPager_button_up"]
+[node name="Pager" type="HBoxContainer" parent="Background/MarginContainer/Rows"]
+alignment = 1
+
+[node name="But_PrevPage" type="Button" parent="Background/MarginContainer/Rows/Pager"]
+text = "‹ Prev"
+
+[node name="Label_Page" type="Label" parent="Background/MarginContainer/Rows/Pager"]
+text = "History Page: 1 of 1"
+valign = 1
+
+[node name="But_NextPage" type="Button" parent="Background/MarginContainer/Rows/Pager"]
+text = "Next ›"
+
+[connection signal="pressed" from="Background/MarginContainer/Rows/Pager/But_PrevPage" to="." method="_on_PrevPage_pressed"]
+[connection signal="pressed" from="Background/MarginContainer/Rows/Pager/But_NextPage" to="." method="_on_NextPage_pressed"]
+[connection signal="button_up" from="Background/MarginContainer/Rows/Header/But_Back" to="Background/MarginContainer/Rows/Header/But_Back" method="_on_button_up"]

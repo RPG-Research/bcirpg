@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=2]
+
+[ext_resource path="res://test_scripts/single_player_test.gd" type="Script" id=1]
+
+[node name="SinglePlayerTest" type="Node"]
+script = ExtResource( 1 )

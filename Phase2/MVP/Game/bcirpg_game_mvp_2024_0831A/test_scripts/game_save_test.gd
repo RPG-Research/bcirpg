@@ -25,7 +25,7 @@ const PLAYER = {"name": "Conrad", "risk_threshold": 4.0}
 
 var failures = 0
 var module_info = {"id": "Module_Demo_003_Loc",
-	"path": "res://_userFiles/Module_Demo_003_Loc.json",
+	"path": "res://modules/Module_Demo_003_Loc.json",
 	"version": "module-schema-draft-1"}
 var place = {"region": "Realm of Tempestia", "location": "Island of Sorrows",
 	"space": "Boat_000"}
@@ -249,8 +249,14 @@ func _run() -> void:
 	_check(GameSave.safe_name("   ") == "save", "an empty name gets a default")
 	_check(GameSave.save_file_path(SAVES, "slot one") == SAVES + "/slot one.json",
 		"a slot name becomes a file path")
-	_check(GameSave.default_name("Module_X", "Gandalf").begins_with("Module_X - Gandalf - "),
-		"the suggested name names the module and character")
+	#The name suggested for a new slot says which module the play-through is in and
+	#when it was written. Who the character is stays out of the file name: the save
+	#names them inside the document, and the load screen lists it from there.
+	var suggested = GameSave.save_file_path(SAVES, GameSave.default_name(str(built.module.id)))
+	_check(suggested.begins_with(SAVES + "/" + module_info.id + " - "),
+		"the name suggested for a save names the module and the date it was written")
+	_check(suggested.find(str(built.character.name)) == -1,
+		"and leaves the character's name out of the file the save is written to")
 
 	var broken = File.new()
 	broken.open(SAVES + "/broken.json", File.WRITE)

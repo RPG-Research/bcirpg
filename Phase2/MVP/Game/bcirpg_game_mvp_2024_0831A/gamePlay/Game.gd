@@ -1,6 +1,17 @@
-#GAME: 
-# Controls output space, loading descriptions and options for each locale and 
+#GAME:
+# Controls output space, loading descriptions and options for each locale and
 #	appending to the history array.
+#	The header - the row of buttons at the top, which is the scene's
+#	Screen/HeaderStrip/HeaderScroll/HeaderMargin/HeaderRow - is one line of five
+#	across the full width of the window, in a ScrollContainer. Five buttons do not
+#	fit the panel below at the larger text sizes (1168px of the 686 it has at the
+#	largest), and a row wider than the panel pushes the panel itself past the
+#	column beside it, which draws over the end of the row; across the window the
+#	row has room for all five up to the 50pt step, where it scrolls instead of
+#	being cut off. Godot 3.5 has no container that wraps its children onto another
+#	line, which is why it is a scroller; HFlowContainer in Godot 4 does, and the
+#	row is the thing to move to it when the port happens - the buttons would take
+#	a second line instead of scrolling.
 
 extends Control
 
@@ -10,21 +21,23 @@ onready var GAL = Genre_Layer.new()
 var generics_flag = "**"
 var generics_word_header = "/"
 
-#Reads and checks the module document the toolset writes (ModuleSchemas.md).
+#Reads and checks the module document the toolset writes.
 const ModuleDocument = preload("res://gamePlay/ModuleDocument.gd")
 #Reads and checks the save document (#127, Documentation/SaveSchema.md).
 const GameSave = preload("res://gamePlay/GameSave.gd")
 #Reads and checks the character document (Documentation/CharacterSchema.md).
 const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
+#Where module documents live, and how a save's module is found again (#136).
+const ModuleLocations = preload("res://gamePlay/ModuleLocations.gd")
 #Fills in the tokens a module names the character with, and the genre's words.
 const ModuleText = preload("res://gamePlay/ModuleText.gd")
 
 #Source for module file: the module document, as the toolset saves it.
 #export(String, FILE, "*.json") var module_file_path:String
 #DKM TEMP:
-var module_file_path = "res://_userFiles/Module_Demo_003_Loc.json"
+var module_file_path = ModuleLocations.DEFAULT_PATH
 #DKM TEMP: the XML loader is kept as a fallback for modules written in that format.
-var module_file_path_xml = "res://_userFiles/Module_Demo_003_Loc.xml"
+var module_file_path_xml = ModuleLocations.SHIPPED_DIR + "/Module_Demo_003_Loc.xml"
 
 onready var history_source = get_node("/root/History").historyScreensSingleton
 onready var settings = get_node("/root/GlobalSaveInstance").settingsInstance
@@ -34,10 +47,19 @@ const TextOutput = preload("res://UserInterface/Response.tscn")
 const InputResponse = preload("res://UserInterface/InputResponse.tscn")
 const OptionOutput = preload("res://UserInterface/Option.tscn")
 
-onready var current_text = $Background/MarginContainer/Rows/GameInfo/CurrentText
-onready var options_container = $Background/MarginContainer/Rows/InputArea/ScrollContainer/OptionsContainer
+onready var current_text = $Screen/Columns/Background/Rows/GameInfo/ScrollContainer/CurrentText
+#The pane the description scrolls in: a space's text can be longer than the room
+#	it has, so the pane scrolls, and a new space starts it at the top.
+onready var current_text_pane = $Screen/Columns/Background/Rows/GameInfo/ScrollContainer
+#The pane the option buttons are built in. It stands 3px inside the scroller
+#	(OptionsMargin) because a scroller clips its content at its own rect and a
+#	focus ring is drawn outside the button it belongs to - 2px outside in the
+#	Lantern theme, 1px in Light and Dark. Flush in the corner, the ring's top and
+#	left were cut off, while its right and bottom had the scroller's own slack to
+#	be drawn in.
+onready var options_container = $Screen/Columns/Background/Rows/InputArea/ScrollContainer/OptionsMargin/OptionsContainer
 onready var pSingleton = get_node("/root/PlayerCharacter")
-onready var charSheet = $Con_charSheet/MarginContainer/VBoxContainer/CharacterSheet
+onready var charSheet = $Screen/Columns/Con_SideColumn/Con_charSheet/MarginContainer/VBoxContainer/CharacterSheet
 
 #Ability_Checker are used as passed by module and return Check_Results
 const Ability_Checker_Source := preload("res://globalScripts/game_abilitychecks.gd")
@@ -98,14 +120,30 @@ var game_genre = ""
 #	under; the player's settings supply it for a new game. It changes no rule.
 var played_player = {}
 
+#Name: autosave_armed
+#Use: Whether arriving at a space writes the game's own save (GameCurrent's
+#	autosave slot). Armed at the end of _ready(), because the space a game opens
+#	on is rendered while the character is still being settled onto the singleton:
+#	a save written then would record a character with no id and no system.
+var autosave_armed = false
+
 func _ready() -> void:
-	theme=load(settings.themeFile)
-	GlobalSaveInstance.load_fontSize(theme)
+	#This game is the session while it is on screen, as well as when More
+	#	Options sets it aside: quitting and the menu both ask the singleton
+	#	whether a game is running, and a game being played is one.
+	get_node("/root/GameCurrent").gameCurrent_scene = self
+
+	#A play-through starts with an empty history. The History singleton outlives
+	#this scene - More Options leaves and resumes the same game, which does not
+	#run this again - so what an earlier game or save left there is not this
+	#game's history.
+	get_node("/root/History").clear_history()
+
 	played_player = player_settings()
 
 	#Sets a default button to grab focus
 	#Node Builders should override this by setting the focused button to the first selectable option
-	$Background/MarginContainer/Rows/ItemList/But_MoreOptions.grab_focus()
+	take_focus()
 
 	#DKM TEMP: note the JSON builder now reads the module document, and like the XML
 	#	builder implements the hierarchy of regions, locations and spaces and returns
@@ -124,6 +162,11 @@ func _ready() -> void:
 		game_singleton.pending_save_path = ""
 		load_game_save(save_path)
 	else:
+		#The character the new game was given, before the sheet is built from it:
+		#	the character's own system is what the sheet is drawn in.
+		if game_singleton.pending_character_path != "":
+			_apply_character_document(game_singleton.pending_character_path)
+			game_singleton.pending_character_path = ""
 		if game_singleton.pending_module_path != "":
 			module_file_path = game_singleton.pending_module_path
 			game_singleton.pending_module_path = ""
@@ -147,14 +190,84 @@ func _ready() -> void:
 	charSheet.text = pSingleton.pc.pcText
 	_record_player_settings()
 
+	#The game is up and the character is what the save would record, so from here
+	#	each space the player arrives at is written to the game's own slot.
+	autosave_armed = true
+
+	_fit_side_column()
+	_fit_title_bars()
+
 	#var testWords = GAL.genrify(settings.Genre_Option.keys()[settings.genre_selection],"boat")
 	#print("Sent test word of boat," + " and genre of " + settings.Genre_Option.keys()[settings.genre_selection] + "and got back: " + testWords)
 	
 
 
+#The two boxes beside the play - the character sheet and the chat - take a fifth
+#	of the window's width, and never less than the 294px the scene pins their
+#	column to. Their share of a window narrow enough that a fifth of it would be
+#	narrower than the boxes need to be readable is that floor, so the shipped
+#	window is what it was and a wider window gives them more room rather than
+#	leaving the play's panel to take all of it. The scene pins the column at 294
+#	as well, so the editor shows them at their floor; the two agree.
+const SIDE_COLUMN_SHARE = 0.2
+const SIDE_COLUMN_MIN = 294.0
+
+#FUNCTION: Give the column beside the play its share of the window
+#Params: None
+#Returns: Nothing; the column's own minimum width is set
+#Notes: The column does not expand in its own right, and it cannot: a share of
+#	the window is not a ratio an HBoxContainer holds - it divides what is left
+#	after every child's own minimum, not the whole - so the fifth is the column's
+#	minimum width and the play's panel, which does expand, takes the rest.
+func _fit_side_column() -> void:
+	var column = get_node("Screen/Columns/Con_SideColumn")
+	column.rect_min_size.x = max(SIDE_COLUMN_MIN, rect_size.x * SIDE_COLUMN_SHARE)
+
+
+#The side boxes' title bars: "Character Sheet" and "Chat", each a Label on the
+#	bar above its box. The bar is an ItemList because that is what draws the
+#	theme's own bar - the bg stylebox ItemList carries - and an ItemList is not a
+#	container, so the bar does not take its height from the label the way a
+#	container's would. At the shipped text size the title is already taller than
+#	the 40px the scene pinned it to (51px), and at the largest it is 81px, so the
+#	title was cut off by the box below it. The two are fitted to each other here,
+#	and again whenever the player changes the text size. Godot 4 would need none
+#	of it: with no ItemList-as-bar trick left, the bar would be a PanelContainer
+#	carrying the stylebox the theme gives the ItemList, and it would size itself.
+const TITLE_BARS = [
+	"Screen/Columns/Con_SideColumn/Con_charSheet/MarginContainer/VBoxContainer/IL_cs_label",
+	"Screen/Columns/Con_SideColumn/Con_chatScreen/VBoxContainer/IL_cs_label",
+]
+
+#FUNCTION: Give each title bar the height of its own title
+#Params: None
+#Returns: Nothing; the bars and the labels on them are resized
+#Notes: The label fills its bar (its anchors are both edges) and is clipped
+#	horizontally, so a title too wide for the column is cut at the bar's content
+#	edge rather than drawn over the column beside it - which is what a 384px
+#	"Character Sheet" did in a 270px column. That edge is the one the theme's bar
+#	draws for itself, so the title sits inside the border, as the stylebox
+#	expects whatever it holds to. get_margin takes the Margin enum here, and
+#	falls back to the border width where a stylebox sets no content margin;
+#	Godot 4 spells the same reading get_content_margin(SIDE_LEFT) and the like.
+func _fit_title_bars() -> void:
+	for path in TITLE_BARS:
+		var bar = get_node(path)
+		var label = bar.get_node("Label")
+		var bar_style = bar.get_stylebox("bg")
+		if bar_style == null:
+			continue
+		label.margin_left = bar_style.get_margin(MARGIN_LEFT)
+		label.margin_right = -bar_style.get_margin(MARGIN_RIGHT)
+		label.margin_top = bar_style.get_margin(MARGIN_TOP)
+		label.margin_bottom = -bar_style.get_margin(MARGIN_BOTTOM)
+		bar.rect_min_size.y = label.get_minimum_size().y \
+				+ bar_style.get_margin(MARGIN_TOP) + bar_style.get_margin(MARGIN_BOTTOM)
+
+
 #Locales are Nodes that are never added to the tree, so they must be freed by
-#	hand. PREDELETE rather than _exit_tree, because MoreOptions removes this
-#	scene from the tree and adds it back later.
+#	hand. PREDELETE rather than _exit_tree, because the header's screens
+#	(But_SetGameAside) remove this scene from the tree and add it back later.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		if regionsArray != null:
@@ -165,6 +278,15 @@ func _notification(what: int) -> void:
 		elif nodeArray != null:
 			for space in nodeArray:
 				free_locale_tree(space)
+	#Every text size the player can choose is a font put into the theme the
+	#	screen is drawn in, so a change of size arrives here rather than as a
+	#	setting the game screen is told about.
+	elif what == NOTIFICATION_THEME_CHANGED:
+		_fit_title_bars()
+	#And the side column's share is of the window, which the player can resize
+	#	while the game is up.
+	elif what == NOTIFICATION_RESIZED:
+		_fit_side_column()
 
 #FUNCTION: Free Locale Tree
 #Params: a Locale
@@ -424,6 +546,25 @@ func show_space(space: Locale) -> void:
 		if i < space.destinations_array.size():
 			create_option(space.options_array[i], space.destinations_array[i])
 	focus_first_option()
+	#A space is where the game writes its own save; the flag keeps the opening
+	#	render out of it (see autosave_armed).
+	if autosave_armed:
+		_autosave()
+
+
+#FUNCTION: Write the game's own save
+#Params: None
+#Returns: Nothing; a save that could not be written is logged and play goes on
+#Notes: A browser tab closing is reported to the game by nothing, so a web build
+#	has no last word to save on - what it has is this, written as play goes. The
+#	desktop's quit prompt is unchanged and still asks.
+#	Stopping a game over a save that would not write would cost more than the
+#	save is worth, so the failure is said in the log and the space goes on showing.
+func _autosave() -> void:
+	var written = get_node("/root/GameCurrent").autosave_session()
+	if not written.ok:
+		push_warning("The autosave could not be written: " +
+			PoolStringArray(written.errors).join("; "))
 
 
 #FUNCTION: Set the current place
@@ -539,6 +680,10 @@ func add_response_to_game(response: Control):
 		current_text.remove_child(prior_response)
 		prior_response.queue_free()
 	current_text.add_child(response)
+	#Read a space's description from its beginning: the pane keeps the scroll the
+	#	last one was left at, so a long description would show the next one part way
+	#	down.
+	current_text_pane.scroll_vertical = 0
 
 func add_response_to_history(response: Control) -> void:
 	#DKM TEMP: so here we
@@ -581,10 +726,17 @@ func _on_option_pressed(destinationSelected: String) -> void:
 #Returns: Nothing
 #Notes: Gives focus to the first option button (if there is one), so keyboard and
 #	2-button navigation keep working after the options are rebuilt. Deferred,
-#	because the old buttons are only queued for deletion when this runs.
+#	because the old buttons are only queued for deletion when this runs - and
+#	checked again when the call lands, because showing another space before then
+#	has rebuilt the container and taken that button out of the tree.
 func focus_first_option() -> void:
 	if options_container.get_child_count() > 0:
-		options_container.get_child(0).call_deferred("grab_focus")
+		call_deferred("_focus_option", options_container.get_child(0))
+
+
+func _focus_option(option: Control) -> void:
+	if is_instance_valid(option) and option.is_inside_tree():
+		option.grab_focus()
 
 #FUNCTION: Start Conflict
 #Params: session script to use (SimpleConflict or ExtendedConflict), and the
@@ -795,8 +947,9 @@ func _record_player_settings() -> void:
 #FUNCTION: Load a saved game
 #Params: the save's path
 #Returns: Nothing
-#Notes: The save names its module; the module document must be found at the
-#	path it records and must still be the module the save named. The place and
+#Notes: The save names its module, and the module is found by the path the save
+#	records - or, when the module has moved since the save was written, by its
+#	name or its id among the game's own modules and the player's. The place and
 #	the character are then restored, and the space is rendered without running
 #	its action.
 func load_game_save(path: String) -> void:
@@ -805,7 +958,12 @@ func load_game_save(path: String) -> void:
 		_show_save_error(path, read.errors)
 		return
 	var save = read.doc
-	var module_path = str(save.module.path)
+	var recorded_path = str(save.module.path)
+	var module_path = ModuleLocations.find_module(recorded_path, str(save.module.id))
+	if module_path == "":
+		_show_save_error(path, ["the module it names is not at " + recorded_path +
+			", nor among the game's own modules, nor among the player's"])
+		return
 	var module_read = ModuleDocument.load_path(module_path)
 	if not module_read.ok:
 		_show_save_error(path, module_read.errors)
@@ -834,18 +992,54 @@ func load_game_save(path: String) -> void:
 	show_space(found["space"])
 
 
+#FUNCTION: The keyboard starts here
+#Params: None
+#Returns: Nothing
+#Notes: The game is put back on screen by another screen - Game Options' Resume,
+#	or the single player screen's Continue - so where the keyboard starts is
+#	said here rather than by each of them. It starts on the space's own options,
+#	the same place a change of space leaves it (focus_first_option): the play is
+#	what the player came back to, and a header button would put leaving it one
+#	press away from them instead. The header is one Shift+Tab from there.
+func take_focus() -> void:
+	focus_first_option()
+
+
+#FUNCTION: Give a new game the character it was started with
+#Params: the character document's path
+#Returns: Nothing; the character replaces what the singleton was holding
+#Notes: The picker lists only files that read, so a document that will not read
+#	here is one that changed underneath the game. Saying so beats playing on with
+#	whoever the singleton happened to be holding.
+func _apply_character_document(path: String) -> void:
+	var read = CharacterDocument.load_path(path)
+	if not read.ok:
+		_show_load_error("Character error", path,
+			"The character could not be read", read.errors)
+		return
+	CharacterDocument.apply(read.doc, pSingleton.pc)
+
+
 #FUNCTION: A save that cannot be loaded
 #Params: the path tried, and the problems found
 #Returns: Nothing; play stops at the message, with no options to press
 func _show_save_error(path: String, errors: Array) -> void:
-	var message = "Save error: " + path
+	_show_load_error("Save error", path, "The saved game could not be loaded", errors)
+
+
+#FUNCTION: A file the game cannot use
+#Params: what kind of error it is, the path, what could not be done, and the
+#	problems found
+#Returns: Nothing; the message takes the place of the module's text
+#Notes: A module may have been built before the file was found unusable; free it
+#	rather than drop the only reference to it.
+func _show_load_error(kind: String, path: String, what: String, errors: Array) -> void:
+	var message = kind + ": " + path
 	for problem in errors:
 		message += "\n" + str(problem)
 	push_error(message)
-	create_response("[Save error] The saved game could not be loaded:\n" +
+	create_response("[" + kind + "] " + what + ":\n" +
 		PoolStringArray(errors).join("\n"))
-	#A module may have been built before the save was found unusable; free it
-	#	rather than drop the only reference to it.
 	if regionsArray != null:
 		for region in regionsArray:
 			free_locale_tree(region)
