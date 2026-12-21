@@ -62,8 +62,10 @@ func _ready() -> void:
 	var frame = built.get_stylebox("panel", "WindowDialog")
 	_check(frame is StyleBoxFlat and frame.border_width_top == 20 and frame.expand_margin_top == 20,
 		"and the app draws the frame, with the title's band as tall as the title, above the dialog")
-	_check(built.get_constant("margin", "Dialogs") == 28,
-		"and the dialog's content starts below the band")
+	_check(built.get_constant("margin", "Dialogs") == 8,
+		"and the dialog's content keeps the frame's padding, the band being above its rect")
+	_check(built.get_constant("scaleborder_size", "WindowDialog") == 8,
+		"and the border a dialog is dragged out by is one worth aiming at, not the engine's four")
 
 	# The scale moves in the declared steps and stays at the ends.
 	UiScale.step_up()
@@ -77,9 +79,10 @@ func _ready() -> void:
 		large_title.get_constant("close_v_ofs", "WindowDialog") == 36,
 		"and a dialog's title bar and close button grow with more than the title's type")
 	_check(large_title.get_stylebox("panel", "WindowDialog").border_width_top == 40 and
-		large_title.get_stylebox("panel", "WindowDialog").expand_margin_top == 40 and
-		large_title.get_constant("margin", "Dialogs") == 56,
+		large_title.get_stylebox("panel", "WindowDialog").expand_margin_top == 40,
 		"and the band the frame draws is as tall as the title the type asks for")
+	_check(large_title.get_constant("margin", "Dialogs") == 16,
+		"and the content's padding follows the scale and is no wider for the band")
 	UiScale.step_up()
 	_check(UiScale.scale == 2.0, "and stays there")
 	UiScale.step_down()

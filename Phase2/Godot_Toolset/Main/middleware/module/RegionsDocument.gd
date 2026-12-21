@@ -1,0 +1,1079 @@
+#REGIONS DOCUMENT:
+#	The regions side of a module document (JSON): its regions, the locations
+#	inside them, and the spaces inside those - what the player is in, what it
+#	says, and the choices it offers (Documentation/ModuleSchemas.md §2).
+#	It reads and writes only that section. The header and the items section are
+#	the items side's (middleware/items/ItemDocument.gd), which is also what parses
+#	and saves the file, so one writer still owns it: a save from here declares the
+#	regions section, and a save from a stale revision merges when another writer
+#	changed another section meanwhile (ItemSchemas.md §9).
+#	Two references live in this section, and both are by name rather than by
+#	containment:
+#	  - an option's goto, a space id. The engine resolves it among the spaces it
+#	    has loaded; the game's validator resolves it against the whole document,
+#	    and so does this one.
+#	  - a ChangeLocation action's parameters, which are [region name, location
+#	    name, space id], matched by the engine case-insensitively.
+#	A place is addressed with `at`, the shape a tree row and a canvas card both
+#	have in hand: {"region": i}, or that plus "location": j, or that plus "space":
+#	k. A level that is absent means that level, so one dictionary names a region,
+#	a location or a space, and remove_place and rename_place need no three of
+#	everything.
+#	A mutation refuses what it cannot express - a wrong type, an empty id or name,
+#	an unknown field, an id or name already taken, an option row that is not a
+#	pair, a removal of something that is still pointed at or that the module
+#	starts in. Whether the document as a whole is sound is report()'s business, and
+#	save_path refuses to write one report() calls broken. So an author may leave a
+#	space pointing at one they have not made yet, and is told when they save.
+#	These rules are also in the game, in gamePlay/ModuleDocument.gd's validate().
+#	The toolset and the game are separate Godot projects, so that is a deliberate
+#	copy rather than a shared file: a rule changed in one belongs in the other.
+#	What the schema wishes for beyond the game - a goto that stays in its own
+#	location, one flagged start, ids unique within their location, an action the
+#	engine knows, a die written in the notation a sheet uses - are report()'s
+#	warnings rather than its errors, because the module the repository carries as
+#	its example breaks two of them and the engine plays it anyway.
+
+extends Reference
+
+const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
+
+# The one section this class owns, as ItemDocument.save_path wants it named.
+const SECTION := "regions"
+
+# The actions the game dispatches (gamePlay/Game.gd). An action that is not one of
+# these is a warning rather than an error: the schema names two more (#125) that
+# the engine does not carry yet, and a module may be written ahead of the engine.
+const ACTIONS = ["ShowText", "ChangeLocation", "AbilityCheck_Conditional", "TestAbilityCheck",
+	"TestDieRollAction", "StartSimpleConflict", "StartExtendedConflict"]
+
+# The faces of the dice a TestDieRollAction may name, by face count; a parameter
+# naming any other count rolls nothing (ModuleSchemas.md §2).
+const DIE_FACES = [4, 6, 8, 10, 12, 20]
+
+# What a space of this class's making carries: the five fields the validator asks
+# for, so a space added here is one the game can load.
+const NEW_SPACE_FIELDS = {
+	"action": "ShowText",
+	"action_params": [],
+	"text": "",
+	"options": [],
+}
+
+# The fields set_space will set, one at a time. The id is rename_place's, because
+# changing it rewrites the options that name it.
+const SETTABLE_SPACE_FIELDS = ["text", "action", "action_params", "start"]
+
+# What an option row is (module_schema.json: options[].label, options[].goto).
+const OPTION_FIELDS = ["label", "goto"]
+
+# Where the place names sit in a ChangeLocation's parameters.
+const DESTINATION_REGION := 0
+const DESTINATION_LOCATION := 1
+const DESTINATION_SPACE := 2
+
+# The notation a character sheet writes a die in - "D6", "1D6", "1D6+2" - as
+# well as the bare face count the module XML used.
+const DIE_NOTATION := "^[0-9]*D[0-9]+([-+][0-9]+)?$"
+
+# The document half: parsing, the file's revision, and the merge. One instance,
+# because it holds nothing of its own.
+var api = ItemDocument.new()
+
+# The die-notation matcher, compiled the first time a parameter needs it.
+var _die_notation = null
+
+
+#FUNCTION: Load a module document
+#Params: the path as the app spells it
+#Returns: {ok, exists, doc, revision, errors}, as ItemDocument.load_path gives it,
+#	with this section's own errors added
+#Notes: A file that is not there is not an error: it is a module with no regions
+#	yet. A file that exists but whose regions the engine could not load is an
+#	error, and so is refused here rather than being handed to a screen that would
+#	draw half of it - which is why the regions are checked after the parse and the
+#	items check have passed, and not on top of their messages.
+func load_path(path: String) -> Dictionary:
+	var out = api.load_path(path)
+	if not out.exists or not out.errors.empty():
+		return out
+	out.errors = _errors(out.doc)
+	out.ok = out.errors.empty()
+	return out
+
+
+#FUNCTION: Read a module document
+#Params: the path as the app spells it
+#Returns: {ok, exists, doc, revision, errors}, as ItemDocument.load_path gives it
+#Notes: The same read as load_path with the section's rules left out of the
+#	verdict: a document is read if it can be read, and what is wrong with its
+#	regions is asked for afterwards with report(). A screen that draws the
+#	document wants it in front of the reader with its problems marked, not hidden
+#	behind a refusal - and a document with errors still cannot be saved, because
+#	save_path checks the rules itself rather than trusting its caller.
+func read_path(path: String) -> Dictionary:
+	return api.load_path(path)
+
+
+#FUNCTION: Save a module document
+#Params: the path, the document as it was loaded (base), the revision it was
+#	loaded at, and the document to write
+#Returns: {ok, revision, merged, errors, problems} - the first four as
+#	ItemDocument.save_path gives them, and problems naming what the rest of the
+#	document has to say for itself
+#Notes: The regions section is what this class changed, so it is the only section
+#	the save claims: another writer's items survive a merge, and a regions section
+#	another writer changed meanwhile is a conflict rather than a silent overwrite.
+#	A document whose regions would not load is refused before the file is touched.
+#	What the rest of the document is missing does not refuse it: the items section
+#	and the header belong to the items side, and a gap in one of them is not this
+#	editor's to fix - module 004's items carry eight container slots the items
+#	schema wants and the file does not, and refusing on those would leave the
+#	regions of the module the conversion produced unwritable. So this goes to
+#	ItemDocument.write_path, the file half without that other section's gate, and
+#	what that gate would have said comes back in problems for a screen to show.
+func save_path(path: String, base: Dictionary, expected_revision: String, doc: Dictionary) -> Dictionary:
+	var errors = _errors(doc)
+	if not errors.empty():
+		return {"ok": false, "revision": "", "merged": false, "errors": errors, "problems": []}
+	var out = api.write_path(path, base, expected_revision, doc, [SECTION])
+	out["problems"] = api.validate(doc, true)
+	return out
+
+
+#FUNCTION: The regions of a document
+#Params: the document
+#Returns: its regions array, by reference, or an empty array when it has none
+#Notes: By reference because the editor edits what it is given, the way
+#	definitions_of hands the items over.
+func regions_of(doc: Dictionary) -> Array:
+	var regions = doc.get("regions")
+	return regions if typeof(regions) == TYPE_ARRAY else []
+
+
+# The locations of one region, by index, or an empty array when there is no such
+# region or it holds none.
+func locations_of(doc: Dictionary, region_index: int) -> Array:
+	var regions = regions_of(doc)
+	if not _in_range(region_index, regions.size()):
+		return []
+	var region = regions[region_index]
+	if typeof(region) != TYPE_DICTIONARY:
+		return []
+	var locations = region.get("locations")
+	return locations if typeof(locations) == TYPE_ARRAY else []
+
+
+# The spaces of one location, by index, or an empty array.
+func spaces_of(doc: Dictionary, region_index: int, location_index: int) -> Array:
+	var locations = locations_of(doc, region_index)
+	if not _in_range(location_index, locations.size()):
+		return []
+	var location = locations[location_index]
+	if typeof(location) != TYPE_DICTIONARY:
+		return []
+	var spaces = location.get("spaces")
+	return spaces if typeof(spaces) == TYPE_ARRAY else []
+
+
+#FUNCTION: One space, and where it sits
+#Params: the document and a space id
+#Returns: {space, region, location, at} - the records themselves, not copies - or
+#	{} when no space has that id
+#Notes: Space ids are unique in the document (the validator refuses a duplicate),
+#	which is what a goto and a call both rely on. The first match wins, so a file
+#	that has slipped a duplicate past the validator reads as its first space.
+func find_space(doc: Dictionary, id: String) -> Dictionary:
+	for placed in _placed(doc):
+		if str(placed["space"].get("id", "")) == id:
+			return placed
+	return {}
+
+
+#FUNCTION: The space the module starts at
+#Params: the document
+#Returns: {id, at} - the space flagged as the start and its address - or {} when
+#	the module flags none
+#Notes: The first space in document order carrying start: true, which is the space
+#	the walk behind unreachable() starts from. Reading it here rather than in each
+#	screen keeps the rule in one place: a tree marks this row and a summary names
+#	it, and both are the same fact the walk uses.
+func start_of(doc: Dictionary) -> Dictionary:
+	var start = _start_space(doc)
+	if start.empty():
+		return {}
+	return {"id": str(start["space"].get("id", "")), "at": start["at"]}
+
+
+#FUNCTION: The options a space offers, and the spaces that offer it
+#Params: the document and a space id
+#Returns: {outgoing: [{index, label, goto}], incoming: [{index, id, label}]}
+#Notes: What the canvas draws its lines from and what a form shows beside a
+#	space: the outgoing list is the space's own options in order, and the incoming
+#	list is every option anywhere that names it - one per option, so a space that
+#	is the destination of two choices carries two rows. A goto resolves across the
+#	whole document, which is how the engine and the validator read it.
+func links_of(doc: Dictionary, id: String) -> Dictionary:
+	var outgoing = []
+	var incoming = []
+	for placed in _placed(doc):
+		var space = placed["space"]
+		var here = str(space.get("id", ""))
+		var options = space.get("options")
+		if typeof(options) != TYPE_ARRAY:
+			continue
+		for o in range(options.size()):
+			var option = options[o]
+			if typeof(option) != TYPE_DICTIONARY:
+				continue
+			var goto = str(option.get("goto", ""))
+			var label = str(option.get("label", ""))
+			if here == id:
+				outgoing.append({"index": o, "label": label, "goto": goto})
+			if goto == id:
+				incoming.append({"index": o, "id": here, "label": label})
+	return {"outgoing": outgoing, "incoming": incoming}
+
+
+#FUNCTION: Everything a document's regions have to say for themselves
+#Params: the document
+#Returns: {errors, warnings, unreachable}
+#Notes: errors are what the game's validator refuses and what save_path will not
+#	write; warnings are what the schema wishes for beyond the game, for the editor
+#	to show rather than refuse; unreachable is the space ids no walk from the
+#	start reaches, following an option and a ChangeLocation alike. A document that
+#	is already broken gets errors alone: warnings about the rest of a file that
+#	cannot be read would be guesswork.
+func report(doc: Dictionary) -> Dictionary:
+	var errors = _errors(doc)
+	if not errors.empty():
+		return {"errors": errors, "warnings": [], "unreachable": []}
+	return {"errors": [], "warnings": _warnings(doc), "unreachable": _unreachable(doc)}
+
+
+#FUNCTION: Add a region
+#Params: the document and the region's name
+#Returns: {ok, errors}; the region is appended to the document
+#Notes: A region is created as the validator wants one: a name, and a locations
+#	array holding nothing yet. A name another region already has is not refused -
+#	the engine takes the first match, which report() warns about instead.
+func add_region(doc: Dictionary, name: String) -> Dictionary:
+	var errors = []
+	if typeof(doc) != TYPE_DICTIONARY:
+		return _refusal("document is not an object")
+	if name.strip_edges() == "":
+		errors.append("name: missing or empty")
+	if doc.has("regions") and typeof(doc["regions"]) != TYPE_ARRAY:
+		errors.append("regions: not an array")
+	if not errors.empty():
+		return {"ok": false, "errors": errors}
+	if not doc.has("regions"):
+		doc["regions"] = []
+	doc["regions"].append({"name": name, "description": "", "locations": []})
+	return {"ok": true, "errors": []}
+
+
+#FUNCTION: Add a location to a region
+#Params: the document, which region, and the location's name
+#Returns: {ok, errors}; the location is appended to the region
+func add_location(doc: Dictionary, region_index: int, name: String) -> Dictionary:
+	var regions = regions_of(doc)
+	if not _in_range(region_index, regions.size()) or typeof(regions[region_index]) != TYPE_DICTIONARY:
+		return _refusal("no such region in this document")
+	if name.strip_edges() == "":
+		return _refusal("name: missing or empty")
+	var region = regions[region_index]
+	if region.has("locations") and typeof(region["locations"]) != TYPE_ARRAY:
+		return _refusal("locations: not an array")
+	if not region.has("locations"):
+		region["locations"] = []
+	region["locations"].append({"name": name, "description": "", "spaces": []})
+	return {"ok": true, "errors": []}
+
+
+#FUNCTION: Add a space to a location
+#Params: the document, an `at` naming the location, and the space's id
+#Returns: {ok, errors}; the space is appended to the location
+#Notes: A new space is ShowText with empty prose and no choices - what the module
+#	editor's New Space made - so it is a space the game can load the moment it
+#	exists rather than one the validator refuses until it is filled in. The first
+#	space of a module is flagged start, because a module with none in it does not
+#	load and there is nowhere else to begin.
+func add_space(doc: Dictionary, at: Dictionary, id: String) -> Dictionary:
+	var errors = []
+	if id.strip_edges() == "":
+		errors.append("id: missing or empty")
+	elif not find_space(doc, id).empty():
+		errors.append("id: '" + id + "' is already used by another space")
+	var locations = locations_of(doc, _index(at.get("region", -1)))
+	var l = _index(at.get("location", -1))
+	if not _in_range(l, locations.size()) or typeof(locations[l]) != TYPE_DICTIONARY:
+		errors.append("location: no such location in this document")
+	if not errors.empty():
+		return {"ok": false, "errors": errors}
+	var location = locations[l]
+	if location.has("spaces") and typeof(location["spaces"]) != TYPE_ARRAY:
+		return _refusal("spaces: not an array")
+	if not location.has("spaces"):
+		location["spaces"] = []
+	var space = NEW_SPACE_FIELDS.duplicate(true)
+	space["id"] = id
+	if _start_space(doc).empty():
+		space["start"] = true
+	location["spaces"].append(space)
+	return {"ok": true, "errors": []}
+
+
+#FUNCTION: Move a space to another location
+#Params: the document, a space id, and an `at` naming where it goes
+#Returns: {ok, errors}; the space is moved, with everything it holds
+#Notes: Nothing else has to follow it: an option names a space by id and a goto
+#	resolves across the document, so a move is a move. This is what the canvas
+#	could not do - it moved a card's pixels, not the space.
+func move_space(doc: Dictionary, id: String, at: Dictionary) -> Dictionary:
+	var found = find_space(doc, id)
+	if found.empty():
+		return _refusal("no space '" + id + "'")
+	var target = _place_at(doc, {"region": at.get("region", -1), "location": at.get("location", -1)})
+	if target.empty() or not target.has("location"):
+		return _refusal("location: no such location in this document")
+	var location = target["location"]
+	if location.has("spaces") and typeof(location["spaces"]) != TYPE_ARRAY:
+		return _refusal("spaces: not an array")
+	if found["at"]["region"] == target["at"]["region"] \
+			and found["at"]["location"] == target["at"]["location"]:
+		return {"ok": true, "errors": []}
+	var from = found["location"].get("spaces")
+	if typeof(from) == TYPE_ARRAY:
+		from.remove(found["at"]["space"])
+	if not location.has("spaces"):
+		location["spaces"] = []
+	location["spaces"].append(found["space"])
+	return {"ok": true, "errors": []}
+
+
+#FUNCTION: Remove a place
+#Params: the document and an `at` naming a region, a location or a space
+#Returns: {ok, errors}; the place goes, with what it holds
+#Notes: What a row in a tree cannot show is what is refused here: a choice
+#	elsewhere that names a space being removed, a ChangeLocation that names a
+#	region, location or space being removed, and a space the module starts in. A
+#	location goes with its spaces and a region with its locations, because the
+#	tree the author is looking at makes that visible; everything invisible that
+#	would break is named in the errors instead.
+func remove_place(doc: Dictionary, at: Dictionary) -> Dictionary:
+	var resolved = _place_at(doc, at)
+	if resolved.empty():
+		return _refusal("no such place in this document")
+	var gone = _contents_of(doc, resolved)
+	var errors = _references_to(doc, resolved, gone)
+	if not errors.empty():
+		return {"ok": false, "errors": errors}
+	if resolved.has("space"):
+		spaces_of(doc, resolved["at"]["region"], resolved["at"]["location"]).remove(resolved["at"]["space"])
+	elif resolved.has("location"):
+		locations_of(doc, resolved["at"]["region"]).remove(resolved["at"]["location"])
+	else:
+		regions_of(doc).remove(resolved["at"]["region"])
+	return {"ok": true, "errors": []}
+
+
+#FUNCTION: Give a place a new name
+#Params: the document, an `at`, and the new name
+#Returns: {ok, errors}
+#Notes: A region or location is named by its name and a space by its id, and both
+#	kinds of name are written elsewhere in the document: renaming a space rewrites
+#	every option that names it and every ChangeLocation that lands on it, and
+#	renaming a region or a location rewrites the ChangeLocation parameters that
+#	name it. That is the whole of what the XML editor needed three walks and a
+#	rewrite of the widgets for.
+#	Names are matched exactly here, and matched case-insensitively by the engine:
+#	a destination written in another case than the name it means is left as it is.
+func rename_place(doc: Dictionary, at: Dictionary, name: String) -> Dictionary:
+	var resolved = _place_at(doc, at)
+	if resolved.empty():
+		return _refusal("no such place in this document")
+	if name.strip_edges() == "":
+		return _refusal("name: missing or empty")
+	if resolved.has("space"):
+		return _rename_space(doc, resolved, name)
+	var key = "location" if resolved.has("location") else "region"
+	var index = DESTINATION_LOCATION if resolved.has("location") else DESTINATION_REGION
+	var record = resolved[key]
+	var old = str(record.get("name", ""))
+	record["name"] = name
+	_rewrite_destinations(doc, index, old, name)
+	return {"ok": true, "errors": []}
+
+
+#FUNCTION: Set the fields of a space
+#Params: the document, a space id, and {field: value} to set
+#Returns: {ok, errors}
+#Notes: The fields a form edits: text, action, action_params and start. Flagging
+#	a space unflags whatever was flagged, as one flagged space is what the schema
+#	says and what the loader expects; unflagging leaves the key out rather than
+#	writing a false, which is how the schema spells "not the start". A field this
+#	does not know, or a value of the wrong type, is refused rather than written,
+#	so a caller's mistake is visible where it was made.
+func set_space(doc: Dictionary, id: String, fields: Dictionary) -> Dictionary:
+	var found = find_space(doc, id)
+	if found.empty():
+		return _refusal("no space '" + id + "'")
+	var errors = []
+	for key in fields.keys():
+		var field = str(key)
+		if not SETTABLE_SPACE_FIELDS.has(field):
+			errors.append(field + ": not a space field")
+			continue
+		errors.append_array(_field_errors(field, fields[key]))
+	if not errors.empty():
+		return {"ok": false, "errors": errors}
+	var space = found["space"]
+	for key in fields.keys():
+		var field = str(key)
+		if field == "start":
+			_set_start(doc, space, fields[key] == true)
+		elif field == "action_params":
+			space[field] = (fields[key] as Array).duplicate()
+		else:
+			space[field] = fields[key]
+	return {"ok": true, "errors": []}
+
+
+#FUNCTION: Give a space its choices
+#Params: the document, a space id, and the option rows
+#Returns: {ok, errors}; the list replaces the one the space had
+#Notes: The whole list at once, because the rows are what a form or a card adds
+#	to, removes from and reorders - the old editor implemented a reorder as a
+#	renumbering of the tags it kept the labels and gotos in. A row must be a pair
+#	with both halves written; a goto that names no space is written, and report()
+#	refuses the save until it does name one, so an author may work a space ahead
+#	of the space it leads to.
+func set_options(doc: Dictionary, id: String, options: Array) -> Dictionary:
+	var found = find_space(doc, id)
+	if found.empty():
+		return _refusal("no space '" + id + "'")
+	var errors = []
+	for o in range(options.size()):
+		var option = options[o]
+		if typeof(option) != TYPE_DICTIONARY:
+			errors.append("options[%d]: not an object" % o)
+			continue
+		for key in option.keys():
+			if not OPTION_FIELDS.has(str(key)):
+				errors.append("options[%d].%s: not an option field" % [o, str(key)])
+		if str(option.get("label", "")) == "":
+			errors.append("options[%d].label: missing or empty" % o)
+		if str(option.get("goto", "")) == "":
+			errors.append("options[%d].goto: missing or empty" % o)
+	if not errors.empty():
+		return {"ok": false, "errors": errors}
+	found["space"]["options"] = options.duplicate(true)
+	return {"ok": true, "errors": []}
+
+
+#FUNCTION: The validator
+#Params: the document
+#Returns: the errors, each naming the document path it is about, in the order the
+#	game's validator reports them
+#Notes: gamePlay/ModuleDocument.gd's validate(), rule for rule and message for
+#	message, because a document one of the two accepts and the other refuses is
+#	worse than either. Every space is checked before any goto is resolved: a
+#	choice may name a space defined later in the document.
+func _errors(doc: Dictionary) -> Array:
+	var errors = []
+	if typeof(doc) != TYPE_DICTIONARY:
+		return ["document is not an object"]
+	var regions = doc.get("regions")
+	if typeof(regions) != TYPE_ARRAY:
+		return ["regions: missing or not an array"]
+	if regions.empty():
+		return ["regions: no regions"]
+
+	var ids = {}
+	var gotos = []
+	var starts = 0
+	for r in range(regions.size()):
+		var region = regions[r]
+		var region_path = "regions[%d]" % r
+		if typeof(region) != TYPE_DICTIONARY:
+			errors.append(region_path + ": not an object")
+			continue
+		errors.append_array(_named_errors(region, region_path))
+		var locations = region.get("locations")
+		if typeof(locations) != TYPE_ARRAY:
+			errors.append(region_path + ".locations: missing or not an array")
+			continue
+		for l in range(locations.size()):
+			var location = locations[l]
+			var location_path = region_path + ".locations[%d]" % l
+			if typeof(location) != TYPE_DICTIONARY:
+				errors.append(location_path + ": not an object")
+				continue
+			errors.append_array(_named_errors(location, location_path))
+			var spaces = location.get("spaces")
+			if typeof(spaces) != TYPE_ARRAY:
+				errors.append(location_path + ".spaces: missing or not an array")
+				continue
+			for s in range(spaces.size()):
+				var path = location_path + ".spaces[%d]" % s
+				starts += _space_errors(spaces[s], path, ids, gotos, errors)
+
+	for goto in gotos:
+		if not ids.has(goto["id"]):
+			errors.append(goto["path"] + ".goto: unknown space '" + goto["id"] + "'")
+	if starts == 0:
+		errors.append("no space is marked start")
+	return errors
+
+
+# A region or a location: named, and described if it says so.
+func _named_errors(record: Dictionary, path: String) -> Array:
+	var errors = []
+	if typeof(record.get("name")) != TYPE_STRING or record["name"] == "":
+		errors.append(path + ".name: missing or not a non-empty string")
+	if record.has("description") and typeof(record["description"]) != TYPE_STRING:
+		errors.append(path + ".description: not a string")
+	return errors
+
+
+# One space, with the fields the game reads. The ids it defines are recorded, its
+# gotos are kept for a pass of their own, and whether it is the start is what the
+# caller counts.
+func _space_errors(space, path: String, ids: Dictionary, gotos: Array, errors: Array) -> int:
+	if typeof(space) != TYPE_DICTIONARY:
+		errors.append(path + ": not an object")
+		return 0
+	var id = space.get("id")
+	if typeof(id) != TYPE_STRING or id == "":
+		errors.append(path + ".id: missing or not a non-empty string")
+	elif ids.has(id):
+		errors.append(path + ".id: duplicate space id '" + id + "'")
+	else:
+		ids[id] = true
+	if typeof(space.get("action")) != TYPE_STRING or space["action"] == "":
+		errors.append(path + ".action: missing or not a non-empty string")
+	var params = space.get("action_params")
+	if typeof(params) != TYPE_ARRAY:
+		errors.append(path + ".action_params: missing or not an array")
+	else:
+		for i in range(params.size()):
+			if typeof(params[i]) != TYPE_STRING:
+				errors.append(path + ".action_params[%d]: not a string" % i)
+	if typeof(space.get("text")) != TYPE_STRING:
+		errors.append(path + ".text: missing or not a string")
+	var options = space.get("options")
+	if typeof(options) != TYPE_ARRAY:
+		errors.append(path + ".options: missing or not an array")
+	else:
+		for o in range(options.size()):
+			_option_errors(options[o], "%s.options[%d]" % [path, o], gotos, errors)
+	if space.has("start") and typeof(space["start"]) != TYPE_BOOL:
+		errors.append(path + ".start: not a bool")
+	if space.has("provisions") and typeof(space["provisions"]) != TYPE_ARRAY:
+		errors.append(path + ".provisions: not an array")
+	errors.append_array(_action_errors(space.get("action"), params, options, path))
+	var start = space.get("start", false)
+	return 1 if typeof(start) == TYPE_BOOL and start else 0
+
+
+func _option_errors(option, path: String, gotos: Array, errors: Array) -> void:
+	if typeof(option) != TYPE_DICTIONARY:
+		errors.append(path + ": not an object")
+		return
+	if typeof(option.get("label")) != TYPE_STRING or option["label"] == "":
+		errors.append(path + ".label: missing or not a non-empty string")
+	var goto = option.get("goto")
+	if typeof(goto) != TYPE_STRING or goto == "":
+		errors.append(path + ".goto: missing or not a non-empty string")
+	else:
+		gotos.append({"path": path, "id": goto})
+
+
+# The two checks the game indexes into before it knows the counts, so a module
+# that would run out of parameters or options is refused here rather than in the
+# middle of play.
+func _action_errors(action, params, options, path: String) -> Array:
+	var errors = []
+	if typeof(action) != TYPE_STRING:
+		return errors
+	if action == "TestAbilityCheck" and typeof(params) == TYPE_ARRAY and params.size() < 2:
+		errors.append(path + ".action_params: TestAbilityCheck requires 2 parameters")
+	elif action == "AbilityCheck_Conditional":
+		if typeof(params) == TYPE_ARRAY and params.size() < 2:
+			errors.append(path + ".action_params: AbilityCheck_Conditional requires 2 parameters")
+		if typeof(options) == TYPE_ARRAY and options.size() < 2:
+			errors.append(path + ".options: AbilityCheck_Conditional requires 2 options")
+	return errors
+
+
+#FUNCTION: What the schema wishes for beyond the validator
+#Params: the document
+#Returns: the warnings, in document order
+#Notes: Nothing here refuses a save: it is what an author is told and may ignore.
+func _warnings(doc: Dictionary) -> Array:
+	var warnings = []
+	warnings.append_array(_name_warnings(doc))
+	warnings.append_array(_space_warnings(doc))
+	warnings.append_array(_goto_warnings(doc))
+	warnings.append_array(_destination_warnings(doc))
+	return warnings
+
+
+# The names the engine matches case-insensitively and takes the first of.
+func _name_warnings(doc: Dictionary) -> Array:
+	var warnings = []
+	var seen_regions = {}
+	var regions = regions_of(doc)
+	for r in range(regions.size()):
+		if typeof(regions[r]) != TYPE_DICTIONARY:
+			continue
+		var region_name = str(regions[r].get("name", ""))
+		if seen_regions.has(region_name.to_lower()):
+			warnings.append("regions[%d].name: duplicate region name '%s'" % [r, region_name])
+		seen_regions[region_name.to_lower()] = true
+		var seen_locations = {}
+		var locations = locations_of(doc, r)
+		for l in range(locations.size()):
+			if typeof(locations[l]) != TYPE_DICTIONARY:
+				continue
+			var location_name = str(locations[l].get("name", ""))
+			if seen_locations.has(location_name.to_lower()):
+				warnings.append("regions[%d].locations[%d].name: duplicate location name '%s'" % [r, l, location_name])
+			seen_locations[location_name.to_lower()] = true
+	return warnings
+
+
+# What one space says about itself: more than one start, an action the engine does
+# not dispatch, and a die that names no die type.
+func _space_warnings(doc: Dictionary) -> Array:
+	var warnings = []
+	var flagged = 0
+	for placed in _placed(doc):
+		var space = placed["space"]
+		var path = _path_of(placed["at"])
+		if space.get("start", false) == true:
+			flagged += 1
+			if flagged > 1:
+				warnings.append(path + ".start: more than one space is flagged start")
+		var action = str(space.get("action", ""))
+		if action != "" and not ACTIONS.has(action):
+			warnings.append(path + ".action: '" + action + "' is not an action the game dispatches")
+		if action == "TestDieRollAction":
+			warnings.append_array(_die_warnings(space, path))
+	return warnings
+
+
+func _die_warnings(space: Dictionary, path: String) -> Array:
+	var warnings = []
+	var params = space.get("action_params")
+	if typeof(params) != TYPE_ARRAY:
+		return warnings
+	for i in range(params.size()):
+		if not _names_a_die(str(params[i])):
+			warnings.append("%s.action_params[%d]: '%s' names no die type" % [path, i, str(params[i])])
+	return warnings
+
+
+# A goto that leaves its location. The engine loads one location's spaces and
+# resolves every goto against that list, so such a choice quietly lands on the
+# location's first space rather than where it says.
+func _goto_warnings(doc: Dictionary) -> Array:
+	var warnings = []
+	var home = {}
+	for placed in _placed(doc):
+		home[str(placed["space"].get("id", ""))] = {
+			"region": str(placed["region"].get("name", "")),
+			"location": str(placed["location"].get("name", "")),
+		}
+	for placed in _placed(doc):
+		var id = str(placed["space"].get("id", ""))
+		var options = placed["space"].get("options")
+		if typeof(options) != TYPE_ARRAY or not home.has(id):
+			continue
+		for o in range(options.size()):
+			if typeof(options[o]) != TYPE_DICTIONARY:
+				continue
+			var goto = str(options[o].get("goto", ""))
+			if goto == "" or goto == id or not home.has(goto):
+				continue
+			if home[goto]["region"] != home[id]["region"] or home[goto]["location"] != home[id]["location"]:
+				warnings.append("%s.options[%d].goto: '%s' is in another location" % [_path_of(placed["at"]), o, goto])
+	return warnings
+
+
+# A ChangeLocation that names a place which is not there, or does not name three
+# places at all.
+func _destination_warnings(doc: Dictionary) -> Array:
+	var warnings = []
+	var known = _known_places(doc)
+	for placed in _placed(doc):
+		var space = placed["space"]
+		if str(space.get("action", "")) != "ChangeLocation":
+			continue
+		var path = _path_of(placed["at"])
+		var params = space.get("action_params")
+		if typeof(params) != TYPE_ARRAY or params.size() < 3:
+			warnings.append(path + ".action_params: ChangeLocation names a place by three parameters")
+			continue
+		var region_name = str(params[DESTINATION_REGION])
+		var location_name = str(params[DESTINATION_LOCATION])
+		var space_id = str(params[DESTINATION_SPACE])
+		if not known["regions"].has(region_name.to_lower()):
+			warnings.append("%s.action_params: ChangeLocation names no region '%s'" % [path, region_name])
+		elif not known["locations"].has(region_name.to_lower() + "/" + location_name.to_lower()):
+			warnings.append("%s.action_params: ChangeLocation names no location '%s'" % [path, location_name])
+		if not known["spaces"].has(space_id):
+			warnings.append("%s.action_params: ChangeLocation names no space '%s'" % [path, space_id])
+	return warnings
+
+
+# Every name a ChangeLocation may write: region names, locations under the region
+# they are in, and space ids. The two names are matched the way the engine matches
+# them - case-insensitively - and a space id as it is written.
+func _known_places(doc: Dictionary) -> Dictionary:
+	var regions = {}
+	var locations = {}
+	var spaces = {}
+	var region_dicts = regions_of(doc)
+	for r in range(region_dicts.size()):
+		if typeof(region_dicts[r]) != TYPE_DICTIONARY:
+			continue
+		var region_name = str(region_dicts[r].get("name", ""))
+		regions[region_name.to_lower()] = true
+		var location_dicts = locations_of(doc, r)
+		for l in range(location_dicts.size()):
+			if typeof(location_dicts[l]) != TYPE_DICTIONARY:
+				continue
+			var location_name = str(location_dicts[l].get("name", ""))
+			locations[region_name.to_lower() + "/" + location_name.to_lower()] = true
+			for space in spaces_of(doc, r, l):
+				if typeof(space) == TYPE_DICTIONARY:
+					spaces[str(space.get("id", ""))] = true
+	return {"regions": regions, "locations": locations, "spaces": spaces}
+
+
+#FUNCTION: The spaces no walk from the start reaches
+#Params: the document
+#Returns: their ids, in document order; empty when the module flags no start
+#Notes: A walk follows what a player can follow: the choice they pick, and where a
+#	ChangeLocation lands them. A space nothing points at is not broken - it is
+#	simply somewhere no one can get to, which is worth being told rather than
+#	having to see on a canvas.
+func _unreachable(doc: Dictionary) -> Array:
+	var start = _start_space(doc)
+	if start.empty():
+		return []
+	var by_id = {}
+	for placed in _placed(doc):
+		by_id[str(placed["space"].get("id", ""))] = placed["space"]
+	var reached = {}
+	var todo = [str(start["space"].get("id", ""))]
+	reached[todo[0]] = true
+	while not todo.empty():
+		var id = todo.pop_front()
+		if not by_id.has(id):
+			continue
+		for next_id in _neighbours(by_id[id]):
+			if not reached.has(next_id):
+				reached[next_id] = true
+				todo.append(next_id)
+	var unreachable = []
+	for placed in _placed(doc):
+		var id = str(placed["space"].get("id", ""))
+		if not reached.has(id):
+			unreachable.append(id)
+	return unreachable
+
+
+# Where a space leads: the space of every choice it offers, and where its
+# ChangeLocation lands, if it is one.
+func _neighbours(space: Dictionary) -> Array:
+	var next = []
+	var options = space.get("options")
+	if typeof(options) == TYPE_ARRAY:
+		for option in options:
+			if typeof(option) == TYPE_DICTIONARY and str(option.get("goto", "")) != "":
+				next.append(str(option["goto"]))
+	var params = space.get("action_params")
+	if str(space.get("action", "")) == "ChangeLocation" and typeof(params) == TYPE_ARRAY \
+			and params.size() > DESTINATION_SPACE:
+		next.append(str(params[DESTINATION_SPACE]))
+	return next
+
+
+#FUNCTION: Every space in a document, and where it sits
+#Params: the document
+#Returns: an array of {space, region, location, at}, in document order
+#Notes: The one walk the readers share. Tolerant, because a reader may be pointed
+#	at a hand-edited file: a level that is not what it should be is stepped over,
+#	and what is wrong with it is _errors' to say.
+func _placed(doc: Dictionary) -> Array:
+	var placed = []
+	var regions = regions_of(doc)
+	for r in range(regions.size()):
+		if typeof(regions[r]) != TYPE_DICTIONARY:
+			continue
+		var locations = locations_of(doc, r)
+		for l in range(locations.size()):
+			if typeof(locations[l]) != TYPE_DICTIONARY:
+				continue
+			var spaces = spaces_of(doc, r, l)
+			for s in range(spaces.size()):
+				if typeof(spaces[s]) != TYPE_DICTIONARY:
+					continue
+				placed.append({"space": spaces[s], "region": regions[r], "location": locations[l],
+					"at": {"region": r, "location": l, "space": s}})
+	return placed
+
+
+#FUNCTION: The place one `at` names
+#Params: the document and an address
+#Returns: {region, location, space, at}, with an entry for each level the address
+#	named, or {} when the document has no such place
+#Notes: The one resolver every mutation starts with, so an address out of range is
+#	refused the same way wherever it arrived from.
+func _place_at(doc: Dictionary, at: Dictionary) -> Dictionary:
+	var regions = regions_of(doc)
+	var r = _index(at.get("region", -1))
+	if not _in_range(r, regions.size()) or typeof(regions[r]) != TYPE_DICTIONARY:
+		return {}
+	var out = {"region": regions[r], "at": {"region": r}}
+	if not at.has("location"):
+		return out
+	var locations = locations_of(doc, r)
+	var l = _index(at.get("location", -1))
+	if not _in_range(l, locations.size()) or typeof(locations[l]) != TYPE_DICTIONARY:
+		return {}
+	out["location"] = locations[l]
+	out["at"]["location"] = l
+	if not at.has("space"):
+		return out
+	var spaces = spaces_of(doc, r, l)
+	var s = _index(at.get("space", -1))
+	if not _in_range(s, spaces.size()) or typeof(spaces[s]) != TYPE_DICTIONARY:
+		return {}
+	out["space"] = spaces[s]
+	out["at"]["space"] = s
+	return out
+
+
+# The first space flagged start, or {} when the module flags none.
+func _start_space(doc: Dictionary) -> Dictionary:
+	for placed in _placed(doc):
+		if placed["space"].get("start", false) == true:
+			return placed
+	return {}
+
+
+# The space id of a place, for the messages that name one.
+func _id_of(space: Dictionary) -> String:
+	return str(space.get("id", ""))
+
+
+#FUNCTION: A space renamed
+#Params: the document, the resolved space, and its new id
+#Returns: {ok, errors}, and every option and every journey that named it renamed
+#	with it
+#Notes: The id is what a choice writes and what a ChangeLocation lands on, so a
+#	rename is those and the space together or neither: a collision with another
+#	space's id is refused before anything is written.
+func _rename_space(doc: Dictionary, resolved: Dictionary, name: String) -> Dictionary:
+	var old = _id_of(resolved["space"])
+	if old != name and not find_space(doc, name).empty():
+		return _refusal("id: '" + name + "' is already used by another space")
+	resolved["space"]["id"] = name
+	for placed in _placed(doc):
+		var options = placed["space"].get("options")
+		if typeof(options) != TYPE_ARRAY:
+			continue
+		for option in options:
+			if typeof(option) == TYPE_DICTIONARY and str(option.get("goto", "")) == old:
+				option["goto"] = name
+	_rewrite_destinations(doc, DESTINATION_SPACE, old, name)
+	return {"ok": true, "errors": []}
+
+
+# Every ChangeLocation that names the old name of a renamed region or location,
+# at the parameter that place sits at.
+func _rewrite_destinations(doc: Dictionary, index: int, old: String, new: String) -> void:
+	for placed in _placed(doc):
+		var space = placed["space"]
+		if str(space.get("action", "")) != "ChangeLocation":
+			continue
+		var params = space.get("action_params")
+		if typeof(params) != TYPE_ARRAY or params.size() <= index:
+			continue
+		if str(params[index]) == old:
+			params[index] = new
+
+
+# Flag or unflag a space as the one the module starts in: one at a time, and an
+# unflagged space carries no key rather than a false.
+func _set_start(doc: Dictionary, space: Dictionary, start: bool) -> void:
+	if start:
+		for placed in _placed(doc):
+			if placed["space"] != space:
+				placed["space"].erase("start")
+		space["start"] = true
+	else:
+		space.erase("start")
+
+
+# What a check of one settable field says about the value it was given.
+func _field_errors(field: String, value) -> Array:
+	if field == "text":
+		return [] if typeof(value) == TYPE_STRING else ["text: not a string"]
+	if field == "action":
+		if typeof(value) != TYPE_STRING or value == "":
+			return ["action: missing or not a non-empty string"]
+		return []
+	if field == "action_params":
+		if typeof(value) != TYPE_ARRAY:
+			return ["action_params: not an array"]
+		var errors = []
+		for i in range(value.size()):
+			if typeof(value[i]) != TYPE_STRING:
+				errors.append("action_params[%d]: not a string" % i)
+		return errors
+	if field == "start":
+		return [] if typeof(value) == TYPE_BOOL else ["start: not a bool"]
+	return []
+
+
+# Everything the place `at` names takes with it: the ids, region names and
+# location names that a reference from elsewhere would be left dangling by.
+func _contents_of(doc: Dictionary, resolved: Dictionary) -> Dictionary:
+	var gone = {"ids": [], "regions": [], "locations": []}
+	var r = resolved["at"]["region"]
+	if resolved.has("space"):
+		gone["ids"].append(_id_of(resolved["space"]))
+		return gone
+	var locations = locations_of(doc, r)
+	if resolved.has("location"):
+		gone["locations"].append(str(resolved["location"].get("name", "")))
+		for space in spaces_of(doc, r, resolved["at"]["location"]):
+			if typeof(space) == TYPE_DICTIONARY:
+				gone["ids"].append(_id_of(space))
+		return gone
+	gone["regions"].append(str(resolved["region"].get("name", "")))
+	for l in range(locations.size()):
+		if typeof(locations[l]) != TYPE_DICTIONARY:
+			continue
+		gone["locations"].append(str(locations[l].get("name", "")))
+		for space in spaces_of(doc, r, l):
+			if typeof(space) == TYPE_DICTIONARY:
+				gone["ids"].append(_id_of(space))
+	return gone
+
+
+#FUNCTION: What would be left pointing at a place that is going
+#Params: the document, the resolved place, and what goes with it
+#Returns: the refusals, or an empty array when nothing outside points in
+#Notes: Only what is outside is asked about: a choice inside a location that is
+#	being removed goes with it, and so does a ChangeLocation from inside the same
+#	region. The start flag counts as a reference too - a module that begins
+#	nowhere does not load.
+func _references_to(doc: Dictionary, resolved: Dictionary, gone: Dictionary) -> Array:
+	var errors = []
+	for placed in _placed(doc):
+		var path = _path_of(placed["at"])
+		if _within(placed["at"], resolved["at"]):
+			if placed["space"].get("start", false) == true:
+				errors.append(path + ".start: the module starts in this space")
+			continue
+		var space = placed["space"]
+		var options = space.get("options")
+		if typeof(options) == TYPE_ARRAY:
+			for o in range(options.size()):
+				if typeof(options[o]) != TYPE_DICTIONARY:
+					continue
+				var goto = str(options[o].get("goto", ""))
+				if gone["ids"].has(goto):
+					errors.append("%s.options[%d].goto: '%s' is being removed" % [path, o, goto])
+		if str(space.get("action", "")) == "ChangeLocation":
+			errors.append_array(_references_in_destination(space, path, gone))
+	return errors
+
+
+# The three names a ChangeLocation writes, each against what is going.
+func _references_in_destination(space: Dictionary, path: String, gone: Dictionary) -> Array:
+	var params = space.get("action_params")
+	if typeof(params) != TYPE_ARRAY:
+		return []
+	var errors = []
+	var named = [
+		{"at": DESTINATION_REGION, "kind": "regions", "says": "region"},
+		{"at": DESTINATION_LOCATION, "kind": "locations", "says": "location"},
+		{"at": DESTINATION_SPACE, "kind": "ids", "says": "space"},
+	]
+	for name in named:
+		var index = name["at"]
+		if params.size() > index and gone[name["kind"]].has(str(params[index])):
+			errors.append("%s.action_params: names the %s '%s', which is being removed"
+				% [path, name["says"], str(params[index])])
+	return errors
+
+
+# Whether an address is the place another address names, or inside it.
+func _within(at: Dictionary, container: Dictionary) -> bool:
+	if _index(at.get("region", -1)) != _index(container.get("region", -2)):
+		return false
+	if not container.has("location"):
+		return true
+	if _index(at.get("location", -1)) != _index(container["location"]):
+		return false
+	if not container.has("space"):
+		return true
+	return _index(at.get("space", -1)) == _index(container["space"])
+
+
+# The document path of an address, as the messages spell it.
+func _path_of(at: Dictionary) -> String:
+	var path = "regions[%d]" % _index(at.get("region", 0))
+	if at.has("location"):
+		path += ".locations[%d]" % _index(at["location"])
+	if at.has("space"):
+		path += ".spaces[%d]" % _index(at["space"])
+	return path
+
+
+# Whether a parameter names a die the game can roll: a face count it knows, or a
+# die in the notation a character sheet uses - "D6", "1D6", "1D6+2".
+func _names_a_die(value: String) -> bool:
+	var text = value.strip_edges().to_upper()
+	if text.is_valid_integer():
+		return int(text) in DIE_FACES
+	if _die_notation == null:
+		_die_notation = RegEx.new()
+		_die_notation.compile(DIE_NOTATION)
+	if _die_notation.search(text) == null:
+		return false
+	var faces = _leading_digits(text.split("D")[1])
+	return faces.is_valid_integer() and int(faces) in DIE_FACES
+
+
+# The digits a string begins with, or "" when it begins with something else.
+func _leading_digits(text: String) -> String:
+	for i in range(text.length()):
+		if not text.substr(i, 1).is_valid_integer():
+			return text.substr(0, i)
+	return text
+
+
+# An index from whatever an address was written with, or -1 for anything that is
+# not one: an absent level, a string, a null.
+func _index(value) -> int:
+	if typeof(value) == TYPE_INT:
+		return value
+	if typeof(value) == TYPE_REAL:
+		return int(value)
+	return -1
+
+
+func _in_range(index: int, size: int) -> bool:
+	return index >= 0 and index < size
+
+
+func _refusal(message: String) -> Dictionary:
+	return {"ok": false, "errors": [message]}

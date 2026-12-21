@@ -396,8 +396,8 @@ func _ready() -> void:
 	_check(theme_font != null and panel_style.border_width_top == 30 and
 		panel_style.expand_margin_top == 30,
 		"and the band its frame draws is as tall as the title")
-	_check(theme_font != null and app_menu.about_dialog.get_label().margin_top == 42,
-		"and the dialog's text sits below the band")
+	_check(theme_font != null and app_menu.about_dialog.get_label().margin_top == 12,
+		"and the dialog's text keeps the frame's padding below the band")
 	UiScale.set_scale(1.0)
 
 	# Chosen before the frame turns, which is what keeps the deferred ask from

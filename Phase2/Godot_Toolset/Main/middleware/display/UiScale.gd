@@ -44,6 +44,12 @@ const DIALOG_BODY := Color(0.24, 0.23, 0.27)
 const DIALOG_EDGE := Color(0.85, 0.85, 0.85)
 const DIALOG_MARGIN := 8.0
 const DIALOG_BUTTON_MARGIN := 32.0
+# The border a dialog that can be dragged out is grabbed by. The engine's own is
+# four pixels of an otherwise invisible frame, which is a hard thing to land a
+# pointer on; the app's own windows give their edges about this much, and this
+# follows the type with everything else. A dialog that is not resizable is not
+# listening for it at all, so nothing else about a dialog changes.
+const RESIZE_BORDER := 8.0
 
 # Where the remembered scale is kept. A test points this at a file of its own,
 # so a run never reads or rewrites the author's.
@@ -83,7 +89,8 @@ func font() -> DynamicFont:
 #	title bar of their own, and its height, its title's font and the close
 #	button's offset are theme items too - the WindowDialog type's - so they are
 #	set here with the same font, or the bar would stay the built-in 20px while
-#	the type grew around it.
+#	the type grew around it. The border a dialog is resized by is one of those
+#	items as well, and the engine's own four pixels of it are too few to hit.
 func make_theme() -> Theme:
 	var built = Theme.new()
 	var face = font()
@@ -91,10 +98,11 @@ func make_theme() -> Theme:
 	built.set_default_font(face)
 	built.set_font("title_font", "WindowDialog", face)
 	built.set_constant("title_height", "WindowDialog", title)
+	built.set_constant("scaleborder_size", "WindowDialog", int(round(RESIZE_BORDER * scale)))
 	var close_offset = round(TITLE_CLOSE_OFFSET * scale)
 	built.set_constant("close_h_ofs", "WindowDialog", close_offset)
 	built.set_constant("close_v_ofs", "WindowDialog", close_offset)
-	built.set_constant("margin", "Dialogs", title + int(round(DIALOG_MARGIN * scale)))
+	built.set_constant("margin", "Dialogs", int(round(DIALOG_MARGIN * scale)))
 	built.set_constant("button_margin", "Dialogs", int(round(DIALOG_BUTTON_MARGIN * scale)))
 	built.set_stylebox("panel", "WindowDialog", make_dialog_frame(title))
 	return built
@@ -105,8 +113,11 @@ func make_theme() -> Theme:
 # one-pixel edge the default frame has around the body. The band is drawn above
 # the rect because that is where the engine draws the title - the default
 # frame's own band is there the same way, drawn with its expand margin. The
-# dialog's own content is placed from the "Dialogs" margin, which is set to
-# clear the band.
+# dialog's own content is placed from the "Dialogs" margin, which is that same
+# padding and nothing more: the band is above the dialog's rect rather than
+# inside it, so content at the top of the rect is already below the band, and
+# adding the band's height to the margin would only stand the content off the
+# frame by a hand's width of empty body.
 func make_dialog_frame(title: int) -> StyleBoxFlat:
 	var frame = StyleBoxFlat.new()
 	frame.bg_color = DIALOG_BODY

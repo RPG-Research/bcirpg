@@ -122,8 +122,8 @@ func _ready() -> void:
 		"the status bar grows to hold them")
 	_check(tall.get_node("Scroll").margin_bottom == tall_bar.margin_top - 6.0,
 		"and the form stops above the taller bar")
-	_check(tall.get_node("CloseDialog").get_label().margin_top == 42,
-		"and the wizard's dialogs keep their text below the theme's title band")
+	_check(tall.get_node("CloseDialog").get_label().margin_top == 12,
+		"and the wizard's dialogs keep the frame's padding, the band drawn above them")
 
 	# And a theme put on the screen above a wizard refits the bar, one frame
 	# later, the way the panel's chrome is refitted.
@@ -133,8 +133,8 @@ func _ready() -> void:
 	var tallest_button = tall.get_node("StatusBar/CommitRow/SaveButton").get_combined_minimum_size().y
 	_check(tallest_button == 39 and tall_bar.margin_top == tall_bar.margin_bottom - (tallest_button + 6.0),
 		"and a theme put on the screen above refits it")
-	_check(tall.get_node("CloseDialog").get_label().margin_top == 56,
-		"and its dialogs' text moves below the taller title band")
+	_check(tall.get_node("CloseDialog").get_label().margin_top == 16,
+		"and their padding follows the scale the theme is drawn at, not the band's height")
 
 	# The list is sized to its rows at the type it is drawn with, so a theme with
 	# a taller row gives it a taller box - and does so without disturbing the
@@ -859,31 +859,27 @@ func _ready() -> void:
 		"the JSON is pretty-printed")
 	_check(preview_text.text.find("test_wand") >= 0, "the view shows the current file")
 
-	# The note's band follows the theme the way the wizard's own band does: the
-	# note is drawn in the app's type, so a band fixed at the 26px the scene was
-	# built at cuts it off at every larger size the app draws. The band's bottom is
-	# the window's own bottom edge and stays there; its top is what moves.
+	# The view is the text and nothing else: no band of its own under the text,
+	# nothing to refit when the type is drawn larger, and the text takes whatever
+	# room the frame it is shown in gives it. What would stop Save is not said
+	# here at all - it belongs to the window, and it is said in its title.
 	var scale_before = UiScale.scale
-	var preview_bar = viewer.json_preview.get_node("StatusBar")
-	var preview_note = preview_bar.get_node("Label")
-	_check(preview_bar.margin_top == preview_bar.margin_bottom - (preview_note.get_combined_minimum_size().y + 6.0),
-		"the note's band is as tall as the note's own type")
+	_check(not viewer.json_preview.has_node("StatusBar"), "the view carries no band of its own")
+	_check(preview_text.rect_position == Vector2.ZERO and preview_text.rect_size == viewer.json_preview.rect_size,
+		"the text being the whole of the view it is shown in")
 	UiScale.set_scale(2.0)
 	preview_panel.theme = UiScale.make_theme()
 	yield(get_tree(), "idle_frame")
-	var tall_note = preview_note.get_combined_minimum_size().y
-	_check(tall_note > 20.0, "the note's type is drawn larger than the default")
-	_check(preview_bar.margin_top == preview_bar.margin_bottom - (tall_note + 6.0),
-		"and a theme put on the screen above refits the band to it")
-	_check(preview_bar.margin_bottom == 10.0, "and the band's bottom stays on the window's own edge")
-	_check(preview_text.margin_bottom == preview_bar.margin_top - 6.0,
-		"and the text stops above the taller band")
+	_check(preview_text.rect_size == viewer.json_preview.rect_size,
+		"and still the whole of it when a theme above draws the type larger")
 	UiScale.set_scale(scale_before)
 	preview_panel.theme = UiScale.make_theme()
 	yield(get_tree(), "idle_frame")
 
 	viewer._on_view_json()
 	_check(preview_panel == viewer.json_preview.get_parent(), "a second press refreshes the same window")
+	_check(preview_panel.window_title() == "Module - current JSON",
+		"refreshing its title with everything else")
 	preview_panel.free()
 	viewer.json_preview = null
 
@@ -936,8 +932,8 @@ func _ready() -> void:
 	var broken_view = JSON.parse(broken.json_preview.get_node("Text").text)
 	_check(broken_view.error == OK and broken_view.result["items"]["item_definitions"].empty(),
 		"the JSON view shows the empty document, not the previous item")
-	_check(broken.json_preview.get_node("StatusBar/Label").text.find("did not load") >= 0,
-		"the JSON view says the file did not load")
+	_check(broken.json_preview.get_parent().window_title().find("did not load") >= 0,
+		"the window it opens in saying so in its title, where the view's own state is said")
 	broken.json_preview.get_parent().free()
 	broken.json_preview = null
 	broken.get_node(ID_EDIT).text = "rescue"

@@ -81,6 +81,15 @@ script = ExtResource( 2 )
 scene_path = "res://screens/wizards/module_creation/module_creation_wizard.tscn"
 window_title = "Module Editor"
 
+[node name="ButtonRegions" type="Button" parent="VBoxContainer"]
+margin_top = 96.0
+margin_right = 340.0
+margin_bottom = 116.0
+text = "Regions"
+script = ExtResource( 2 )
+scene_path = "res://screens/regions_editor/regions_editor.tscn"
+window_title = "Regions"
+
 [node name="ModuleDialog" type="FileDialog" parent="."]
 margin_right = 1024.0
 margin_bottom = 600.0

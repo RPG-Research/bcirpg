@@ -308,30 +308,33 @@ func _show_record(id: String) -> void:
 
 #FUNCTION: JSON view
 #Notes: Commit the form first, so the text is the whole file as Save would write
-#	it, then show it read-only in a window of its own. Pressing the button again
-#	refreshes that window instead of stacking another.
+#	it, then show it read-only in a window of its own. The view is the text and
+#	nothing else - no band under it saying what it is - so when the text is not
+#	what Save would write, the window's own title carries the reason. Pressing the
+#	button again refreshes that window, title and all, instead of stacking another.
 func _on_view_json() -> void:
 	var refusal = _commit_form(form.record([]))
 	var text = JSON.print(base, "  ")
-	var note = "Read-only - this is what Save would write"
+	var title = "Module - current JSON"
 	if loaded_path == "":
-		note = "Read-only - no module is open; there is nothing to save"
+		title += " - no module is open; there is nothing to save"
 	elif not load_errors.empty():
-		note = "Read-only - the file did not load; Save will refuse it"
+		title += " - the file did not load; Save will refuse it"
 	elif refusal != "":
-		note = "Read-only - " + refusal
+		title += " - " + refusal
 	if is_instance_valid(json_preview):
-		json_preview.show_json(text, note)
+		json_preview.show_json(text)
+		json_window.set_window_title(title)
 		return
 	json_preview = JsonPreview.instance()
-	json_window = WindowOpener.open(get_tree().current_scene, json_preview, "Module - current JSON")
+	json_window = WindowOpener.open(get_tree().current_scene, json_preview, title)
 	# Sit off the wizard's own panel, so the form and its JSON can be read side
 	# by side.
 	json_window.anchor_left = 0.45
 	json_window.anchor_top = 0.3
 	json_window.anchor_right = 0.95
 	json_window.anchor_bottom = 0.9
-	json_preview.show_json(text, note)
+	json_preview.show_json(text)
 
 
 #FUNCTION: Reload

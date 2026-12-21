@@ -10,6 +10,7 @@ const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
 const DIR = "user://item_document_test"
 const PATH = "user://item_document_test/example_items.json"
 const LEGACY = "user://item_document_test/legacy_items.json"
+const GAPPED = "user://item_document_test/gapped_items.json"
 
 var failures = 0
 
@@ -31,6 +32,7 @@ func _run() -> void:
 	if dir.dir_exists(DIR):
 		dir.remove(PATH)
 		dir.remove(LEGACY)
+		dir.remove(GAPPED)
 
 	# Absence is not an error, and what a new file would be is a module document
 	var absent = api.load_path(PATH)
@@ -130,6 +132,29 @@ func _run() -> void:
 	print("C errors: ", save_c.errors)
 	_check(save_c.errors.size() > 0, "conflict is explained")
 	_check(_contains(save_c.errors, "conflict"), "conflict error names the section")
+
+	# The file half on its own. save_path is this half with this section's gate in
+	# front of it, which is what the items wizard and the launcher want: they write
+	# the section these rules are about, so a document they reject is not written.
+	# A screen that owns another section - the regions editor - checks its own rules
+	# and writes through write_path, because a gap in this section is not its to
+	# refuse and refusing on it would leave the regions unwritable (module 004's
+	# eight container slots). Same write, same merge, one gate fewer.
+	var gapped = api.empty_document()
+	api.definitions_of(gapped).append({"id": "chest", "name": {"default": "Chest"},
+		"aspects": {"container": {}}})
+	var gated = api.save_path(GAPPED, api.empty_document(), "", gapped, ["items"])
+	_check(not gated.ok, "save_path refuses a document this section's rules reject")
+	_check(_contains(gated.errors, "aspects.container.slots"), "naming the rule it broke")
+	_check(not File.new().file_exists(GAPPED), "and leaves no file behind")
+	var written = api.write_path(GAPPED, api.empty_document(), "", gapped, ["items"])
+	_check(written.ok, "write_path writes the same document for a caller that did its own checking")
+	_check(written.revision != "", "and reports the revision it wrote")
+	_check(File.new().file_exists(GAPPED), "with the file there")
+	var reread = api.load_path(GAPPED)
+	_check(api.definitions_of(reread.doc).size() == 1, "holding what it was handed")
+	_check(not api.validate(reread.doc, true).empty(),
+		"which is still a document these rules refuse, since write_path does not overrule them")
 
 	# Validation negatives
 	var bad_quantity = api.empty_document()

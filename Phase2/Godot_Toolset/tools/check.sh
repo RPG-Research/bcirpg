@@ -197,16 +197,19 @@ run_suite() {
 	exit_code=1
 }
 
-# The engine's own argument, for the suite that is a script rather than a scene:
-# the item document is a document, and a document needs no screen.
+# The engine's own argument, for the suites that are scripts rather than scenes:
+# a document is a document, and a document needs no screen.
 ITEM_DOCUMENT="-s res://test_scripts/item_document_test.gd"
+REGIONS_DOCUMENT="-s res://test_scripts/regions_document_test.gd"
 
 for suite in settings_test ui_scale_test window_chrome_test wizard_test \
-		current_module_test main_menu_test module_tree_test; do
+		current_module_test main_menu_test module_tree_test regions_editor_test; do
 	run_suite "$suite" "res://test_scripts/$suite.tscn"
 done
 # shellcheck disable=SC2086
 run_suite item_document_test $ITEM_DOCUMENT
+# shellcheck disable=SC2086
+run_suite regions_document_test $REGIONS_DOCUMENT
 
 echo "--- $checks checks, $failures failed ---"
 exit "$exit_code"

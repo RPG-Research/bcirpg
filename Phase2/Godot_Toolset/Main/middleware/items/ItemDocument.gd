@@ -576,21 +576,34 @@ func _validate_placements(items: Array, path: String, ids: Dictionary) -> Array:
 #Params: path, the document as loaded (base), the revision it was loaded at,
 #	the modified document, and the sections the caller changed
 #Returns: {ok, revision, merged, errors}
-#Notes: If the file changed since the base was loaded, only sections untouched
-#	by the other writer are taken from the caller. A section changed on both
-#	sides is a conflict, never a silent overwrite. A document in the old shape is
-#	normalized first, so the file written is always a module document - the
-#	items' file becomes the module's on its first save.
+#Notes: This is the file half with this section's own gate in front of it: the
+#	document is validated before the file is touched, so one the rules refuse is
+#	not written. A screen that owns one section of the document rather than all of
+#	it calls write_path instead, having validated its own section itself - an
+#	error in a section it does not own is not its to refuse (RegionsDocument
+#	save_path does this, and ModuleEditor.md §8 q7 asks it).
 func save_path(path: String, base: Dictionary, expected_revision: String, doc: Dictionary,
+		changed_sections: Array) -> Dictionary:
+	var errors = validate(doc, true)
+	if not errors.empty():
+		return {"ok": false, "revision": "", "merged": false, "errors": errors}
+	return write_path(path, base, expected_revision, doc, changed_sections)
+
+
+#FUNCTION: Write
+#Params: as save_path
+#Returns: {ok, revision, merged, errors}
+#Notes: The file half of save_path with the validation left out, for a caller that
+#	has done its own. If the file changed since the base was loaded, only sections
+#	untouched by the other writer are taken from the caller. A section changed on
+#	both sides is a conflict, never a silent overwrite. A document in the old shape
+#	is normalized first, so the file written is always a module document - the
+#	items' file becomes the module's on its first save.
+func write_path(path: String, base: Dictionary, expected_revision: String, doc: Dictionary,
 		changed_sections: Array) -> Dictionary:
 	var out = {"ok": true, "revision": "", "merged": false, "errors": []}
 	doc = _normalize(doc)
 	base = _normalize(base)
-	var errors = validate(doc, true)
-	if not errors.empty():
-		out.ok = false
-		out.errors = errors
-		return out
 
 	var current = empty_document()
 	var current_revision = ""
