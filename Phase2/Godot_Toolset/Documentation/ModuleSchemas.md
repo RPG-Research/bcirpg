@@ -146,6 +146,19 @@ what a person is. Both are the same shape: a list of records under one `*_defini
 record with an `id` in the item schema's safe alphabet, and each named by the placements in the
 world. A definition describes a kind, not a count and not a place.
 
+**A module is self-contained.** A definition may exist with no placement — the module's castle
+key is shipped for a script to look up — but never the other way round: a provision or an
+occupant may not name a definition its own module does not hold. The document is the whole of
+what a module is, and a reference out of it would be a reference into somebody else's catalogue,
+which nothing in the file can resolve. So a blueprint the module does not author is copied into
+it rather than pointed at — under the source's own resref, which is the only handle such a
+blueprint has — carrying the source's words where the source has any and nothing but the id
+where it does not. This is the rule the converted module forced: it names NWN's stock blueprints
+for fourteen of its fifteen occupants and sixteen of its twenty-seven placement records, and now
+defines every one of them itself. `ItemDocument` enforces the rule on the item side, refusing a
+document whose placements name an unknown definition, which is what the converted file used to
+be; nothing checks the creature side yet.
+
 ### The items subschema
 
 `items` holds the catalogue: `item_definitions`, the item records `ItemSchemas.md` describes.
@@ -187,7 +200,7 @@ its holder, under `spaces[].provisions`:
 Why the holder and not either end, or a list of its own:
 
 - The holder side cannot break: a placement inside a space cannot name a space that does not
-  exist. Only the definition reference can dangle, and that is a check against `items`.
+  exist. Only the definition reference can dangle, and §3's self-containment rule forbids it.
 - The holder is where the question is asked and edited — "what does this room start with?" is
   the room editor's question, and in Aurora it is the area editor's.
 - The payload is holder-scoped: `contents` are placements inside a placement, not blueprints
@@ -214,10 +227,12 @@ definition's id is, because it is what the original's own scripts look a person 
 characters apart whose tags differ only in case.
 
 An occupant still names the definition it was placed from, in `creature`, and the reference is
-written the same way an item placement's is — including when the section does not hold it. Every
-creature an area of that module places comes from a stock NWN blueprint the module does not
-ship, so fourteen occupants point at eleven definitions that are not this module's to write;
-those are the one caveat the conversion run reports, beside the sixteen stock items.
+written the same way an item placement's is. Every creature an area of the converted module
+places comes from a stock NWN blueprint the module ships no copy of, so by §3's
+self-containment rule those blueprints are copied into `creatures`: the module's fifteen
+occupants name twelve definitions between them — eleven copies of stock NWN blueprints, and one
+of the six blueprints the source itself authored, the person the converter put in Sebastian's
+camp by hand — and every one of the twelve is held.
 
 The division of the words between the two is the one §7 q6 asks about for a container's
 `contents`, answered the same way: a definition carries what the blueprint says, a placement
@@ -229,8 +244,11 @@ because the blueprint is the only word on him and the definition already holds b
 What else travels with the occupant, each present only when the module supplied it:
 
 - `name` — what a player is shown. Absent where the placement never named the person, which in
-  the converted module is one of fifteen: a placed creature with no displayed name is a walk-on,
-  and the space's prose is what a player has to go on.
+  the converted module is two of fifteen. One is `p1D10Sebastian`, a person placed from a
+  definition this module holds, whose copy of the blueprint already says "Sebastian": a
+  placement says nothing where the definition has the word. The other is the walk-on an area
+  placed without a name and whose stock blueprint this module has no name for either, so there
+  the space's prose is what a player has to go on.
 - `conversation` — the dialogue the placement carries, by its resref. A space can hold two people
   carrying different conversations, so this is per person and not per space.
 - `provisions` — what the person starts holding, in the same shape and by the same rule as a

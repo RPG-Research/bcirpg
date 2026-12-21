@@ -8,8 +8,8 @@
     "One location per area, opening where the original opened (The ship). An area offers the doors out of it and the people in it, and a conversation plays inside the area it happens in.",
     "NWN areas carry no prose, so an area's line is synthesised and its description is empty. The dialogue is the original text.",
     "Empty dialogue lines in the source became '\u2026' for text and '[Continue]' for a label.",
-    "What the original placed is placed here: the chests and bags an area holds, with what is inside them, and the people standing in it. A thing whose blueprint this module does not ship (NWN's own stock items) is left as a reference to a definition the module's items section does not hold.",
-    "The people are placed the same way and read the same way: an occupant names the creature definition it was placed from, and a person placed from a stock NWN blueprint (which is every creature an area places) is the same kind of unresolved reference. The creatures section holds what this module's own blueprints say about a person, placed or not."
+    "What the original placed is placed here: the chests and bags an area holds, with what is inside them, and the people standing in it. Every blueprint anything was placed from is defined here too, including the stock NWN ones the module does not ship, whose ids are the source's own resrefs and whose records carry only what the source says about them.",
+    "The people are placed the same way and read the same way: an occupant names the creature definition it was placed from. The creatures section holds what this module's own blueprints say about a person, and a stock blueprint anything places, placed or not."
   ],
   "regions": [
     {
@@ -2893,6 +2893,54 @@
         "aspects": {
           "container": {}
         }
+      },
+      {
+        "id": "nw_it_gem012"
+      },
+      {
+        "id": "nw_it_gem010"
+      },
+      {
+        "id": "nw_it_mpotion001"
+      },
+      {
+        "id": "nw_it_mpotion020"
+      },
+      {
+        "id": "nw_it_mring001"
+      },
+      {
+        "id": "nw_it_mneck001"
+      },
+      {
+        "id": "nw_it_mpotion021"
+      },
+      {
+        "id": "nw_it_mpotion012"
+      },
+      {
+        "id": "nw_it_mbracer007"
+      },
+      {
+        "id": "nw_it_gem006"
+      },
+      {
+        "id": "nw_it_gem005"
+      },
+      {
+        "id": "nw_it_gem009"
+      },
+      {
+        "id": "nw_it_creitem201"
+      },
+      {
+        "id": "it_mring035",
+        "name": {
+          "default": "Wax Seal"
+        },
+        "description": {
+          "default": "A strange object"
+        }
       }
     ]
   },
@@ -2934,6 +2982,39 @@
         "name": {
           "default": "Triculo"
         }
+      },
+      {
+        "id": "nw_beggmale"
+      },
+      {
+        "id": "nw_comfemale"
+      },
+      {
+        "id": "nw_commale"
+      },
+      {
+        "id": "nw_dog"
+      },
+      {
+        "id": "nw_guard"
+      },
+      {
+        "id": "nw_gypmale"
+      },
+      {
+        "id": "nw_gypsy007"
+      },
+      {
+        "id": "nw_humsailor"
+      },
+      {
+        "id": "nw_noblmale"
+      },
+      {
+        "id": "nw_seagullwalk"
+      },
+      {
+        "id": "nw_shopkeep"
       }
     ]
   }

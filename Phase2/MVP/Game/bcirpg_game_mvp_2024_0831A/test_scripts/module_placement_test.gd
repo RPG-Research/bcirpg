@@ -20,6 +20,11 @@
 #	    one the module defines is the authored Sebastian, whose name and dialogue
 #	    are the definition's rather than the placement's
 #	  * the six creature blueprints the module ships are defined, placed or not
+#	  * the document is self-contained: every reference it makes resolves inside
+#	    it. A thing placed from a stock NWN blueprint - which is all fourteen of
+#	    the creatures an area places, and sixteen of the things - is a reference
+#	    into NWN's palette, so the module keeps its own copy of the blueprint,
+#	    carrying what the source says about it and an id where it says nothing
 #	  * the words agree with the records: a space whose text names a person has a
 #	    record naming them, and one holding nobody unnamed says so
 #	Nothing reads the records at play yet: this is piece 1 of
@@ -192,8 +197,9 @@ func _run() -> void:
 
 	# A definition is written for a thing the module's own blueprints define, and
 	# for a container it places - a container is a holder, and a holder has to be
-	# a definition. Anything else the module ships no blueprint for stays a
-	# reference: a stock NWN gem is not this module's to define.
+	# a definition. It is written for a stock blueprint too, because the document
+	# is self-contained: a reference out of the file would be a reference into
+	# somebody else's catalogue (ModuleSchemas.md §3).
 	var containers = 0
 	var undefined_ids = {}
 	for whose in placements:
@@ -204,8 +210,29 @@ func _run() -> void:
 		elif definition.has("aspects") and definition["aspects"].has("container"):
 			containers += 1
 	_check(containers == 8, "the eight containers the original placed are defined as containers")
-	print("        %d placement name(s) the module ships no blueprint for, left undefined"
-		% undefined_ids.size())
+	_check(undefined_ids.empty(),
+		"and every placement names a definition this module holds (%d dangle)" % undefined_ids.size())
+
+	# The stock blueprints are defined here rather than left dangling: NWN's
+	# palette is not part of this module, so the module holds its own copy,
+	# carrying whatever the source says about it and nothing where it says
+	# nothing. The run counts the unnamed ones for the author.
+	var named = _definition(definitions, "it_mring035")
+	_check(named != null and str(named.get("name", {}).get("default", "")) == "Wax Seal" and \
+			str(named.get("description", {}).get("default", "")) == "A strange object",
+		"a stock blueprint the source did name is defined with the name it gave it")
+	var bare = _definition(definitions, "nw_it_gem012")
+	_check(bare != null and not bare.has("name"),
+		"and one the source named nowhere is defined with nothing but its id")
+
+	# A definition may stand unplaced: the module ships three item blueprints and
+	# five creature blueprints that no placement names.
+	var unplaced_items = 0
+	for id in ["castlekey", "nw_it_creitem005", "nw_it_crewps031"]:
+		if _definition(definitions, id) != null:
+			unplaced_items += 1
+	_check(unplaced_items == 3,
+		"the item blueprints the module ships and nothing places are defined all the same")
 
 	# A person the module never named is still here, and what they carry is
 	# written on them rather than on the space.
@@ -233,7 +260,8 @@ func _run() -> void:
 	_check(bad_creatures == 0,
 		"every creature definition an id in the same alphabet, unique in the section (%d)"
 		% creatures.size())
-	_check(creatures.size() == 6, "the module's six own creature blueprints are all defined")
+	_check(creatures.size() == 17,
+		"the module's six own creature blueprints are defined, and the eleven stock ones it places")
 
 	# The five nothing places are here too: a definition may exist unplaced, which
 	# is the whole reason the section exists.
@@ -253,25 +281,23 @@ func _run() -> void:
 				% [creature.get("id"), creature.get("conversation")])
 	_check(unlinked == 0, "every dialogue a creature definition carries is one the document holds")
 
-	# Every occupant names the definition it was placed from, held by the module or
-	# not: an area of this source places nothing the module defines, so most of
-	# them are references it cannot resolve.
+	# Every occupant names the definition it was placed from, and this module holds
+	# it: a person placed from a stock NWN blueprint is a reference into NWN's
+	# palette, so the module keeps its own copy of the blueprint instead.
 	var unnamed_creature = 0
-	var resolved = 0
-	var stock = 0
+	var dangling = 0
 	for whose in people:
 		var person = whose["person"]
 		if not person.has("creature"):
 			unnamed_creature += 1
-			continue
-		if creature_ids.has(str(person["creature"])):
-			resolved += 1
-		else:
-			stock += 1
+		elif not creature_ids.has(str(person["creature"])):
+			dangling += 1
+			print("        %s: names %s, which no definition holds"
+				% [person.get("id"), person.get("creature")])
 	_check(unnamed_creature == 0, "every person names the definition they were placed from")
-	_check(stock == 14 and resolved == 1,
-		"and all but one of them is a stock blueprint this module does not define (%d of %d)"
-		% [stock, people.size()])
+	_check(dangling == 0,
+		"and every one of those definitions is one this module holds (%d of %d dangle)"
+		% [dangling, people.size()])
 
 	# The one it does define is the authored Sebastian: his blueprint, not the
 	# walk-on of the same name on the tutorial ship, and the definition carries

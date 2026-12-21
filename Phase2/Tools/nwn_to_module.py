@@ -823,9 +823,16 @@ def _thing_id(thing, by_resref):
     one. Where it does not, the thing placed is the only word there is, and only
     a container is defined that way: a chest the module ships no blueprint for is
     still a holder, because what it holds is written as placements inside it. Any
-    other thing the module does not ship a blueprint for is left as a reference
-    the document cannot resolve - a stock NWN gem is not this module's to define -
-    which the run counts rather than inventing a definition for.
+    other thing the module does not ship a blueprint for is named by the source's
+    own resref, which the catalogue then defines as this module's own copy of it
+    - the module is self-contained and may not reference a definition it does not
+    hold, so a stock NWN gem is defined here too, with the name the source gave
+    it if it gave one.
+
+    Held=False therefore means "not yet defined", not "not this module's to
+    define": the catalogue runs after the placements and closes every one of
+    them. A false that survives the whole run is a thing the catalogue had no
+    identifier for, which the run counts and prints rather than dropping.
     """
     resref = str(thing.get("TemplateResRef") or "").strip().lower()
     if resref in by_resref:
@@ -868,11 +875,12 @@ def _person(creature, name, conversation, by_resref, creature_by_resref, report)
     ship and a TRINCULO on the kelp shore. Only a definition's id is folded to
     the item schema's alphabet.
 
-    `creature` names the definition they were placed from, and is written whether
-    or not the module holds that definition: this module places fourteen
-    creatures from stock NWN blueprints, whose ids are then references into a
-    section that has no record of them, exactly as the sixteen stock items are.
-    The run counts those rather than inventing a definition for them.
+    `creature` names the definition they were placed from, and the module holds
+    every one of them: fourteen of these people are placed from stock NWN
+    blueprints, which _creature_catalogue copies into the section under the
+    source's own resref, exactly as _catalogue does for the stock items. A
+    module is self-contained, so an occupant may not name a definition its own
+    file does not hold.
 
     The name and the conversation are the placement's own words - what the author
     typed over the blueprint in the area - and only where the placement says them.
@@ -908,7 +916,7 @@ def _catalogue(blueprints, contents, report):
     the id of the definition it is, so that a placement can be written as a
     reference to it.
 
-    What goes in is what the module itself says, and nothing else:
+    What goes in is what the module itself says:
 
     * a blueprint the module ships (.uti) is a definition whether or not it is
       placed: the castle key is shipped for a script to look up, and never put in
@@ -918,11 +926,21 @@ def _catalogue(blueprints, contents, report):
       ships no blueprint for this module's chests, so the thing placed is the only
       word there is: its tag is the id, the name it was placed under is the name,
       and HasInventory is the container aspect;
+    * a blueprint the module does not ship is defined all the same, because the
+      document is self-contained: a reference out of it would be a reference into
+      somebody else's catalogue, and nothing outside the file can say what is
+      there. The id is the source's own resref, the only handle a blueprint this
+      module never authored has. Its words are the source's where the source has
+      any and absent where it does not - NWN's stock palette lives in NWN's data
+      files, not here - so most of these are defined with nothing but an id, and
+      the run counts them for the author rather than the converter coining names
+      out of a palette it cannot read;
     * a name typed in the toolset sits on the placed copy rather than on the
       shared blueprint, so the placements are asked for a name first.
 
-    A thing the source leaves unnamed is defined without a name. The run counts
-    those for the author rather than the converter coining one.
+    A name two placements disagree about is not the blueprint's, so the definition
+    is left unnamed rather than taking one of them: a definition describes a kind,
+    and the kind would then depend on which placement was read first.
     """
     names, descriptions = {}, {}
     for resref in sorted(contents):
@@ -932,10 +950,25 @@ def _catalogue(blueprints, contents, report):
                 continue
             name = _authored(thing.get("LocalizedName"), thing.get("Tag"))
             if name:
-                names.setdefault(tpl, name)
+                names.setdefault(tpl, set()).add(name)
             description = str(thing.get("Description") or "").strip()
             if description:
-                descriptions.setdefault(tpl, description)
+                descriptions.setdefault(tpl, set()).add(description)
+
+    def agreed(pool, resref):
+        """The one word the placements of a blueprint agree on, or "".
+
+        One placement renaming a shared blueprint is the placement's business,
+        and the items side has no field to keep a placement's own name in yet
+        (ModuleSchemas.md §7 q3), so the name is dropped rather than picked.
+        """
+        values = pool.get(resref)
+        if not values:
+            return ""
+        if len(values) > 1:
+            report["blueprints_named_two_ways"].add(resref)
+            return ""
+        return next(iter(values))
 
     definitions, by_resref = {}, {}
 
@@ -958,8 +991,8 @@ def _catalogue(blueprints, contents, report):
         blueprint = blueprints[resref]
         identifier = _safe_id(blueprint["tag"] or resref)
         define(identifier,
-               name=names.get(resref, "") or _authored(blueprint["name"], blueprint["tag"]),
-               description=descriptions.get(resref, "") or blueprint["description"],
+               name=agreed(names, resref) or _authored(blueprint["name"], blueprint["tag"]),
+               description=agreed(descriptions, resref) or blueprint["description"],
                plot=blueprint["plot"])
         by_resref[resref] = identifier
 
@@ -972,7 +1005,28 @@ def _catalogue(blueprints, contents, report):
                    name=_authored(placeable.get("LocName"), placeable.get("Tag")),
                    description=str(placeable.get("Description") or "").strip(),
                    container=True)
+            # The resref is deliberately NOT indexed here. Two chests of the same
+            # stock resref are two definitions - dinnerchest and bathchest are -
+            # so a resref would point both placements at whichever was read first,
+            # and the second chest's contents would be filed under the first's.
+            # _thing_id knows a container by its tag instead.
             report["containers"] += 1
+
+    # Everything else anything references. Placed last so that a blueprint the
+    # module ships, and a container it placed, are already defined and named
+    # their own way; what is left is the source's stock palette.
+    for resref in sorted(contents):
+        for thing in _placements_in(contents[resref]):
+            identifier, held = _thing_id(thing, by_resref)
+            if held or not identifier:
+                continue
+            tpl = str(thing.get("TemplateResRef") or "").strip().lower()
+            define(identifier,
+                   name=agreed(names, tpl),
+                   description=agreed(descriptions, tpl))
+            if tpl:
+                by_resref[tpl] = identifier
+            report["stock_blueprints"] += 1
 
     report["definitions_without_a_name"] = sum(
         1 for record in definitions.values() if "name" not in record)
@@ -980,21 +1034,25 @@ def _catalogue(blueprints, contents, report):
     return list(definitions.values()), by_resref
 
 
-def _creature_catalogue(blueprints, dialogues, report):
+def _creature_catalogue(blueprints, placed, dialogues, report):
     """The module's creature definitions, as the creatures subschema states one.
 
     Returns (definitions, by_resref), the second mapping a blueprint's resref to
     the id of the definition it is, so that a placement can be written as a
     reference to it.
 
-    The counterpart of _catalogue and it takes the same thing: what the module
-    itself says, and nothing else. A .utc the module ships is a definition
-    whether or not it is placed, which here is all six of them - guard001 is
-    Sebastian, authored, with his name and his conversation, and no area places
-    him; a script is supposed to, and a script is bytecode a document cannot read.
-    A stock NWN blueprint names no definition, because it is not this module's to
-    define: the fourteen placed creatures are references to blueprints the module
-    does not hold, and the run counts them, the way it counts the stock gems.
+    The counterpart of _catalogue and it takes the same thing. A .utc the module
+    ships is a definition whether or not it is placed, which here is all six of
+    them - guard001 is Sebastian, authored, with his name and his conversation,
+    and no area places him; a script is supposed to, and a script is bytecode a
+    document cannot read.
+
+    A stock blueprint anything places is defined too, and the document is
+    self-contained because of it: a reference out of the file would be a
+    reference into somebody else's catalogue, and NWN's palette is not here to
+    read. Its id is the source's resref, and its record carries nothing else -
+    a stock blueprint's own name lives in NWN's data files, and the name an area
+    gave this creature is the placement's, which is where it stays.
 
     Only the blueprint's own words are read. What an area says about a creature it
     placed - the name the author typed over the blueprint's, the dialogue the
@@ -1022,7 +1080,18 @@ def _creature_catalogue(blueprints, dialogues, report):
         definitions.setdefault(identifier, record)
         by_resref.setdefault(resref, identifier)
 
+    for resref in sorted(placed):
+        if resref in by_resref:
+            continue
+        identifier = _safe_id(resref)
+        if not identifier:
+            continue
+        definitions.setdefault(identifier, {"id": identifier})
+        by_resref.setdefault(resref, identifier)
+        report["stock_creatures"] += 1
+
     report["creature_definitions"] = len(definitions)
+    report["shipped_creatures"] = len(blueprints)
     report["creature_definitions_without_a_name"] = sum(
         1 for record in definitions.values() if "name" not in record)
     return list(definitions.values()), by_resref
@@ -1178,14 +1247,16 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # What the conversion of a placement found (see _catalogue): the things
         # themselves, what could be defined from them, and what could not.
         "definitions": 0, "definitions_without_a_name": 0, "containers": 0,
-        "shipped_blueprints": 0,
+        "shipped_blueprints": 0, "stock_blueprints": 0,
+        "blueprints_named_two_ways": set(),
         "people_placed": 0, "people_without_a_tag": 0,
         "placements": 0, "placements_without_a_definition": 0,
         "undefined_blueprints": set(),
         # The same, for the creatures subschema (see _creature_catalogue): what
-        # the module defines about a person, and the placements that name a
-        # blueprint it does not hold.
+        # the module defines about a person, and how much of it is NWN's palette
+        # standing in as this module's own copy of a blueprint it does not ship.
         "creature_definitions": 0, "creature_definitions_without_a_name": 0,
+        "stock_creatures": 0,
         "placements_without_a_creature_definition": 0,
         "undefined_creatures": set(), "creature_definitions_named": set(),
     }
@@ -1292,7 +1363,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     # every occupant is written as a reference into this, including the stock
     # blueprints it holds no record of.
     creature_definitions, creature_by_resref = _creature_catalogue(
-        blueprints, dialogues, report)
+        blueprints, placed_templates, dialogues, report)
 
     def slug_of(resref):
         return names[resref].replace(" ", "_")
@@ -1688,14 +1759,14 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             "Empty dialogue lines in the source became %r for text and %r for a label." %
             (EMPTY_LINE_TEXT, CONTINUE_LABEL),
             "What the original placed is placed here: the chests and bags an area holds, "
-            "with what is inside them, and the people standing in it. A thing whose "
-            "blueprint this module does not ship (NWN's own stock items) is left as a "
-            "reference to a definition the module's items section does not hold.",
+            "with what is inside them, and the people standing in it. Every blueprint "
+            "anything was placed from is defined here too, including the stock NWN ones "
+            "the module does not ship, whose ids are the source's own resrefs and whose "
+            "records carry only what the source says about them.",
             "The people are placed the same way and read the same way: an occupant names "
-            "the creature definition it was placed from, and a person placed from a stock "
-            "NWN blueprint (which is every creature an area places) is the same kind of "
-            "unresolved reference. The creatures section holds what this module's own "
-            "blueprints say about a person, placed or not.",
+            "the creature definition it was placed from. The creatures section holds what "
+            "this module's own blueprints say about a person, and a stock blueprint "
+            "anything places, placed or not.",
         ],
         "regions": [{"name": region_display,
                      "description": "The island of the Phase 1 Neverwinter Nights adventure.",
@@ -1713,9 +1784,11 @@ def _check_placements(owner, path, definition_ids, errors):
     """A space's placements, and an occupant's, against the items section.
 
     Returns how many name a definition the document does not hold. That is not an
-    error - the item schema lets a placement name a definition this module does
-    not define, which is what NWN's own stock items placed in a converted module
-    are - but it is what the run reports, so the count travels back to the caller.
+    error at this level - the item schema lets a placement name a definition the
+    module does not define, and a hand-edited document may well do it - but a
+    module is meant to be self-contained, so the count travels back to the caller
+    and check_module reports it as a caveat. The converter's own output holds
+    none: _catalogue defines every blueprint any placement names.
     """
     unheld = 0
     for key in ("provisions", "contents"):
@@ -1752,10 +1825,11 @@ def check_module(doc):
     Game.get_node_by_name() searches only the current location's spaces and
     silently falls back to that location's first space. A placement naming a
     definition the items do not hold is a caveat too: the item schema allows it,
-    and the game does not act on a placement yet. An occupant naming a creature
-    definition the creatures section does not hold is the same caveat on the
-    people side, and the section itself is optional: a document written before it
-    existed carries none.
+    the game does not act on a placement yet, and the converter defines every
+    blueprint it references, so one here means a document written or edited
+    outside the run. An occupant naming a creature definition the creatures
+    section does not hold is the same caveat on the people side, and the section
+    itself is optional: a document written before it existed carries none.
     """
     errors, caveats = [], []
     if not isinstance(doc, dict):
@@ -1917,13 +1991,12 @@ def check_module(doc):
                        % (len(starts), ", ".join(str(s) for s in starts)))
     if unheld:
         caveats.append("%d placement(s) name a definition the items section does not hold: "
-                       "the module says which blueprint each was placed from, and no "
-                       "definition of it is this module's to write" % unheld)
+                       "a module is self-contained, so this document names a blueprint "
+                       "nothing in it defines" % unheld)
     if unheld_creatures:
         caveats.append("%d occupant(s) name a creature definition the creatures section "
-                       "does not hold: the module says which blueprint each was placed "
-                       "from, and a stock blueprint is not this module's to define"
-                       % unheld_creatures)
+                       "does not hold: a module is self-contained, so this document "
+                       "names a blueprint nothing in it defines" % unheld_creatures)
 
     # ChangeLocation's parameters must name a real region, location and space.
     by_region = {r.get("name", "").upper(): r for r in doc.get("regions", [])
@@ -2052,26 +2125,33 @@ def main(argv=None):
         print("  entries no reply reaches: %d" % report["unreachable_entries"])
     print("  people in a space: %d   things the original placed: %d" % (
         report["people_placed"], report["placements"]))
-    print("  item definitions: %d - %d blueprints the module ships and %d containers it "
-          "places; %d with no name in the source" % (
+    print("  item definitions: %d - %d blueprints the module ships, %d containers it "
+          "places, and %d stock blueprints it defines its own copy of; %d with no name "
+          "in the source" % (
               report["definitions"], report["shipped_blueprints"], report["containers"],
-              report["definitions_without_a_name"]))
+              report["stock_blueprints"], report["definitions_without_a_name"]))
     print("  the source's own numbers on a placed thing (cost, stack size, charges) are not "
           "carried: the items subschema's units are undefined (#122)")
+    if report["blueprints_named_two_ways"]:
+        print("  blueprints their placements name two different things, so defined unnamed: "
+              "%s" % ", ".join(sorted(report["blueprints_named_two_ways"])))
     if report["placements_without_a_definition"]:
-        print("  things whose blueprint this module does not ship, so the document holds a "
-              "reference and no definition: %d placement(s) of %d blueprint(s) (%s)"
+        print("  things whose blueprint the catalogue could not name, so the document "
+              "holds a reference and no definition: %d placement(s) of %d blueprint(s) "
+              "(%s) - a bug in this run, not a policy"
               % (report["placements_without_a_definition"],
                  len(report["undefined_blueprints"]),
                  ", ".join(sorted(report["undefined_blueprints"]))))
     unplaced_creatures = report["creature_definitions"] - len(report["creature_definitions_named"])
-    print("  creature definitions: %d - blueprints the module ships; %d named by no "
-          "placement; %d with no name in the source" % (
-              report["creature_definitions"], unplaced_creatures,
-              report["creature_definitions_without_a_name"]))
+    print("  creature definitions: %d - %d blueprints the module ships and %d stock ones it "
+          "defines its own copy of; %d named by no placement; %d with no name in the source" % (
+              report["creature_definitions"], report["shipped_creatures"],
+              report["stock_creatures"],
+              unplaced_creatures, report["creature_definitions_without_a_name"]))
     if report["placements_without_a_creature_definition"]:
-        print("  people whose blueprint this module does not ship, so the document holds a "
-              "reference and no definition: %d occupant(s) of %d blueprint(s) (%s)"
+        print("  people whose blueprint the catalogue could not name, so the document "
+              "holds a reference and no definition: %d occupant(s) of %d blueprint(s) "
+              "(%s) - a bug in this run, not a policy"
               % (report["placements_without_a_creature_definition"],
                  len(report["undefined_creatures"]),
                  ", ".join(sorted(report["undefined_creatures"]))))
