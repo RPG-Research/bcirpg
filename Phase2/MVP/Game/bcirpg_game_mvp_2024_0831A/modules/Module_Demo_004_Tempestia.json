@@ -2825,10 +2825,16 @@
   "items": {
     "item_definitions": [
       {
-        "id": "castlekey"
+        "id": "castlekey",
+        "name": {
+          "default": "a castle key"
+        }
       },
       {
-        "id": "nw_it_creitem005"
+        "id": "nw_it_creitem005",
+        "name": {
+          "default": "a creature's kit"
+        }
       },
       {
         "id": "nw_it_crewps031"
@@ -2867,82 +2873,142 @@
         "id": "dinnerchest",
         "aspects": {
           "container": {}
+        },
+        "name": {
+          "default": "a chest"
         }
       },
       {
         "id": "x3_plc_barrel1",
         "aspects": {
           "container": {}
+        },
+        "name": {
+          "default": "a barrel"
         }
       },
       {
         "id": "bathchest",
         "aspects": {
           "container": {}
+        },
+        "name": {
+          "default": "a chest"
         }
       },
       {
         "id": "x0_tres_goldlow",
         "aspects": {
           "container": {}
+        },
+        "name": {
+          "default": "a heap of gold"
         }
       },
       {
         "id": "jailchest",
         "aspects": {
           "container": {}
+        },
+        "name": {
+          "default": "a chest"
         }
       },
       {
         "id": "x3_plc_jars001",
         "aspects": {
           "container": {}
+        },
+        "name": {
+          "default": "some jars"
         }
       },
       {
         "id": "p1h5lootbag",
         "aspects": {
           "container": {}
+        },
+        "name": {
+          "default": "a loot bag"
         }
       },
       {
-        "id": "nw_it_gem012"
+        "id": "nw_it_gem012",
+        "name": {
+          "default": "a gem"
+        }
       },
       {
-        "id": "nw_it_gem010"
+        "id": "nw_it_gem010",
+        "name": {
+          "default": "a gem"
+        }
       },
       {
-        "id": "nw_it_mpotion001"
+        "id": "nw_it_mpotion001",
+        "name": {
+          "default": "a potion"
+        }
       },
       {
-        "id": "nw_it_mpotion020"
+        "id": "nw_it_mpotion020",
+        "name": {
+          "default": "a potion"
+        }
       },
       {
-        "id": "nw_it_mring001"
+        "id": "nw_it_mring001",
+        "name": {
+          "default": "a ring"
+        }
       },
       {
-        "id": "nw_it_mneck001"
+        "id": "nw_it_mneck001",
+        "name": {
+          "default": "a necklace"
+        }
       },
       {
-        "id": "nw_it_mpotion021"
+        "id": "nw_it_mpotion021",
+        "name": {
+          "default": "a potion"
+        }
       },
       {
-        "id": "nw_it_mpotion012"
+        "id": "nw_it_mpotion012",
+        "name": {
+          "default": "a potion"
+        }
       },
       {
-        "id": "nw_it_mbracer007"
+        "id": "nw_it_mbracer007",
+        "name": {
+          "default": "a pair of bracers"
+        }
       },
       {
-        "id": "nw_it_gem006"
+        "id": "nw_it_gem006",
+        "name": {
+          "default": "a gem"
+        }
       },
       {
-        "id": "nw_it_gem005"
+        "id": "nw_it_gem005",
+        "name": {
+          "default": "a gem"
+        }
       },
       {
-        "id": "nw_it_gem009"
+        "id": "nw_it_gem009",
+        "name": {
+          "default": "a gem"
+        }
       },
       {
-        "id": "nw_it_creitem201"
+        "id": "nw_it_creitem201",
+        "name": {
+          "default": "a creature's kit"
+        }
       },
       {
         "id": "it_mring035",

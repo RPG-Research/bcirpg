@@ -24,15 +24,18 @@
 #	    it. A thing placed from a stock NWN blueprint - which is all fourteen of
 #	    the creatures an area places, and sixteen of the things - is a reference
 #	    into NWN's palette, so the module keeps its own copy of the blueprint,
-#	    carrying what the source says about it and an id where it says nothing
+#	    carrying what the source says about it and, where the source says nothing,
+#	    the words the converter's own table gives it
 #	  * the words agree with the records: a space records who is here - whether
 #	    or not anyone is standing in it - and the game's own line built from
 #	    those records names every person the module names, so the words a player
 #	    reads are the ones the module used to carry, written once
+#	  * and the same for what is here: every thing the original placed is named
+#	    in the line built for its space, by the name the module carries for it
 #	The records are read at play: this is pieces 1 and 2 of
-#	Documentation/ScriptsAndState.md - the module records what the original
-#	placed, and the words about it are built when a space is shown - and the
-#	things a space holds are carried and read by nothing yet (piece 5).
+#	Documentation/ScriptsAndState.md, and the first half of piece 5 - the module
+#	records what the original placed, and the words about it are built when a
+#	space is shown - while nothing moves or takes a thing yet (piece 5 itself).
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    -s res://test_scripts/module_placement_test.gd
@@ -182,6 +185,9 @@ func _run() -> void:
 	var creature_map = {}
 	for definition in creatures:
 		creature_map[str(definition.get("id", ""))] = definition
+	var item_map = {}
+	for definition in definitions:
+		item_map[str(definition.get("id", ""))] = definition
 	var regions = ModuleDocument.build_regions(doc)
 	var unnamed_in_words = 0
 	var named_in_words = 0
@@ -196,7 +202,8 @@ func _run() -> void:
 			unread_records += 1
 			print("        %s: the reader carries no occupants" % space_doc.get("id"))
 			continue
-		var built = ModuleText.space_text(space.locale_description, space.occupants, creature_map)
+		var built = ModuleText.space_text(space.locale_description, space.occupants,
+			space.provisions, creature_map, item_map)
 		var named = []
 		var unnamed = 0
 		for person in space.occupants:
@@ -225,6 +232,56 @@ func _run() -> void:
 	_check(unnamed_in_words == 0,
 		"and a space holding only people the module never named says something is here")
 	_check(prose_changed == 0, "and the prose the module wrote is left as it is")
+
+	# -- and what is here is the game's to say, from the same records
+	#
+	# A space's things are read the way its people are: the module places them,
+	# and the game lists them when the space is shown, by the module's name for a
+	# thing and by the id of the definition it was placed from where the module
+	# has no name for it (ScriptsAndState.md, piece 5, and §4 q4). The converter
+	# names what the source could not, out of its own table
+	# (Phase2/Tools/nwn_to_module.py NAMES), so in this module every thing placed
+	# in a room has a name to be shown by; the id is what is left for a thing
+	# nobody could name, which module_text_test exercises on its own fixtures.
+	var holding = 0
+	var listed_in_words = 0
+	var unread_placements = 0
+	var by_name_things = 0
+	var by_id_things = 0
+	for whose in holdings:
+		var space_doc = whose["space"]
+		var placed = space_doc.get("provisions", [])
+		if typeof(placed) != TYPE_ARRAY or placed.empty():
+			continue
+		holding += 1
+		var space = _space_locale(regions, str(space_doc.get("id", "")))
+		if space == null or typeof(space.provisions) != TYPE_ARRAY or space.provisions.empty():
+			unread_placements += 1
+			print("        %s: the reader carries no provisions" % space_doc.get("id"))
+			continue
+		var built = ModuleText.space_text(space.locale_description, space.occupants,
+			space.provisions, creature_map, item_map)
+		for thing in space.provisions:
+			if typeof(thing) != TYPE_DICTIONARY:
+				continue
+			var shown = _shown_thing(thing, definitions)
+			if shown == "":
+				continue
+			if shown == str(thing.get("id", "")):
+				by_id_things += 1
+			else:
+				by_name_things += 1
+			if built.find(shown) < 0:
+				listed_in_words += 1
+				print("        %s: the words built for it do not show %s"
+					% [space_doc.get("id"), shown])
+	_check(holding > 0 and unread_placements == 0,
+		"the reader carries what each space holds (%d space(s), %d thing(s))"
+			% [holding, by_name_things + by_id_things])
+	_check(listed_in_words == 0, "and every thing it holds is listed in the words built for it")
+	_check(by_name_things > 0 and by_id_things == 0,
+		"and every one of them is shown by a name the module carries (%d), so none by its id: the table names what the source could not"
+			% by_name_things)
 
 	# -- what the original left, by name where the module named it
 	var by_name = {}
@@ -269,15 +326,20 @@ func _run() -> void:
 
 	# The stock blueprints are defined here rather than left dangling: NWN's
 	# palette is not part of this module, so the module holds its own copy,
-	# carrying whatever the source says about it and nothing where it says
-	# nothing. The run counts the unnamed ones for the author.
+	# carrying whatever the source says about it and, where it says nothing, the
+	# name the converter's table gives it (nwn_to_module.py NAMES). What is left
+	# unnamed is what nobody could read, and the run names it for the author.
 	var named = _definition(definitions, "it_mring035")
 	_check(named != null and str(named.get("name", {}).get("default", "")) == "Wax Seal" and \
 			str(named.get("description", {}).get("default", "")) == "A strange object",
 		"a stock blueprint the source did name is defined with the name it gave it")
 	var bare = _definition(definitions, "nw_it_gem012")
-	_check(bare != null and not bare.has("name"),
-		"and one the source named nowhere is defined with nothing but its id")
+	_check(bare != null and \
+			str(bare.get("name", {}).get("default", "")) == "a gem" and not bare.has("description"),
+		"and one the source named nowhere is defined with the name the converter's table gives it, and nothing else")
+	var unreadable = _definition(definitions, "nw_it_crewps031")
+	_check(unreadable != null and not unreadable.has("name"),
+		"while a blueprint whose resref says nothing to name it by is left for the author, id and all")
 
 	# A definition may stand unplaced: the module ships three item blueprints and
 	# five creature blueprints that no placement names.
@@ -480,6 +542,18 @@ func _shown_name(person, creatures) -> String:
 	if creature != null and creature.has("name"):
 		return str(creature["name"].get("default", "")).strip_edges()
 	return ""
+
+
+#FUNCTION: What a player is shown for a thing: the module's name for it, or the
+#	id of the definition it was placed from
+func _shown_thing(thing, items) -> String:
+	var id = str(thing.get("id", ""))
+	for item in items:
+		if typeof(item) == TYPE_DICTIONARY and str(item.get("id", "")) == id:
+			if item.has("name"):
+				return str(item["name"].get("default", "")).strip_edges()
+			return id
+	return id
 
 
 #FUNCTION: One creature definition by id, or null

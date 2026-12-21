@@ -59,20 +59,23 @@ static func fill(text: String, character) -> String:
 	return out + text.substr(at)
 
 
-#FUNCTION: A space's text, with who is here built from the records
+#FUNCTION: A space's text, with who and what is here built from the records
 #Params: text - the space's prose, as the module wrote it
 #	occupants - the records the space states, or null where it states none
-#	definitions - {creature id: definition}, as ModuleDocument gives them
-#Returns: the prose, with the lines about the people in it put where the module
-#	that wrote the prose put them: before the line saying where the ways on
-#	lead, or at the end where there is no such line
-#Notes: A module records who it placed in a space rather than writing it out,
-#	so the words are built here, when the space is shown, and a name stays true
-#	after someone has moved (ScriptsAndState.md, piece 2). A space that states
-#	no occupants says exactly what its own text says: a hand-written module's
-#	prose is left alone.
-static func space_text(text: String, occupants, definitions) -> String:
-	var lines = here_lines(occupants, definitions)
+#	provisions - the things it states, in the same way
+#	creatures - {creature id: definition}, as ModuleDocument gives them
+#	items - {item id: definition}, the same way
+#Returns: the prose, with the lines about the people and the things in it put
+#	where the module that wrote the prose put them: before the line saying where
+#	the ways on lead, or at the end where there is no such line
+#Notes: A module records who and what it placed in a space rather than writing
+#	it out, so the words are built here, when the space is shown, and a name
+#	stays true after something has moved (ScriptsAndState.md, pieces 2 and 5). A
+#	space that states neither says exactly what its own text says: a hand-written
+#	module's prose is left alone.
+static func space_text(text: String, occupants, provisions, creatures, items) -> String:
+	var lines = here_lines(occupants, creatures)
+	lines += what_lines(provisions, items)
 	if lines.empty():
 		return text
 	var said = PoolStringArray(lines).join("\n")
@@ -80,6 +83,49 @@ static func space_text(text: String, occupants, definitions) -> String:
 	if last >= 0 and text.substr(last + 1).begins_with(WAYS_ON):
 		return text.substr(0, last + 1) + said + "\n" + text.substr(last + 1)
 	return text + "\n" + said
+
+
+#FUNCTION: What is here, as a space's own records say
+#Params: provisions - the things the space states, or anything where it states
+#	none
+#	items - {item id: definition}
+#Returns: the lines a space says about the things in it, or [] where it says
+#	nothing about them
+#Notes: One line, because a thing is not a person: each thing the space holds is
+#	named by its definition, and a thing the module has no name for is shown by
+#	its id rather than left out, so a room is never bare of something a player
+#	could be shown (ScriptsAndState.md §4 q4). The converter names most of the
+#	source's nameless things on the way in, so what lands here is what nobody
+#	could read. What a container holds is the container's business and is not
+#	read out with it.
+static func what_lines(provisions, items) -> Array:
+	if typeof(provisions) != TYPE_ARRAY:
+		return []
+	var held = []
+	for thing in provisions:
+		if typeof(thing) != TYPE_DICTIONARY:
+			continue
+		var shown = _thing_name(thing, items)
+		if shown != "":
+			held.append(shown)
+	if held.empty():
+		return []
+	return ["You can see: %s." % _and_list(held)]
+
+
+# What a player is shown for a thing: what the module calls it, or the id of the
+# definition it was placed from where the module has no name for it.
+static func _thing_name(thing: Dictionary, items) -> String:
+	var id = str(thing.get("id", "")).strip_edges()
+	if typeof(items) == TYPE_DICTIONARY and items.has(id):
+		var definition = items[id]
+		if typeof(definition) == TYPE_DICTIONARY:
+			var named = definition.get("name")
+			if typeof(named) == TYPE_DICTIONARY:
+				var shown = str(named.get("default", "")).strip_edges()
+				if shown != "":
+					return shown
+	return id
 
 
 #FUNCTION: Who is here, as a space's own records say

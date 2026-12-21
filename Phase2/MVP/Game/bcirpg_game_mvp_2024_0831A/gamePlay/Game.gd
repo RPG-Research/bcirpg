@@ -114,6 +114,14 @@ var loaded_module = {}
 #	who is here and are left to their own prose.
 var loaded_creatures = {}
 
+#Name: loaded_items
+#Use: {id: definition} for the module's items, the words a thing's own
+#	placement does not carry: what it is called, and the reason a space saying
+#	what it holds is worth reading. Read with the regions, beside the creature
+#	definitions (ModuleText.space_text). Empty for a module without the section
+#	- a hand-written one - whose spaces say nothing about the things in them.
+var loaded_items = {}
+
 #Name: game_genre
 #Use: The genre this game is being played in, used by flags_fix() to substitute
 #	the module's generics. It belongs to the game, not to the player: it is
@@ -532,6 +540,7 @@ func runJSON_NodeBuilder(module_file_path:String)->Array:
 	regionsArray = ModuleDocument.build_regions(read.doc)
 	loaded_module = _module_info(read.doc, module_file_path)
 	loaded_creatures = ModuleDocument.creature_definitions(read.doc)
+	loaded_items = ModuleDocument.item_definitions(read.doc)
 	var nodeArray_JSON = ModuleDocument.starting_spaces(regionsArray)
 	if nodeArray_JSON.empty():
 		return _module_load_failed(module_file_path, ["no location holds the starting space"])
@@ -564,13 +573,14 @@ func show_space(space: Locale) -> void:
 
 #FUNCTION: What a space says
 #Params: the space's Locale
-#Returns: its prose, with who is here built from the records it states
-#Notes: The one place a space becomes words, so the people in it are read on
-#	every screen that shows one and not on some. A space that states no
-#	occupants - every space of a hand-written module - says exactly what its
-#	text says (ModuleText.space_text).
+#Returns: its prose, with who and what is here built from the records it states
+#Notes: The one place a space becomes words, so the people and the things in it
+#	are read on every screen that shows one and not on some. A space that states
+#	neither - every space of a hand-written module - says exactly what its text
+#	says (ModuleText.space_text).
 func space_text(space: Locale) -> String:
-	return ModuleText.space_text(space.locale_description, space.occupants, loaded_creatures)
+	return ModuleText.space_text(space.locale_description, space.occupants,
+		space.provisions, loaded_creatures, loaded_items)
 
 
 #FUNCTION: Write the game's own save
@@ -643,6 +653,7 @@ func _module_load_failed(path:String, errors:Array)->Array:
 	regionsArray = []
 	loaded_module = {}
 	loaded_creatures = {}
+	loaded_items = {}
 	game_genre = ""
 	nodeArray = []
 	current_region = null
@@ -998,6 +1009,7 @@ func load_game_save(path: String) -> void:
 	regionsArray = ModuleDocument.build_regions(module_read.doc)
 	loaded_module = module_info
 	loaded_creatures = ModuleDocument.creature_definitions(module_read.doc)
+	loaded_items = ModuleDocument.item_definitions(module_read.doc)
 	var found = findRelocationLocation([save.place.region, save.place.location,
 		save.place.space])
 	if found["space"] == null:
@@ -1069,6 +1081,7 @@ func _show_load_error(kind: String, path: String, what: String, errors: Array) -
 	regionsArray = []
 	loaded_module = {}
 	loaded_creatures = {}
+	loaded_items = {}
 	game_genre = ""
 	nodeArray = []
 	current_region = null

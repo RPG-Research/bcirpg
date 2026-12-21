@@ -33,11 +33,11 @@ func _run() -> void:
 	dir.make_dir_recursive(DIR)
 	base = JSON.parse(_read_text(DOC_PATH)).result
 
-	# The document the game ships loads, and the items section it does not need
-	# is tolerated.
+	# The document the game ships loads, with the items section it reads what a
+	# thing is from.
 	var read = ModuleDocument.load_path(DOC_PATH)
 	_check(read.ok and read.errors.empty(), "the tracked module document loads")
-	_check(read.doc.has("items"), "with the items section the game does not model")
+	_check(read.doc.has("items"), "with the items section the game reads things by")
 
 	var regions = ModuleDocument.build_regions(read.doc)
 	_check(regions.size() == 2 and regions[0].locale_name == "Realm of Tempestia" and
@@ -82,8 +82,9 @@ func _run() -> void:
 	_check(_same(_find_space(regions, "Test_003").locale_action_params, ["IN", "+10"]),
 		"a signed modifier keeps its text")
 
-	# Provisions are carried verbatim on the space, even though nothing reads
-	# them yet.
+	# Provisions are carried verbatim on the space, and the things they name are
+	# held by the document the way a person's definition is: this is the reader
+	# the game says what is here from (ScriptsAndState.md, piece 5).
 	var all_placed = true
 	for region in regions:
 		for location in region.contained_subLocations:
@@ -93,6 +94,8 @@ func _run() -> void:
 	_check(all_placed, "the module places nothing, and every space carries an empty list")
 
 	var placed = base.duplicate(true)
+	placed["items"] = {"item_definitions": [
+		{"id": "torch", "name": {"default": "a torch"}}, {"id": "oil"}]}
 	_space_dict(placed, "Boat_000")["provisions"] = [{"id": "torch", "quantity": 2,
 		"contents": [{"id": "oil", "quantity": 1}]}]
 	var placed_read = ModuleDocument.load_path(_write("placed.json", placed))
@@ -102,6 +105,29 @@ func _run() -> void:
 	_check(placed_boat.provisions.size() == 1 and placed_boat.provisions[0]["quantity"] == 2 and
 		placed_boat.provisions[0]["contents"][0]["id"] == "oil",
 		"and the placements, nesting included, are carried on the space")
+	var item_definitions = ModuleDocument.item_definitions(placed_read.doc)
+	_check(item_definitions.size() == 2 and
+		item_definitions["torch"]["name"]["default"] == "a torch",
+		"and what a thing is, by the id its placement names")
+	_check(ModuleDocument.item_definitions({}).empty(), "and nothing defines nothing")
+
+	# A thing is placed from a definition its own document holds, the same rule a
+	# person is placed under.
+	var unknown_thing = base.duplicate(true)
+	unknown_thing["items"] = {"item_definitions": [{"id": "torch"}]}
+	_space_dict(unknown_thing, "Boat_000")["provisions"] = [{"id": "lantern"}]
+	var unknown_thing_read = ModuleDocument.load_path(_write("unknown_thing.json", unknown_thing))
+	_check(not unknown_thing_read.ok and
+		_mentions(unknown_thing_read, ".provisions[0].id: 'lantern' is not a definition this module holds"),
+		"a thing placed from a definition the module does not hold is refused")
+	var bad_nest = base.duplicate(true)
+	bad_nest["items"] = {"item_definitions": [{"id": "torch"}, {"id": "oil"}]}
+	_space_dict(bad_nest, "Boat_000")["provisions"] = [{"id": "torch",
+		"contents": [{"id": "oil", "contents": [{"id": "lantern"}]}]}]
+	var bad_nest_read = ModuleDocument.load_path(_write("bad_nest.json", bad_nest))
+	_check(not bad_nest_read.ok and
+		_mentions(bad_nest_read, ".provisions[0].contents[0].contents[0].id: 'lantern'"),
+		"and a thing inside a thing inside a thing is checked the same way")
 
 	# Who is here is carried the same way, and the difference between a space
 	# that says nobody is and one that says nothing about it is kept: a
@@ -114,6 +140,7 @@ func _run() -> void:
 		{"id": "SAILOR", "creature": "nw_humsailor", "provisions": [{"id": "torch"}]}]
 	stated["creatures"] = {"creature_definitions": [
 		{"id": "nw_gypmale"}, {"id": "nw_humsailor", "name": {"default": "Sailor"}}]}
+	stated["items"] = {"item_definitions": [{"id": "torch"}]}
 	var stated_read = ModuleDocument.load_path(_write("stated.json", stated))
 	_check(stated_read.ok, "a document that records who is here loads")
 	var stated_regions = ModuleDocument.build_regions(stated_read.doc)

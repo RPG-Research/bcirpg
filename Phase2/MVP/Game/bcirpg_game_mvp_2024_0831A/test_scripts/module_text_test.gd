@@ -1,7 +1,7 @@
 #MODULE TEXT TEST:
-#	Headless test for the two things this game says in a module's own words:
-#	filling in the tokens a module names the character with, and naming the
-#	people a module placed in a space from the records it states.
+#	Headless test for what this game says in a module's own words: filling in
+#	the tokens a module names the character with, and naming the people and the
+#	things a module placed in a space from the records it states.
 #	A converted module carries the original's tokens through as written - the
 #	Tempest module says "Hello <FullName>!" and "against so potent a <class>" -
 #	and what a player should read is the name of the character they made.
@@ -19,6 +19,9 @@
 #	    out of its prose: the names go where the converter's own words went, a
 #	    person is named by the placement and then by their blueprint, and a
 #	    space that states nobody, or states nothing at all, is told apart
+#	  * what is here the same way: every thing the space holds is listed by the
+#	    module's name for it, and by the id of the definition it was placed from
+#	    where the module has no name for it
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    -s res://test_scripts/module_text_test.gd
@@ -105,35 +108,67 @@ func _run() -> void:
 	var trinculo = {"id": "TRINCULO", "creature": "nw_gypmale", "name": "Trinculo",
 		"conversation": "p1_g1_tut2_trink"}
 	var alonso = {"id": "KingAlonso", "creature": "nw_noblmale", "name": "King Alonso"}
-	var definitions = {"nw_gypmale": {"id": "nw_gypmale"}}
-	_check(ModuleText.space_text(prose, [trinculo, alonso], definitions) ==
+	var people = {"nw_gypmale": {"id": "nw_gypmale"}}
+	_check(ModuleText.space_text(prose, [trinculo, alonso], null, people, {}) ==
 		"You are in the ship.\nBelow decks, at night.\nHere: Trinculo.\n" +
 		"King Alonso is here, and has nothing to say.\nWays on: the beach.",
 		"the people in a space are named from the records, before the ways on")
 
 	var by_blueprint = {"p1d10sebastian": {"id": "p1d10sebastian",
 		"name": {"default": "Sebastian"}, "conversation": "p1d10seb_dialog1"}}
-	_check(ModuleText.space_text(prose, [{"id": "p1D10Sebastian", "creature": "p1d10sebastian"}],
-		by_blueprint).find("Here: Sebastian.") >= 0,
+	var placed_by_blueprint = ModuleText.space_text(prose,
+		[{"id": "p1D10Sebastian", "creature": "p1d10sebastian"}], null, by_blueprint, {})
+	_check(placed_by_blueprint.find("Here: Sebastian.") >= 0,
 		"a person put in a space by their blueprint is named, and spoken to, by the definition")
 
-	_check(ModuleText.space_text(prose, [], definitions).find("Nobody is here.") >= 0,
+	_check(ModuleText.space_text(prose, [], null, people, {}).find("Nobody is here.") >= 0,
 		"a space that says nobody is here says it")
 	_check(ModuleText.space_text(prose, [{"id": "nw_seagullwalk", "creature": "nw_seagullwalk"}],
-		definitions).find("Something is here.") >= 0,
+		null, people, {}).find("Something is here.") >= 0,
 		"and a space holding only someone the module never named says something is")
 
 	var two_silent = [alonso, {"id": "SAILOR", "creature": "nw_humsailor", "name": "Sailor"}]
-	_check(ModuleText.space_text(prose, two_silent, definitions).find(
+	_check(ModuleText.space_text(prose, two_silent, null, people, {}).find(
 		"King Alonso and Sailor are here, and have nothing to say.") >= 0,
 		"people with nothing to say are named, and left at that")
 
-	_check(ModuleText.space_text("You are in the woods.", [trinculo], definitions) ==
+	#What a space holds is said the same way and from the same kind of records:
+	#the module places things rather than writing them into its prose, and a
+	#thing it has no name for is shown by the id of the definition it was placed
+	#from, so a room is never bare of something a player could be shown
+	#(ScriptsAndState.md, piece 5).
+	var things = {"sebastianskey": {"id": "sebastianskey", "name": {"default": "Sebastian's Key"}},
+		"jailchest": {"id": "jailchest"}, "nw_it_gem012": {"id": "nw_it_gem012"}}
+	var key = {"id": "sebastianskey"}
+	var chest = {"id": "jailchest", "contents": [{"id": "nw_it_gem012"}]}
+	_check(ModuleText.what_lines([key], things) == ["You can see: Sebastian's Key."],
+		"a thing with a name in the module is shown by it")
+	_check(ModuleText.what_lines([chest], things) == ["You can see: jailchest."],
+		"a thing the module has no name for is shown by its id, and what it holds is its own business")
+
+	_check(ModuleText.space_text("You are in the hall.", null, [chest, key], people, things) ==
+		"You are in the hall.\nYou can see: jailchest and Sebastian's Key.",
+		"the things in a space are listed, in the order the module placed them")
+	_check(ModuleText.space_text("You are in the ship.", [trinculo], [chest], people, things) ==
+		"You are in the ship.\nHere: Trinculo.\nYou can see: jailchest.",
+		"and after the people, since a person is not a thing")
+
+	_check(ModuleText.space_text(prose, null, null, people, things) == prose,
+		"a space that says nothing about what it holds says exactly what it wrote")
+	_check(ModuleText.space_text(prose, null, [], people, things) == prose,
+		"and one that states an empty list is the same, as every hand-written space is")
+	_check(ModuleText.what_lines(null, things).empty(), "and gives no lines to build from")
+
+	_check(ModuleText.space_text(prose, null, [{"id": "nw_it_gem012"}], people, {}) ==
+		"You are in the ship.\nBelow decks, at night.\nYou can see: nw_it_gem012.\nWays on: the beach.",
+		"a module holding no definitions for its things still has them read out by id")
+
+	_check(ModuleText.space_text("You are in the woods.", [trinculo], null, people, {}) ==
 		"You are in the woods.\nHere: Trinculo.",
 		"with no way on, the people are said after the prose the module wrote")
-	_check(ModuleText.space_text(prose, null, definitions) == prose,
+	_check(ModuleText.space_text(prose, null, null, people, {}) == prose,
 		"a space that says nothing about who is here says exactly what it wrote")
-	_check(ModuleText.here_lines(null, definitions).empty(), "and gives no lines to build from")
+	_check(ModuleText.here_lines(null, people).empty(), "and gives no lines to build from")
 
 	if failures == 0:
 		print("all checks passed")

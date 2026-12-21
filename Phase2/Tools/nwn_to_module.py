@@ -909,6 +909,65 @@ def _person(creature, name, conversation, by_resref, creature_by_resref, report)
     return person
 
 
+# What to call a definition the source cannot name.
+#
+# A definition ends up unnamed when the words for it are not in the module: a
+# stock blueprint's name is a StrRef into NWN's dialog.tlk, which a conversion is
+# not given, and a placeable can be placed with no name at all. The run reports
+# those (see _catalogue) instead of the converter coining names it cannot read
+# out of a palette that is not on this machine. This table is the author's answer
+# to that report, and it lives here rather than in the module so that a re-run of
+# the conversion writes the same document: a hand-named module would lose its
+# names the next time its .mod was converted.
+#
+# Keyed by the definition's id - a placed thing by its tag, a blueprint by its
+# resref - and written into a definition that has no name of its own, so a name
+# the source does carry is never overruled. A name here is a display name; only
+# what the source's own handle says is claimed for it, and a thing nobody can
+# read is left out rather than guessed at, so the run still reports it.
+NAMES = {
+    # The things the module places, named by the tag it places them under.
+    "x3_plc_barrel1": "a barrel",
+    "x3_plc_jars001": "some jars",
+    "x0_tres_goldlow": "a heap of gold",
+    "bathchest": "a chest",
+    "dinnerchest": "a chest",
+    "jailchest": "a chest",
+    "p1h5lootbag": "a loot bag",
+    # Blueprints the module ships, named by the resref's own word.
+    "castlekey": "a castle key",
+    # NWN's stock palette, named by what the resref says the thing is and no
+    # more: which potion, and which gem, is in NWN's data files.
+    "nw_it_creitem005": "a creature's kit",
+    "nw_it_creitem201": "a creature's kit",
+    "nw_it_gem005": "a gem",
+    "nw_it_gem006": "a gem",
+    "nw_it_gem009": "a gem",
+    "nw_it_gem010": "a gem",
+    "nw_it_gem012": "a gem",
+    "nw_it_mbracer007": "a pair of bracers",
+    "nw_it_mneck001": "a necklace",
+    "nw_it_mpotion001": "a potion",
+    "nw_it_mpotion012": "a potion",
+    "nw_it_mpotion020": "a potion",
+    "nw_it_mpotion021": "a potion",
+    "nw_it_mring001": "a ring",
+}
+
+
+def _name_from_the_table(definitions, report, counted_as):
+    """Name the definitions the source could not, from NAMES.
+
+    Called by both catalogues, last, once every definition exists and every name
+    the module itself carries has been written.
+    """
+    for identifier, record in definitions.items():
+        if "name" in record or identifier not in NAMES:
+            continue
+        record["name"] = {"default": NAMES[identifier]}
+        report[counted_as] += 1
+
+
 def _catalogue(blueprints, contents, report):
     """The module's item definitions, as the items subschema states one.
 
@@ -934,7 +993,8 @@ def _catalogue(blueprints, contents, report):
       any and absent where it does not - NWN's stock palette lives in NWN's data
       files, not here - so most of these are defined with nothing but an id, and
       the run counts them for the author rather than the converter coining names
-      out of a palette it cannot read;
+      out of a palette it cannot read. NAMES is where the author answers that
+      count, and it is applied last, to what is still unnamed;
     * a name typed in the toolset sits on the placed copy rather than on the
       shared blueprint, so the placements are asked for a name first.
 
@@ -1030,6 +1090,9 @@ def _catalogue(blueprints, contents, report):
 
     report["definitions_without_a_name"] = sum(
         1 for record in definitions.values() if "name" not in record)
+    _name_from_the_table(definitions, report, "named_from_the_table")
+    report["definitions_still_unnamed"] = sorted(
+        record["id"] for record in definitions.values() if "name" not in record)
     report["shipped_blueprints"] = len(blueprints)
     return list(definitions.values()), by_resref
 
@@ -1094,6 +1157,9 @@ def _creature_catalogue(blueprints, placed, dialogues, report):
     report["shipped_creatures"] = len(blueprints)
     report["creature_definitions_without_a_name"] = sum(
         1 for record in definitions.values() if "name" not in record)
+    _name_from_the_table(definitions, report, "creatures_named_from_the_table")
+    report["creature_definitions_still_unnamed"] = sorted(
+        record["id"] for record in definitions.values() if "name" not in record)
     return list(definitions.values()), by_resref
 
 
@@ -1247,6 +1313,8 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # What the conversion of a placement found (see _catalogue): the things
         # themselves, what could be defined from them, and what could not.
         "definitions": 0, "definitions_without_a_name": 0, "containers": 0,
+        "named_from_the_table": 0, "definitions_still_unnamed": [],
+        "creatures_named_from_the_table": 0,
         "shipped_blueprints": 0, "stock_blueprints": 0,
         "blueprints_named_two_ways": set(),
         "people_placed": 0, "people_without_a_tag": 0,
@@ -1256,7 +1324,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # the module defines about a person, and how much of it is NWN's palette
         # standing in as this module's own copy of a blueprint it does not ship.
         "creature_definitions": 0, "creature_definitions_without_a_name": 0,
-        "stock_creatures": 0,
+        "stock_creatures": 0, "creature_definitions_still_unnamed": [],
         "placements_without_a_creature_definition": 0,
         "undefined_creatures": set(), "creature_definitions_named": set(),
     }
@@ -2129,6 +2197,12 @@ def main(argv=None):
           "in the source" % (
               report["definitions"], report["shipped_blueprints"], report["containers"],
               report["stock_blueprints"], report["definitions_without_a_name"]))
+    if report["named_from_the_table"]:
+        print("  named from this tool's names table, the source having no words for them: %d"
+              % report["named_from_the_table"])
+    if report["definitions_still_unnamed"]:
+        print("  things with no name to show, so the game says their id: %s"
+              % ", ".join(report["definitions_still_unnamed"]))
     print("  the source's own numbers on a placed thing (cost, stack size, charges) are not "
           "carried: the items subschema's units are undefined (#122)")
     if report["blueprints_named_two_ways"]:
@@ -2147,6 +2221,13 @@ def main(argv=None):
               report["creature_definitions"], report["shipped_creatures"],
               report["stock_creatures"],
               unplaced_creatures, report["creature_definitions_without_a_name"]))
+    if report["creatures_named_from_the_table"]:
+        print("  named from this tool's names table, the source having no words for them: %d"
+              % report["creatures_named_from_the_table"])
+    if report["creature_definitions_still_unnamed"]:
+        print("  people with no name to show, so a space they stand in says only that "
+              "something is here: %s"
+              % ", ".join(report["creature_definitions_still_unnamed"]))
     if report["placements_without_a_creature_definition"]:
         print("  people whose blueprint the catalogue could not name, so the document "
               "holds a reference and no definition: %d occupant(s) of %d blueprint(s) "
