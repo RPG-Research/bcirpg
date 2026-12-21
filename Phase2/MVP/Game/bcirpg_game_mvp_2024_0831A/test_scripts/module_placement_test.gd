@@ -1,0 +1,461 @@
+#MODULE PLACEMENT TEST:
+#	Headless test that a converted module says what the original placed in it,
+#	and that its records and its words say the same thing. The module document
+#	carries the same tree the loader builds (ModuleDocument), and what a space
+#	holds is written beside its text: `occupants` for the people standing in it,
+#	`provisions` for the things, each naming a definition - an item in the items
+#	section, a person in the creatures section (ModuleSchemas.md §3 and §4,
+#	Documentation/ScriptsAndState.md).
+#	What it checks, of the converted module:
+#	  * the document reads and validates with the game's own reader
+#	  * every person and every placement is a record of the shape the schema
+#	    states, and a definition's id is in the alphabet the item schema gives
+#	  * a person's conversation is one the space actually offers, so a record
+#	    cannot name a dialogue no option reaches
+#	  * a container holds what was put in it, nested inside it, rather than the
+#	    space listing the contents beside the container
+#	  * the things the original left in its holders are the things the document
+#	    holds, by name where the module named them
+#	  * every occupant names the creature definition it was placed from, and the
+#	    one the module defines is the authored Sebastian, whose name and dialogue
+#	    are the definition's rather than the placement's
+#	  * the six creature blueprints the module ships are defined, placed or not
+#	  * the words agree with the records: a space whose text names a person has a
+#	    record naming them, and one holding nobody unnamed says so
+#	Nothing reads the records at play yet: this is piece 1 of
+#	Documentation/ScriptsAndState.md, and the game carries them untouched.
+#	Run from this project:
+#	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
+#	    -s res://test_scripts/module_placement_test.gd
+#	Exits non-zero on failure.
+
+extends MainLoop
+
+const ModuleDocument = preload("res://gamePlay/ModuleDocument.gd")
+const ModuleLocations = preload("res://gamePlay/ModuleLocations.gd")
+
+const MODULE = "Module_Demo_004_Tempestia"
+
+# The alphabet the item schema gives a definition's id: it is a machine key, and
+# module text refers to items by it (**/id** flags).
+const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789_"
+
+var failures = 0
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _iteration(_delta: float) -> bool:
+	return true
+
+
+func _run() -> void:
+	print("--- module placement test ---")
+
+	var path = ModuleLocations.SHIPPED_DIR + "/" + MODULE + ".json"
+	_check(File.new().file_exists(path),
+		"the converted module is where the game keeps its own modules")
+
+	var read = ModuleDocument.load_path(path)
+	_check(read.ok, "%s reads, and validates" % MODULE)
+	if not read.ok:
+		for problem in read.errors:
+			print("        " + str(problem))
+		_finish()
+		return
+
+	var doc = read.doc
+	var holdings = _holdings(doc)
+	var people = _people(holdings)
+	var placements = _placements(holdings)
+	var definitions = _definitions(doc)
+	var creatures = _creatures(doc)
+
+	print("        %d space(s) record what is here: %d person(s), %d placement(s)" %
+		[holdings.size(), people.size(), placements.size()])
+	print("        definitions: %d item(s), %d creature(s)" % [definitions.size(), creatures.size()])
+
+	_check(people.size() > 0, "the module says who is standing in its spaces")
+	_check(placements.size() > 0, "and what they hold")
+
+	# -- the records are the shape the schema states
+	var bad_people = 0
+	for whose in people:
+		var person = whose["person"]
+		if not _is_tag(str(person.get("id", ""))):
+			bad_people += 1
+		elif person.has("name") and str(person["name"]).strip_edges() == "":
+			bad_people += 1
+	_check(bad_people == 0, "every person is recorded with the tag they were placed under (%d)" % people.size())
+
+	var bad_placements = 0
+	var bad_quantities = 0
+	for whose in placements:
+		var placement = whose["placement"]
+		if not _is_safe_id(str(placement.get("id", ""))):
+			bad_placements += 1
+		if placement.has("quantity") and typeof(placement["quantity"]) != TYPE_REAL and \
+				typeof(placement["quantity"]) != TYPE_INT:
+			bad_quantities += 1
+	_check(bad_placements == 0,
+		"every placement names a definition (%d, nesting included)" % placements.size())
+	_check(bad_quantities == 0, "and states a whole number of anything it states a count of")
+
+	var bad_definitions = 0
+	var ids = {}
+	var catalogue_holds_places = 0
+	for definition in definitions:
+		var id = str(definition.get("id", ""))
+		if not _is_safe_id(id) or ids.has(id):
+			bad_definitions += 1
+		ids[id] = true
+		# A definition is what a thing is, not a place one was put: the contents
+		# and counts belong to the placement (ModuleSchemas.md §4).
+		if definition.has("contents") or definition.has("quantity"):
+			catalogue_holds_places += 1
+	_check(bad_definitions == 0,
+		"every definition an id in the item schema's alphabet, unique in the document (%d)" % definitions.size())
+	_check(catalogue_holds_places == 0,
+		"and the catalogue holds definitions rather than places")
+
+	# -- a record cannot name a dialogue no option reaches
+	var unreachable = 0
+	for whose in people:
+		var person = whose["person"]
+		if not person.has("conversation"):
+			continue
+		var names_it = false
+		for option in whose["space"]["options"]:
+			if typeof(option) == TYPE_DICTIONARY and \
+					str(option.get("goto", "")).find("__" + str(person["conversation"]) + "_e") >= 0:
+				names_it = true
+		if not names_it:
+			unreachable += 1
+			print("        %s: %s carries %s, which no option reaches"
+				% [whose["space"]["id"], person.get("id"), person.get("conversation")])
+	_check(unreachable == 0, "every conversation a person carries is one their space offers")
+
+	# -- the words and the records agree
+	#
+	# A person is named either by their own placement or by the definition it was
+	# placed from: the authored Sebastian's name is the blueprint's, so the
+	# occupant carries none and the text still names him.
+	var unnamed_in_words = 0
+	var named_in_words = 0
+	for whose in holdings:
+		var named = []
+		var unnamed = 0
+		for person in whose["space"].get("occupants", []):
+			if typeof(person) != TYPE_DICTIONARY:
+				continue
+			var shown = _shown_name(person, creatures)
+			if shown != "":
+				named.append(shown)
+			else:
+				unnamed += 1
+		for name in named:
+			if whose["space"]["text"].find(name) < 0:
+				named_in_words += 1
+				print("        %s: the text does not name %s" % [whose["space"]["id"], name])
+		if unnamed > 0 and named.empty() and whose["space"]["text"].find("Something is here.") < 0:
+			unnamed_in_words += 1
+			print("        %s: nobody is named here, and the text does not say something is"
+				% whose["space"]["id"])
+	_check(named_in_words == 0, "every person the module names is named in the text of their space")
+	_check(unnamed_in_words == 0,
+		"and a space holding only people the module never named says something is here")
+
+	# -- what the original left, by name where the module named it
+	var by_name = {}
+	for definition in definitions:
+		if definition.has("name"):
+			by_name[str(definition["name"]["default"])] = str(definition["id"])
+	_check(by_name.has("Sebastian's Key") and by_name.has("Sebastian's Rage"),
+		"the items the module renamed are defined under the names it gave them")
+	_check(by_name.has("Odd Journal") and by_name.has("Sebastian's Items"),
+		"and so is the journal the castle chest holds, and the sack that holds the key")
+
+	var key = str(by_name.get("Sebastian's Key", ""))
+	var hold = _holder_of(holdings, key)
+	_check(key != "" and hold != "" and hold.find("Sebastian's camp") >= 0,
+		"the key is placed where the original put it: inside the sack in Sebastian's camp")
+
+	var jail = _provisions_named(holdings, "jailchest")
+	_check(jail.size() == 1 and jail[0].get("contents", []).size() == 7,
+		"the chest by the jail holds the seven things the original left in it")
+
+	var sack = _provisions_named(holdings, "p1d10seb_loot")
+	_check(sack.size() == 1 and sack[0].get("contents", []).size() == 4,
+		"and the sack in Sebastian's camp holds the four the original left in that")
+
+	# A definition is written for a thing the module's own blueprints define, and
+	# for a container it places - a container is a holder, and a holder has to be
+	# a definition. Anything else the module ships no blueprint for stays a
+	# reference: a stock NWN gem is not this module's to define.
+	var containers = 0
+	var undefined_ids = {}
+	for whose in placements:
+		var id = str(whose["placement"].get("id", ""))
+		var definition = _definition(definitions, id)
+		if definition == null:
+			undefined_ids[id] = true
+		elif definition.has("aspects") and definition["aspects"].has("container"):
+			containers += 1
+	_check(containers == 8, "the eight containers the original placed are defined as containers")
+	print("        %d placement name(s) the module ships no blueprint for, left undefined"
+		% undefined_ids.size())
+
+	# A person the module never named is still here, and what they carry is
+	# written on them rather than on the space.
+	var carrying = 0
+	for whose in people:
+		var person = whose["person"]
+		if not person.has("name") and not person.has("conversation") and person.has("provisions"):
+			carrying += 1
+	_check(carrying == 1, "someone the module never named is here, carrying what the original left on them")
+
+	# -- the creatures section: what the module defines about a person
+	#
+	# The items section can hold a definition nothing places, and the creatures
+	# section is the same section one noun over (ModuleSchemas.md §3). Its test is
+	# the same test: a person is placed from a definition, the definition is
+	# written when the module itself defines it, and an occupant carries only the
+	# words its own placement supplies.
+	var bad_creatures = 0
+	var creature_ids = {}
+	for creature in creatures:
+		var cid = str(creature.get("id", ""))
+		if not _is_safe_id(cid) or creature_ids.has(cid):
+			bad_creatures += 1
+		creature_ids[cid] = true
+	_check(bad_creatures == 0,
+		"every creature definition an id in the same alphabet, unique in the section (%d)"
+		% creatures.size())
+	_check(creatures.size() == 6, "the module's six own creature blueprints are all defined")
+
+	# The five nothing places are here too: a definition may exist unplaced, which
+	# is the whole reason the section exists.
+	var unplaced = 0
+	for cid in ["mirrormirror", "p1h5crab", "sebastian", "stephano", "triculo"]:
+		if creature_ids.has(cid):
+			unplaced += 1
+	_check(unplaced == 5, "including the five the source never puts in an area")
+
+	var unlinked = 0
+	for creature in creatures:
+		if not creature.has("conversation"):
+			continue
+		if not _conversation_is_offered(doc, str(creature["conversation"])):
+			unlinked += 1
+			print("        %s carries %s, which no option reaches"
+				% [creature.get("id"), creature.get("conversation")])
+	_check(unlinked == 0, "every dialogue a creature definition carries is one the document holds")
+
+	# Every occupant names the definition it was placed from, held by the module or
+	# not: an area of this source places nothing the module defines, so most of
+	# them are references it cannot resolve.
+	var unnamed_creature = 0
+	var resolved = 0
+	var stock = 0
+	for whose in people:
+		var person = whose["person"]
+		if not person.has("creature"):
+			unnamed_creature += 1
+			continue
+		if creature_ids.has(str(person["creature"])):
+			resolved += 1
+		else:
+			stock += 1
+	_check(unnamed_creature == 0, "every person names the definition they were placed from")
+	_check(stock == 14 and resolved == 1,
+		"and all but one of them is a stock blueprint this module does not define (%d of %d)"
+		% [stock, people.size()])
+
+	# The one it does define is the authored Sebastian: his blueprint, not the
+	# walk-on of the same name on the tutorial ship, and the definition carries
+	# what a placement of him would otherwise repeat.
+	var sebastian = null
+	for whose in people:
+		if str(whose["person"].get("id", "")) == "p1D10Sebastian":
+			sebastian = whose["person"]
+	var authored = _creature(creatures, "p1d10sebastian")
+	_check(sebastian != null and str(sebastian.get("creature", "")) == "p1d10sebastian",
+		"the authored Sebastian is placed from the creature definition he is")
+	_check(authored != null and str(authored.get("name", {}).get("default", "")) == "Sebastian" and \
+			str(authored.get("conversation", "")) == "p1d10seb_dialog1",
+		"and the definition, not the placement, is where his name and dialogue live")
+	_check(sebastian != null and not sebastian.has("name") and not sebastian.has("conversation"),
+		"so the placement of him adds no words of its own")
+
+	_finish()
+
+
+#FUNCTION: Every space of the document that records who or what is here
+#Params: the module document
+#Returns: [{place, space}], one per space carrying occupants or provisions
+func _holdings(doc) -> Array:
+	var out = []
+	for region in doc.get("regions", []):
+		if typeof(region) != TYPE_DICTIONARY:
+			continue
+		for location in region.get("locations", []):
+			if typeof(location) != TYPE_DICTIONARY:
+				continue
+			for space in location.get("spaces", []):
+				if typeof(space) != TYPE_DICTIONARY:
+					continue
+				if space.has("occupants") or space.has("provisions"):
+					out.append({
+						"place": "%s / %s" % [region.get("name", ""), location.get("name", "")],
+						"space": space})
+	return out
+
+
+#FUNCTION: Every person recorded in a space, and the space they are in
+func _people(holdings) -> Array:
+	var out = []
+	for whose in holdings:
+		for person in whose["space"].get("occupants", []):
+			if typeof(person) == TYPE_DICTIONARY:
+				out.append({"place": whose["place"], "space": whose["space"], "person": person})
+	return out
+
+
+#FUNCTION: Every placement recorded in a space or held by another placement or a
+#	person, nesting included
+func _placements(holdings) -> Array:
+	var out = []
+	for whose in holdings:
+		for placement in whose["space"].get("provisions", []):
+			_collect(placement, whose, out)
+		for person in whose["space"].get("occupants", []):
+			if typeof(person) != TYPE_DICTIONARY:
+				continue
+			for placement in person.get("provisions", []):
+				_collect(placement, whose, out)
+	return out
+
+
+func _collect(placement, whose, out) -> void:
+	if typeof(placement) != TYPE_DICTIONARY:
+		return
+	out.append({"place": whose["place"], "space": whose["space"], "placement": placement})
+	for nested in placement.get("contents", []):
+		_collect(nested, whose, out)
+
+
+#FUNCTION: The definitions the module's items section holds, as a list
+func _definitions(doc) -> Array:
+	var items = doc.get("items", {})
+	if typeof(items) != TYPE_DICTIONARY:
+		return []
+	var definitions = items.get("item_definitions", [])
+	return definitions if typeof(definitions) == TYPE_ARRAY else []
+
+
+#FUNCTION: The definitions the module's creatures section holds, as a list
+func _creatures(doc) -> Array:
+	var section = doc.get("creatures", {})
+	if typeof(section) != TYPE_DICTIONARY:
+		return []
+	var creatures = section.get("creature_definitions", [])
+	return creatures if typeof(creatures) == TYPE_ARRAY else []
+
+
+#FUNCTION: What a player is shown for a person: their placement's name, or the
+#	definition's, or "" where the module named them nowhere
+func _shown_name(person, creatures) -> String:
+	if person.has("name"):
+		return str(person["name"]).strip_edges()
+	var creature = _creature(creatures, str(person.get("creature", "")))
+	if creature != null and creature.has("name"):
+		return str(creature["name"].get("default", "")).strip_edges()
+	return ""
+
+
+#FUNCTION: One creature definition by id, or null
+func _creature(creatures, id: String):
+	for creature in creatures:
+		if typeof(creature) == TYPE_DICTIONARY and str(creature.get("id", "")) == id:
+			return creature
+	return null
+
+
+#FUNCTION: Whether some space's option reaches a conversation, by its resref
+#Notes: A conversation is played inside the location it happens in, so every one
+#	it holds is reached by an option's goto naming "<location>__<resref>_e<n>".
+func _conversation_is_offered(doc, conversation: String) -> bool:
+	for region in doc.get("regions", []):
+		if typeof(region) != TYPE_DICTIONARY:
+			continue
+		for location in region.get("locations", []):
+			if typeof(location) != TYPE_DICTIONARY:
+				continue
+			for space in location.get("spaces", []):
+				if typeof(space) != TYPE_DICTIONARY:
+					continue
+				for option in space.get("options", []):
+					if typeof(option) == TYPE_DICTIONARY and \
+							str(option.get("goto", "")).find("__" + conversation + "_e") >= 0:
+						return true
+	return false
+
+
+#FUNCTION: One definition by id, or null
+func _definition(definitions, id: String):
+	for definition in definitions:
+		if typeof(definition) == TYPE_DICTIONARY and str(definition.get("id", "")) == id:
+			return definition
+	return null
+
+
+#FUNCTION: The space a placement naming a definition is in
+func _holder_of(holdings, id: String) -> String:
+	for whose in _placements(holdings):
+		if str(whose["placement"].get("id", "")) == id:
+			return whose["place"]
+	return ""
+
+
+#FUNCTION: The placements naming a definition, wherever they are held
+func _provisions_named(holdings, id: String) -> Array:
+	var out = []
+	for whose in _placements(holdings):
+		if str(whose["placement"].get("id", "")) == id:
+			out.append(whose["placement"])
+	return out
+
+
+#FUNCTION: Whether a definition's id is in the alphabet the item schema gives
+func _is_safe_id(id: String) -> bool:
+	if id == "":
+		return false
+	for i in range(id.length()):
+		if ID_ALPHABET.find(id.substr(i, 1)) < 0:
+			return false
+	return true
+
+
+#FUNCTION: Whether a person's id is the tag they were placed under
+#Notes: Kept as the module writes it, because that is what the original's own
+#	scripts look a person up by, so only the shape a tag has is checked here.
+func _is_tag(id: String) -> bool:
+	return id != "" and id.strip_edges() == id and id.find(" ") < 0
+
+
+func _finish() -> void:
+	if failures == 0:
+		print("all checks passed")
+	else:
+		print("%d check(s) failed" % failures)
+	OS.exit_code = failures
+
+
+func _check(condition: bool, what: String) -> void:
+	if condition:
+		print("PASS  " + what)
+	else:
+		failures = failures + 1
+		print("FAIL  " + what)

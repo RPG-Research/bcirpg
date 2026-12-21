@@ -7,7 +7,9 @@
     "Phase 1 of this project built The Tempest as a Neverwinter Nights module; this is that adventure in the bcirpg module format.",
     "One location per area, opening where the original opened (The ship). An area offers the doors out of it and the people in it, and a conversation plays inside the area it happens in.",
     "NWN areas carry no prose, so an area's line is synthesised and its description is empty. The dialogue is the original text.",
-    "Empty dialogue lines in the source became '\u2026' for text and '[Continue]' for a label."
+    "Empty dialogue lines in the source became '\u2026' for text and '[Continue]' for a label.",
+    "What the original placed is placed here: the chests and bags an area holds, with what is inside them, and the people standing in it. A thing whose blueprint this module does not ship (NWN's own stock items) is left as a reference to a definition the module's items section does not hold.",
+    "The people are placed the same way and read the same way: an occupant names the creature definition it was placed from, and a person placed from a stock NWN blueprint (which is every creature an area places) is the same kind of unresolved reference. The creatures section holds what this module's own blueprints say about a person, placed or not."
   ],
   "regions": [
     {
@@ -39,6 +41,31 @@
                 {
                   "label": "Go north to the western woods",
                   "goto": "Sebastian's_camp_to_The_western_woods"
+                }
+              ],
+              "provisions": [
+                {
+                  "id": "p1d10seb_loot",
+                  "contents": [
+                    {
+                      "id": "nw_it_gem012"
+                    },
+                    {
+                      "id": "nw_it_gem010"
+                    },
+                    {
+                      "id": "p1d10sebsclub"
+                    },
+                    {
+                      "id": "sebastianskey"
+                    }
+                  ]
+                }
+              ],
+              "occupants": [
+                {
+                  "id": "p1D10Sebastian",
+                  "creature": "p1d10sebastian"
                 }
               ]
             },
@@ -389,6 +416,14 @@
                 {
                   "label": "Leave",
                   "goto": "Prospero's_abode_leave"
+                }
+              ],
+              "occupants": [
+                {
+                  "id": "Prospero",
+                  "creature": "nw_commale",
+                  "name": "Prospero",
+                  "conversation": "p1_b12_final_ft"
                 }
               ]
             },
@@ -787,6 +822,31 @@
                   "goto": "The_ship_to_unplaced"
                 }
               ],
+              "occupants": [
+                {
+                  "id": "Trinculo",
+                  "creature": "nw_gypmale",
+                  "name": "Trinculo",
+                  "conversation": "p1_g1_tut2_trink"
+                },
+                {
+                  "id": "Sebastian",
+                  "creature": "nw_guard",
+                  "name": "Sebastian",
+                  "conversation": "p1_g1_tut_sebtin"
+                },
+                {
+                  "id": "Stephano",
+                  "creature": "nw_shopkeep",
+                  "name": "Stephano",
+                  "conversation": "p1_g1_tut_steph"
+                },
+                {
+                  "id": "KingAlonso",
+                  "creature": "nw_noblmale",
+                  "name": "King Alonso"
+                }
+              ],
               "start": true
             },
             {
@@ -1008,6 +1068,85 @@
                 {
                   "label": "Go to the outer castle",
                   "goto": "The_Great_Hall_to_The_outer_castle"
+                }
+              ],
+              "provisions": [
+                {
+                  "id": "dinnerchest",
+                  "contents": [
+                    {
+                      "id": "b11plotjournal"
+                    }
+                  ]
+                },
+                {
+                  "id": "x3_plc_barrel1"
+                },
+                {
+                  "id": "bathchest",
+                  "contents": [
+                    {
+                      "id": "nw_it_mpotion001"
+                    },
+                    {
+                      "id": "nw_it_mpotion001"
+                    },
+                    {
+                      "id": "nw_it_mpotion020"
+                    },
+                    {
+                      "id": "nw_it_mring001"
+                    },
+                    {
+                      "id": "nw_it_mneck001"
+                    }
+                  ]
+                },
+                {
+                  "id": "x0_tres_goldlow"
+                },
+                {
+                  "id": "jailchest",
+                  "contents": [
+                    {
+                      "id": "nw_it_mpotion021"
+                    },
+                    {
+                      "id": "nw_it_mpotion021"
+                    },
+                    {
+                      "id": "nw_it_mpotion012"
+                    },
+                    {
+                      "id": "nw_it_mbracer007"
+                    },
+                    {
+                      "id": "nw_it_gem006"
+                    },
+                    {
+                      "id": "nw_it_gem005"
+                    },
+                    {
+                      "id": "nw_it_gem009"
+                    }
+                  ]
+                },
+                {
+                  "id": "x3_plc_jars001"
+                }
+              ],
+              "occupants": [
+                {
+                  "id": "KingAlanso",
+                  "creature": "nw_noblmale",
+                  "name": "King",
+                  "conversation": "fixed_alanso"
+                },
+                {
+                  "id": "plotMirror",
+                  "creature": "nw_comfemale",
+                  "name": "Katana",
+                  "conversation": "fixed_katana"
                 }
               ]
             },
@@ -1305,6 +1444,14 @@
                   "label": "Go south to the scrub",
                   "goto": "Caliban's_ground_to_The_scrub"
                 }
+              ],
+              "occupants": [
+                {
+                  "id": "CALIBAN",
+                  "creature": "nw_beggmale",
+                  "name": "Caliban",
+                  "conversation": "calibanf6"
+                }
               ]
             },
             {
@@ -1563,6 +1710,19 @@
                   "label": "Go south to the hay field",
                   "goto": "The_kelp_shore_to_The_hay_field"
                 }
+              ],
+              "occupants": [
+                {
+                  "id": "TRINCULO",
+                  "creature": "nw_gypmale",
+                  "name": "Trinculo",
+                  "conversation": "p1i3conv_trnculo"
+                },
+                {
+                  "id": "SAILOR",
+                  "creature": "nw_humsailor",
+                  "name": "Sailor"
+                }
               ]
             },
             {
@@ -1765,6 +1925,14 @@
                   "label": "Go to the western woods",
                   "goto": "The_woods_to_The_western_woods"
                 }
+              ],
+              "occupants": [
+                {
+                  "id": "ARIEL_E9",
+                  "creature": "nw_gypsy007",
+                  "name": "Ariel",
+                  "conversation": "figure1"
+                }
               ]
             },
             {
@@ -1862,6 +2030,14 @@
                 {
                   "label": "Go south to the dry bed",
                   "goto": "Stephano's_camp_to_The_dry_bed"
+                }
+              ],
+              "occupants": [
+                {
+                  "id": "NPC_Stephano",
+                  "creature": "nw_shopkeep",
+                  "name": "Stephano",
+                  "conversation": "p1f4shipstephano"
                 }
               ]
             },
@@ -2083,6 +2259,14 @@
                   "label": "Go south to the beach",
                   "goto": "The_scrub_to_The_beach"
                 }
+              ],
+              "occupants": [
+                {
+                  "id": "p1_F7_injured_animal",
+                  "creature": "nw_dog",
+                  "name": "Dog",
+                  "conversation": "p1_f7_inj_dog"
+                }
               ]
             },
             {
@@ -2217,6 +2401,17 @@
                   "label": "Go south to the long grass",
                   "goto": "The_mushroom_grove_to_The_long_grass"
                 }
+              ],
+              "occupants": [
+                {
+                  "id": "nw_seagullwalk",
+                  "creature": "nw_seagullwalk",
+                  "provisions": [
+                    {
+                      "id": "nw_it_creitem201"
+                    }
+                  ]
+                }
               ]
             },
             {
@@ -2270,6 +2465,16 @@
                 {
                   "label": "Go north to the mushroom grove",
                   "goto": "The_long_grass_to_The_mushroom_grove"
+                }
+              ],
+              "provisions": [
+                {
+                  "id": "p1h5lootbag",
+                  "contents": [
+                    {
+                      "id": "it_mring035"
+                    }
+                  ]
                 }
               ]
             },
@@ -2607,6 +2812,129 @@
     }
   ],
   "items": {
-    "item_definitions": []
+    "item_definitions": [
+      {
+        "id": "castlekey"
+      },
+      {
+        "id": "nw_it_creitem005"
+      },
+      {
+        "id": "nw_it_crewps031"
+      },
+      {
+        "id": "p1d10sebsclub",
+        "name": {
+          "default": "Sebastian's Rage"
+        }
+      },
+      {
+        "id": "sebastianskey",
+        "name": {
+          "default": "Sebastian's Key"
+        },
+        "description": {
+          "default": "This is a large bronze key, oddly flat, as if it fits together with something else."
+        }
+      },
+      {
+        "id": "b11plotjournal",
+        "name": {
+          "default": "Odd Journal"
+        }
+      },
+      {
+        "id": "p1d10seb_loot",
+        "name": {
+          "default": "Sebastian's Items"
+        },
+        "aspects": {
+          "container": {}
+        }
+      },
+      {
+        "id": "dinnerchest",
+        "aspects": {
+          "container": {}
+        }
+      },
+      {
+        "id": "x3_plc_barrel1",
+        "aspects": {
+          "container": {}
+        }
+      },
+      {
+        "id": "bathchest",
+        "aspects": {
+          "container": {}
+        }
+      },
+      {
+        "id": "x0_tres_goldlow",
+        "aspects": {
+          "container": {}
+        }
+      },
+      {
+        "id": "jailchest",
+        "aspects": {
+          "container": {}
+        }
+      },
+      {
+        "id": "x3_plc_jars001",
+        "aspects": {
+          "container": {}
+        }
+      },
+      {
+        "id": "p1h5lootbag",
+        "aspects": {
+          "container": {}
+        }
+      }
+    ]
+  },
+  "creatures": {
+    "creature_definitions": [
+      {
+        "id": "p1d10sebastian",
+        "name": {
+          "default": "Sebastian"
+        },
+        "conversation": "p1d10seb_dialog1"
+      },
+      {
+        "id": "mirrormirror",
+        "name": {
+          "default": "Mirror Mirror"
+        }
+      },
+      {
+        "id": "p1h5crab",
+        "name": {
+          "default": "Crab"
+        }
+      },
+      {
+        "id": "sebastian",
+        "name": {
+          "default": "Sebastian"
+        }
+      },
+      {
+        "id": "stephano",
+        "name": {
+          "default": "Stephano"
+        }
+      },
+      {
+        "id": "triculo",
+        "name": {
+          "default": "Triculo"
+        }
+      }
+    ]
   }
 }

@@ -1,8 +1,8 @@
 # Module document schema
 
-Design note for the one file that defines a module: its regions, its items, and where its items
-start. This is the umbrella the items schema became a part of — `ItemSchemas.md` is the `items`
-subschema, this note is the module around it.
+Design note for the one file that defines a module: its regions, what its things and its people
+are, and where both of them start. This is the umbrella the items schema became a part of —
+`ItemSchemas.md` is the `items` subschema, this note is the module around it.
 
 **Status:** proposal, not yet agreed. The game reads the document by default:
 `gamePlay/ModuleDocument.gd` checks it and builds the same Locale graph the XML loader builds,
@@ -10,19 +10,26 @@ and `Game.gd`'s `runJSON_NodeBuilder()` loads it; the XML loader (`runXML_NodeBu
 kept as the fallback for modules written in XML. The toolset writes it: the frame writes a new
 module document from File > New module... or opens one from File > Open module..., and the items
 wizard edits its items subsection, and an old companion items file is read as one and written
-back in this shape. What exists as a real document is
+back in this shape. Two real documents exist. The first is
 `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/_userFiles/Module_Demo_003_Loc.json` (tracked),
-transformed from that module's XML and verified equal to it, with the two field registries
-beside it.
+transformed from that module's XML and verified equal to it. The second is
+`Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/modules/Module_Demo_004_Tempestia.json` (tracked),
+converted from a Neverwinter Nights module and the richer example: it is the one that
+demonstrates provisions and occupants, so most rows of the registry are shown in it. The two
+field registries sit beside this note.
 
 Related:
 
 - `ItemSchemas.md` — the `items` subschema: definitions, uses, aspects, genre overrides
 - `item_schema.json` — that subschema's field registry, one row per field
-- `module_schema.json` — this note's field registry: the document's own fields, the regions,
-  the spaces, and the provisions they hold
+- `module_schema.json` — this note's field registry: the document's own fields, the regions, the
+  spaces, the provisions and occupants they hold, and the creatures section
 - `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/_userFiles/Module_Demo_003_Loc.json` — the
-  transformed module (the example behind `shown_in`)
+  transformed module (the example behind `shown_in` for the tree)
+- `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/modules/Module_Demo_004_Tempestia.json` — the
+  converted module (the example behind `shown_in` for provisions and occupants)
+- `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/Documentation/ScriptsAndState.md` — where
+  placement came from, what the converter writes, and what the later pieces owe it
 - Issue #120 — the toolset's wizards; #125 — place items in spaces and grant or remove them;
   #127 — the save owns instances; #129 — give the module definition an id
 
@@ -37,7 +44,8 @@ One JSON file per module. Its keys are the module's own, once, at the top:
   "system": "OPEND6",
   "_notes": [ "…author notes, one per string…" ],
   "regions": [ … ],
-  "items": { "item_definitions": [ … ] }
+  "items": { "item_definitions": [ … ] },
+  "creatures": { "creature_definitions": [ … ] }
 }
 ```
 
@@ -48,11 +56,14 @@ One JSON file per module. Its keys are the module's own, once, at the top:
 - `system` is the one system every number in the module is written in, hoisted from the items
   file (§6 of `ItemSchemas.md`), which is why the items subschema does not repeat it.
 - `_notes` are the module's author notes and belong to neither subschema.
-- `regions` and `items` are the two subschemas: the world and the catalogue.
+- `regions` and the two definition sections — `items` and `creatures` — are the subschemas: the
+  world, what a thing is, and what a person is. `regions` is the only one a module must have
+  content in; a document written before the creatures section existed simply carries none, as
+  the transformed `Module_Demo_003_Loc.json` does.
 
-The frame's Module Tree window browses both subschemas read-only — the items by tag and
-default name, the regions down to their spaces — and opens with the module. It never writes;
-the editors are the scenes that edit the document's sections.
+The frame's Module Tree window browses the subschemas read-only — the items by tag and
+default name, the creatures the same way, the regions down to their spaces — and opens with the
+module. It never writes; the editors are the scenes that edit the document's sections.
 
 Each subschema is one section for a save, so the module toolset and the items toolset are two
 writers on one document, and a save names only the section it changed — the section ownership
@@ -78,6 +89,7 @@ A space is what the player is in: a node with prose and choices.
 | `text` | the prose shown, carrying `**/word**` genre flags — opaque to the schema |
 | `options` | `[ { label, goto } ]`: the choices, in order |
 | `provisions` | what may start here (§4); absent when nothing does |
+| `occupants` | who is standing here (§4): `[ { id, creature, name?, conversation?, provisions? } ]`, where `id` is the tag the module placed them under; absent when nobody is |
 
 **Identity rules.** The engine resolves names by walking the tree, case-insensitively and
 first-match-wins (`Game.gd`'s `findRelocationLocation`), so:
@@ -127,13 +139,37 @@ older generation wrote plain repeated `Option_Labels` / `Option_GoTos`. Both are
 pairs here; the index pairing the XML relied on cannot shift a label onto another choice's
 destination.
 
-## 3. The items subschema
+## 3. The definitions subschemas
+
+The document carries two sections of definitions — `items`, what a thing is, and `creatures`,
+what a person is. Both are the same shape: a list of records under one `*_definitions` key, each
+record with an `id` in the item schema's safe alphabet, and each named by the placements in the
+world. A definition describes a kind, not a count and not a place.
+
+### The items subschema
 
 `items` holds the catalogue: `item_definitions`, the item records `ItemSchemas.md` describes.
 The items document's own header keys are not repeated inside it — `module`, `system` and
 `_notes` are the document's (§1), and `version` is the document's. Everything else about an
 item — its aspects, uses, genre overrides, the fields the form does not draw — is that note's,
 and its field registry is `item_schema.json`.
+
+### The creatures subschema
+
+`creatures` holds `creature_definitions`, and it is the items subschema one noun over: the same
+`{default, overrides[]}` for a name, the same id alphabet, the same rule that a definition may
+exist unplaced. `CharacterSchema.md` is not this — its characters are the ones a player plays,
+and a module defines the ones it places. Nothing reads these records at play yet; they are
+piece 1 of `ScriptsAndState.md`.
+
+The section exists because `items` alone made a person unable to be defined. An item
+definition may exist without a placement — the module's castle key is shipped for a script to
+look up and never put in a room — and a person's could not. The source ships six creature
+blueprints, `guard001` (the authored Sebastian, with his name and his dialogue) among them, and
+**no area places any of the six**: a script was supposed to, and a script is bytecode a document
+cannot read. Without this section those six were lost, and with it the five that nothing places
+are defined and standing nowhere. The converter puts `guard001` in an area by hand, from the map
+square his blueprint names, and reports that it did.
 
 ## 4. Provisions: held by the holder
 
@@ -166,6 +202,47 @@ A provision says what *may* exist — arrows *can be found* here — not that in
 before play. The instances, and their current placement, belong to the save (#127); which
 provisions have already been drawn is save state too (§11 q17 of `ItemSchemas.md`).
 
+### People are placed too
+
+A person placed in a space is recorded there as an occupant, not as a provision, because a
+provision names a definition and may say how many, and a placed person is one person: a
+definition placed in twenty rooms says nothing about any particular one of them, while the
+module already has a name for each person it put somewhere — the tag it placed them under.
+That tag is the occupant's `id`, kept as the module writes it rather than folded the way a
+definition's id is, because it is what the original's own scripts look a person up by
+(`GetObjectByTag`), and because in the converted module it is the only thing telling two
+characters apart whose tags differ only in case.
+
+An occupant still names the definition it was placed from, in `creature`, and the reference is
+written the same way an item placement's is — including when the section does not hold it. Every
+creature an area of that module places comes from a stock NWN blueprint the module does not
+ship, so fourteen occupants point at eleven definitions that are not this module's to write;
+those are the one caveat the conversion run reports, beside the sixteen stock items.
+
+The division of the words between the two is the one §7 q6 asks about for a container's
+`contents`, answered the same way: a definition carries what the blueprint says, a placement
+carries what the author typed over it. So an occupant of the converted module carries `name` and
+`conversation` where the area supplies them — the author renamed a stock appearance, or gave the
+placement its own dialogue — and the one person put in an area by his blueprint carries neither,
+because the blueprint is the only word on him and the definition already holds both.
+
+What else travels with the occupant, each present only when the module supplied it:
+
+- `name` — what a player is shown. Absent where the placement never named the person, which in
+  the converted module is one of fifteen: a placed creature with no displayed name is a walk-on,
+  and the space's prose is what a player has to go on.
+- `conversation` — the dialogue the placement carries, by its resref. A space can hold two people
+  carrying different conversations, so this is per person and not per space.
+- `provisions` — what the person starts holding, in the same shape and by the same rule as a
+  space's: held by the holder, so a person's kit is written on the person. The opening
+  paragraph's "in time, a character's starting kit" is this holder; a placed person's holdings
+  are the same relation, and only the holder differs.
+
+The space's prose and its occupants are written from one pass over the module's placement, so
+the text that says who is here and the record that says who is here cannot disagree. See
+`ScriptsAndState.md` for what the original does with the people it places, and which of those
+behaviours each later piece owes.
+
 ## 5. Where this shape came from
 
 The repository holds ten module XMLs, six distinct contents, in three shapes:
@@ -197,8 +274,8 @@ Its model is what this document borrows:
 | --- | --- |
 | the module record (`module.ifo`): module properties, the list of areas, scripts, factions | the document header (§1) |
 | an area: its properties and the objects placed in it | a location, with its spaces |
-| a placed object in an area, referencing a blueprint by name | a provision, referencing a definition by id |
-| a blueprint (item `.uti`, creature `.utc`, placeable `.utp`, …), shared from the palette | an item definition |
+| a placed object in an area, referencing a blueprint by name | a provision, referencing a definition by id; or an occupant, referencing a creature definition |
+| a blueprint (item `.uti`, creature `.utc`, placeable `.utp`, …), shared from the palette | a definition in `items` or in `creatures` |
 | a runtime object created from a placed object | an instance, held by the save |
 
 Two differences to keep in view. Aurora's areas are continuous maps with coordinates, while a
@@ -207,16 +284,22 @@ here is "in this room", not "at this position". And Aurora's binary format is no
 what it gets right is the layering — blueprint, placement, instance — which is the layering in
 §4 and in `ItemSchemas.md` §5.
 
+Both halves of the palette have their counterpart here, which is the correction the converted
+module forced: a `.uti` becomes an item definition and a `.utc` a creature definition, and a
+placed item a provision and a placed creature an occupant. A person is placed *and* defined;
+only the record of where they stand is an occupant. §4's "People are placed too" is the rule
+that separates the two.
+
 ## 7. Open questions
 
 | # | question | issue |
 | --- | --- | --- |
-| 1 | One `version` for the document, or one per subschema so `regions` and `items` can change independently? | #120 |
+| 1 | One `version` for the document, or one per subschema so `regions`, `items` and `creatures` can change independently? | #120 |
 | 2 | What happens to the two pre-tree XML shapes: refuse them as not modules, or import them by wrapping their elements as spaces in a named location? | #120 |
-| 3 | Aurora has entities beyond areas and their objects — conversations, stores, scripts, factions. Which of those live at the module level here, and which in a location? No module XML has any of them yet. | #120, #129 |
-| 4 | Is a location or a space the placeable-object level (Aurora's area)? Placement today is per space; an object placed "in the area" has no expression. | #125 |
+| 3 | Aurora has entities beyond areas and their objects — conversations, stores, scripts, factions. Which of those live at the module level here, and which in a location? The converted module answers the first of them partway: a conversation is carried by the creature definition that has it and by the occupant it was placed as, so it is per person within a space and not a module-level record. Stores, scripts and factions are still open. No module XML has any of them yet. | #120, #129 |
+| 4 | Is a location or a space the placeable-object level (Aurora's area)? Placement today is per space; an object placed "in the area" has no expression. The converted module put an area's placed objects on that area's hub space, which is a choice, not an answer. | #125 |
 | 5 | Provisions are "what may be found"; when and how often does a provision materialise, and how does the save record which have? | #125, #127 |
-| 6 | Should a container's `contents` be a provision at all, or the container definition's default kit, with per-placement overrides? Today the placement carries them. | #125 |
+| 6 | Should a container's `contents` be a provision at all, or the container definition's default kit, with per-placement overrides? Today the placement carries them — and the creature side has already answered it that way, since an occupant keeps only the words its own placement supplies. | #125 |
 | 7 | Start: one flagged space, or a module-level `start: {region, location, space}` when the first space and the flagged space may differ? | #120 |
 | 8 | Does the module toolset edit placements, or is a placement its own editor? The holder rule assumes the former. | #125 |
 
@@ -225,6 +308,8 @@ what it gets right is the layering — blueprint, placement, instance — which 
 `module_schema.json` is this note's field set as data, in the same shape as `item_schema.json`
 for the items subschema: one row per field with its shape, the consumers that interpret it,
 whether a consumer exists yet, the issue that owes it, and whether the example demonstrates it.
-`shown_in` names `module_demo_003` for the fields the transformed file demonstrates; the
-provision rows are null, because that module places nothing yet. No code loads either registry;
-they are kept in step with the notes by hand.
+`shown_in` names `module_demo_003` for the fields the transformed file demonstrates, and
+`module_demo_004` for the provision, occupant and creature rows, which only the converted file
+demonstrates — the transformed module places nothing and holds nobody. No code loads either
+registry; they are kept in step with the notes by hand, and a field may not enter an example
+file unless it has a row here.

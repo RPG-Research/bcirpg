@@ -254,14 +254,40 @@ def read_area(data):
 
 
 def read_creature(data):
+    """A creature blueprint (.utc): what the module itself says a person is.
+
+    The counterpart of read_item, and read for the same reason: guard001 is
+    Sebastian, authored, with his name and the dialogue he carries, and no area
+    places him - a script is supposed to - so the blueprint is the only place the
+    module defines him. An area's Creature List holds what the author changed
+    about the creature it placed, which is why the fields read here are the
+    blueprint's own and the placement's are read off the placement.
+    """
     g = Gff(data)
     root = g.struct(0)
     return {"first_name": str(root.get("FirstName") or "").strip(),
             "tag": str(root.get("Tag") or "").strip(),
+            "description": str(root.get("Description") or "").strip(),
             #A blueprint carries the conversation its creature is placed with: the
             #instance in an area holds only what the author changed about it, so a
             #creature spawned by a script is known by its blueprint or not at all.
             "conversation": str(root.get("Conversation") or "").strip()}
+
+
+def read_item(data):
+    """An item blueprint (.uti): what the module itself says a thing is.
+
+    The blueprint is the module's own definition of an item - its identity, and
+    what an aura or a plot flag would be - and every placement of it in an area
+    names it by resref. The name is read here as well as off the placements,
+    because a blueprint need not be placed to be defined: the castle key is
+    shipped for a script to look up, and never put in a room.
+    """
+    root = Gff(data).struct(0)
+    return {"tag": str(root.get("Tag") or "").strip(),
+            "name": str(root.get("LocalizedName") or "").strip(),
+            "description": str(root.get("Description") or "").strip(),
+            "plot": bool(root.get("Plot"))}
 
 
 def read_module_ifo(data):
@@ -297,11 +323,41 @@ def read_area_contents(data):
                 out[key] = value.strip()
         return out
 
+    def contents(struct):
+        """What an object holds, and what each of those holds in turn.
+
+        NWN keeps an inventory on the placed object - ItemList for a container's
+        contents or a creature's pack, EquipItemList for what a creature wears -
+        and an item can hold items of its own, so the same lists are read again
+        inside each one.
+
+        Only what a thing is and what it was placed from is read. A placement's
+        own numbers - its cost, its stack size, its charges - are the source's
+        gold and the source's dice, and the items subschema's units are
+        undefined, so they are counted in the report rather than carried.
+        """
+        out = []
+        for label in ("ItemList", "EquipItemList"):
+            for item in struct.items(label):
+                entry = pick(item, ("Tag", "TemplateResRef", "LocalizedName", "Description"))
+                entry["contents"] = contents(item)
+                out.append(entry)
+        return out
+
+    def placeable(p):
+        entry = pick(p, ("Tag", "LocName", "TemplateResRef", "Conversation") + STARTER_EVENTS)
+        entry["contents"] = contents(p)
+        #HasInventory is the source's own word for a container, kept whether or
+        #not the module put anything in it: an empty chest is still a chest.
+        if p.get("HasInventory"):
+            entry["container"] = True
+        return entry
+
     return {
         #A creature's conversation is read where it is overridden, and its
         #blueprint is read when it is not: see _conversation_of.
         "creatures": [pick(c, ("Tag", "FirstName", "Conversation", "ScriptDialogue",
-                               "TemplateResRef"))
+                               "TemplateResRef")) | {"contents": contents(c)}
                       for c in items("Creature List")],
         # A door is read with its model as well as its link: the model is what
         # says whether it is a door a player sees or one of the toolset's
@@ -312,7 +368,7 @@ def read_area_contents(data):
         # hence the events, read alongside the dialogue.
         "doors": [pick(d, ("Tag", "LinkedTo", "LinkedToModule", "TemplateResRef",
                            "Description", "LocName", "GenericType_New", "Conversation")
-                          + STARTER_EVENTS)
+                          + STARTER_EVENTS) | {"contents": contents(d)}
                   for d in items("Door List")],
         "triggers": [pick(t, ("Tag", "LinkedTo", "LinkedToModule", "TransitionDestin"))
                      for t in items("TriggerList")],
@@ -320,9 +376,7 @@ def read_area_contents(data):
         #A placeable carries one the same way - the fruit tree in the scrub has
         #one - and the field, with the events that would start it, sits on the
         #tree.
-        "placeables": [pick(p, ("Tag", "LocName", "TemplateResRef", "Conversation")
-                            + STARTER_EVENTS)
-                       for p in items("Placeable List")],
+        "placeables": [placeable(p) for p in items("Placeable List")],
         #Sounds placed in the area: ambient and positional ones, named by the
         #toolset for what makes them (WaterPoolSmall) rather than by their sound.
         "sounds": [pick(s, ("Tag", "TemplateResRef")) for s in items("SoundList")],
@@ -728,6 +782,252 @@ def _unique(name, taken, fallback):
     return out, True
 
 
+# A definition's id, and the reference a placement makes to one, are keys in the
+# module document, written in the alphabet the item schema states for a key:
+# lower-case letters, digits and underscores. What they are read from is the
+# author's own tag, so a tag is folded rather than rewritten.
+def _safe_id(text):
+    return re.sub(r"[^a-z0-9_]+", "_", str(text or "").strip().lower()).strip("_")
+
+
+def _authored(text, tag):
+    """A display name a toolset field gives a thing, or "" where the field is
+    only the thing's own tag read back.
+
+    The toolset repeats the tag when nobody typed a name - the same placeholder
+    _authored_name refuses for an area - and a tag is a handle, not a name to put
+    in front of a player.
+    """
+    text, tag = str(text or "").strip(), str(tag or "").strip()
+    return "" if not text or text.lower() == tag.lower() else text
+
+
+def _placements_in(area_contents):
+    """Every thing an area's .git places, whoever holds it, in the order read."""
+    def walk(held):
+        for thing in held:
+            yield thing
+            for nested in walk(thing.get("contents", [])):
+                yield nested
+    for kind in ("creatures", "placeables", "doors"):
+        for holder in area_contents.get(kind, []):
+            for thing in walk(holder.get("contents", [])):
+                yield thing
+
+
+def _thing_id(thing, by_resref):
+    """The definition a placed thing was placed from: (id, and whether the module
+    holds that definition).
+
+    A thing is defined by the module's blueprint for it where the module ships
+    one. Where it does not, the thing placed is the only word there is, and only
+    a container is defined that way: a chest the module ships no blueprint for is
+    still a holder, because what it holds is written as placements inside it. Any
+    other thing the module does not ship a blueprint for is left as a reference
+    the document cannot resolve - a stock NWN gem is not this module's to define -
+    which the run counts rather than inventing a definition for.
+    """
+    resref = str(thing.get("TemplateResRef") or "").strip().lower()
+    if resref in by_resref:
+        return by_resref[resref], True
+    if thing.get("container"):
+        return _safe_id(thing.get("Tag")), True
+    return _safe_id(resref or thing.get("Tag")), False
+
+
+def _placement(thing, by_resref, report):
+    """A placed thing as a provision: the definition it names, and what it holds.
+
+    The shape is the one ModuleSchemas.md §4 states for a provision, and it is
+    the same wherever a thing is held: a chest placed in a space, and a thing
+    inside that chest, differ by nesting rather than by shape.
+    """
+    identifier, held = _thing_id(thing, by_resref)
+    if not held:
+        report["placements_without_a_definition"] += 1
+        report["undefined_blueprints"].add(identifier)
+    placement = {"id": identifier}
+    inside = [_placement(nested, by_resref, report) for nested in thing.get("contents", [])]
+    if inside:
+        placement["contents"] = inside
+    return placement
+
+
+def _placements_written(placements):
+    """How many placements a written provision holds, nesting included."""
+    return len(placements) + sum(_placements_written(p.get("contents", [])) for p in placements)
+
+
+def _person(creature, name, conversation, by_resref, creature_by_resref, report):
+    """Someone standing in a space, as the module document records them.
+
+    The id is the tag the module placed them under, kept as the module writes it,
+    because that is what the original's own scripts look a person up by -
+    GetObjectByTag("TRINCULO"), GetObjectByTag("SAILOR") - and because two
+    placements can differ by nothing else: this module places a Trinculo on the
+    ship and a TRINCULO on the kelp shore. Only a definition's id is folded to
+    the item schema's alphabet.
+
+    `creature` names the definition they were placed from, and is written whether
+    or not the module holds that definition: this module places fourteen
+    creatures from stock NWN blueprints, whose ids are then references into a
+    section that has no record of them, exactly as the sixteen stock items are.
+    The run counts those rather than inventing a definition for them.
+
+    The name and the conversation are the placement's own words - what the author
+    typed over the blueprint in the area - and only where the placement says them.
+    A person put here by their blueprint instead has none of their own: the
+    definition carries the blueprint's name and dialogue, and the occupant is a
+    reference and nothing more. What they carry is held the way a container holds
+    things: a placement inside a placement, on the person rather than on the space.
+    """
+    person = {"id": str(creature.get("Tag") or "").strip()}
+    resref = str(creature.get("TemplateResRef") or "").strip().lower()
+    if resref:
+        identifier = creature_by_resref.get(resref) or _safe_id(resref)
+        person["creature"] = identifier
+        if resref in creature_by_resref:
+            report["creature_definitions_named"].add(identifier)
+        else:
+            report["placements_without_a_creature_definition"] += 1
+            report["undefined_creatures"].add(identifier)
+    if name:
+        person["name"] = name
+    if conversation:
+        person["conversation"] = conversation
+    held = [_placement(thing, by_resref, report) for thing in creature.get("contents", [])]
+    if held:
+        person["provisions"] = held
+    return person
+
+
+def _catalogue(blueprints, contents, report):
+    """The module's item definitions, as the items subschema states one.
+
+    Returns (definitions, by_resref), the second mapping a blueprint's resref to
+    the id of the definition it is, so that a placement can be written as a
+    reference to it.
+
+    What goes in is what the module itself says, and nothing else:
+
+    * a blueprint the module ships (.uti) is a definition whether or not it is
+      placed: the castle key is shipped for a script to look up, and never put in
+      a room;
+    * a container the module places is a definition too, because a container's
+      contents are placements inside it and a placement names a definition. NWN
+      ships no blueprint for this module's chests, so the thing placed is the only
+      word there is: its tag is the id, the name it was placed under is the name,
+      and HasInventory is the container aspect;
+    * a name typed in the toolset sits on the placed copy rather than on the
+      shared blueprint, so the placements are asked for a name first.
+
+    A thing the source leaves unnamed is defined without a name. The run counts
+    those for the author rather than the converter coining one.
+    """
+    names, descriptions = {}, {}
+    for resref in sorted(contents):
+        for thing in _placements_in(contents[resref]):
+            tpl = str(thing.get("TemplateResRef") or "").strip().lower()
+            if not tpl:
+                continue
+            name = _authored(thing.get("LocalizedName"), thing.get("Tag"))
+            if name:
+                names.setdefault(tpl, name)
+            description = str(thing.get("Description") or "").strip()
+            if description:
+                descriptions.setdefault(tpl, description)
+
+    definitions, by_resref = {}, {}
+
+    def define(identifier, name="", description="", container=False, plot=False):
+        if not identifier:
+            return
+        record = definitions.setdefault(identifier, {"id": identifier})
+        if name and "name" not in record:
+            record["name"] = {"default": name}
+        if description and "description" not in record:
+            record["description"] = {"default": description}
+        if container or plot:
+            aspects = record.setdefault("aspects", {})
+            if container:
+                aspects["container"] = {}
+            if plot:
+                aspects["plot"] = True
+
+    for resref in sorted(blueprints):
+        blueprint = blueprints[resref]
+        identifier = _safe_id(blueprint["tag"] or resref)
+        define(identifier,
+               name=names.get(resref, "") or _authored(blueprint["name"], blueprint["tag"]),
+               description=descriptions.get(resref, "") or blueprint["description"],
+               plot=blueprint["plot"])
+        by_resref[resref] = identifier
+
+    for resref in sorted(contents):
+        for placeable in contents[resref].get("placeables", []):
+            if not (placeable.get("container") or placeable.get("contents")):
+                continue
+            tpl = str(placeable.get("TemplateResRef") or "").strip().lower()
+            define(by_resref.get(tpl) or _safe_id(placeable.get("Tag")),
+                   name=_authored(placeable.get("LocName"), placeable.get("Tag")),
+                   description=str(placeable.get("Description") or "").strip(),
+                   container=True)
+            report["containers"] += 1
+
+    report["definitions_without_a_name"] = sum(
+        1 for record in definitions.values() if "name" not in record)
+    report["shipped_blueprints"] = len(blueprints)
+    return list(definitions.values()), by_resref
+
+
+def _creature_catalogue(blueprints, dialogues, report):
+    """The module's creature definitions, as the creatures subschema states one.
+
+    Returns (definitions, by_resref), the second mapping a blueprint's resref to
+    the id of the definition it is, so that a placement can be written as a
+    reference to it.
+
+    The counterpart of _catalogue and it takes the same thing: what the module
+    itself says, and nothing else. A .utc the module ships is a definition
+    whether or not it is placed, which here is all six of them - guard001 is
+    Sebastian, authored, with his name and his conversation, and no area places
+    him; a script is supposed to, and a script is bytecode a document cannot read.
+    A stock NWN blueprint names no definition, because it is not this module's to
+    define: the fourteen placed creatures are references to blueprints the module
+    does not hold, and the run counts them, the way it counts the stock gems.
+
+    Only the blueprint's own words are read. What an area says about a creature it
+    placed - the name the author typed over the blueprint's, the dialogue the
+    placement carries - is the placement's, and is written on the occupant: see
+    _person.
+    """
+    definitions, by_resref = {}, {}
+    for resref in sorted(blueprints):
+        blueprint = blueprints[resref]
+        identifier = _safe_id(blueprint["tag"] or resref)
+        if not identifier:
+            continue
+        record = {"id": identifier}
+        name = str(blueprint.get("first_name") or "").strip()
+        if name:
+            record["name"] = {"default": name}
+        description = str(blueprint.get("description") or "").strip()
+        if description:
+            record["description"] = {"default": description}
+        #A dialogue the module does not hold is no dialogue: the field is kept
+        #only where it names one of the conversations the document carries.
+        conversation = str(blueprint.get("conversation") or "").strip()
+        if conversation and conversation in dialogues:
+            record["conversation"] = conversation
+        definitions.setdefault(identifier, record)
+        by_resref.setdefault(resref, identifier)
+
+    report["creature_definitions"] = len(definitions)
+    report["creature_definitions_without_a_name"] = sum(
+        1 for record in definitions.values() if "name" not in record)
+    return list(definitions.values()), by_resref
+
+
 def _conversation_of(creature, dialogues, blueprints=None):
     """The dialogue a placed creature carries, or "" for none.
 
@@ -864,7 +1164,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "areas": [], "dialogues": [], "creatures": [],
         "empty_entry_texts": 0, "empty_reply_labels": 0,
         "renamed_locations": [], "multi_target_replies": 0,
-        "unreachable_entries": 0, "items_not_converted": 0,
+        "unreachable_entries": 0,
         "entry_area": "", "door_links": 0, "self_links": 0,
         "unresolved_links": [], "empty_areas": [],
         "placed_conversations": [], "unplaced_conversations": [],
@@ -875,10 +1175,23 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "exits_without_a_direction": 0, "exits_through_a_door": 0,
         "areas_with_sounds": [],
         "reachable_areas": 0, "unreachable_areas": [],
+        # What the conversion of a placement found (see _catalogue): the things
+        # themselves, what could be defined from them, and what could not.
+        "definitions": 0, "definitions_without_a_name": 0, "containers": 0,
+        "shipped_blueprints": 0,
+        "people_placed": 0, "people_without_a_tag": 0,
+        "placements": 0, "placements_without_a_definition": 0,
+        "undefined_blueprints": set(),
+        # The same, for the creatures subschema (see _creature_catalogue): what
+        # the module defines about a person, and the placements that name a
+        # blueprint it does not hold.
+        "creature_definitions": 0, "creature_definitions_without_a_name": 0,
+        "placements_without_a_creature_definition": 0,
+        "undefined_creatures": set(), "creature_definitions_named": set(),
     }
 
     areas, dialogues, creatures = {}, {}, []
-    contents, ifo, item_count = {}, {}, 0
+    contents, ifo, blueprints_shipped = {}, {}, {}
     area_text = area_text or {}
     for resref, magic, data in resources:
         try:
@@ -897,12 +1210,12 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             elif magic == "UTC":
                 creatures.append(read_creature(data) | {"resref": resref})
             elif magic == "UTI":
-                item_count += 1
+                #The items subschema is written from these: see _catalogue.
+                blueprints_shipped[resref] = read_item(data)
         except Exception as ex:                       # a malformed resource
             report.setdefault("failed_resources", []).append("%s (%s): %s" % (resref, magic, ex))
 
     creatures.sort(key=lambda c: c["resref"])
-    report["items_not_converted"] = item_count
 
     # A door or trigger names the waypoint or door it leads to, so index those
     # tags before resolving a link: the target names an object, not an area.
@@ -913,6 +1226,11 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                 tag = obj.get("Tag")
                 if tag:
                     tag_owner.setdefault(tag, resref)
+
+    # The items subschema: what the module's own blueprints define, plus the
+    # containers it places and ships no blueprint for. Every placement in an area
+    # is written as a reference into this, so it is built before the areas are.
+    definitions, by_resref = _catalogue(blueprints_shipped, contents, report)
 
     # Names are settled first, so a link can offer its target by display name.
     taken = set()
@@ -969,6 +1287,13 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             continue
         spawned.setdefault(owner, []).append((blueprint, convo))
 
+    # The creatures subschema: what the module's own blueprints define about a
+    # person. Built beside the items section's catalogue and for the same reason:
+    # every occupant is written as a reference into this, including the stock
+    # blueprints it holds no record of.
+    creature_definitions, creature_by_resref = _creature_catalogue(
+        blueprints, dialogues, report)
+
     def slug_of(resref):
         return names[resref].replace(" ", "_")
 
@@ -991,6 +1316,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         written = area_text.get(resref, {})
         options, spaces = [], []
         who, silent, occupants = [], [], 0
+        people = []                            # the same three, as records
         offered = set()                        # conversations this area already offers
 
         # Who is here. A placed creature carries its conversation in
@@ -1001,6 +1327,14 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         for creature in c.get("creatures", []):
             convo = _conversation_of(creature, dialogues, blueprints)
             given = str(creature.get("FirstName") or "").strip()
+            person = _person(creature, given, convo, by_resref,
+                             creature_by_resref, report)
+            if not person["id"]:
+                # A creature with no tag has no id to be known by, so it is
+                # counted rather than written as a record nothing can name.
+                report["people_without_a_tag"] += 1
+            else:
+                people.append(person)
             if convo:
                 placed.add(convo)
                 offered.add(convo)
@@ -1036,6 +1370,13 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             placed.add(convo)
             label = str(blueprint.get("first_name") or "").strip() or resref
             who.append(label)
+            # A person the module ships but never places has no placement of
+            # their own to be known by, so the blueprint's tag is theirs - and
+            # nothing is written over the definition, which already carries the
+            # blueprint's name and the dialogue it hangs on.
+            people.append(_person({"Tag": blueprint.get("tag"),
+                                   "TemplateResRef": blueprint.get("resref")},
+                                  "", "", by_resref, creature_by_resref, report))
             report["spawned_creatures"].append(
                 "%s in %s (blueprint %s)" % (label, loc_name, blueprint.get("resref")))
             options.append({"label": "Talk to %s" % label,
@@ -1177,6 +1518,21 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             "id": hub_id, "action": "ShowText", "action_params": [],
             "text": "\n".join(about), "options": options,
         })
+        # What is here, as records rather than words: the things the module
+        # placed in this area - the chest and bag it put things in, each with
+        # what is inside - and who stands in it. The text says the same thing;
+        # this is the same reading in a shape a game can act on
+        # (Documentation/ScriptsAndState.md, piece 1).
+        provisions = [_placement(placeable, by_resref, report)
+                      for placeable in c.get("placeables", [])
+                      if placeable.get("container") or placeable.get("contents")]
+        if provisions:
+            spaces[0]["provisions"] = provisions
+        if people:
+            spaces[0]["occupants"] = people
+        report["people_placed"] += len(people)
+        report["placements"] += _placements_written(provisions) + sum(
+            _placements_written(person.get("provisions", [])) for person in people)
         locations.append({"name": loc_name,
                           "description": " ".join(about[1:]),
                           "spaces": spaces})
@@ -1331,16 +1687,59 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             "is empty. The dialogue is the original text.",
             "Empty dialogue lines in the source became %r for text and %r for a label." %
             (EMPTY_LINE_TEXT, CONTINUE_LABEL),
+            "What the original placed is placed here: the chests and bags an area holds, "
+            "with what is inside them, and the people standing in it. A thing whose "
+            "blueprint this module does not ship (NWN's own stock items) is left as a "
+            "reference to a definition the module's items section does not hold.",
+            "The people are placed the same way and read the same way: an occupant names "
+            "the creature definition it was placed from, and a person placed from a stock "
+            "NWN blueprint (which is every creature an area places) is the same kind of "
+            "unresolved reference. The creatures section holds what this module's own "
+            "blueprints say about a person, placed or not.",
         ],
         "regions": [{"name": region_display,
                      "description": "The island of the Phase 1 Neverwinter Nights adventure.",
                      "locations": locations}],
-        "items": {"item_definitions": []},
+        "items": {"item_definitions": definitions},
+        "creatures": {"creature_definitions": creature_definitions},
     }
+    report["definitions"] = len(definitions)
     return doc, report
 
 
 # ---------------------------------------------------------------- checking
+
+def _check_placements(owner, path, definition_ids, errors):
+    """A space's placements, and an occupant's, against the items section.
+
+    Returns how many name a definition the document does not hold. That is not an
+    error - the item schema lets a placement name a definition this module does
+    not define, which is what NWN's own stock items placed in a converted module
+    are - but it is what the run reports, so the count travels back to the caller.
+    """
+    unheld = 0
+    for key in ("provisions", "contents"):
+        placements = owner.get(key)
+        if placements is None:
+            continue
+        if not isinstance(placements, list):
+            errors.append("%s.%s: not an array" % (path, key))
+            continue
+        for i, placement in enumerate(placements):
+            place = "%s.%s[%d]" % (path, key, i)
+            if not isinstance(placement, dict):
+                errors.append(place + ": not an object")
+                continue
+            identifier = placement.get("id")
+            if not isinstance(identifier, str) or not identifier:
+                errors.append(place + ".id: missing or not a non-empty string")
+            elif identifier not in definition_ids:
+                unheld += 1
+            if "quantity" in placement and not isinstance(placement["quantity"], int):
+                errors.append(place + ".quantity: not an int")
+            unheld += _check_placements(placement, place, definition_ids, errors)
+    return unheld
+
 
 def check_module(doc):
     """The rules gamePlay/ModuleDocument.gd enforces, so a bad document fails
@@ -1351,7 +1750,12 @@ def check_module(doc):
     goto that names a space in another location: the document validator keeps a
     single ids dict across the whole module and accepts it, but at play time
     Game.get_node_by_name() searches only the current location's spaces and
-    silently falls back to that location's first space.
+    silently falls back to that location's first space. A placement naming a
+    definition the items do not hold is a caveat too: the item schema allows it,
+    and the game does not act on a placement yet. An occupant naming a creature
+    definition the creatures section does not hold is the same caveat on the
+    people side, and the section itself is optional: a document written before it
+    existed carries none.
     """
     errors, caveats = [], []
     if not isinstance(doc, dict):
@@ -1364,6 +1768,47 @@ def check_module(doc):
     gotos = []               # (path, goto)
     starts = []
     location_of = {}         # space id -> location key, to spot cross-location gotos
+    unheld = 0               # placements naming a definition the items do not hold
+    unheld_creatures = 0     # ... or the creatures section does not hold
+
+    def check_section(section, key, label, required=True):
+        """One definitions section: every record has one id and no two share it.
+
+        Its records are the subschema's (ItemSchemas.md, and the creatures
+        section beside it); what is checked here is the part a placement depends
+        on, that a definition can be named by exactly one id. `creatures` is not
+        required yet - the transformed Module_Demo_003_Loc.json carries none, and
+        a module with no people in it writes none - while `items` is, because
+        every module has a catalogue even when it is empty.
+        """
+        holder = doc.get(section)
+        if not isinstance(holder, dict):
+            if required:
+                errors.append(section + ": missing or not an object")
+            return set()
+        records = holder.get(key)
+        if not isinstance(records, list):
+            if required:
+                errors.append("%s.%s: missing or not an array" % (section, key))
+            return set()
+        found = set()
+        for i, record in enumerate(records):
+            path = "%s.%s[%d]" % (section, key, i)
+            if not isinstance(record, dict):
+                errors.append(path + ": not an object")
+                continue
+            identifier = record.get("id")
+            if not isinstance(identifier, str) or not identifier:
+                errors.append(path + ".id: missing or not a non-empty string")
+            elif identifier in found:
+                errors.append("%s.id: duplicate %s id '%s'" % (path, label, identifier))
+            else:
+                found.add(identifier)
+        return found
+
+    definition_ids = check_section("items", "item_definitions", "definition")
+    creature_ids = check_section("creatures", "creature_definitions", "creature",
+                                 required=False)
 
     for r_i, region in enumerate(doc.get("regions", [])):
         rp = "regions[%d]" % r_i
@@ -1407,6 +1852,33 @@ def check_module(doc):
                     errors.append(spl + ".text: missing or not a string")
                 if sp.get("start"):
                     starts.append(sid or spl)
+                unheld += _check_placements(sp, spl, definition_ids, errors)
+                occupants = sp.get("occupants")
+                if occupants is not None:
+                    if not isinstance(occupants, list):
+                        errors.append(spl + ".occupants: not an array")
+                    else:
+                        for p_i, person in enumerate(occupants):
+                            pp = "%s.occupants[%d]" % (spl, p_i)
+                            if not isinstance(person, dict):
+                                errors.append(pp + ": not an object")
+                                continue
+                            if not isinstance(person.get("id"), str) or not person["id"]:
+                                errors.append(pp + ".id: missing or not a non-empty string")
+                            # The definition the person was placed from, written
+                            # whether or not the creatures section holds it: a
+                            # stock blueprint this module does not ship is a
+                            # reference it cannot resolve, the same as a stock gem.
+                            creature = person.get("creature")
+                            if creature is not None:
+                                if not isinstance(creature, str) or not creature:
+                                    errors.append(pp + ".creature: not a non-empty string")
+                                elif creature not in creature_ids:
+                                    unheld_creatures += 1
+                            for field in ("name", "conversation"):
+                                if field in person and not isinstance(person[field], str):
+                                    errors.append("%s.%s: not a string" % (pp, field))
+                            unheld += _check_placements(person, pp, definition_ids, errors)
                 opts = sp.get("options")
                 if not isinstance(opts, list):
                     errors.append(spl + ".options: missing or not an array")
@@ -1443,6 +1915,15 @@ def check_module(doc):
     if len(starts) > 1:
         caveats.append("%d spaces are marked start (%s); the module opens at the first found"
                        % (len(starts), ", ".join(str(s) for s in starts)))
+    if unheld:
+        caveats.append("%d placement(s) name a definition the items section does not hold: "
+                       "the module says which blueprint each was placed from, and no "
+                       "definition of it is this module's to write" % unheld)
+    if unheld_creatures:
+        caveats.append("%d occupant(s) name a creature definition the creatures section "
+                       "does not hold: the module says which blueprint each was placed "
+                       "from, and a stock blueprint is not this module's to define"
+                       % unheld_creatures)
 
     # ChangeLocation's parameters must name a real region, location and space.
     by_region = {r.get("name", "").upper(): r for r in doc.get("regions", [])
@@ -1569,8 +2050,31 @@ def main(argv=None):
         print("  replies leading to more than one entry: %d" % report["multi_target_replies"])
     if report["unreachable_entries"]:
         print("  entries no reply reaches: %d" % report["unreachable_entries"])
-    if report["items_not_converted"]:
-        print("  item blueprints not converted (items subschema): %d" % report["items_not_converted"])
+    print("  people in a space: %d   things the original placed: %d" % (
+        report["people_placed"], report["placements"]))
+    print("  item definitions: %d - %d blueprints the module ships and %d containers it "
+          "places; %d with no name in the source" % (
+              report["definitions"], report["shipped_blueprints"], report["containers"],
+              report["definitions_without_a_name"]))
+    print("  the source's own numbers on a placed thing (cost, stack size, charges) are not "
+          "carried: the items subschema's units are undefined (#122)")
+    if report["placements_without_a_definition"]:
+        print("  things whose blueprint this module does not ship, so the document holds a "
+              "reference and no definition: %d placement(s) of %d blueprint(s) (%s)"
+              % (report["placements_without_a_definition"],
+                 len(report["undefined_blueprints"]),
+                 ", ".join(sorted(report["undefined_blueprints"]))))
+    unplaced_creatures = report["creature_definitions"] - len(report["creature_definitions_named"])
+    print("  creature definitions: %d - blueprints the module ships; %d named by no "
+          "placement; %d with no name in the source" % (
+              report["creature_definitions"], unplaced_creatures,
+              report["creature_definitions_without_a_name"]))
+    if report["placements_without_a_creature_definition"]:
+        print("  people whose blueprint this module does not ship, so the document holds a "
+              "reference and no definition: %d occupant(s) of %d blueprint(s) (%s)"
+              % (report["placements_without_a_creature_definition"],
+                 len(report["undefined_creatures"]),
+                 ", ".join(sorted(report["undefined_creatures"]))))
     for link in report["unresolved_links"]:
         print("  unresolved link: %s" % link)
     for problem in report.get("failed_resources", []):
