@@ -25,10 +25,14 @@
 #	    the creatures an area places, and sixteen of the things - is a reference
 #	    into NWN's palette, so the module keeps its own copy of the blueprint,
 #	    carrying what the source says about it and an id where it says nothing
-#	  * the words agree with the records: a space whose text names a person has a
-#	    record naming them, and one holding nobody unnamed says so
-#	Nothing reads the records at play yet: this is piece 1 of
-#	Documentation/ScriptsAndState.md, and the game carries them untouched.
+#	  * the words agree with the records: a space records who is here - whether
+#	    or not anyone is standing in it - and the game's own line built from
+#	    those records names every person the module names, so the words a player
+#	    reads are the ones the module used to carry, written once
+#	The records are read at play: this is pieces 1 and 2 of
+#	Documentation/ScriptsAndState.md - the module records what the original
+#	placed, and the words about it are built when a space is shown - and the
+#	things a space holds are carried and read by nothing yet (piece 5).
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    -s res://test_scripts/module_placement_test.gd
@@ -38,6 +42,7 @@ extends MainLoop
 
 const ModuleDocument = preload("res://gamePlay/ModuleDocument.gd")
 const ModuleLocations = preload("res://gamePlay/ModuleLocations.gd")
+const ModuleText = preload("res://gamePlay/ModuleText.gd")
 
 const MODULE = "Module_Demo_004_Tempestia"
 
@@ -142,17 +147,59 @@ func _run() -> void:
 				% [whose["space"]["id"], person.get("id"), person.get("conversation")])
 	_check(unreachable == 0, "every conversation a person carries is one their space offers")
 
-	# -- the words and the records agree
+	# -- who is here is the game's to say, from the records
 	#
-	# A person is named either by their own placement or by the definition it was
-	# placed from: the authored Sebastian's name is the blueprint's, so the
-	# occupant carries none and the text still names him.
+	# The module writes no sentence about the people in a space: the game builds
+	# those lines from the records when it shows one, so the fact is written
+	# once and a name stays true after someone has moved (ScriptsAndState.md,
+	# piece 2). So a space that records what is here records who is here
+	# whether or not anyone is standing in it - "nobody is here" is not the same
+	# as a space that says nothing about it - and none of them writes the
+	# sentence itself.
+	var stated = 0
+	var quiet = 0
+	var wrote_it = 0
+	for whose in holdings:
+		var space = whose["space"]
+		if not space.has("occupants"):
+			quiet += 1
+			print("        %s: records what is here and says nothing about who is"
+				% space.get("id"))
+			continue
+		stated += 1
+		if _says_who_is_here(space["text"]):
+			wrote_it += 1
+			print("        %s: writes the sentence the game builds" % space.get("id"))
+	_check(stated > 0 and quiet == 0,
+		"every space that records what is here records who is here (%d)" % holdings.size())
+	_check(wrote_it == 0, "and none of them writes the sentence itself")
+
+	# The lines the game builds from those records are the lines the module used
+	# to carry: every person the module names is named in the line built for
+	# their space, a space holding only people it never named says something is
+	# here, and the prose around them is untouched - followed from the document
+	# through the Locale the reader builds, which is the way the game reads it.
+	var creature_map = {}
+	for definition in creatures:
+		creature_map[str(definition.get("id", ""))] = definition
+	var regions = ModuleDocument.build_regions(doc)
 	var unnamed_in_words = 0
 	var named_in_words = 0
+	var unread_records = 0
+	var prose_changed = 0
 	for whose in holdings:
+		var space_doc = whose["space"]
+		if not space_doc.has("occupants"):
+			continue
+		var space = _space_locale(regions, str(space_doc.get("id", "")))
+		if space == null or space.occupants == null:
+			unread_records += 1
+			print("        %s: the reader carries no occupants" % space_doc.get("id"))
+			continue
+		var built = ModuleText.space_text(space.locale_description, space.occupants, creature_map)
 		var named = []
 		var unnamed = 0
-		for person in whose["space"].get("occupants", []):
+		for person in space.occupants:
 			if typeof(person) != TYPE_DICTIONARY:
 				continue
 			var shown = _shown_name(person, creatures)
@@ -161,16 +208,23 @@ func _run() -> void:
 			else:
 				unnamed += 1
 		for name in named:
-			if whose["space"]["text"].find(name) < 0:
+			if built.find(name) < 0:
 				named_in_words += 1
-				print("        %s: the text does not name %s" % [whose["space"]["id"], name])
-		if unnamed > 0 and named.empty() and whose["space"]["text"].find("Something is here.") < 0:
+				print("        %s: the words built for it do not name %s"
+					% [space_doc.get("id"), name])
+		if unnamed > 0 and named.empty() and built.find("Something is here.") < 0:
 			unnamed_in_words += 1
-			print("        %s: nobody is named here, and the text does not say something is"
-				% whose["space"]["id"])
-	_check(named_in_words == 0, "every person the module names is named in the text of their space")
+			print("        %s: nobody is named here, and the words do not say something is"
+				% space_doc.get("id"))
+		if _last_line(built) != _last_line(str(space_doc["text"])):
+			prose_changed += 1
+			print("        %s: the line the space ends with was changed"
+				% space_doc.get("id"))
+	_check(unread_records == 0, "the reader carries the people each space records")
+	_check(named_in_words == 0, "every person the module names is named in the words built for their space")
 	_check(unnamed_in_words == 0,
 		"and a space holding only people the module never named says something is here")
+	_check(prose_changed == 0, "and the prose the module wrote is left as it is")
 
 	# -- what the original left, by name where the module named it
 	var by_name = {}
@@ -337,6 +391,33 @@ func _holdings(doc) -> Array:
 						"place": "%s / %s" % [region.get("name", ""), location.get("name", "")],
 						"space": space})
 	return out
+
+
+#FUNCTION: Whether a space's text says who is here in its own words
+#Notes: The sentences the game builds from the records and the converter used to
+#	write into the text: a module that carries one is saying it twice.
+func _says_who_is_here(text) -> bool:
+	var written = str(text)
+	for sentence in ["Here: ", "Something is here.", "Nobody is here.", "nothing to say."]:
+		if written.find(sentence) >= 0:
+			return true
+	return false
+
+
+#FUNCTION: The line a text ends with
+func _last_line(text: String) -> String:
+	return text.substr(text.rfind("\n") + 1)
+
+
+#FUNCTION: The Locale the reader builds for a space, by the id it was written under
+#Returns: the space's Locale, or null where the reader did not build one
+func _space_locale(regions, id: String):
+	for region in regions:
+		for location in region.contained_subLocations:
+			for space in location.contained_subLocations:
+				if str(space.locale_name) == id:
+					return space
+	return null
 
 
 #FUNCTION: Every person recorded in a space, and the space they are in

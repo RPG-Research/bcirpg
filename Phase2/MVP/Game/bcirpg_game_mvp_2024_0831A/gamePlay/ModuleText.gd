@@ -14,10 +14,18 @@
 #	blank, and the author can put words to it.
 #	A token this game has never heard of is left as written too, so a module
 #	from another format keeps its text instead of losing it to a name sweep.
+#	Who stands in a space is the other half of the same work: a module records
+#	the people it placed rather than writing them into its prose, so the lines
+#	about them are built from those records when the space is shown.
 #	Nothing here touches the scene tree, the autoloads or a window, so the
 #	filling can be exercised by a headless MainLoop (test_scripts/).
 
 extends Reference
+
+# The line a composed space's text ends with when there is a way on, written by
+# the converter (`Phase2/Tools/nwn_to_module.py`). The people in a space are
+# named before it, which is where the module's own text used to name them.
+const WAYS_ON := "Ways on: "
 
 
 #FUNCTION: Fill in the tokens a module names the character with
@@ -49,6 +57,135 @@ static func fill(text: String, character) -> String:
 			out += text.substr(open_at, close_at - open_at + 1)
 		at = close_at + 1
 	return out + text.substr(at)
+
+
+#FUNCTION: A space's text, with who is here built from the records
+#Params: text - the space's prose, as the module wrote it
+#	occupants - the records the space states, or null where it states none
+#	definitions - {creature id: definition}, as ModuleDocument gives them
+#Returns: the prose, with the lines about the people in it put where the module
+#	that wrote the prose put them: before the line saying where the ways on
+#	lead, or at the end where there is no such line
+#Notes: A module records who it placed in a space rather than writing it out,
+#	so the words are built here, when the space is shown, and a name stays true
+#	after someone has moved (ScriptsAndState.md, piece 2). A space that states
+#	no occupants says exactly what its own text says: a hand-written module's
+#	prose is left alone.
+static func space_text(text: String, occupants, definitions) -> String:
+	var lines = here_lines(occupants, definitions)
+	if lines.empty():
+		return text
+	var said = PoolStringArray(lines).join("\n")
+	var last = text.rfind("\n")
+	if last >= 0 and text.substr(last + 1).begins_with(WAYS_ON):
+		return text.substr(0, last + 1) + said + "\n" + text.substr(last + 1)
+	return text + "\n" + said
+
+
+#FUNCTION: Who is here, as a space's own records say
+#Params: occupants - the records the space states, or null where it states none
+#	definitions - {creature id: definition}
+#Returns: the lines a space says about the people in it, or [] where it says
+#	nothing about them
+#Notes: One line names the people who can be talked to, and a second names
+#	those standing there with nothing to say - apart from the first, so a name
+#	is not read twice and it is clear who is a door and who is not. Somebody
+#	the module never named is still somebody standing there, so a space holding
+#	only such a person says something is here rather than reading out a machine
+#	key; and a space holding only named people with nothing to say has the
+#	second line to name them with, so it says nothing else - "nobody is here"
+#	would be contradicted by the line under it, and "something is here" would
+#	say what the name already says. A person is shown as the placement named
+#	them, and as their definition names them where the area gave no name of its
+#	own.
+static func here_lines(occupants, definitions) -> Array:
+	if typeof(occupants) != TYPE_ARRAY:
+		return []
+	var speakable = []
+	var silent = []
+	var unnamed = 0
+	for person in occupants:
+		if typeof(person) != TYPE_DICTIONARY:
+			continue
+		var shown = _person_name(person, definitions)
+		if shown == "":
+			unnamed += 1
+		elif _person_conversation(person, definitions) != "":
+			speakable.append(shown)
+		else:
+			silent.append(shown)
+	var lines = []
+	if not speakable.empty():
+		lines.append("Here: %s." % _and_list(speakable))
+	elif unnamed > 0:
+		lines.append("Something is here.")
+	elif silent.empty():
+		lines.append("Nobody is here.")
+	if not silent.empty():
+		lines.append("%s %s here, and %s nothing to say."
+			% [_and_list(silent), "are" if silent.size() > 1 else "is",
+				"have" if silent.size() > 1 else "has"])
+	return lines
+
+
+# What a player is shown for a person: what the area typed over the blueprint,
+# and the definition's words where the area typed none.
+static func _person_name(person: Dictionary, definitions) -> String:
+	if person.has("name"):
+		return str(person["name"]).strip_edges()
+	var definition = _definition(person, definitions)
+	if definition == null:
+		return ""
+	#Read a step at a time rather than "x or {}": in Godot 3.5 that expression
+	#is a bool, not the first of the two that is not empty.
+	var named = definition.get("name")
+	if typeof(named) != TYPE_DICTIONARY:
+		return ""
+	return str(named.get("default", "")).strip_edges()
+
+
+# The dialogue a person carries, the placement's or the blueprint's: a person
+# the module puts in a space by their blueprint carries no words of their own,
+# so the definition is the only word on whether they can be spoken to.
+static func _person_conversation(person: Dictionary, definitions) -> String:
+	if person.has("conversation"):
+		return str(person["conversation"]).strip_edges()
+	var definition = _definition(person, definitions)
+	if definition != null:
+		return str(definition.get("conversation", "")).strip_edges()
+	return ""
+
+
+# The definition a person was placed from, or null where the game has none.
+static func _definition(person: Dictionary, definitions):
+	if typeof(definitions) != TYPE_DICTIONARY:
+		return null
+	var id = str(person.get("creature", ""))
+	if id == "" or not definitions.has(id):
+		return null
+	var definition = definitions[id]
+	return definition if typeof(definition) == TYPE_DICTIONARY else null
+
+
+# Words joined the way a person lists them: "a", "a and b", "a, b and c" - the
+# same list the converter writes its prose with, so a converted module's own
+# words and these read alike.
+static func _and_list(words: Array) -> String:
+	var kept = []
+	for word in words:
+		if str(word) != "":
+			kept.append(str(word))
+	if kept.empty():
+		return ""
+	if kept.size() == 1:
+		return kept[0]
+	#Every name but the last, which follows the "and". Gathered a word at a time
+	#rather than with Array.slice, whose end index is inclusive in Godot 3.5 and
+	#exclusive in Godot 4, so the same call would say a name twice.
+	var head = ""
+	for i in range(kept.size() - 1):
+		head += (", " if i > 0 else "") + kept[i]
+	return head + " and " + kept[kept.size() - 1]
 
 
 #FUNCTION: What each token stands for, for this character

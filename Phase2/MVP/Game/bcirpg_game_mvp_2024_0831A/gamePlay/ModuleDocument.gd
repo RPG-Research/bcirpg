@@ -1,6 +1,6 @@
 #MODULE DOCUMENT:
 #	Reads the module document the toolset writes (ModuleSchemas.md): one JSON
-#	file per module, holding its regions and its items.
+#	file per module, holding its regions, its items and its creatures.
 #	The game builds the same Locale graph the XML loader builds, so everything
 #	downstream - nodeArray, regionsArray, change_node, ChangeLocation - sees the
 #	module the same way whichever format it came from. A region is the region,
@@ -10,6 +10,14 @@
 #	A provision is what the space starts with. It is carried on the space's
 #	Locale as the document states it, and nothing in the game reads it yet: the
 #	runtime has no instances or inventory (#125, #126).
+#	An occupant is who stands in the space, carried the same way - and these the
+#	game does read: a space's words about the people in it are built from its
+#	occupants when it is shown (ModuleText.space_text), so the module records
+#	who is here rather than saying it twice (ScriptsAndState.md, piece 2). The
+#	section those records name is what a person is: creature_definitions gives
+#	the words a placement does not carry, and a module without the section -
+#	every hand-written one - has spaces that say nothing about who is here,
+#	which is a different thing from a space that says nobody is.
 #	The document is checked before it is built. It is tolerant about what it
 #	does not need - version, module, system, notes, items and unknown keys ride
 #	along - and strict about what the game consumes, so a malformed module says
@@ -71,6 +79,12 @@ static func validate(doc) -> Array:
 		errors.append("regions: no regions")
 		return errors
 
+	# The creatures section is read first: an occupant names a definition, and
+	# the ids it may name must be known before the spaces are walked. A document
+	# written before the section existed holds none, and then no occupant may
+	# name anything - which is the self-containment rule (ModuleSchemas.md §3).
+	var creature_ids = _validate_creatures(doc, errors)
+
 	# Every space is checked before any goto is resolved: an option may point to
 	# a space defined later in the document.
 	var ids = {}
@@ -100,7 +114,8 @@ static func validate(doc) -> Array:
 				continue
 			for s in range(spaces.size()):
 				var space_path = location_path + ".spaces[%d]" % s
-				starts += _validate_space(spaces[s], space_path, ids, gotos, errors)
+				starts += _validate_space(spaces[s], space_path, ids, gotos,
+					creature_ids, errors)
 
 	for goto in gotos:
 		if not ids.has(goto["id"]):
@@ -119,10 +134,85 @@ static func _check_named(record: Dictionary, path: String, errors: Array) -> voi
 		errors.append(path + ".description: not a string")
 
 
+# The creatures section, and the ids an occupant is allowed to name.
+# Returns: {id: true} for every definition the document holds
+# Notes: What a person is, as ModuleSchemas.md §3 states it: the same shape as
+#	an item definition, one noun over. Every field but the id is optional - a
+#	stock blueprint the module has no words for is defined by its id alone -
+#	but a field that is there has to be what the game reads for it.
+static func _validate_creatures(doc: Dictionary, errors: Array) -> Dictionary:
+	var ids = {}
+	if not doc.has("creatures"):
+		return ids
+	var creatures = doc["creatures"]
+	if typeof(creatures) != TYPE_DICTIONARY:
+		errors.append("creatures: not an object")
+		return ids
+	var definitions = creatures.get("creature_definitions")
+	if typeof(definitions) != TYPE_ARRAY:
+		errors.append("creatures.creature_definitions: missing or not an array")
+		return ids
+	for i in range(definitions.size()):
+		var path = "creatures.creature_definitions[%d]" % i
+		var definition = definitions[i]
+		if typeof(definition) != TYPE_DICTIONARY:
+			errors.append(path + ": not an object")
+			continue
+		var id = definition.get("id")
+		if typeof(id) != TYPE_STRING or id == "":
+			errors.append(path + ".id: missing or not a non-empty string")
+		elif ids.has(id):
+			errors.append(path + ".id: duplicate creature id '" + id + "'")
+		else:
+			ids[id] = true
+		_validate_person_words(definition, path, errors)
+	return ids
+
+
+# The words a definition gives a person: the name a player is shown, the
+# dialogue they carry, and the description of them.
+static func _validate_person_words(definition: Dictionary, path: String, errors: Array) -> void:
+	if definition.has("name"):
+		var name = definition["name"]
+		if typeof(name) != TYPE_DICTIONARY or typeof(name.get("default")) != TYPE_STRING:
+			errors.append(path + ".name: not {default: string}")
+	if definition.has("description") and typeof(definition["description"]) != TYPE_STRING:
+		errors.append(path + ".description: not a string")
+	if definition.has("conversation") and typeof(definition["conversation"]) != TYPE_STRING:
+		errors.append(path + ".conversation: not a string")
+
+
+# One person standing in a space. The id is the tag the module placed them
+# under, which the original's own scripts look a person up by, and the creature
+# is the definition they were placed from: a module is self-contained, so that
+# definition has to be one this document holds, or the game would be showing a
+# person it knows nothing about.
+static func _validate_occupant(person, path: String, creature_ids: Dictionary, errors: Array) -> void:
+	if typeof(person) != TYPE_DICTIONARY:
+		errors.append(path + ": not an object")
+		return
+	var id = person.get("id")
+	if typeof(id) != TYPE_STRING or id == "":
+		errors.append(path + ".id: missing or not a non-empty string")
+	var creature = person.get("creature")
+	if typeof(creature) != TYPE_STRING or creature == "":
+		errors.append(path + ".creature: missing or not a non-empty string")
+	elif not creature_ids.has(creature):
+		errors.append(path + ".creature: '" + creature +
+			"' is not a definition this module holds")
+	if person.has("name") and typeof(person["name"]) != TYPE_STRING:
+		errors.append(path + ".name: not a string")
+	if person.has("conversation") and typeof(person["conversation"]) != TYPE_STRING:
+		errors.append(path + ".conversation: not a string")
+	if person.has("provisions") and typeof(person["provisions"]) != TYPE_ARRAY:
+		errors.append(path + ".provisions: not an array")
+
+
 # One space, with the fields the game reads. The ids it defines are recorded, its
 # gotos are kept for a pass of their own, and whether it is the start is the
 # count the caller keeps.
-static func _validate_space(space, path: String, ids: Dictionary, gotos: Array, errors: Array) -> int:
+static func _validate_space(space, path: String, ids: Dictionary, gotos: Array,
+		creature_ids: Dictionary, errors: Array) -> int:
 	if typeof(space) != TYPE_DICTIONARY:
 		errors.append(path + ": not an object")
 		return 0
@@ -161,6 +251,16 @@ static func _validate_space(space, path: String, ids: Dictionary, gotos: Array, 
 		errors.append(path + ".start: not a bool")
 	if space.has("provisions") and typeof(space["provisions"]) != TYPE_ARRAY:
 		errors.append(path + ".provisions: not an array")
+	# Absent occupants is a space that says nothing about who is here; an empty
+	# list is one that says nobody is, and that difference is what the words are
+	# built from, so it is kept rather than filled in.
+	if space.has("occupants"):
+		if typeof(space["occupants"]) != TYPE_ARRAY:
+			errors.append(path + ".occupants: not an array")
+		else:
+			for o in range(space["occupants"].size()):
+				_validate_occupant(space["occupants"][o], path + ".occupants[%d]" % o,
+					creature_ids, errors)
 
 	_check_action(action, params, options, path, errors)
 	var start = space.get("start", false)
@@ -272,7 +372,40 @@ static func _build_space(space_dict: Dictionary):
 	var provisions = space_dict.get("provisions")
 	if typeof(provisions) == TYPE_ARRAY:
 		space.provisions = provisions.duplicate(true)
+	# Who is here, carried as the document states it, and left null where the
+	# document says nothing: what a space is shown saying about the people in it
+	# is built from this, and a space that says nothing is left to its own words.
+	if space_dict.has("occupants") and typeof(space_dict["occupants"]) == TYPE_ARRAY:
+		space.occupants = space_dict["occupants"].duplicate(true)
 	return space
+
+
+#FUNCTION: What a person is, by definition id
+#Params: a document that validated
+#Returns: {id: definition} for the module's creatures, empty where it holds none
+#Notes: The words a placement does not carry are here: what a person is shown as
+#	when the area never named them, and the dialogue they carry when the
+#	blueprint's is the only one - a person the module puts in a space by their
+#	blueprint carries neither of its own (ModuleSchemas.md §4). The records are
+#	carried as the document states them, so a later piece reads what the game
+#	reads. Malformed entries are skipped, as everywhere here.
+static func creature_definitions(doc) -> Dictionary:
+	var definitions = {}
+	if typeof(doc) != TYPE_DICTIONARY:
+		return definitions
+	var creatures = doc.get("creatures")
+	if typeof(creatures) != TYPE_DICTIONARY:
+		return definitions
+	var listed = creatures.get("creature_definitions")
+	if typeof(listed) != TYPE_ARRAY:
+		return definitions
+	for definition in listed:
+		if typeof(definition) != TYPE_DICTIONARY:
+			continue
+		var id = str(definition.get("id", ""))
+		if id != "":
+			definitions[id] = definition.duplicate(true)
+	return definitions
 
 
 #FUNCTION: The spaces the module opens on

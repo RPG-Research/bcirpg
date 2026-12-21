@@ -105,6 +105,15 @@ var instances = []
 #	into every save so the save can name its module (#129).
 var loaded_module = {}
 
+#Name: loaded_creatures
+#Use: {id: definition} for the module's creatures, the words a person's own
+#	placement does not carry: what they are shown as, and the dialogue they
+#	carry. Read with the regions, so a space's words about the people in it can
+#	be built from its records (ModuleText.space_text). Empty for a module
+#	without the section - a hand-written one - whose spaces say nothing about
+#	who is here and are left to their own prose.
+var loaded_creatures = {}
+
 #Name: game_genre
 #Use: The genre this game is being played in, used by flags_fix() to substitute
 #	the module's generics. It belongs to the game, not to the player: it is
@@ -495,7 +504,7 @@ func findStartingSpaceNode(regions:Array)->Array:
 func runXML_NodeBuilder(module_file_path:String)->Array:
 	regionsArray = loadXMLDemo(module_file_path_xml) 
 	var nodeArray_XML = findStartingSpaceNode(regionsArray)
-	create_response(nodeArray_XML[0].locale_description)
+	create_response(space_text(nodeArray_XML[0]))
 	#DKM TEMP: another that needs to be broken out when ready:
 	clear_prior_options()
 	var i = 0
@@ -522,6 +531,7 @@ func runJSON_NodeBuilder(module_file_path:String)->Array:
 		return _module_load_failed(module_file_path, read.errors)
 	regionsArray = ModuleDocument.build_regions(read.doc)
 	loaded_module = _module_info(read.doc, module_file_path)
+	loaded_creatures = ModuleDocument.creature_definitions(read.doc)
 	var nodeArray_JSON = ModuleDocument.starting_spaces(regionsArray)
 	if nodeArray_JSON.empty():
 		return _module_load_failed(module_file_path, ["no location holds the starting space"])
@@ -540,7 +550,7 @@ func runJSON_NodeBuilder(module_file_path:String)->Array:
 #	conflict test) shows that space again instead of running the action.
 func show_space(space: Locale) -> void:
 	current_space = space
-	create_response(space.locale_description)
+	create_response(space_text(space))
 	clear_prior_options()
 	for i in range(space.options_array.size()):
 		if i < space.destinations_array.size():
@@ -550,6 +560,17 @@ func show_space(space: Locale) -> void:
 	#	render out of it (see autosave_armed).
 	if autosave_armed:
 		_autosave()
+
+
+#FUNCTION: What a space says
+#Params: the space's Locale
+#Returns: its prose, with who is here built from the records it states
+#Notes: The one place a space becomes words, so the people in it are read on
+#	every screen that shows one and not on some. A space that states no
+#	occupants - every space of a hand-written module - says exactly what its
+#	text says (ModuleText.space_text).
+func space_text(space: Locale) -> String:
+	return ModuleText.space_text(space.locale_description, space.occupants, loaded_creatures)
 
 
 #FUNCTION: Write the game's own save
@@ -621,6 +642,7 @@ func _module_load_failed(path:String, errors:Array)->Array:
 	create_response("[Module error] The module could not be loaded:\n" + PoolStringArray(errors).join("\n"))
 	regionsArray = []
 	loaded_module = {}
+	loaded_creatures = {}
 	game_genre = ""
 	nodeArray = []
 	current_region = null
@@ -808,7 +830,7 @@ func change_node(destinationNode: String, _destinationParams: Array = []) -> voi
 
 	elif target_Locale.locale_action == "AbilityCheck_Conditional" && target_Locale.destinations_array.size() == 2:
 		print("Running conditional ability check " + target_Locale.locale_action)
-		create_response(target_Locale.locale_description)
+		create_response(space_text(target_Locale))
 		var nodeParameters = []
 		var ability_to_use = target_Locale.locale_action_params[0]
 		var modifier_to_check = target_Locale.locale_action_params[1]
@@ -975,6 +997,7 @@ func load_game_save(path: String) -> void:
 		return
 	regionsArray = ModuleDocument.build_regions(module_read.doc)
 	loaded_module = module_info
+	loaded_creatures = ModuleDocument.creature_definitions(module_read.doc)
 	var found = findRelocationLocation([save.place.region, save.place.location,
 		save.place.space])
 	if found["space"] == null:
@@ -1045,6 +1068,7 @@ func _show_load_error(kind: String, path: String, what: String, errors: Array) -
 			free_locale_tree(region)
 	regionsArray = []
 	loaded_module = {}
+	loaded_creatures = {}
 	game_genre = ""
 	nodeArray = []
 	current_region = null

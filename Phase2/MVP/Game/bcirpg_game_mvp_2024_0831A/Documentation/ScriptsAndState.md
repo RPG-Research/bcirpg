@@ -8,13 +8,16 @@ module document cannot carry, the places it acts on are the document's
 save's (`SaveSchema.md`). It is written to be done in pieces, each working before the next is
 added.
 
-**Status:** piece 1 of five is implemented — the converter writes who and what the original
-placed in a space (`Phase2/Tools/nwn_to_module.py`; `spaces[].occupants` and
+**Status:** pieces 1 and 2 of five are implemented. Piece 1 is the converter writing who and
+what the original placed in a space (`Phase2/Tools/nwn_to_module.py`; `spaces[].occupants` and
 `spaces[].provisions`, and the definitions they name in `items.item_definitions` and
-`creatures.creature_definitions`), and `test_scripts/module_placement_test.gd` holds it (28
-checks). Nothing reads the records at play yet: the game carries a space's `provisions` onto its
-`Locale` and ignores the rest, so a converted module plays as it did before. Pieces 2–5 are
-plan, and the shapes they need are §4's open decisions.
+`creatures.creature_definitions`). Piece 2 is the game saying who is here in its own words:
+`ModuleDocument.gd` carries a space's occupants onto its `Locale`, and `ModuleText.space_text`
+builds the lines about them from those records when the space is shown — the same place that
+fills in the tokens a module names the character with — so the module no longer writes the
+sentence twice, and a line stays true after someone has moved. Nothing acts on the records yet:
+a space's `provisions` are carried and read by nothing (piece 5). Pieces 3–5 are plan, and the
+shapes they need are §4's open decisions.
 
 Related:
 
@@ -24,6 +27,9 @@ Related:
   definitions sections, §4 the placement fields this note writes into
 - `Phase2/Godot_Toolset/Documentation/ItemSchemas.md` — the definitions a placement names
 - `Phase2/Tools/nwn_to_module.py` — the converter, and the run that reports what it read
+- `gamePlay/ModuleDocument.gd` — the reader, which carries the records onto a `Locale`;
+  `gamePlay/ModuleText.gd` — the words built from them, and the tokens a module names a
+  character with
 - Issues #125 (place items in spaces, grant and remove them), #126 (an inventory), #127 (the
   save owns instances)
 
@@ -61,15 +67,22 @@ later pieces have something to act on. A space now carries two records beside it
 
 ```json
 { "id": "The_Great_Hall_hub", "action": "ShowText", "action_params": [],
-  "text": "You are in The Great Hall. … Here: King and Katana. …",
-  "options": [ { "label": "Talk to King", "goto": "The_Great_Hall__fixed_alanso_e00" } ],
-  "provisions": [
-    { "id": "jailchest",
-      "contents": [ { "id": "nw_it_mpotion021" }, { "id": "nw_it_mbracer007" } ] } ],
-  "occupants": [
-    { "id": "KingAlanso", "creature": "nw_noblmale", "name": "King",
-      "conversation": "fixed_alanso" } ] }
+  "text": "You are in the Great Hall.\nIn the castle at night: …\nWays on: Prospero's abode and the outer castle.",
+  "options": [ { "label": "Talk to King", "goto": "The_Great_Hall__fixed_alanso_e04" },
+               { "label": "Go to the outer castle", "goto": "The_Great_Hall_to_The_outer_castle" } ],
+  "provisions": [ { "id": "jailchest",
+                    "contents": [ { "id": "nw_it_mpotion021" },
+                                  { "id": "nw_it_mbracer007" } ] } ],
+  "occupants": [ { "id": "KingAlanso", "creature": "nw_noblmale", "name": "King",
+                   "conversation": "fixed_alanso" },
+                 { "id": "plotMirror", "creature": "nw_comfemale", "name": "Katana",
+                   "conversation": "fixed_katana" } ] }
 ```
+
+What a player reads for that space is the text above with `Here: King and Katana.` inserted
+where the module's own words used to say it — before the line about the ways on — which is what
+`ModuleText.space_text` builds from the two occupant records. The text itself no longer says who
+is here.
 
 The rules, and where each comes from:
 
@@ -120,9 +133,14 @@ The rules, and where each comes from:
   `ModuleSchemas.md` asks for on the item side.
 - **The source's own numbers on a placed thing** — cost, stack size, charges — are not carried:
   the document declares one game system, and the items subschema's units are undefined (#122).
-- **The words and the records come from one reading**, in one pass, so they cannot disagree:
-  the hub's "Here: …" is written from the same three lists the occupant records are. The test
-  checks that rather than assuming it.
+- **The words about the people are not written into the text.** Piece 1 records who is here and
+  piece 2 says it, so the hub's `text` carries the scene and the ways on and nothing about the
+  people standing there: `ModuleText.space_text` puts the line before the `Ways on:` line, which
+  is where the converter used to compose it. Written once, and true afterwards — move Trinculo
+  off the shore (piece 4) and the shore stops naming him, with no text to keep in step. A space
+  **states `occupants` whether or not anyone is standing in it**, so "nobody is here" is told
+  apart from a space that says nothing about it at all: a hand-written module's. The test checks
+  that rather than assuming it.
 - **What is not written**: scenery — a fruit tree, a bed — which the text still reads from the
   props as it always has; and a door or placeable that carries a conversation, which is already
   an option, or a way on. A record is for what a later piece will act on.
@@ -133,22 +151,24 @@ named, in the mushroom grove, carrying a packet of creature loot). Against them,
 definitions** — the 6 blueprints the module ships, the 8 containers it places, and 14 stock
 blueprints it defines its own copy of — and **17 creature definitions**, 6 shipped and 11 stock.
 Nothing dangles: every placement and every occupant names a definition its own section holds,
-and the run reports no caveat. The hub text still says all of this in words; piece 2 is what
-stops it being written twice.
+and the run reports no caveat. From those records the game now says the words the converter
+used to write into the text — for all 162 spaces of the converted module, character for
+character, against the document as it stood before this was done — so what a player reads has
+not changed, and there is one place left to change it.
 
 ## 3. The five pieces
 
 | # | piece | what it changes | status |
 | --- | --- | --- | --- |
 | 1 | What is here | the module document: who and what the original placed (§2) | implemented |
-| 2 | The words come from the records | `ModuleDocument.gd` carries occupants onto the `Locale`; the hub's "Here: …" and a person's line are built from what the space holds, so a line stays true after someone has moved | plan |
+| 2 | The words come from the records | `ModuleDocument.gd` carries occupants onto the `Locale`, and `ModuleText.space_text` builds the hub's "Here: …" and the line about people with nothing to say from what the space holds — on every screen that shows a space, through `Game.space_text` — so the module stops writing the sentence and a name stays true after someone has moved | implemented |
 | 3 | A line changes something, and an option can require it | an option gains a condition — a flag set, a thing carried — and a space gains a `SetFlag` action beside the seven the game already dispatches; the flags themselves are the save's (or the character's: §4 q1) | plan |
 | 4 | People move, and leave | a `MovePerson` action: the source's `ActionForceMoveToObject`, Trinculo off the shore, the sailor behind him. Needs 2 (the text follows) and 3 (a line does it) | plan |
 | 5 | Things move, and a use changes the world | taking the key, opening the chest with it; `GrantItem` / `RemoveItem` are already named in `ModuleSchemas.md` §2's action row, and what a provision materialises into is #125/#127 | plan |
 
-The order matters: 2 is what makes 1 worth having (the records stop being a second copy of the
-text), and 3 and 4 are what a line can *do*. 5 is the largest, because it needs an inventory and
-an instance: it is the piece the schema's `provisions` was designed for.
+The order matters: 2 is what made 1 worth having (the records stopped being a second copy of
+the text), and 3 and 4 are what a line can *do*. 5 is the largest, because it needs an inventory
+and an instance: it is the piece the schema's `provisions` was designed for.
 
 ## 4. Open decisions
 
@@ -158,7 +178,7 @@ an instance: it is the piece the schema's `provisions` was designed for.
 | 2 | Is a person an identity or a placement? The module places a `Trinculo` on the ship and a `TRINCULO` on the kelp shore — one man in two chapters, two records, and the source's `GetObjectByTag("TRINCULO")` finds one of them. The creatures section answers the first half — a definition is an identity, an occupant a placement of it — but not this one: both of those placements name the module's own copies of two different stock blueprints, so the two Trinculos still share nothing but a display name. Whether an author would rather define one person and place him twice is open. | #125 |
 | 3 | Does the document say what a thing *is* or what this one is? The wax seal is placed under a name and a description, and the module ships no blueprint for it, so the copy of that stock ring took the placement's words as its own — right while one placement names it, and wrong the moment two disagree, which is why a blueprint its placements name two ways is defined with none of them. A placement's own name and description still have no field. The creature side drew the line the other way — an occupant keeps the words its placement supplies — and the item side has not. | #125 |
 | 4 | 23 of the 28 item definitions and 11 of the 17 creature definitions carry nothing but an id: the module is self-contained now, but for NWN's stock blueprints it has no words to be self-contained *with*, and a player shown one of them is shown a machine key. Hand-author names for those 34, or let the game show nothing? The creature case is the harder one, because those eleven are what fourteen standing people are. | #120, #125 |
-| 5 | Do the records replace the composed text or sit beside it? 21 of 21 areas carry hand-written prose; the composed line is the fallback. | #125 |
+| 5 | Do the records replace the composed text or sit beside it? 21 of 21 areas carry hand-written prose, and the composed scene is still the converter's fallback for the ones that do not. Answered for the half this work has reached: who is here is the records', and the composed text no longer says it (piece 2). Whether the scene itself stops being composed is open. | #125 |
 | 6 | Does a use live on the item (`ItemSchemas.md`'s `uses[]`) or on the space's options? The key opens a chest by the chest's own rule, which is neither. | #126 |
 
 ## 5. What is not needed
@@ -175,15 +195,32 @@ an instance: it is the piece the schema's `provisions` was designed for.
 
 ## 6. What holds it
 
-- `test_scripts/module_placement_test.gd` — 32 checks over the converted module: that it reads
+- `test_scripts/module_placement_test.gd` — 36 checks over the converted module: that it reads
   and validates, that every record is the shape the schema states and a definition id is in the
   item schema's alphabet, that a person's conversation is one their space actually offers, that
   a container holds what was put in it, that the things the original left in its holders are the
   things the document holds (the key inside the sack in Sebastian's camp, the seven things in
   the chest by the jail), that the module is self-contained — **every** placement and every
   occupant names a definition its own section holds, a stock blueprint included — and that the
-  words and the records agree:
+  words come from the records: every space holding what is here states who is here, none of them
+  writes the sentence itself, and the line the game builds for one names everyone the module
+  named there:
   `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . -s res://test_scripts/module_placement_test.gd`
+- `test_scripts/module_text_test.gd` — 24 checks on the one place a module's words become the
+  player's: the tokens a module names the character with, and the lines built from a space's
+  records. Where a person's name and dialogue come from, that a space stating nobody is here says
+  so while one stating nothing is left alone, and that the lines go where the converter's own
+  words went — before the `Ways on:` line, or at the end where there is none.
+  `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . -s res://test_scripts/module_text_test.gd`
+- `test_scripts/module_document_test.gd` — the reader's own checks, which now include the
+  creatures section and a space's occupants: the records are carried onto the `Locale` with their
+  kit, a space with no `occupants` key carries nothing rather than an empty list,
+  `creature_definitions()` answers by id, and a person placed from a definition the module does
+  not hold — or with no tag, or with a name that is not the shape the game reads — is refused.
+- `test_scripts/game_start_test.gd` — the instanced game, where the records and the definitions
+  meet: that the opening space of the module a new game starts on (a hand-written one, which
+  says nothing about who is here) reaches the screen as it was written, with no line added to it.
+  `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . res://test_scripts/game_start_test.tscn`
 - The converter's own run, which reports what it read and refuses a document the game would.
   It reports no caveat now: the file it writes holds no reference its own two sections cannot
   resolve, in items or in creatures.

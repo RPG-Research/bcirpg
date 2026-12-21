@@ -1386,8 +1386,8 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         c = contents.get(resref, {})
         written = area_text.get(resref, {})
         options, spaces = [], []
-        who, silent, occupants = [], [], 0
-        people = []                            # the same three, as records
+        who = []                               # who can be talked to, for the options
+        people = []                            # the same reading, as records
         offered = set()                        # conversations this area already offers
 
         # Who is here. A placed creature carries its conversation in
@@ -1418,16 +1418,16 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                 options.append({"label": "Talk to %s" % label,
                                 "goto": "%s__%s_e%02d" % (slug, convo, first)})
             elif given:
-                # Present, but carries no dialogue: named apart from the people
+                # Present, but carries no dialogue: named in the record and
+                # nothing to say. The run counts them apart from the people
                 # above, who can be talked to.
-                silent.append(given)
                 report["silent_creatures"].append("%s in %s" % (given, loc_name))
             else:
                 # Somewhere in the area is a creature the module never named -
                 # one of the original's ambient things. Its handle is an engine
                 # resref, which is not a name to put in front of a player, so
-                # the area says something is here and the run says what it is.
-                occupants += 1
+                # the record holds it unnamed and the run says what it is: the
+                # game says something is here rather than reading out a resref.
                 report["nameless_creatures"].append(
                     "%s in %s" % (str(creature.get("Tag") or "?").strip(), loc_name))
 
@@ -1540,8 +1540,9 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             options = [{"label": "There is nothing here to do.", "goto": hub_id}]
 
         # An area with no description of its own still says what a player can
-        # see in it: the ground it is built on, what stands on that ground,
-        # who is here, and where each way out leads.
+        # see in it: the ground it is built on, what stands on that ground, and
+        # where each way out leads. Who is here is the records' (below), and the
+        # game's words.
         setting = _setting_clause(areas[resref])
         scene = _scenery_of(c.get("placeables", []))
         if setting and len(scene) > 1:
@@ -1555,8 +1556,8 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             where = _sentence(scene)
 
         # Hand-written text stands in for the composed scene and nothing else:
-        # who is here and where the ways out lead are read from the module, so
-        # they stay true as the module changes under the words.
+        # where the ways out lead is read from the module, so it stays true as
+        # the module changes under the words.
         if written.get("description"):
             where = written["description"]
 
@@ -1564,24 +1565,18 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         if heard:
             report["areas_with_sounds"].append(loc_name)
 
+        # Who is here is not written out here. It is said by the records below
+        # and put into words by the game when it shows a space, so a name stays
+        # true after someone has moved and the fact is not written twice
+        # (Documentation/ScriptsAndState.md, piece 2). What a person is called
+        # and whether they can be spoken to is the placement's words over the
+        # blueprint's, which is the answer the definitions already hold, so the
+        # game reads it there rather than from a sentence here.
         about = ["You are in %s." % _inline(loc_name)]
         if where:
             about.append(where)
         if heard:
             about.append("You can hear %s." % _and_list(heard))
-        if who:
-            about.append("Here: %s." % _and_list(who))
-        elif occupants:
-            about.append("Something is here.")
-        else:
-            about.append("Nobody is here.")
-        if silent:
-            # Named separately rather than in the line above, so a name is not
-            # read twice and it is clear this is someone present, not someone
-            # who can be spoken to.
-            about.append("%s %s here, and %s nothing to say."
-                         % (_and_list(silent), "are" if len(silent) > 1 else "is",
-                            "have" if len(silent) > 1 else "has"))
         if exits:
             about.append("Ways on: %s." % _and_list(exits))
 
@@ -1591,16 +1586,20 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         })
         # What is here, as records rather than words: the things the module
         # placed in this area - the chest and bag it put things in, each with
-        # what is inside - and who stands in it. The text says the same thing;
-        # this is the same reading in a shape a game can act on
-        # (Documentation/ScriptsAndState.md, piece 1).
+        # what is inside - and who stands in it. The records are what the game
+        # reads, and they are the whole account of who is here: the words are
+        # built from them when a space is shown, so none is written here
+        # (Documentation/ScriptsAndState.md, pieces 1 and 2).
         provisions = [_placement(placeable, by_resref, report)
                       for placeable in c.get("placeables", [])
                       if placeable.get("container") or placeable.get("contents")]
         if provisions:
             spaces[0]["provisions"] = provisions
-        if people:
-            spaces[0]["occupants"] = people
+        # Everyone standing in the area, and an empty list where nobody is: a
+        # space that says who is here says it whether or not anyone is, so a
+        # game can tell "nobody is here" from a space that says nothing about
+        # it at all - a hand-written module's, whose prose is left alone.
+        spaces[0]["occupants"] = people
         report["people_placed"] += len(people)
         report["placements"] += _placements_written(provisions) + sum(
             _placements_written(person.get("provisions", [])) for person in people)

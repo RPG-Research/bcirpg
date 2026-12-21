@@ -1,8 +1,13 @@
 #GAME START TEST:
 #	Headless test for what the game records when a play-through starts: the line
 #	it puts in the session's history naming the player and the risk threshold they
-#	stated, and the same block in the save it would write. Driven by instancing
-#	the game scene itself, because that is where both are recorded.
+#	stated, and the same block in the save it would write. It also checks the
+#	opening space reaches the screen through the one place a space becomes words
+#	(ModuleText.space_text): the module a new game starts on is a hand-written
+#	one, whose spaces say nothing about who is here, so what is shown for the
+#	opening space is what it wrote and no line has been added to it.
+#	Driven by instancing the game scene itself, because that is where both are
+#	recorded.
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    res://test_scripts/game_start_test.tscn
@@ -54,6 +59,29 @@ func _run() -> void:
 		texts.append(str(entry.text))
 	_check(_mentions(texts, "Player: Probe Player; Risk threshold: " + str(settings.riskFactor)),
 		"the session's history names the player and the risk threshold they stated")
+
+	#A space's words come from one place, on every screen that shows one: the
+	#game builds the lines about the people in it from the records the module
+	#carried (Documentation/ScriptsAndState.md, piece 2). The module a new game
+	#starts on is a hand-written one, whose spaces say nothing about who is here,
+	#so what a player reads for the opening space is exactly what it wrote -
+	#checked here, on the instanced game, because this is where the records and
+	#the definitions meet.
+	var opening = game.current_space
+	var plain = opening == null or opening.occupants == null
+	#What the game shows it is the space's own words, put through the display
+	#that resolves the module's **/flag**s - and nothing else: a space that says
+	#nothing about who is here is not given a line about it.
+	var shown = ""
+	if opening != null:
+		shown = game.display_text(str(opening.locale_description))
+	var open_text = ""
+	for text in texts:
+		if shown != "" and str(text) == shown:
+			open_text = str(text)
+	_check(opening != null and plain,
+		"the opening space is one that says nothing about who is here")
+	_check(open_text != "", "and the game shows it as it was written, with no line added to it")
 
 	#And the same block goes into the save the game would write.
 	var state = game.get_save_state("start test")

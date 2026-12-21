@@ -25,6 +25,14 @@ var is_starting_locale = false;
 # {id, quantity?, contents?} placements. Carried verbatim; the game does not
 # model instances yet, so nothing reads it.
 var provisions = []
+# Who the module placed here, as the document states it: a list of
+# {id, creature, name?, conversation?, provisions?}, the tag a person was
+# placed under and the definition they were placed from. Carried verbatim, and
+# null where the module says nothing about who is here - a document written
+# before the records had a section of their own - while an empty list is a
+# space that says nobody is. The words a player reads are built from it when
+# the space is shown (ModuleText.space_text).
+var occupants = null
 
 var visited = false;
 

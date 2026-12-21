@@ -18,13 +18,13 @@
       "locations": [
         {
           "name": "Sebastian's camp",
-          "description": "Sebastian's things, left in a bag under the trees where he means to come back for them. The rain keeps on. Here: Sebastian. Ways on: the beach, the southern woods and the western woods.",
+          "description": "Sebastian's things, left in a bag under the trees where he means to come back for them. The rain keeps on. Ways on: the beach, the southern woods and the western woods.",
           "spaces": [
             {
               "id": "Sebastian's_camp_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Sebastian's camp.\nSebastian's things, left in a bag under the trees where he means to come back for them. The rain keeps on.\nHere: Sebastian.\nWays on: the beach, the southern woods and the western woods.",
+              "text": "You are in Sebastian's camp.\nSebastian's things, left in a bag under the trees where he means to come back for them. The rain keeps on.\nWays on: the beach, the southern woods and the western woods.",
               "options": [
                 {
                   "label": "Talk to Sebastian",
@@ -401,13 +401,13 @@
         },
         {
           "name": "Prospero's abode",
-          "description": "In the castle at night. Here: Prospero. Ways on: the Great Hall.",
+          "description": "In the castle at night. Ways on: the Great Hall.",
           "spaces": [
             {
               "id": "Prospero's_abode_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Prospero's abode.\nIn the castle at night.\nHere: Prospero.\nWays on: the Great Hall.",
+              "text": "You are in Prospero's abode.\nIn the castle at night.\nWays on: the Great Hall.",
               "options": [
                 {
                   "label": "Talk to Prospero",
@@ -483,13 +483,13 @@
         },
         {
           "name": "The outer castle",
-          "description": "In the castle grounds, in occasional rain and wind. Nobody is here. Ways on: the Great Hall and the beach.",
+          "description": "In the castle grounds, in occasional rain and wind. Ways on: the Great Hall and the beach.",
           "spaces": [
             {
               "id": "The_outer_castle_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the outer castle.\nIn the castle grounds, in occasional rain and wind.\nNobody is here.\nWays on: the Great Hall and the beach.",
+              "text": "You are in the outer castle.\nIn the castle grounds, in occasional rain and wind.\nWays on: the Great Hall and the beach.",
               "options": [
                 {
                   "label": "Go to the Great Hall",
@@ -499,7 +499,8 @@
                   "label": "Go to the beach",
                   "goto": "The_outer_castle_to_The_beach"
                 }
-              ]
+              ],
+              "occupants": []
             },
             {
               "id": "The_outer_castle_to_The_Great_Hall",
@@ -537,13 +538,13 @@
         },
         {
           "name": "The western woods",
-          "description": "In the forest. Nobody is here. Ways on: Sebastian's camp and the woods.",
+          "description": "In the forest. Ways on: Sebastian's camp and the woods.",
           "spaces": [
             {
               "id": "The_western_woods_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the western woods.\nIn the forest.\nNobody is here.\nWays on: Sebastian's camp and the woods.",
+              "text": "You are in the western woods.\nIn the forest.\nWays on: Sebastian's camp and the woods.",
               "options": [
                 {
                   "label": "Go south to Sebastian's camp",
@@ -553,7 +554,8 @@
                   "label": "Go east to the woods",
                   "goto": "The_western_woods_to_The_woods"
                 }
-              ]
+              ],
+              "occupants": []
             },
             {
               "id": "The_western_woods_to_Sebastian's_camp",
@@ -591,13 +593,13 @@
         },
         {
           "name": "The southern woods",
-          "description": "In the forest. Nobody is here. Ways on: Sebastian's camp and the woods.",
+          "description": "In the forest. Ways on: Sebastian's camp and the woods.",
           "spaces": [
             {
               "id": "The_southern_woods_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the southern woods.\nIn the forest.\nNobody is here.\nWays on: Sebastian's camp and the woods.",
+              "text": "You are in the southern woods.\nIn the forest.\nWays on: Sebastian's camp and the woods.",
               "options": [
                 {
                   "label": "Go west to Sebastian's camp",
@@ -607,7 +609,8 @@
                   "label": "Go north to the woods",
                   "goto": "The_southern_woods_to_The_woods"
                 }
-              ]
+              ],
+              "occupants": []
             },
             {
               "id": "The_southern_woods_to_Sebastian's_camp",
@@ -645,13 +648,13 @@
         },
         {
           "name": "The beach",
-          "description": "Where the boat lands, at the head of the bay, and the island's paths begin. One path leads towards the castle; others lead inland. Nobody is here. Ways on: the green shade, the headland, the outer castle and the scrub.",
+          "description": "Where the boat lands, at the head of the bay, and the island's paths begin. One path leads towards the castle; others lead inland. Ways on: the green shade, the headland, the outer castle and the scrub.",
           "spaces": [
             {
               "id": "The_beach_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the beach.\nWhere the boat lands, at the head of the bay, and the island's paths begin. One path leads towards the castle; others lead inland.\nNobody is here.\nWays on: the green shade, the headland, the outer castle and the scrub.",
+              "text": "You are in the beach.\nWhere the boat lands, at the head of the bay, and the island's paths begin. One path leads towards the castle; others lead inland.\nWays on: the green shade, the headland, the outer castle and the scrub.",
               "options": [
                 {
                   "label": "Go west to the green shade",
@@ -669,7 +672,8 @@
                   "label": "Go north to the scrub",
                   "goto": "The_beach_to_The_scrub"
                 }
-              ]
+              ],
+              "occupants": []
             },
             {
               "id": "The_beach_to_The_green_shade",
@@ -739,13 +743,13 @@
         },
         {
           "name": "The cove",
-          "description": "Open ground at the island's north, with a cove cut in beside it. The open sea is past the cove, and the land ends here. Nobody is here. Ways on: the long grass and the north shore.",
+          "description": "Open ground at the island's north, with a cove cut in beside it. The open sea is past the cove, and the land ends here. Ways on: the long grass and the north shore.",
           "spaces": [
             {
               "id": "The_cove_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the cove.\nOpen ground at the island's north, with a cove cut in beside it. The open sea is past the cove, and the land ends here.\nNobody is here.\nWays on: the long grass and the north shore.",
+              "text": "You are in the cove.\nOpen ground at the island's north, with a cove cut in beside it. The open sea is past the cove, and the land ends here.\nWays on: the long grass and the north shore.",
               "options": [
                 {
                   "label": "Go east to the long grass",
@@ -755,7 +759,8 @@
                   "label": "Go south to the north shore",
                   "goto": "The_cove_to_The_north_shore"
                 }
-              ]
+              ],
+              "occupants": []
             },
             {
               "id": "The_cove_to_The_long_grass",
@@ -793,13 +798,13 @@
         },
         {
           "name": "The ship",
-          "description": "Below decks, at night. A door leads up to the deck, and past that, the beach. Here: Trinculo, Sebastian and Stephano. King Alonso is here, and has nothing to say. Ways on: the beach.",
+          "description": "Below decks, at night. A door leads up to the deck, and past that, the beach. Ways on: the beach.",
           "spaces": [
             {
               "id": "The_ship_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the ship.\nBelow decks, at night. A door leads up to the deck, and past that, the beach.\nHere: Trinculo, Sebastian and Stephano.\nKing Alonso is here, and has nothing to say.\nWays on: the beach.",
+              "text": "You are in the ship.\nBelow decks, at night. A door leads up to the deck, and past that, the beach.\nWays on: the beach.",
               "options": [
                 {
                   "label": "Talk to Trinculo",
@@ -1045,13 +1050,13 @@
         },
         {
           "name": "The Great Hall",
-          "description": "In the castle at night: treasure, broken furniture, hay and rubble. You can hear water and steam. Here: King and Katana. Ways on: Prospero's abode and the outer castle.",
+          "description": "In the castle at night: treasure, broken furniture, hay and rubble. You can hear water and steam. Ways on: Prospero's abode and the outer castle.",
           "spaces": [
             {
               "id": "The_Great_Hall_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the Great Hall.\nIn the castle at night: treasure, broken furniture, hay and rubble.\nYou can hear water and steam.\nHere: King and Katana.\nWays on: Prospero's abode and the outer castle.",
+              "text": "You are in the Great Hall.\nIn the castle at night: treasure, broken furniture, hay and rubble.\nYou can hear water and steam.\nWays on: Prospero's abode and the outer castle.",
               "options": [
                 {
                   "label": "Talk to King",
@@ -1370,13 +1375,13 @@
         },
         {
           "name": "The green shade",
-          "description": "The edge of the wood, where the trees begin. The light comes through green here, and the ground is still half sand. Nobody is here. Ways on: the beach and the woods.",
+          "description": "The edge of the wood, where the trees begin. The light comes through green here, and the ground is still half sand. Ways on: the beach and the woods.",
           "spaces": [
             {
               "id": "The_green_shade_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the green shade.\nThe edge of the wood, where the trees begin. The light comes through green here, and the ground is still half sand.\nNobody is here.\nWays on: the beach and the woods.",
+              "text": "You are in the green shade.\nThe edge of the wood, where the trees begin. The light comes through green here, and the ground is still half sand.\nWays on: the beach and the woods.",
               "options": [
                 {
                   "label": "Go east to the beach",
@@ -1386,7 +1391,8 @@
                   "label": "Go south to the woods",
                   "goto": "The_green_shade_to_The_woods"
                 }
-              ]
+              ],
+              "occupants": []
             },
             {
               "id": "The_green_shade_to_The_beach",
@@ -1424,13 +1430,13 @@
         },
         {
           "name": "Caliban's ground",
-          "description": "Dead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean. Caliban is out here looking for something edible. Here: Caliban. Ways on: the dry bed and the scrub.",
+          "description": "Dead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean. Caliban is out here looking for something edible. Ways on: the dry bed and the scrub.",
           "spaces": [
             {
               "id": "Caliban's_ground_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Caliban's ground.\nDead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean. Caliban is out here looking for something edible.\nHere: Caliban.\nWays on: the dry bed and the scrub.",
+              "text": "You are in Caliban's ground.\nDead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean. Caliban is out here looking for something edible.\nWays on: the dry bed and the scrub.",
               "options": [
                 {
                   "label": "Talk to Caliban",
@@ -1582,13 +1588,13 @@
         },
         {
           "name": "The north shore",
-          "description": "Open ground at the bay's north end. Short grass, and the sound of water never far off. Nobody is here. Ways on: the cove and the headland.",
+          "description": "Open ground at the bay's north end. Short grass, and the sound of water never far off. Ways on: the cove and the headland.",
           "spaces": [
             {
               "id": "The_north_shore_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the north shore.\nOpen ground at the bay's north end. Short grass, and the sound of water never far off.\nNobody is here.\nWays on: the cove and the headland.",
+              "text": "You are in the north shore.\nOpen ground at the bay's north end. Short grass, and the sound of water never far off.\nWays on: the cove and the headland.",
               "options": [
                 {
                   "label": "Go north to the cove",
@@ -1598,7 +1604,8 @@
                   "label": "Go south to the headland",
                   "goto": "The_north_shore_to_The_headland"
                 }
-              ]
+              ],
+              "occupants": []
             },
             {
               "id": "The_north_shore_to_The_cove",
@@ -1636,13 +1643,13 @@
         },
         {
           "name": "The headland",
-          "description": "A rise of open ground where the trees give out. Short grass, bare rock, and the sky overhead. Nobody is here. Ways on: the beach and the north shore.",
+          "description": "A rise of open ground where the trees give out. Short grass, bare rock, and the sky overhead. Ways on: the beach and the north shore.",
           "spaces": [
             {
               "id": "The_headland_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the headland.\nA rise of open ground where the trees give out. Short grass, bare rock, and the sky overhead.\nNobody is here.\nWays on: the beach and the north shore.",
+              "text": "You are in the headland.\nA rise of open ground where the trees give out. Short grass, bare rock, and the sky overhead.\nWays on: the beach and the north shore.",
               "options": [
                 {
                   "label": "Go south-west to the beach",
@@ -1652,7 +1659,8 @@
                   "label": "Go to the north shore",
                   "goto": "The_headland_to_The_north_shore"
                 }
-              ]
+              ],
+              "occupants": []
             },
             {
               "id": "The_headland_to_The_beach",
@@ -1690,13 +1698,13 @@
         },
         {
           "name": "The kelp shore",
-          "description": "In tropical ground: palms, trees, kelp and boulders. Here: Trinculo. Sailor is here, and has nothing to say. Ways on: the beach and the hay field.",
+          "description": "In tropical ground: palms, trees, kelp and boulders. Ways on: the beach and the hay field.",
           "spaces": [
             {
               "id": "The_kelp_shore_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the kelp shore.\nIn tropical ground: palms, trees, kelp and boulders.\nHere: Trinculo.\nSailor is here, and has nothing to say.\nWays on: the beach and the hay field.",
+              "text": "You are in the kelp shore.\nIn tropical ground: palms, trees, kelp and boulders.\nWays on: the beach and the hay field.",
               "options": [
                 {
                   "label": "Talk to Trinculo",
@@ -1901,13 +1909,13 @@
         },
         {
           "name": "The woods",
-          "description": "The trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in. Here: Ariel. Ways on: the green shade, the southern woods and the western woods.",
+          "description": "The trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in. Ways on: the green shade, the southern woods and the western woods.",
           "spaces": [
             {
               "id": "The_woods_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the woods.\nThe trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in.\nHere: Ariel.\nWays on: the green shade, the southern woods and the western woods.",
+              "text": "You are in the woods.\nThe trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in.\nWays on: the green shade, the southern woods and the western woods.",
               "options": [
                 {
                   "label": "Talk to Ariel",
@@ -2011,13 +2019,13 @@
         },
         {
           "name": "Stephano's camp",
-          "description": "A campfire among the rocks and driftwood, where Stephano stopped on his way to look for the others. Here: Stephano. Ways on: the beach and the dry bed.",
+          "description": "A campfire among the rocks and driftwood, where Stephano stopped on his way to look for the others. Ways on: the beach and the dry bed.",
           "spaces": [
             {
               "id": "Stephano's_camp_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Stephano's camp.\nA campfire among the rocks and driftwood, where Stephano stopped on his way to look for the others.\nHere: Stephano.\nWays on: the beach and the dry bed.",
+              "text": "You are in Stephano's camp.\nA campfire among the rocks and driftwood, where Stephano stopped on his way to look for the others.\nWays on: the beach and the dry bed.",
               "options": [
                 {
                   "label": "Talk to Stephano",
@@ -2185,13 +2193,13 @@
         },
         {
           "name": "The dry bed",
-          "description": "A watercourse the rain has left dry. Stones and cracked mud underfoot, and nothing growing in it. Nobody is here. Ways on: Caliban's ground and Stephano's camp.",
+          "description": "A watercourse the rain has left dry. Stones and cracked mud underfoot, and nothing growing in it. Ways on: Caliban's ground and Stephano's camp.",
           "spaces": [
             {
               "id": "The_dry_bed_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the dry bed.\nA watercourse the rain has left dry. Stones and cracked mud underfoot, and nothing growing in it.\nNobody is here.\nWays on: Caliban's ground and Stephano's camp.",
+              "text": "You are in the dry bed.\nA watercourse the rain has left dry. Stones and cracked mud underfoot, and nothing growing in it.\nWays on: Caliban's ground and Stephano's camp.",
               "options": [
                 {
                   "label": "Go south to Caliban's ground",
@@ -2201,7 +2209,8 @@
                   "label": "Go north to Stephano's camp",
                   "goto": "The_dry_bed_to_Stephano's_camp"
                 }
-              ]
+              ],
+              "occupants": []
             },
             {
               "id": "The_dry_bed_to_Caliban's_ground",
@@ -2239,13 +2248,13 @@
         },
         {
           "name": "The scrub",
-          "description": "Tracks cross the scrub, and an animal is caught in rope here, whining. Here: Dog. Ways on: Caliban's ground and the beach.",
+          "description": "Tracks cross the scrub, and an animal is caught in rope here, whining. Ways on: Caliban's ground and the beach.",
           "spaces": [
             {
               "id": "The_scrub_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the scrub.\nTracks cross the scrub, and an animal is caught in rope here, whining.\nHere: Dog.\nWays on: Caliban's ground and the beach.",
+              "text": "You are in the scrub.\nTracks cross the scrub, and an animal is caught in rope here, whining.\nWays on: Caliban's ground and the beach.",
               "options": [
                 {
                   "label": "Talk to Dog",
@@ -2385,13 +2394,13 @@
         },
         {
           "name": "The mushroom grove",
-          "description": "In tropical ground, in wind: mushrooms, butterflies, boulders and fungus. Something is here. Ways on: the hay field and the long grass.",
+          "description": "In tropical ground, in wind: mushrooms, butterflies, boulders and fungus. Ways on: the hay field and the long grass.",
           "spaces": [
             {
               "id": "The_mushroom_grove_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the mushroom grove.\nIn tropical ground, in wind: mushrooms, butterflies, boulders and fungus.\nSomething is here.\nWays on: the hay field and the long grass.",
+              "text": "You are in the mushroom grove.\nIn tropical ground, in wind: mushrooms, butterflies, boulders and fungus.\nWays on: the hay field and the long grass.",
               "options": [
                 {
                   "label": "Go east to the hay field",
@@ -2450,13 +2459,13 @@
         },
         {
           "name": "The long grass",
-          "description": "Open grass, waist high. Somebody's bag lies in among the stalks, where it was dropped. Nobody is here. Ways on: the cove and the mushroom grove.",
+          "description": "Open grass, waist high. Somebody's bag lies in among the stalks, where it was dropped. Ways on: the cove and the mushroom grove.",
           "spaces": [
             {
               "id": "The_long_grass_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the long grass.\nOpen grass, waist high. Somebody's bag lies in among the stalks, where it was dropped.\nNobody is here.\nWays on: the cove and the mushroom grove.",
+              "text": "You are in the long grass.\nOpen grass, waist high. Somebody's bag lies in among the stalks, where it was dropped.\nWays on: the cove and the mushroom grove.",
               "options": [
                 {
                   "label": "Go west to the cove",
@@ -2476,7 +2485,8 @@
                     }
                   ]
                 }
-              ]
+              ],
+              "occupants": []
             },
             {
               "id": "The_long_grass_to_The_cove",
@@ -2514,13 +2524,13 @@
         },
         {
           "name": "The hay field",
-          "description": "In tropical ground: trees, a rail fence, hay and boulders. Nobody is here. Ways on: the kelp shore and the mushroom grove.",
+          "description": "In tropical ground: trees, a rail fence, hay and boulders. Ways on: the kelp shore and the mushroom grove.",
           "spaces": [
             {
               "id": "The_hay_field_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the hay field.\nIn tropical ground: trees, a rail fence, hay and boulders.\nNobody is here.\nWays on: the kelp shore and the mushroom grove.",
+              "text": "You are in the hay field.\nIn tropical ground: trees, a rail fence, hay and boulders.\nWays on: the kelp shore and the mushroom grove.",
               "options": [
                 {
                   "label": "Go north to the kelp shore",
@@ -2530,7 +2540,8 @@
                   "label": "Go west to the mushroom grove",
                   "goto": "The_hay_field_to_The_mushroom_grove"
                 }
-              ]
+              ],
+              "occupants": []
             },
             {
               "id": "The_hay_field_to_The_kelp_shore",

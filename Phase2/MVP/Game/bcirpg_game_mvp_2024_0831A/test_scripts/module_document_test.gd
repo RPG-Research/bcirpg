@@ -103,6 +103,51 @@ func _run() -> void:
 		placed_boat.provisions[0]["contents"][0]["id"] == "oil",
 		"and the placements, nesting included, are carried on the space")
 
+	# Who is here is carried the same way, and the difference between a space
+	# that says nobody is and one that says nothing about it is kept: a
+	# hand-written module's spaces carry nothing, and the game leaves their own
+	# words alone (ScriptsAndState.md, piece 2).
+	var stated = base.duplicate(true)
+	_space_dict(stated, "Boat_000")["occupants"] = [
+		{"id": "TRINCULO", "creature": "nw_gypmale", "name": "Trinculo",
+			"conversation": "p1_g1_tut2_trink"},
+		{"id": "SAILOR", "creature": "nw_humsailor", "provisions": [{"id": "torch"}]}]
+	stated["creatures"] = {"creature_definitions": [
+		{"id": "nw_gypmale"}, {"id": "nw_humsailor", "name": {"default": "Sailor"}}]}
+	var stated_read = ModuleDocument.load_path(_write("stated.json", stated))
+	_check(stated_read.ok, "a document that records who is here loads")
+	var stated_regions = ModuleDocument.build_regions(stated_read.doc)
+	var stated_boat = _find_space(stated_regions, "Boat_000")
+	_check(stated_boat.occupants != null and stated_boat.occupants.size() == 2 and
+		stated_boat.occupants[0]["id"] == "TRINCULO" and
+		stated_boat.occupants[1]["provisions"][0]["id"] == "torch",
+		"and the people, their kit included, are carried on the space")
+	_check(_find_space(stated_regions, "Boat_001").occupants == null,
+		"while a space that says nothing about who is here carries nothing")
+	var creature_definitions = ModuleDocument.creature_definitions(stated_read.doc)
+	_check(creature_definitions.size() == 2 and
+		creature_definitions["nw_humsailor"]["name"]["default"] == "Sailor",
+		"and what a person is, by the id their placement names")
+
+	var stranger = base.duplicate(true)
+	_space_dict(stranger, "Boat_000")["occupants"] = [{"id": "TRINCULO", "creature": "nw_gypmale"}]
+	var stranger_read = ModuleDocument.load_path(_write("stranger.json", stranger))
+	_check(not stranger_read.ok and _mentions(stranger_read, "not a definition this module holds"),
+		"a person placed from a blueprint the module does not hold is refused")
+
+	var untagged = base.duplicate(true)
+	untagged["creatures"] = {"creature_definitions": [{"id": "nw_gypmale"}]}
+	_space_dict(untagged, "Boat_000")["occupants"] = [{"creature": "nw_gypmale"}]
+	var untagged_read = ModuleDocument.load_path(_write("untagged.json", untagged))
+	_check(not untagged_read.ok and _mentions(untagged_read, ".occupants[0].id: missing"),
+		"a person with no tag to be known by is refused")
+
+	var bad_words = base.duplicate(true)
+	bad_words["creatures"] = {"creature_definitions": [{"id": "nw_gypmale", "name": "Trinculo"}]}
+	var bad_words_read = ModuleDocument.load_path(_write("bad_words.json", bad_words))
+	_check(not bad_words_read.ok and _mentions(bad_words_read, ".name: not {default: string}"),
+		"and a definition whose name is not the shape the game reads is refused")
+
 	# A document that cannot be used says why.
 	var missing = ModuleDocument.load_path(DIR + "/missing.json")
 	_check(not missing.ok and str(missing.errors[0]).find("does not exist") >= 0,
@@ -148,11 +193,13 @@ func _run() -> void:
 
 	_check(ModuleDocument.build_regions({}).empty(), "nothing builds from nothing")
 	_check(ModuleDocument.starting_spaces([]).empty(), "and no regions open on no spaces")
+	_check(ModuleDocument.creature_definitions({}).empty(), "and nothing defines nothing")
 
 	# A Locale is a PanelContainer, held in the graph and not in a tree, so the
 	# test frees what it built or Godot reports it leaking at exit.
 	_free_regions(regions)
 	_free_regions(placed_regions)
+	_free_regions(stated_regions)
 
 	print("--- %d failure(s) ---" % failures)
 	if failures > 0:
