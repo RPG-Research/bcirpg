@@ -557,8 +557,13 @@ func runJSON_NodeBuilder(module_file_path:String)->Array:
 #Notes: The render-only path. Actions are dispatched by change_node() before
 #	it calls this, so restoring a save on an action space (a die roll, a
 #	conflict test) shows that space again instead of running the action.
+#	It is also the one place a space reaches the screen, so it is where a
+#	play-through's record of where it has been is kept (Locale.visited). The
+#	mark is unconditional: the space a save records was arrived at too, and it
+#	is set before the save below, so the arrival is in the file that records it.
 func show_space(space: Locale) -> void:
 	current_space = space
+	space.visited = true
 	create_response(space_text(space))
 	clear_prior_options()
 	for i in range(space.options_array.size()):
@@ -948,7 +953,31 @@ func get_save_state(save_name: String) -> Dictionary:
 		"space": current_space.locale_name}
 	return {"ok": true, "errors": [],
 		"doc": GameSave.build(save_name, loaded_module, doc_place, game_genre,
-			played_player, pSingleton.pc, instances)}
+			played_player, pSingleton.pc, instances, place_states())}
+
+
+#FUNCTION: The state of the places this play-through has been in
+#Params: None
+#Returns: one {region, location, space, ...} record per space shown so far, in
+#	the module's own order
+#Notes: The record is the flag on each space (Locale.visited), so there is no
+#	second list to keep in step with what the player has seen; this collects it
+#	by walking the module, which is complete because the whole tree is built when
+#	the module is read. The fields are named the way `place` names them, so a
+#	reader compares an entry with a space the same way. A later piece adds its own
+#	field to the record it makes here - who has been met in a space, what has been
+#	taken from it - rather than collecting a list of its own beside this one.
+func place_states() -> Array:
+	var states = []
+	for region in regionsArray:
+		for location in region.contained_subLocations:
+			for space in location.contained_subLocations:
+				if space.visited:
+					states.append({"region": region.locale_name,
+						"location": location.locale_name,
+						"space": space.locale_name,
+						"visited": true})
+	return states
 
 
 #FUNCTION: Who is at the keyboard, as the settings screen has it
@@ -1017,6 +1046,7 @@ func load_game_save(path: String) -> void:
 			[str(save.place), module_path]])
 		return
 	instances = save.instances.duplicate(true)
+	_restore_place_states(save.get("places"))
 	game_genre = str(save.genre)
 	#The save's own record of who was playing wins, the way its genre does; a save
 	#written before that record existed keeps the settings' answer.
@@ -1025,6 +1055,29 @@ func load_game_save(path: String) -> void:
 	pSingleton.pc.from_dict(save.character)
 	_set_place(found["region"], found["location"], found["location"].contained_subLocations)
 	show_space(found["space"])
+
+
+#FUNCTION: Put back the state of the places a save recorded
+#Params: the save's list of place records, or null in a save written before the
+#	game kept one
+#Returns: Nothing
+#Notes: Today a record carries one field, `visited`, and this marks the space it
+#	names; a later piece reads its own field here as it is added.
+#	A place the module no longer has - a location dropped from the document since
+#	the save was written - is passed over rather than refused, because a play can
+#	go on without the record of a place that is no longer there. The space the
+#	game opens on is not marked by being in this list: it is marked by being
+#	shown, so this is about the places the play is not at.
+func _restore_place_states(places) -> void:
+	if typeof(places) != TYPE_ARRAY:
+		return
+	for entry in places:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var found = findRelocationLocation([str(entry.get("region", "")),
+			str(entry.get("location", "")), str(entry.get("space", ""))])
+		if found["space"] != null and bool(entry.get("visited", false)):
+			found["space"].visited = true
 
 
 #FUNCTION: The keyboard starts here

@@ -158,6 +158,44 @@ func _run() -> void:
 	_check(_mentions(GameSave.validate(partial), "player.risk_threshold"),
 		"a player block without the risk threshold is refused")
 
+	# The state of the places the play-through has been in: the world's rather
+	# than the character's, so it sits beside the place, keyed the same way and
+	# shaped to take the fields a later piece records there. Optional like the
+	# player block, because a save written before the game kept it has none.
+	var been = [
+		{"region": place.region, "location": place.location, "space": place.space,
+			"visited": true},
+		{"region": place.region, "location": place.location, "space": "Hull_000",
+			"visited": true}
+	]
+	var travelled = GameSave.build("Travelled", module_info, place, "FANTASY", PLAYER, pc, [],
+		been)
+	_check(GameSave.validate(travelled).empty(),
+		"a save carrying the state of the places it has been in validates")
+	var travelled_path = SAVES + "/travelled.json"
+	_check(GameSave.save_to(travelled_path, travelled).ok, "and writes")
+	_check(_same(GameSave.load_path(travelled_path).doc.places, been),
+		"coming back through the file as the places it recorded, state and all")
+	#Removed again, so the listing further down counts what it means to.
+	Directory.new().remove(travelled_path)
+	var no_been = GameSave.build("Untravelled", module_info, place, "FANTASY", PLAYER, pc, [])
+	no_been.erase("places")
+	_check(GameSave.validate(no_been).empty(),
+		"a save from before the places reached were kept still validates")
+	var bad_been = GameSave.build("Bad been", module_info, place, "FANTASY", PLAYER, pc, [])
+	bad_been["places"] = [{"region": "R", "location": "L"}]
+	_check(_mentions(GameSave.validate(bad_been), "places[0].space"),
+		"a place with no space is refused")
+	var bad_flag = GameSave.build("Bad flag", module_info, place, "FANTASY", PLAYER, pc, [])
+	bad_flag["places"] = [{"region": "R", "location": "L", "space": "S",
+		"visited": "yes"}]
+	_check(_mentions(GameSave.validate(bad_flag), "places[0].visited"),
+		"a visited flag that is not a flag is refused")
+	var not_a_list = GameSave.build("Not a list", module_info, place, "FANTASY", PLAYER, pc, [])
+	not_a_list["places"] = {}
+	_check(_mentions(GameSave.validate(not_a_list), "places: not an array"),
+		"a places list that is not a list is refused")
+
 	# The genre a save names is one the genre library knows, and it is what
 	# substitutes the module's generics at play.
 	var genre_layer = Genre_Layer.new()

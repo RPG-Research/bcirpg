@@ -4,10 +4,10 @@ Design note for the file a play-through is kept in. One JSON document per named 
 `gamePlay/GameSave.gd`, in `user://saves/<name>.json`. The single-player screen lists the
 directory and plays one; the Save Game screen writes a slot and leaves the game.
 
-**Status:** implemented for position, the character document and the world's item instances.
-Instances are carried and validated but the game creates none yet — #125 places items and #126
-shows an inventory. Output history, conflict state and provision-drawing bookkeeping are not in
-this save.
+**Status:** implemented for position, where the play-through has been, the character document and
+the world's item instances. Instances are carried and validated but the game creates none yet —
+#125 places items and #126 shows an inventory. Output history, conflict state and
+provision-drawing bookkeeping are not in this save.
 
 ## A save is a checkpoint
 
@@ -53,6 +53,12 @@ state into it.
     "location": "Island of Sorrows",
     "space": "Boat_000"
   },
+  "places": [
+    { "region": "Realm of Tempestia", "location": "Island of Sorrows",
+      "space": "Boat_000", "visited": true },
+    { "region": "Realm of Tempestia", "location": "Island of Sorrows",
+      "space": "Deck_000", "visited": true }
+  ],
   "character": { "id": "gandalf", "name": "Gandalf", "profession": "Wizard",
                  "system": "OPEND6", "player_capabilities": [ ... ],
                  "inventory": [ ... ] },
@@ -84,6 +90,22 @@ state into it.
   without it.
 - **place** names region and location by display name and the space by its id — the names the
   module's `ChangeLocation` action uses. The game matches case-insensitively.
+- **places** is what the play-through knows about the places it has been in: one record per place,
+  `{ region, location, space, ... }`, keyed exactly as `place` is and matched the same way. The
+  state is the world's rather than the character's, which is why it is here and not in the
+  character document. The record is the place's own, so a later piece adds a field to it — who
+  has been met there, what has been taken from it — instead of a list of its own beside this one;
+  what a place carries today is `visited`, a flag the game sets on every space it shows.
+  A place's record is a set and not a path: leaving a space does not take it out, nothing records
+  an order, and nothing records how often. A space is recorded when it is shown, whatever brought
+  the player there — a move, a `ChangeLocation` or opening a save — so a portal space, which is
+  never rendered, is never recorded. Nothing reads a place's state to decide anything yet: what a
+  space does the first time and what it does after is the module document's to say
+  (`ScriptsAndState.md` §4 q8).
+  The list is optional, the way `player` is: a save written before the game kept one has none and
+  loads, and its record then holds the single space it opens on. An entry naming a place this
+  module no longer has is passed over on load rather than refused — the save is read without the
+  module, and a play can go on without the record of a place that is gone.
 - **character** *is* the character document (`CharacterSchema.md`), embedded verbatim: the
   character's identity, the game system its sheet is written in, the sheet itself (the
   template's own fields plus every `Char_Capability`, including `uses_current`/`uses_max`, so
@@ -118,6 +140,17 @@ the game offers no options, so nothing is half-loaded.
 - The place is tracked through every move: `change_node()` for ordinary spaces, `_relocate_to()`
   for `ChangeLocation`. After a relocation, the destination location's spaces become
   `nodeArray`, which is why a "resume" option in the destination now resolves there.
+- The state of a place is kept as the space is shown: `Game.show_space()` is the one place a space
+  reaches the screen, so that is where `Locale.visited` is set. It is set before the autosave is
+  written, and the game's own save therefore carries the arrival that wrote it.
+  `Game.place_states()` collects the records by walking the module tree — the whole tree is built
+  when the module is read, so the walk is complete — and `Game._restore_place_states()` marks each
+  space a save's record carries. Opening a save marks the space it opens on as well; a game that has never
+  been in a save gets an empty set and fills it as play goes. `test_scripts/visited_test.gd`
+  drives that by playing — a space marked as it opens, a mark surviving a move, the autosave
+  carrying the set, a place restored that the game does not open on, and a save with no list or a
+  place the module has dropped both still opening — and `game_save_test.gd` holds the document's
+  round trip and what it refuses.
 - `Game.show_space()` writes the autosave, once the game is up: `autosave_armed` is set at the end
   of `_ready()`, because the space a game opens on is rendered while the character is still being
   settled onto the singleton, and a save written then would record one with no id and no system.
@@ -133,9 +166,12 @@ the game offers no options, so nothing is half-loaded.
   play-through — the game records every response it shows in the `History` singleton, and the
   history viewer pages through those same responses — but nothing writes it into a save, and a
   new game or a loaded save starts with an empty history.
-- Where the play-through has **been**: `place` says where it is, and there is no set of places
-  reached. Nothing keeps one — `Locale.visited` is declared and un-used — so a map has nothing to
-  read yet, and where such a set would live is `ScriptsAndState.md` §4 q8.
+- What has happened **to** the things in the world, which is the same kind of state a place now
+  carries: nothing records meeting an occupant — a space's `occupants` are carried from the module
+  verbatim, and no play-through writes to them — and an instance records no condition beyond
+  `quantity` and `charges_current`, so an open chest or a broken thing has nowhere to be said.
+  A place's record is the shape the first belongs in, and an instance is where the second would
+  go; both are `ScriptsAndState.md` §4 q8's other half.
 
 ## Open questions
 

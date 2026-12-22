@@ -1,6 +1,6 @@
 #LOCALE CLASS:
 # Template script for the Locale scene; allows for connecting exits, and also
-#	maintains a visited bool (currently un-used) and takes additional
+#	maintains a visited bool and takes additional
 #	options via the GUI:
 #	1. Name
 #	2. Description
@@ -37,6 +37,16 @@ var provisions = []
 # the space is shown (ModuleText.space_text).
 var occupants = null
 
+# Whether this play-through has been shown this space. Game.show_space() sets it
+#	as the player arrives, and the place's record in a save carries it, so it is
+#	the part of the record that says where the play-through has been (#127) - a
+#	place's state is the world's, not the character's, and the record is where a
+#	later piece puts the rest of it (GameSave.gd's `places`). It is about what was
+#	shown rather than how it was reached: a space arrived at, relocated to or
+#	restored onto is marked, and a portal space, which is never rendered, is not.
+#	Nothing reads it to decide anything yet - what a space does the first time
+#	and what it does after is the module document's to say
+#	(Documentation/ScriptsAndState.md §4 q8).
 var visited = false;
 
 var exits: Dictionary = {}

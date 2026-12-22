@@ -2,7 +2,8 @@
 #	The file a play-through is kept in (#127). It records which module is being
 #	played, the genre the game is being played in, where the character is, the
 #	character document (the sheet, its charges and the character's own inventory,
-#	Documentation/CharacterSchema.md) and the world's item placements.
+#	Documentation/CharacterSchema.md), the world's item placements, and the state
+#	of the places the play-through has been in.
 #	The genre is the game's, not the player's: it is chosen when the game starts
 #	and a save carries it, so every participant in a multiplayer session plays
 #	the same vocabulary and a loaded game reads as it did. Player settings only
@@ -15,6 +16,17 @@
 #	`instances` list holds the world's placements only — what lies in a space or
 #	in a container there; what a character carries is in the character
 #	document, so an instance in a character's inventory is never in this list.
+#	The state of a place is the world's rather than the character's, so it is
+#	kept here and not in the character document: `places` is a list of one record
+#	per place the play-through has state for, {region, location, space, ...},
+#	keyed the way `place` is. What a place carries today is `visited` - the game
+#	marks every space it shows - and a later piece adds its own field to the same
+#	record (who has been met here, what has been taken) rather than a second list
+#	beside it. The list is optional: a save written before the game kept one
+#	carries none and loads. Nothing reads a place's state to decide anything yet:
+#	what a space does the first time and what it does after is not the module
+#	document's to say (Documentation/ScriptsAndState.md §4 q8), and the record is
+#	here so that the play-through is not lost while that is decided.
 #	Nothing here touches the scene tree or an autoload, so the reader can be
 #	exercised by a headless MainLoop (test_scripts/).
 
@@ -34,8 +46,9 @@ const AUTOSAVE_NAME = "Autosave"
 #FUNCTION: Build a save document
 #Params: the slot name, {id, path, version?} for the module, {region,
 #	location, space}, the genre the game is played in, {name, risk_threshold}
-#	for the player at the keyboard, the character template and the world's
-#	instance list
+#	for the player at the keyboard, the character template, the world's
+#	instance list, and the places with the state the play-through has for them,
+#	each {region, location, space, ...}
 #Returns: the document save_to() writes
 #Notes: The genre is the game's, not the player's: a game (and in a
 #	multiplayer session, every participant) plays in the genre it was started
@@ -43,7 +56,8 @@ const AUTOSAVE_NAME = "Autosave"
 #	uses_current/uses_max and the inventory travel with it. The document is
 #	validated by save_to() before it is written.
 static func build(save_name: String, module_info: Dictionary, place: Dictionary,
-		genre: String, player: Dictionary, character, instances: Array) -> Dictionary:
+		genre: String, player: Dictionary, character, instances: Array,
+		places: Array = []) -> Dictionary:
 	var character_data = {}
 	if character != null and character.has_method("to_dict"):
 		character_data = CharacterDocument.document(character)
@@ -55,6 +69,7 @@ static func build(save_name: String, module_info: Dictionary, place: Dictionary,
 		"genre": str(genre),
 		"player": player.duplicate(true),
 		"place": place.duplicate(true),
+		"places": places.duplicate(true),
 		"character": character_data,
 		"instances": instances.duplicate(true)
 	}
@@ -84,6 +99,7 @@ static func validate(doc) -> Array:
 	_validate_player(doc.get("player"), errors)
 	_validate_module(doc.get("module"), errors)
 	_validate_place(doc.get("place"), errors)
+	_validate_places(doc.get("places"), errors)
 	CharacterDocument.validate(doc.get("character"), errors, "character")
 
 	var instances = doc.get("instances")
@@ -120,6 +136,38 @@ static func _validate_place(place, errors: Array) -> void:
 	for field in ["region", "location", "space"]:
 		if not ItemInstance.non_empty_string(place.get(field)):
 			errors.append("place.%s: missing or not a non-empty string" % field)
+
+
+#FUNCTION: Check the list recording the state of the places reached
+#Params: the list, and the error list to add to
+#Returns: None
+#Notes: Optional, the way the player block is: a save written before the game
+#	kept this has none, and loads. When it is there every entry must name a
+#	place, because an entry that names none records nothing - and the game would
+#	rather refuse the save than keep less of the play-through than it holds.
+#	`visited` is checked for being a flag where it is there; a place carrying
+#	none is a place whose state is something else, which is what the record is
+#	shaped for.
+#	Whether the named place is still in the module is not asked here: a place the
+#	document has dropped since the save was written is a save this reader cannot
+#	fault, and the game passes that entry over as it restores (Game.gd,
+#	_restore_place_states).
+static func _validate_places(places, errors: Array) -> void:
+	if places == null:
+		return
+	if typeof(places) != TYPE_ARRAY:
+		errors.append("places: not an array")
+		return
+	for i in range(places.size()):
+		if typeof(places[i]) != TYPE_DICTIONARY:
+			errors.append("places[%d]: not an object" % i)
+			continue
+		for field in ["region", "location", "space"]:
+			if not ItemInstance.non_empty_string(places[i].get(field)):
+				errors.append("places[%d].%s: missing or not a non-empty string" %
+					[i, field])
+		if places[i].has("visited") and typeof(places[i]["visited"]) != TYPE_BOOL:
+			errors.append("places[%d].visited: not a flag" % i)
 
 
 #FUNCTION: Check the block recording who was at the keyboard
