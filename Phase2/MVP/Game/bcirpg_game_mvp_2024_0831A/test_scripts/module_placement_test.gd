@@ -44,10 +44,13 @@
 #	    and their rooms offer to look at them
 #	  * and so do the verbs the original itself offered, on the same rule: a thing
 #	    with a box ticked on it is a thing the module has a reply for, so the door
-#	    is opened and bashed, the tree is bashed, the tracks are used, and the
-#	    eight containers are opened and bashed - each carried as a use, with no
-#	    words but the one line the converter's words table gives the tracks,
-#	    since the toolset's boxes are not the author's prose
+#	    is opened and bashed, the tree is bashed, and the eight containers are
+#	    opened and bashed - each carried as a use and wordless, since the toolset's
+#	    boxes are not the author's prose - except the tracks, the module's one
+#	    `Useable` box whose script has nothing to say but the author's words about
+#	    the tracks themselves: those words are the definition's own, so a room
+#	    offers looking at the tracks and no verb at all (the converter's
+#	    READ_AS_WORDS)
 #	The records are read at play: this is pieces 1 and 2 of
 #	Documentation/ScriptsAndState.md, and the first half of piece 5 - the module
 #	records what the original placed, and the words about it are built when a
@@ -535,16 +538,18 @@ func _run() -> void:
 
 	# And a room holding one offers it: what a room offers is every thing the
 	# module wrote a reply for - the description a player looks at it with, or a
-	# verb the original itself offered on it, which the converter carries as a use,
-	# with no words but the tracks' (nwn_to_module.py, _verbs_the_source_offers
-	# and WORDS, below). The verbs are the
-	# toolset's own, the four of §8.3.1 of *The Aurora Toolset Manual* - use,
+	# verb the original itself offered on it, which the converter carries as a use
+	# (nwn_to_module.py, _verbs_the_source_offers and WORDS, below). The verbs are
+	# the toolset's own, the four of §8.3.1 of *The Aurora Toolset Manual* - use,
 	# open, bash, examine, which ScriptsAndState.md §6 quotes - so the converted
 	# module offers eleven things rather than the two it described: the eight
 	# containers and the stone door, each opened and each bashed; the fruit tree,
-	# bashed, being no container and not a plot; and the tracks, used alone, being
-	# a plot with nothing else ticked on them. What the containers hold is inside
-	# them and is not offered beside them, which is #126's question.
+	# bashed, being no container and not a plot; and the tracks, being a plot with
+	# one box ticked on them and nothing else - the one box read as the author's
+	# words about the thing itself rather than carried as a verb, so looking at
+	# the tracks is the whole of what a room offers for them (READ_AS_WORDS).
+	# What the containers hold is inside them and is not offered beside them,
+	# which is #126's question.
 	var offered = {}
 	for whose in holdings:
 		for thing in ModuleText.doable(whose["space"].get("provisions"), _item_index(definitions)):
@@ -556,18 +561,22 @@ func _run() -> void:
 	_check(str(offered.get("jailchest")) == str(["open", "bash"]) and \
 			str(offered.get("nw_door_stone")) == str(["examine", "open", "bash"]) and \
 			str(offered.get("x3_plc_treem017")) == str(["examine", "bash"]) and \
-			str(offered.get("tracks")) == str(["use"]),
-		"each with the verbs the original offered on it: looked at where the author wrote words, and used, opened or bashed as the toolset's own boxes say")
+			str(offered.get("tracks")) == str(["examine"]),
+		"each with the verbs the original offered on it: opened or bashed as the toolset's boxes say, and looked at where words were written - the author's on the doors and the containers, and the converter's on the tracks")
 
 	# The source's script for the tracks is not in the module to say what using
 	# them comes to, so the converter says it from its words table instead
-	# (nwn_to_module.py, WORDS) - and only there: every other converted use is
-	# wordless and the game answers it in its own voice (Game.NOTHING_YET).
+	# (nwn_to_module.py, WORDS) - as the thing's own words, since that script has
+	# nothing else in it here: the definition's description, which is what a room
+	# offers a player looking at the tracks, and no verb beside it
+	# (READ_AS_WORDS). Every other converted use is wordless, and the game answers
+	# it in its own voice (Game.NOTHING_YET).
 	var items = _item_index(definitions)
-	_check(ModuleText.use_text("tracks", "use", items) == \
+	_check(ModuleText.examine_text("tracks", items) == \
 			"The tracks are fresh, and small: a dog's, and a rope has dragged beside them. They run between here and the camp." \
+			and ModuleText.use_text("tracks", "use", items) == "" \
 			and ModuleText.use_text("jailchest", "open", items) == "",
-		"and the one use the converter gave words to says them, the rest being the game's own to answer")
+		"and the one thing the converter gave words of its own offers them as looking at it, every use itself being the game's own to answer")
 
 	# -- the dog: what a conversation's own scripts leave in the document
 	#

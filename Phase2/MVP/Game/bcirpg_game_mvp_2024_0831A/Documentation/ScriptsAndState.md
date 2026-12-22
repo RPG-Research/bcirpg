@@ -31,8 +31,9 @@ thing yet. Piece 5 is plan, and the shapes it needs are §4's open decisions. Th
 ways to reach a thing are carried beside them — looking at one, §5, and the verbs the original
 itself offered on it, use,
 open and bash — though only looking at one has the module's own words behind it: the rest are the
-toolset's own boxes, and what they do is #128, the tracks' use carrying the one line the converter
-wrote for it (§2), the source's script for it being absent.
+toolset's own boxes, and what they do is #128. The one box in this module whose script had nothing
+to say but a line about the thing itself is the tracks', and the converter read it as exactly that —
+the definition's own words, offered as looking at the tracks, and no verb carried for them (§2).
 
 The rule behind all of it is fidelity: where the Phase 1 module did something, Phase 2 does that
 thing, and a difference is only ever somewhere Phase 2 cannot yet reach it — a wordless use has to
@@ -215,20 +216,29 @@ The rules, and where each comes from:
   says the author made something of this thing, so it is a thing the space holds. What the box gives
   is carried as the definition's own `uses`, each stated with a verb and, usually, no message at
   all (`nwn_to_module.py`: `_toolset_boxes`, `_verbs_the_source_offers`). Eleven definitions here
-  carry one — every container the source places, opened and bashed; the stone door, opened and
-  bashed; the fruit tree, bashed, being neither a container nor a plot; and the tracks, used
-  alone, being a plot with `Useable` ticked, which is also the one thing this author gave a verb to
-  and no words of his own. A box ticked on one placement is a verb on the kind, the same rule the
-  descriptions follow, and the placements disagreeing about which verbs they give is reported
-  rather than guessed at — nothing, today. What a use *says* is a script's, and the toolset's
-  `OnUsed` for the tracks names `x1_tracks_used`, which the module does not ship and a document
-  cannot read (§6); so the converter keeps a second table, `WORDS`, keyed the way `NAMES` is and
-  then by verb, for the uses whose intent the scene makes plain enough to put in the module's
-  voice. One line is in it — the tracks' — and the run lists every use it wrote, because those
-  words are the converter's and not the source's. It says only what the module has: a dog's
+  carry a box — every container the source places, opened and bashed; the stone door, opened and
+  bashed; the fruit tree, bashed, being neither a container nor a plot; and the tracks, being a
+  plot with `Useable` ticked and nothing else — and ten of them are carried as the definition's own
+  `uses`, each stated with a verb and no message at all. A box ticked on one placement is a verb on
+  the kind, the same rule the descriptions follow, and the placements disagreeing about which verbs
+  they give is reported rather than guessed at — nothing, today. What a use *says* is a script's,
+  and the toolset's `OnUsed` for the tracks names `x1_tracks_used`, which the module does not ship
+  and a document cannot read (§6); so the converter keeps a second table, `WORDS`, keyed the way
+  `NAMES` is and then by verb, for the uses whose intent the scene makes plain enough to put in the
+  module's voice. One line is in it — the tracks' — and the run lists every word of the tool's own
+  that reached the document, because those words are the converter's and not the source's. It says only what the module has: a dog's
   tracks, a rope dragged beside them, and the two rooms the tracks stand in. The dog is the
   module's own creature, placed in The scrub with its conversation (§6), so nothing there is a
   plot the author did not write.
+
+  The tracks' box is also the one the converter read rather than carried. What that script would
+  say is about the tracks themselves, and a thing's own words are its description rather than a
+  verb's — so `WORDS`' line for them is written as the definition's `description`, which is what a
+  room offers a player who looks at the thing (§5), and the `use` is not carried at all
+  (`nwn_to_module.py`: `READ_AS_WORDS`). Carrying both would offer the tracks twice, once of them
+  with nothing to say, a use being offered by what it is and not by what it says. So the module's
+  one `Useable` box becomes the one thing a room offers to look at with no verb beside it, and the
+  run names the box it left behind, the way it names the words it wrote.
 - **What the source could not name, the converter names from a table of its own.** A stock
   blueprint's name is a StrRef into NWN's `dialog.tlk`, and a placeable is often placed under a
   tag and nothing else, so those 26 are unnamed because the words are not in the module rather
@@ -417,16 +427,18 @@ to do, so the same work says how any of the rest is offered and where each of th
   here as in the line about what is here, so nothing inside a chest is offered with it: what the
   author wrote about the key in the sack and the seal in the bag is reached by opening the container
   (#126), with this as the verb on what comes out. The containers are things of the source's own that
-  he wrote about too, so the converted module offers **eleven** things today, each with the verbs the
-  original offered on it: the eight containers and the stone door, each read out as prose where it
+  he wrote about too, so the converted module offers **eleven** things today, each with the replies
+  the module has for it: the eight containers and the stone door, each read out as prose where it
   stands and offered as `Examine` (where the author wrote words), `Open` and `Bash` beside it; the
-  fruit tree, `Examine` and `Bash`; and the tracks, `Use` alone — the one use that carries words,
-  the converter's line for it (`WORDS`, §2). Three of those are scenery, in the
+  fruit tree, `Examine` and `Bash`; and the tracks, `Examine` alone — the one thing whose words came
+  from the converter rather than from the author, and the one box it read as words instead of
+  carrying it as a verb (`WORDS` and `READ_AS_WORDS`, §2). Three of those are scenery, in the
   document only because the author made something of them (§2): the door in the scrub is offered as
   `Examine a stone door` **and** as the way north, which is what it is; the six other trees of
   its resref in the module's other areas are prose, since nobody wrote about those; and the tracks
   are six placements of a resref the author ticked `Useable` on, which is what makes them a thing at
-  all. What a verb other
+  all — and the box saying so holds nothing here but the words about the tracks themselves, so what
+  a room offers for them is looking at them. What a verb other
   than looking *does* is #128 — nothing here opens, takes or moves anything — so asking for one shows
   the module's words for it where it wrote any, and the game's own where it did not.
 - **One verb is a whole button; several are a page.** A thing with one reply is offered as that verb
@@ -452,10 +464,12 @@ to do, so the same work says how any of the rest is offered and where each of th
   chest. Nothing happens." (`Game.NOTHING_YET`) — so a button never opens a blank screen, which is
   the thing the other reading would have been protecting against. That the sentence is the game's is
   the exception to the rule that the words are the module's, and it is deliberate: the module has no
-  words for these verbs at all, and what they *do* is #128. The converted module's one worded use is
-  the tracks', and its line came through `WORDS` for the same reason: the source's script is not in
-  the module for anyone to read, so where the scene says plainly what using a thing comes to, the
-  converter says it once and the gameplay page shows the module's words like any other (§2, §6).
+  words for these verbs at all, and what they *do* is #128. The converted module writes no worded
+  use at all, and its one line of the converter's own is the tracks' — not as a use's message, the
+  box behind them having nothing else in it, but as the definition's description, and the line came
+  through `WORDS` for the same reason either way: the source's script is not in the module for
+  anyone to read, so where the scene says plainly what a thing's own words are, the converter says
+  it once and the screen shows the module's words like any other (§2, §6).
 - **The screen is a screen.** `Game.show_verb` puts the module's words where the room's text was,
   because the pane holds one block at a time (`Game.add_response_to_game`) and an answer is a
   paragraph a player has to be walked back out of. The option that reached the screen already named
@@ -528,18 +542,22 @@ to do, so the same work says how any of the rest is offered and where each of th
   it as a provision (§2), which is how the great hall's barrel and jars came in — empty
   containers, carried for being containers and named in the room's own line. Ticking `Useable`
   alone is enough for the same reason and gives a verb instead of an inventory: it is the one box
-  ticked in this module and nobody wrote words for it — the tracks in Stephano's camp and the
+  ticked in this module — the tracks in Stephano's camp and the
   scrub, six placements of one resref in two areas, a plot (`Plot` 1, so no bashing) that a player
-  can follow. The converter carries them as a provision with `use` on the definition (§2), which is
-  the whole run: a room says what it holds, the option is `Use tracks`, and what following them
-  finds is a script's business rather than the document's. That script is `x1_tracks_used`, the
+  can follow. The converter carries them as a provision (§2), which is
+  the whole run: a room says what it holds, and what reaching for them finds is a script's
+  business rather than the document's. That script is `x1_tracks_used`, the
   stock Shadows of Undrentide one-liner: it takes the placeable's own tag and makes the player
   speak the conversation of that name (`SpeakOneLinerConversation(GetTag(OBJECT_SELF))`; the
   toolset manual describes the same tag-named one-liner for triggers). The module names the script
   on all six placements and ships neither it nor any conversation named `tracks` — none of its 17
-  dialogues has that resref — so in the Phase 1 module clicking the tracks did nothing at all. The
-  line the page shows is therefore the converter's own, from `WORDS` (§2), and says only what the
-  module has: the dog, its rope, and the two rooms the tracks stand in. The scene's real
+  dialogues has that resref — so in the Phase 1 module clicking the tracks did nothing at all. A
+  box with nothing behind it is not a verb here, so the converter read it as what it does hold:
+  the author's scene in words, and words about the tracks themselves, which is a thing's
+  description (§2, `READ_AS_WORDS`). The line the page shows is therefore the converter's own, from
+  `WORDS`, and says only what the
+  module has: the dog, its rope, and the two rooms the tracks stand in — offered as `Examine
+  tracks` on the room's own row of options rather than as a verb of the toolset's. The scene's real
   interaction is the dog's, and that is the module's own writing: The scrub holds the injured
   animal, whose conversation offers to help it — the document carries that beside the tracks, with
   the author's words, since recreating the Phase 1 game is what this is for. Its escape comes
@@ -566,13 +584,14 @@ to do, so the same work says how any of the rest is offered and where each of th
   line built for the room it is in — one of those names being the word its own id already says
   ("tracks"), which the check reads off the definition rather than off the words. And that the
   author's own words and the toolset's own boxes came through: the six things a room holds words
-  about, the three pieces of scenery the author made something of being recorded in the
-  rooms they stand in (the stone door in the scrub, the fruit tree in Caliban's ground, the only one
-  of the seven trees of its kind that anybody described), the door's way out still offered beside
-  its `Examine`, and eleven things offered in all, each with the verbs the original offered on it —
-  the eight containers and the door opened and bashed, the tree bashed, the tracks used — and the
-  tracks' use alone carrying words, the converter's line for it (`WORDS`), the rest wordless for
-  `Game.NOTHING_YET` to answer. And, on top of all of that, the dog: that its conversation's own
+  about, and the seventh — the tracks', which is the converter's; the three pieces of scenery the
+  author made something of being recorded in the rooms they stand in (the stone door in the scrub,
+  the fruit tree in Caliban's ground, the only one of the seven trees of its kind that anybody
+  described), the door's way out still offered beside its `Examine`; and eleven things offered in
+  all, each with the replies the module has for it —
+  the eight containers and the door opened and bashed, the tree bashed, the tracks looked at and
+  nothing else, their box being the one the converter read as words rather than carried as a verb
+  (`READ_AS_WORDS`) — every use of them wordless, for `Game.NOTHING_YET` to answer. And, on top of all of that, the dog: that its conversation's own
   scripts came through the converter — the two `Talk to Dog` options and the condition each asks,
   the two openings they go to, the `SetFlag` of `WeMet` standing on the space the animal whimpers
   on, all four of the conversation's endings carrying `MovePerson` of the animal, and the kill
@@ -657,16 +676,19 @@ to do, so the same work says how any of the rest is offered and where each of th
   sections cannot resolve, in items or in creatures. It says how many definitions it named from its
   `NAMES` table, and would list anything it could not name at all, so the author knows where the
   table wants a word — nothing, today. It also says how many definitions carry words a room will
-  offer to look at (six, today), and which of them it placed as scenery rather than found: three —
+  offer to look at (seven, today: the six the author wrote and the tracks' line of the converter's),
+  and which of them it placed as scenery rather than found: three —
   the stone door, the fruit tree and the tracks, each with how many areas and placements wear that
   resref, since the
   words are the kind's — the seven trees are what that count is for. Then the verbs the original
-  offered on a thing besides looking at it, carried as the definition's own uses (eleven
-  definitions, today: every container, the door, the tree and the tracks), and the placements of
+  offered on a thing besides looking at it, carried as the definition's own uses (ten definitions,
+  today: every container, the door and the tree — the eleven boxes the source ticked less the
+  tracks', which is the one it read instead of carrying), and the placements of
   one resref that disagree about which they give, which are defined with none rather than one of
-  them — nothing, today. Then every use it gave words to from `WORDS`, the source's script not
-  being there to say them — `tracks/use`, today, and the run names it so the author can see that
-  those words are the converter's. An author's words are only
+  them — nothing, today. Then every word of the tool's own that reached the document, the source's
+  script not being there to say them — the tracks', today: the run names the box it left behind and
+  the definition it gave the words to, so the author can see that those words are the converter's
+  and not in the source's mouth. An author's words are only
   listed as having nowhere to go when the placement has no blueprint and no resref either, which is
   what a thing must have to be defined by; nothing, today.
   Then what it read out of the module's scripts (§3), which is the part an author has to be able to

@@ -1133,6 +1133,11 @@ NAMES = {
 # module's voice, and the run reports every use it wrote: the words are this
 # tool's, not the source's. A line may name the thing as {Name}, as a
 # description may.
+#
+# One box in this module turns out to hold no use's message at all: what its
+# script would have said is about the thing itself, and a thing's own words are
+# its description rather than a verb's. That box is named in READ_AS_WORDS, and
+# what is written here for it goes there instead.
 WORDS = {
     # The tracks cross the scrub, and the same tracks stand at Stephano's camp.
     # The animal caught in the rope is the dog the tracks belong to - the
@@ -1149,6 +1154,31 @@ WORDS = {
                "dragged beside them. They run between here and the camp.",
     },
 }
+
+
+# The boxes whose words are the thing's own rather than a use's message - keyed
+# by the definition, the value the box the source would have spoken them on.
+#
+# The toolset's `Useable` box is the author saying a player may use this thing,
+# and what a use comes to is the `OnUsed` script's business, which is why such a
+# box is carried as a use and not as words (§2). Where that script has no
+# business but to speak about the thing itself, what the author left is the
+# thing's own words, and a thing's own words are its description: what a room
+# offers a player who looks at it. So the words in WORDS for that definition are
+# written as the description, and the box is not carried as a verb at all - a
+# definition carrying both would be offered twice, once of them with nothing to
+# say, a use being offered by what it is and not by what it says (§5).
+#
+# This is a reading rather than a carrying, so the run names every box it left
+# behind, the way it names the words it wrote for one. The tracks are the whole
+# of it: the module's one `Useable` box, and the one thing a room offers to look
+# at with no verb beside it. Their `x1_tracks_used` is the stock Shadows of
+# Undrentide one-liner, which does no more than make the player speak a
+# conversation named by the placeable's own tag, and this module ships no
+# conversation named `tracks` (§6) - so the box has nothing behind it here but
+# the words about the tracks themselves, which is what the author's scene says
+# and what WORDS keeps for it.
+READ_AS_WORDS = {"tracks": "use"}
 
 
 # What the scripts on a conversation do, where this tool has to say it for the
@@ -1327,21 +1357,34 @@ def _name_from_the_table(definitions, report, counted_as):
 
 
 def _words_from_the_table(definitions, report):
-    """Give a use the words WORDS holds for it, where the source has none.
+    """Give a use - or a thing - the words WORDS holds for it, where the source has none.
 
-    Called once the verbs are written, since a use is what words hang on. Only
-    a use's own message is touched: a thing a room holds for its verb alone
-    stays a thing with no description, and is offered the same way.
+    Called once the verbs are written, since a use is what words hang on. A use
+    is given the message it would have spoken in (`uses[].description.success`);
+    a definition whose box is read as the thing's own words (READ_AS_WORDS) is
+    given them as its description instead, which is what a room offers a player
+    to look at a thing with, and that box's words go nowhere else. Only those
+    words are touched: a thing the module wrote about itself keeps its own
+    description, and a thing a room holds for its verb alone stays a thing with
+    no description, and is offered the same way.
     """
     for identifier, record in definitions.items():
         if identifier not in WORDS:
             continue
+        spelled_out = WORDS[identifier]
+        own_box = READ_AS_WORDS.get(identifier)
+        if own_box and spelled_out.get(own_box) and not record.get("description"):
+            record["description"] = {"default": spelled_out[own_box]}
+            report["described_from_the_table"].add(identifier)
         for use in record.get("uses") or []:
-            said = WORDS[identifier].get(str(use.get("id", "")).strip())
+            verb = str(use.get("id", "")).strip()
+            if verb == own_box:
+                continue    # these words went on the thing itself, above
+            said = spelled_out.get(verb)
             if not said:
                 continue
             use["description"] = {"success": {"default": said}}
-            report["words_from_the_table"].add("%s/%s" % (identifier, use["id"]))
+            report["words_from_the_table"].add("%s/%s" % (identifier, verb))
 
 
 def _catalogue(blueprints, contents, report):
@@ -1541,6 +1584,15 @@ def _catalogue(blueprints, contents, report):
             report["verbs_two_ways"].add(identifier)
             continue
         verbs = list(next(iter(agreed_on)))
+        # A box this tool reads as the thing's own words is not carried as a
+        # verb: those words are the definition's description instead
+        # (READ_AS_WORDS, _words_from_the_table), and the run names the box it
+        # left behind. A box with no words to put in its place is carried as it
+        # was - the tool only reads a box it has something to say about, which
+        # is the same rule WORDS follows everywhere else.
+        read_as_words = READ_AS_WORDS.get(identifier)
+        if read_as_words in verbs and WORDS.get(identifier, {}).get(read_as_words):
+            verbs.remove(read_as_words)
         if verbs:
             definitions[identifier]["uses"] = [{"id": verb} for verb in verbs]
             report["verbs_from_the_source"] += 1
@@ -1865,8 +1917,10 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # things whose placements disagree about which they are.
         "verbs_from_the_source": 0, "verbs_two_ways": set(),
         # The uses this tool gave words to, the source's script not being here to
-        # say them (see WORDS), listed as "definition/verb".
-        "words_from_the_table": set(),
+        # say them (see WORDS), listed as "definition/verb"; and the definitions
+        # it gave the thing's own words to instead, whose box is then not carried
+        # as a verb at all (see READ_AS_WORDS).
+        "words_from_the_table": set(), "described_from_the_table": set(),
         # An author's words about a thing nothing else identifies: a placement
         # with no resref cannot be defined by one, so its words have no home.
         "descriptions_without_a_place": [],
@@ -2860,6 +2914,14 @@ def main(argv=None):
     if report["words_from_the_table"]:
         print("  uses this tool gave words to, the source's script not being here to say "
               "them: %s" % ", ".join(sorted(report["words_from_the_table"])))
+    if report["described_from_the_table"]:
+        print("  definitions this tool gave the thing's own words to, so a room offers looking "
+              "at them and no verb: %s"
+              % ", ".join("%s (a %s left behind)" % (identifier, READ_AS_WORDS.get(identifier))
+                          for identifier in sorted(report["described_from_the_table"])))
+        print("      those words are the definition's description - its own words, where a "
+              "thing says something about itself (ScriptsAndState.md §5) - and the box the "
+              "source offered it under says nothing else here (READ_AS_WORDS)")
     if report["verbs_two_ways"]:
         print("  things placed more than once whose placements offer different verbs, so "
               "defined with none rather than one of them: %s"

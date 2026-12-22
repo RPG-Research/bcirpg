@@ -224,8 +224,8 @@ func _run() -> void:
 				{"id": "break", "description": {"success": {"default": "You break the {Name} open."}}}]},
 		"lantern": {"id": "lantern", "name": {"default": "a lantern"},
 			"uses": [{"id": "light", "description": {"failure": {"default": "It will not catch."}}}]},
-		"tracks": {"id": "tracks", "name": {"default": "tracks"},
-			"uses": [{"id": "use"}]},
+		"hatch": {"id": "hatch", "name": {"default": "a hatch"},
+			"uses": [{"id": "open"}]},
 		"keyed": {"id": "keyed",
 			"uses": [{"id": "turn", "description": {"success": {"default": "The {Name} turns."}}}]}}
 
@@ -247,10 +247,10 @@ func _run() -> void:
 	_check(_same(ModuleText.uses_of("lantern", replying),
 			[{"id": "light", "label": "Light"}]),
 		"a use whose only message is the one this game cannot reach is still a verb: a use is offered by what it is and not by what it says")
-	_check(_same(ModuleText.uses_of("tracks", replying), [{"id": "use", "label": "Use"}]) and
-			ModuleText.use_text("tracks", "use", replying).empty(),
-		"and so is one the module states with no words at all, which is what a converted module carries: the original's own boxes, and no prose")
-	_check(_same(ModuleText.verbs_of("tracks", replying), [{"id": "use", "label": "Use"}]),
+	_check(_same(ModuleText.uses_of("hatch", replying), [{"id": "open", "label": "Open"}]) and
+			ModuleText.use_text("hatch", "open", replying).empty(),
+		"and so is one the module states with no words at all, which is what a converted module carries for the original's boxes: the verb, and no prose")
+	_check(_same(ModuleText.verbs_of("hatch", replying), [{"id": "open", "label": "Open"}]),
 		"the one verb being the whole of such a thing's, so a room offers it as the one thing it can be asked to do")
 	_check(_same(ModuleText.verbs_of("barrel", replying), ModuleText.uses_of("barrel", replying)),
 		"a thing the module wrote no description for is looked at no way at all, having no words to be looked at with")

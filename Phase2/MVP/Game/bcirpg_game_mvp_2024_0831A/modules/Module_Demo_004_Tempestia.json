@@ -3112,16 +3112,9 @@
       },
       {
         "id": "tracks",
-        "uses": [
-          {
-            "id": "use",
-            "description": {
-              "success": {
-                "default": "The tracks are fresh, and small: a dog's, and a rope has dragged beside them. They run between here and the camp."
-              }
-            }
-          }
-        ],
+        "description": {
+          "default": "The tracks are fresh, and small: a dog's, and a rope has dragged beside them. They run between here and the camp."
+        },
         "name": {
           "default": "tracks"
         }
