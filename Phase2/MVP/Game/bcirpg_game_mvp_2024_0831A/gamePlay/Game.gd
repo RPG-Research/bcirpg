@@ -109,6 +109,15 @@ const BACK_LABEL := "Back"
 #	has no words for these verbs at all and the game is what has to answer.
 const NOTHING_YET := "You %s %s. Nothing happens."
 
+#What a container the module says nothing about is answered with when it is
+#	opened and holds something: the thing, and then the line about what is inside
+#	it, which the page builds the way a room builds its own (ModuleText.what_lines).
+#	Written here rather than put in the module for the reason NOTHING_YET is: a
+#	converted module states the verb and no words at all. It says the verb where
+#	NOTHING_YET says that nothing came of it, because something does come of this
+#	one - what the thing holds, which is on the page below it.
+const OPENED := "You open %s."
+
 #Name: nodeArray
 #Use: Contains Locales of type SPACE for current location of the party in the game.
 #	Location instance, instantiated from the UserInterface/Location.gd script.
@@ -636,7 +645,7 @@ func show_space(space: Locale) -> void:
 	for i in range(space.options_array.size()):
 		if i < space.destinations_array.size() and _option_offered(space, i):
 			create_option(space.options_array[i], space.destinations_array[i])
-	_add_thing_options(space)
+	_add_thing_options(space.provisions)
 	focus_first_option()
 	#A space is where the game writes its own save; the flag keeps the opening
 	#	render out of it (see autosave_armed).
@@ -723,23 +732,28 @@ func _set_flag(name: String, value: int) -> void:
 	flags[name] = value
 
 
-#FUNCTION: Offer what the things in a space can be asked to do
-#Params: the space's Locale
-#Returns: Nothing; the options are added after the space's own
+#FUNCTION: Offer what the things a holder states can be asked to do
+#Params: provisions - the things a space states, or the contents of a container
+#	the play has opened
+#Returns: Nothing; the options are added after whatever the screen already has
 #Notes: After them, because the ways on and the people are what the space is
 #	for and a thing's pages are side rooms off it - and the keyboard still lands
 #	on the first option, so what a space is for is unmoved.
+#	A holder is a space one noun over: the room hands this its own provisions and
+#	a container the contents the play opened it onto (show_contents), so what is
+#	inside a chest is offered by the same rule as what is in the room, and a
+#	thing inside one is looked at and asked to do things where it lies.
 #	One button is enough for a thing with one verb: "Examine a chest", and the
 #	button says which thing. A thing with several is offered as itself, and its
 #	own page lists them (show_thing) - the rule being that a list of buttons
 #	reading "Examine a chest" and "Search a chest" says the thing's name twice,
 #	while one button reading "a chest" says it once and opens the rest.
-#	A space states the things in it, and which of them reply at all is the
-#	module's own answer (ModuleText.doable): a room holding nothing worth asking
-#	about - which is every space of a module that writes neither descriptions
-#	nor uses - grows no options here at all.
-func _add_thing_options(space: Locale) -> void:
-	for thing in ModuleText.doable(space.provisions, loaded_items):
+#	Which of the things a holder states reply at all is the module's own answer
+#	(ModuleText.doable): a holder whose things have nothing worth asking about -
+#	which is every space of a module that writes neither descriptions nor uses,
+#	and a chest full of the ordinary - grows no options here at all.
+func _add_thing_options(provisions) -> void:
+	for thing in ModuleText.doable(provisions, loaded_items):
 		var verbs = thing["verbs"]
 		if verbs.size() == 1:
 			create_option("%s %s" % [verbs[0]["label"], thing["name"]],
@@ -784,6 +798,12 @@ func show_thing(item_id: String) -> void:
 #	composed around them; the button that reached here named the thing.
 #	Looking at a thing answers with its description and every other verb with
 #	the use's own words (ModuleText.examine_text, ModuleText.use_text).
+#	Opening a thing that holds something is the one verb whose answer is records
+#	rather than words: the contents are read off the placement and shown with
+#	what can be asked of them (show_contents). A thing that holds nothing - a
+#	chest with nothing in it, the stone door, which holds nothing at all - is
+#	answered like any other verb, by the module's words for the use or the game's
+#	line about what came of it.
 #	A use the module states and says nothing about is answered here instead,
 #	because the module has no words for it to answer with: a converted module
 #	carries the verbs the original offered on a thing - the toolset's boxes -
@@ -791,6 +811,11 @@ func show_thing(item_id: String) -> void:
 #	which is nothing yet (ScriptsAndState.md §5, #128). The button that reached
 #	here named both, so the line names them again and nothing else.
 func show_verb(item_id: String, verb_id: String) -> void:
+	if verb_id == ModuleText.OPEN_VERB and current_space != null:
+		var inside = ModuleText.holds_of(current_space.provisions, item_id)
+		if not inside.empty():
+			show_contents(item_id, inside)
+			return
 	var words = ""
 	if verb_id == ModuleText.EXAMINE_VERB:
 		words = ModuleText.examine_text(item_id, loaded_items)
@@ -807,6 +832,43 @@ func show_verb(item_id: String, verb_id: String) -> void:
 		words = "[Module error] " + msg
 	create_response(words)
 	clear_prior_options()
+	create_option(BACK_LABEL, BACK_TOKEN)
+	focus_first_option()
+
+
+#FUNCTION: Show what a container holds
+#Params: item_id - the id of the definition the container was placed from
+#	inside - the contents the space's placement of it states
+#Returns: Nothing; the page takes the place of the room's text
+#Notes: Opening a thing that holds something is the one verb whose answer is
+#	records rather than words, and the page is the room's own shape one noun
+#	over: what the module says about opening it where it says anything, what is
+#	inside it, and each of those things offered by its own replies, the way the
+#	room offers the things in it (_add_thing_options). What is inside a chest is
+#	a list a player acts on rather than a paragraph to read, which is why it is
+#	this screen and not a longer line on the room's (ScriptsAndState.md §4 q9,
+#	#126).
+#	The line about the contents is built, not written: the module records what
+#	it put in the chest and the words for it are built when the chest is opened,
+#	the way a space's words are built when the space is shown - the same line, so
+#	a holder reads alike whether it is a room or a chest (ModuleText.what_lines).
+#	The sentence above it is the module's own where the module wrote one, and the
+#	game's where it wrote none, as at every other verb.
+#	Two things are not here that the question #126 asks for: nothing moves a
+#	thing out of the container or into it - every option inside is a reply about
+#	the thing where it lies, and taking one is #125 - and what is inside is
+#	carried on the placement rather than on an instance, so the same chest opened
+#	twice is the same list until something can move what it holds.
+func show_contents(item_id: String, inside: Array) -> void:
+	var words = ModuleText.use_text(item_id, ModuleText.OPEN_VERB, loaded_items)
+	if words == "":
+		words = OPENED % ModuleText.thing_name(item_id, loaded_items)
+	var listed = ModuleText.what_lines(inside, loaded_items)
+	if not listed.empty():
+		words = words + "\n" + PoolStringArray(listed).join("\n")
+	create_response(words)
+	clear_prior_options()
+	_add_thing_options(inside)
 	create_option(BACK_LABEL, BACK_TOKEN)
 	focus_first_option()
 

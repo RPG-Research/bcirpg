@@ -22,6 +22,10 @@
 #	at with, and a use for each other thing it can be asked to do - so which of
 #	the things in a space carry any of them is what decides whether the space
 #	offers the thing at all (doable, ScriptsAndState.md §5).
+#	What a container holds is that work once more, and the last of it: the things
+#	inside a thing are a list a player reads and acts on rather than prose, so
+#	they are read when the container is opened (holds_of), and they are read with
+#	the same two functions a space's own things are.
 #	Nothing here touches the scene tree, the autoloads or a window, so the
 #	filling can be exercised by a headless MainLoop (test_scripts/).
 
@@ -37,6 +41,17 @@ const WAYS_ON := "Ways on: "
 # where a thing's verbs are listed, and the game's option tokens carry the id
 # this names.
 const EXAMINE_VERB := "examine"
+
+# The id of the verb that opens a container, as opposed to the verb of a use the
+# module states: the game gives this one a meaning of its own - what a thing
+# holds is shown when it is opened (Game.show_contents) - where every other use
+# is answered with the module's words for it or with nothing. It is named here
+# beside EXAMINE_VERB because this is where a thing's verbs are listed, and
+# because it is the module's own word for the use: a container's `uses[]` states
+# `open` (ItemSchemas.md §8, and the toolset's box of that name), so the game
+# reads the id the module writes rather than teaching the format a vocabulary
+# (ScriptsAndState.md §4 q9, #126).
+const OPEN_VERB := "open"
 
 # What a use's words call the thing being used, put to the thing's name where
 # they are read: the format writes a use's messages with the thing's name left
@@ -114,7 +129,8 @@ static func space_text(text: String, occupants, provisions, creatures, items) ->
 #	could be shown (ScriptsAndState.md §4 q4). The converter names most of the
 #	source's nameless things on the way in, so what lands here is what nobody
 #	could read. What a container holds is the container's business and is not
-#	read out with it.
+#	read out with it: it is read when the container is opened, and this is the
+#	line that screen builds its own with (holds_of, Game.show_contents).
 static func what_lines(provisions, items) -> Array:
 	if typeof(provisions) != TYPE_ARRAY:
 		return []
@@ -155,7 +171,9 @@ static func what_lines(provisions, items) -> Array:
 #	apart.
 #	A container's contents are the container's business, here as in the line
 #	about what is here: only what the space itself states is offered, so looking
-#	at a chest is not also looking at what is inside it.
+#	at a chest is not also looking at what is inside it. Opening it is what looks
+#	inside (holds_of, Game.show_contents), and what is offered there is this same
+#	reading of the contents, one holder in.
 static func doable(provisions, items) -> Array:
 	if typeof(provisions) != TYPE_ARRAY:
 		return []
@@ -173,6 +191,42 @@ static func doable(provisions, items) -> Array:
 		seen[id] = true
 		offered.append({"id": id, "name": thing_name(id, items), "verbs": verbs})
 	return offered
+
+
+#FUNCTION: What a thing holds, as the space it stands in states it
+#Params: provisions - the things a holder states: a space's own, or the contents
+#	of a container the play has opened
+#	item_id - the id of the definition the thing was placed from
+#Returns: the contents that placement states, in the order it states them, or []
+#	where the holder has no such placement or that placement holds nothing
+#Notes: A container's contents are a record the room's own line does not read
+#	out (what_lines) and the room's own options do not offer (doable): what is
+#	inside a chest is what the chest answers with when it is opened, so they are
+#	read here, by the search this file makes of every record a space states
+#	(Game._occupant_record is the same one for a person).
+#	The search is depth-first, so a container inside a container is found the way
+#	the one holding it was: what a chest in a sack holds is the sack's business
+#	until the chest itself is opened, and the option that opens it names the
+#	definition it was placed from, which the search finds wherever it lies.
+#	Two placements of one definition cannot be told apart here any more than they
+#	can in the room's options, so the first is the one read
+#	(ScriptsAndState.md §4 q10). No container of the converted module is placed
+#	twice in one space, so this reads nothing of today's module wrongly.
+static func holds_of(provisions, item_id: String) -> Array:
+	if typeof(provisions) != TYPE_ARRAY:
+		return []
+	for thing in provisions:
+		if typeof(thing) != TYPE_DICTIONARY:
+			continue
+		var inside = thing.get("contents")
+		if typeof(inside) != TYPE_ARRAY:
+			inside = []
+		if str(thing.get("id", "")).strip_edges() == item_id:
+			return inside
+		var found = holds_of(inside, item_id)
+		if not found.empty():
+			return found
+	return []
 
 
 #FUNCTION: The verbs a thing has

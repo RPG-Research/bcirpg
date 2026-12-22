@@ -38,6 +38,10 @@
 #	    the original ticked rather than the author's prose - so one is offered all
 #	    the same, and the words a screen with none of the module's shows are the
 #	    game's own to give (Game.show_verb)
+#	  * what a container holds is read when it is opened, by the definition an
+#	    option names and wherever the record lies: a container inside a container
+#	    is found the way the one holding it was, and one holding nothing, one the
+#	    holder does not state and a holder that states nothing all read as nothing
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    -s res://test_scripts/module_text_test.gd
@@ -178,6 +182,21 @@ func _run() -> void:
 		"a thing with a name in the module is shown by it")
 	_check(ModuleText.what_lines([chest], things) == ["You can see: jailchest."],
 		"a thing the module has no name for is shown by its id, and what it holds is its own business")
+
+	#What a container holds is read when it is opened rather than when the room is
+	#	shown: the contents are the placement's, found by the definition an option
+	#	names, and a container inside a container is found the way the one holding
+	#	it was (ScriptsAndState.md §5, Game.show_contents).
+	var nested = {"id": "satchel",
+		"contents": [{"id": "jailchest", "contents": [{"id": "nw_it_gem012"}]}]}
+	_check(_same(ModuleText.holds_of([chest], "jailchest"), [{"id": "nw_it_gem012"}]),
+		"opening a container reads what the record of it holds")
+	_check(ModuleText.holds_of([chest], "dinnerchest").empty() and
+			ModuleText.holds_of([{"id": "barrel"}], "barrel").empty() and
+			ModuleText.holds_of(null, "jailchest").empty(),
+		"and a container holding nothing, one the holder does not state, and a holder that states nothing all read as nothing")
+	_check(_same(ModuleText.holds_of([nested], "jailchest"), [{"id": "nw_it_gem012"}]),
+		"a container inside one is found the way the one holding it was")
 
 	#A thing earns an option of its own only when the module wrote it something
 	#	to answer with that the room's own text does not say: what a space holds is

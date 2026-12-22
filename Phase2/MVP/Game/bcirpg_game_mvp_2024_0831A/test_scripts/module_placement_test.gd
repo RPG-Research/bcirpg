@@ -16,6 +16,10 @@
 #	    space listing the contents beside the container, and states how much it
 #	    holds - the most any one placement of it holds, or one where nothing is
 #	    placed in it - which the source says only by putting things inside
+#	  * and the game's own reader reaches every one of them from the space the
+#	    play is standing in, taking what each holds off the placement that names
+#	    it (ModuleText.holds_of), so what the original left inside a chest is
+#	    what opening it shows
 #	  * the things the original left in its holders are the things the document
 #	    holds, by name where the module named them
 #	  * every occupant names the creature definition it was placed from, and the
@@ -412,6 +416,27 @@ func _run() -> void:
 		"every container states how much it holds, the source saying so only by putting things in it (%d, none without a count)" % counted)
 	_check(miscounted.empty(),
 		"and the count is the most things any one placement of it holds, or one where nothing is placed in it (%s)" % ", ".join(miscounted))
+
+	# What a container holds is read at play as well as written down: the option
+	# that opens one names the definition it was placed from, and the game takes
+	# the contents off the placement the space states, wherever the record lies -
+	# a container inside a container being found the way the one holding it was
+	# (ModuleText.holds_of, Game.show_contents). Read here through the game's own
+	# reader, so the nesting a run writes is what a player can reach.
+	var reached = 0
+	var unread = []
+	for whose in _holdings(doc):
+		var here = whose["space"].get("provisions", [])
+		for container in _held_containers(here, definitions):
+			reached += 1
+			var found = ModuleText.holds_of(here, str(container.get("id", "")))
+			if JSON.print(found) == JSON.print(container.get("contents", [])):
+				continue
+			unread.append("%s (%s)" % [str(container.get("id", "")), whose["place"]])
+	_check(reached == containers,
+		"and the game's own reader reaches every container a space states, none of them held by a person (%d of %d)" % [reached, containers])
+	_check(unread.empty(),
+		"taking what each holds off that placement, in the order it states it (%s)" % ", ".join(unread))
 
 	# The stock blueprints are defined here rather than left dangling: NWN's
 	# palette is not part of this module, so the module holds its own copy,
@@ -1065,6 +1090,30 @@ func _provisions_named(holdings, id: String) -> Array:
 	for whose in _placements(holdings):
 		if str(whose["placement"].get("id", "")) == id:
 			out.append(whose["placement"])
+	return out
+
+
+#FUNCTION: Every container among the things a holder states, nesting included
+#Params: provisions - the things a space states
+#	definitions - the module's item definitions
+#Returns: the placements that name a container definition: the space's own, and
+#	the ones inside those
+#Notes: Walked from the space's own records rather than from _placements, which
+#	also collects what a person carries: the game offers what a space states and
+#	what a container holds (Game._add_thing_options), and a container in
+#	somebody's keeping is reachable by neither.
+func _held_containers(provisions, definitions) -> Array:
+	var out = []
+	if typeof(provisions) != TYPE_ARRAY:
+		return out
+	for thing in provisions:
+		if typeof(thing) != TYPE_DICTIONARY:
+			continue
+		var definition = _definition(definitions, str(thing.get("id", "")))
+		if definition != null and definition.has("aspects") and \
+				definition["aspects"].has("container"):
+			out.append(thing)
+		out.append_array(_held_containers(thing.get("contents", []), definitions))
 	return out
 
 

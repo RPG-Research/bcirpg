@@ -22,6 +22,12 @@
 #	    verb being what a thing is asked to do rather than something it says, and
 #	    answered with the game's own words instead - which is what every verb of
 #	    a converted module gets, its verbs being the original's own boxes
+#	  * opening a container that holds something shows what is inside it, in the
+#	    line a room builds for what it holds, with each thing inside offered by
+#	    its own replies and looked at where it lies: what is inside a chest is a
+#	    list a player acts on rather than a paragraph to read (#126). A container
+#	    holding nothing is answered as any other wordless verb is, and the way
+#	    back leaves the container altogether, as it leaves any thing
 #	  * none of those screens is a place: no space is marked by one and no save is
 #	    written for it
 #	  * Back leaves the thing altogether and puts the room back, however deep
@@ -65,6 +71,25 @@ const SEA_CHEST_SEARCHED = "You rummage through a sea chest, past the rigging an
 const CELLAR_TEXT = "A cellar, under the floor of the store."
 const CELLAR_SAID = CELLAR_TEXT + "\nYou can see: a hatchway."
 const HATCHWAY_OPENED = "You open a hatchway. Nothing happens."
+
+# A room of holders, under the cellar's floor: one holding two things, one
+# holding nothing, and one the module wrote words for the opening of. Opening a
+# container shows what is inside it - the line a room builds for what it holds,
+# one holder in - and offers each of those things by its own replies, so the
+# seal in the strongbox is looked at where it lies and the key, the module
+# having written nothing about it, stays prose in the line above (Game.show_contents).
+const ATTIC_TEXT = "An attic under the roof, with what nobody has taken away."
+const ATTIC_SAID = ATTIC_TEXT + "\nYou can see: a strongbox, some jars and a crate."
+const STRONGBOX_OPENED = "You open a strongbox."
+const STRONGBOX_SAID = STRONGBOX_OPENED + "\nYou can see: a wax seal and a bronze key."
+const SEAL_WORDS = "The seal is stamped with a bird in flight, and the wax has set hard."
+const JARS_OPENED = "You open some jars. Nothing happens."
+const CRATE_WORDS = "You ease the lid off the crate and look inside."
+const CRATE_SAID = CRATE_WORDS + "\nYou can see: a folded chart and a tinderbox."
+# A container inside a container: opened from a room, found two holders in, and
+# opened the way the one holding it was.
+const TINDERBOX_OPENED = "You open a tinderbox."
+const TINDERBOX_SAID = TINDERBOX_OPENED + "\nYou can see: a flint."
 
 var failures = 0
 
@@ -197,16 +222,92 @@ func _run() -> void:
 	yield(get_tree(), "idle_frame")
 	_check(_text_of(game) == CELLAR_SAID,
 		"a room holding a thing the module wrote a verb for and no words says what it holds")
-	_check(str(_labels(game)) == str(["Open a hatchway"]),
+	_check(str(_labels(game)) == str(["Go up into the attic", "Open a hatchway"]),
 		"and offers it as the one thing it can be asked to do, though the module wrote no words for it")
-	_check(str(_destinations(game)) == str(["VERB:hatchway:open"]),
+	_check(str(_destinations(game)) == str(["attic", "VERB:hatchway:open"]),
 		"the option carrying the definition and the verb the module states")
 
-	_press(game, 0)
+	_press(game, 1)
 	yield(get_tree(), "idle_frame")
 	_check(_text_of(game) == HATCHWAY_OPENED,
 		"and asking it says what came of the verb and the thing, there being no words of the module's to say")
 	_check(str(_labels(game)) == str(["Back"]), "with the way back, as every screen of a thing's is")
+
+	# A container holding something: opening it shows what is inside, and the
+	#	line is the one a room builds for what it holds - a holder is a space one
+	#	noun over, and what is inside a chest is a list a player acts on rather
+	#	than a paragraph to read (#126).
+	_press(game, 0)
+	yield(get_tree(), "idle_frame")
+	_press(game, 0)
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == ATTIC_SAID, "a room holding containers says what it holds")
+	_check(str(_labels(game)) == str(["Go back down into the cellar", "Open a strongbox",
+		"Open some jars", "Open a crate"]),
+		"and offers each of them by the verb the module states for it")
+
+	places_before = game.place_states().size()
+	_remove(autosave)
+	_press(game, 1)
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == STRONGBOX_SAID,
+		"opening a container holding something says so and shows what is inside it, in the line a room builds for what it holds")
+	_check(str(_labels(game)) == str(["Examine a wax seal", "Back"]),
+		"offering each thing inside by its own replies, and the way back - the key, the module having written nothing about it, staying prose in the line above")
+	_check(str(_destinations(game)) == str(["VERB:seal:examine", "BACK:"]),
+		"the option carrying the definition of the thing inside, as the room's own options do")
+
+	#The screen is not a place either: the container is something the play opened
+	#	where it was standing, and no more an arrival than looking at it was.
+	_check(game.current_space != null and str(game.current_space.locale_name) == "attic" and
+		game.place_states().size() == places_before,
+		"and the screen inside a container marks no place, as no screen of a thing's does")
+	_check(not File.new().file_exists(autosave), "and writes no save of its own either")
+
+	#A thing inside it is looked at where it lies - the replies are the
+	#	definition's whoever holds it - and the way back leaves the container
+	#	altogether, as it leaves any thing.
+	_press(game, 0)
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == SEAL_WORDS,
+		"a thing inside a container is looked at there, with the module's own words for it")
+	_check(str(_labels(game)) == str(["Back"]), "and the way back is its only option, as at any thing")
+	_press(game, 0)
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == ATTIC_SAID and str(_labels(game)[1]) == "Open a strongbox",
+		"the way back from a thing inside a container being the room, however deep the play went")
+
+	#A container holding nothing is answered like any other verb with no words of
+	#	the module's: the game says what came of it, which is nothing.
+	_press(game, 2)
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == JARS_OPENED,
+		"opening a container that holds nothing is answered with the game's own line, as every wordless verb is")
+	_check(str(_labels(game)) == str(["Back"]), "with the way back and nothing to show")
+
+	#A container whose opening the module wrote words for: the words answer, and
+	#	what is inside is built onto them, as a room's own prose carries the line
+	#	about what it holds. A container inside one is offered there like any
+	#	other thing, and opening it is the same screen again - the option names
+	#	the definition it was placed from, and the game finds it wherever it lies.
+	_press(game, 0)
+	yield(get_tree(), "idle_frame")
+	_press(game, 3)
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == CRATE_SAID,
+		"opening a container the module wrote words for says the module's words, with what is inside built below them")
+	_check(str(_labels(game)) == str(["Open a tinderbox", "Back"]),
+		"and the chart inside is prose, the module having written nothing about it, while a container inside is offered like any thing")
+
+	_press(game, 0)
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == TINDERBOX_SAID,
+		"opening a container inside one shows what it holds, the game finding it two holders in")
+	_check(str(_labels(game)) == str(["Back"]), "with the way back and nothing to show")
+	_press(game, 0)
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == ATTIC_SAID and str(_labels(game)[1]) == "Open a strongbox",
+		"and the way back from it is the room as well, however deep inside a thing the play went")
 
 	session.end_session()
 	_remove(autosave)
@@ -260,7 +361,10 @@ func _screen_is_history(game, words: String) -> bool:
 
 # A module written for the test: a room holding a thing the module wrote about,
 #	a second room holding one it did not, and a third holding one it wrote two
-#	answers about - the description looked at, and one use beside it.
+#	answers about - the description looked at, and one use beside it. A fourth
+#	holds a wordless verb with nothing behind it, and the last holds three
+#	containers: one with two things inside, one with nothing, and one whose
+#	opening the module wrote words for.
 func _write_module() -> String:
 	Directory.new().make_dir_recursive(DIR)
 	var doc = {
@@ -287,8 +391,16 @@ func _write_module() -> String:
 						"provisions": [{"id": "seachest"}]},
 					{"id": "cellar", "action": "ShowText", "action_params": [],
 						"text": CELLAR_TEXT,
-						"options": [],
+						"options": [{"label": "Go up into the attic", "goto": "attic"}],
 						"provisions": [{"id": "hatchway"}]},
+					{"id": "attic", "action": "ShowText", "action_params": [],
+						"text": ATTIC_TEXT,
+						"options": [{"label": "Go back down into the cellar", "goto": "cellar"}],
+						"provisions": [
+							{"id": "strongbox", "contents": [{"id": "seal"}, {"id": "key"}]},
+							{"id": "jar"},
+							{"id": "crate", "contents": [{"id": "chart"},
+								{"id": "tinderbox", "contents": [{"id": "flint"}]}]}]},
 				],
 			}],
 		}],
@@ -302,6 +414,19 @@ func _write_module() -> String:
 					"You rummage through {Name}, past the rigging and the salt-crusted rope."}}}]},
 			{"id": "hatchway", "name": {"default": "a hatchway"},
 				"uses": [{"id": "open"}]},
+			{"id": "strongbox", "name": {"default": "a strongbox"},
+				"uses": [{"id": "open"}]},
+			{"id": "jar", "name": {"default": "some jars"},
+				"uses": [{"id": "open"}]},
+			{"id": "crate", "name": {"default": "a crate"},
+				"uses": [{"id": "open", "description": {"success": {"default": CRATE_WORDS}}}]},
+			{"id": "seal", "name": {"default": "a wax seal"},
+				"description": {"default": SEAL_WORDS}},
+			{"id": "key", "name": {"default": "a bronze key"}},
+			{"id": "chart", "name": {"default": "a folded chart"}},
+			{"id": "tinderbox", "name": {"default": "a tinderbox"},
+				"uses": [{"id": "open"}]},
+			{"id": "flint", "name": {"default": "a flint"}},
 		]},
 	}
 	var file = File.new()
