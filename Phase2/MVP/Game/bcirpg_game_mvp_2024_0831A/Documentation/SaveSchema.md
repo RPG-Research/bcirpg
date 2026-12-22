@@ -34,6 +34,13 @@ save is not a module and never contains a copy of one. It names the module it be
 on load the game resolves that module, checks it is still the same module, and restores the
 state into it.
 
+A character is initial state in the same way — the game reads one document when it starts, and
+this save carries a copy of it as it stood rather than the character itself — and what differs is
+whose it is and what it is for. A module is the world a game is played in; a character is the
+player's own, taken from game to game. So the character's file *is* the character, and this save is
+one checkpoint of a play: the world's state, and the character as that checkpoint had them
+(`CharacterSchema.md`).
+
 ## The document
 
 ```json
@@ -137,7 +144,13 @@ state into it.
   charges survive) and the item instances the character carries. Values keep the type they were
   stored with; imported scores are strings and the game `int()`s them. It is embedded rather
   than referenced so a save is one file that can be reloaded on its own, and it is the same
-  document `user://characters/<id>.json` holds.
+  document `user://characters/<id>.json` holds — which is the character, where this block is the
+  character **as this checkpoint had them**. A save is a checkpoint, so playing an old one rewinds
+  the character as well as the world, and the file is what a new game starts from. A play that ends
+  hands its character back to that file (`CharacterSchema.md`, "The file is the character; a play
+  borrows it"), guarded so that finishing an older checkpoint cannot replace a character later
+  sessions have moved on — and nothing writes that hand-back yet, because nothing in play changes a
+  character until #125 and #126.
 - **instances** are the **world's** placements, following `ItemSchemas.md` §5:
   `{ id, definition_id, source_module, quantity, charges_current, equipped,
   container_contents, snapshot, placement }`. `placement` is one of

@@ -4,7 +4,8 @@
 #	back and reads the sheet again. What it checks is that the editor and the
 #	document agree — the schema (Documentation/CharacterSchema.md) is written by
 #	one and read by the other, so a value typed into a row has to come back under
-#	the same label.
+#	the same label — and that the screen edits a character of its own rather than
+#	the one a game is playing.
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    res://test_scripts/character_editor_test.tscn
@@ -61,11 +62,6 @@ func _run() -> void:
 	_check(_value_for("AGILITY") == "2D+1" and _value_for("ACUMEN") == "4D+0",
 		"with the values the sheet gives")
 
-	#What the character carries is the character's, not the sheet's.
-	pc.inventory = [{"id": "ring_1", "definition_id": "one_ring",
-		"source_module": "Module_Demo_003_Loc", "quantity": 1,
-		"charges_current": 2, "equipped": true}]
-
 	editor._on_Save_Button_pressed()
 	var path = SHEET_DIR + "/falstaff.json"
 	_check(File.new().file_exists(path), "Save writes the character's document")
@@ -76,10 +72,6 @@ func _run() -> void:
 	_check(read.doc.get("id") == "falstaff", "with an id derived from the display name")
 	_check(read.doc.get("system") == PLAYER_SETTING,
 		"and the system the sheet was edited in")
-	var inventory = read.doc.get("inventory")
-	_check(typeof(inventory) == TYPE_ARRAY and inventory.size() == 1 and
-		inventory[0].get("id") == "ring_1",
-		"the character's inventory comes with the character")
 	_check(_has_cap(read.doc, "COMEDY") and _has_cap(read.doc, "AGILITY"),
 		"the sheet's own rows are capabilities, foreign column and all")
 	_check(_cap_score(read.doc, "AG") == 35 and _cap_score(read.doc, "APP") == 75,
@@ -112,7 +104,9 @@ func _run() -> void:
 	_set_value("PROFESSION", "Prover")
 	_set_value("QUOTE", "It works.")
 	var expected = {}
-	var scores = pc.source_backend_capabilities
+	#The backend abilities, in the order a blank percentile sheet shows them.
+	var scores = ["AG", "APP", "CO", "QU", "MD", "ST", "CH", "EM", "IN", "ME",
+		"MX", "PR", "RE", "SD"]
 	for i in range(scores.size()):
 		_set_value(scores[i], str((i + 1) * 10))
 		expected[scores[i]] = str((i + 1) * 10)
@@ -184,6 +178,15 @@ func _run() -> void:
 		_check(panel.get_node(rows + "Uses_Max").text == "2" and
 			panel.get_node(rows + "Impact_Amount").text == "8",
 			"and the panel comes up with the use the document describes")
+	#What the character carries is the character's, not the sheet's: it comes in
+	#	with the document and goes out with the next save of it.
+	editor._on_Save_Button_pressed()
+	var kept = CharacterDocument.load_path(SHEET_DIR + "/foreigner.json")
+	var inventory = kept.doc.get("inventory")
+	_check(kept.ok and typeof(inventory) == TYPE_ARRAY and inventory.size() == 1 and
+		inventory[0].get("id") == "ring_1" and
+		int(inventory[0].get("charges_current")) == 2,
+		"the character's inventory comes with the character it was opened from")
 
 	#A file that is not a character document is refused, not read halfway.
 	var bad_path = SHEET_DIR + "/not_a_character.json"
@@ -193,18 +196,24 @@ func _run() -> void:
 		"a document that does not validate is refused with what is wrong with it")
 	_check(_labels().size() > 0, "and the sheet that was open is left alone")
 
-	#A new character, asked for the way the character picker asks for one: the
-	#	live character is whoever was made last, and a new one must not inherit
-	#	them.
+	#A new character, asked for the way the character picker asks for one. The
+	#	character a game is playing is not this screen's to edit, and a new one is
+	#	blank rather than an inheritance from whoever was made last.
 	var session = get_node("/root/GameCurrent")
-	pc.name = "Whoever Was Last"
-	pc.id = "whoever_was_last"
+	pc.name = "In Play"
+	pc.id = "in_play"
 	pc.system = PERCENTILE
 	pc.populate_default_character()
+	pc.player_capabilities[0].score = "77"
+	pc.inventory = [{"id": "in_play_ring", "definition_id": "one_ring",
+		"source_module": "Module_Demo_003_Loc", "quantity": 1,
+		"charges_current": 2, "equipped": true}]
 	session.new_character = true
 	session.return_path = PICKER_PATH
 	_reopen()
-	_check(str(pc.name) == "" and str(pc.id) == "" and pc.player_capabilities.empty(),
+	_check(_labels() == ["NAME", "PROFESSION", "QUOTE", "AGILITY", "COORDINATION",
+		"PHYSIQUE", "CHARISMA", "INTELLECT", "ACUMEN"] and
+		_value_for("NAME") == "" and _panel_named("") == null,
 		"a new character starts blank, not as whoever was made last")
 	_check(_picker_system() == PLAYER_SETTING,
 		"and is edited in the player's setting, having no system of its own")
@@ -212,6 +221,10 @@ func _run() -> void:
 		"Back goes where this screen was opened from")
 	_check(not session.new_character and session.return_path == "",
 		"and both are read once, not left pending for the next screen")
+	_check(str(pc.name) == "In Play" and str(pc.id) == "in_play" and
+		pc.system == PERCENTILE and pc.inventory.size() == 1 and
+		str(pc.player_capabilities[0].score) == "77",
+		"and the character a game is playing is left as it was")
 
 	_reopen()
 	_check(editor.get_node("Actions/But_Cancel").next_scene_path == MENU_SCENE,
@@ -232,7 +245,8 @@ func _reopen() -> void:
 
 
 #A character document as something outside this game would write it: no
-#converted values, a modifier on an ordinary ability, and one used capability.
+#converted values, a modifier on an ordinary ability, one used capability, and an
+#item the character is carrying.
 func _foreign_document() -> String:
 	return JSON.print({
 		"character_version": 1,
@@ -248,7 +262,11 @@ func _foreign_document() -> String:
 			{"name": "Great Sword", "score": 0, "uses_max": 2, "uses_current": 1,
 				"impact_amount": 8, "equipped": true}
 		],
-		"inventory": []
+		"inventory": [
+			{"id": "ring_1", "definition_id": "one_ring",
+				"source_module": "Module_Demo_003_Loc", "quantity": 1,
+				"charges_current": 2, "equipped": true}
+		]
 	}, "  ")
 
 
@@ -313,14 +331,12 @@ func _select_system(system: String) -> void:
 	_check(false, "the picker lists " + system)
 
 
-#A character with nothing on it yet, the way a new one arrives at the screen.
+#A character with nothing on it yet, the way a new one arrives at the screen: the
+#	picker asks for one and the screen is opened on it. This screen keeps no
+#	character of its own between visits, so it is reached again rather than cleared.
 func _new_character() -> void:
-	pc.player_capabilities.clear()
-	pc.name = ""
-	pc.profession = ""
-	pc.quote = ""
-	pc.id = ""
-	pc.inventory = []
+	get_node("/root/GameCurrent").new_character = true
+	_reopen()
 
 
 func _has_cap(doc: Dictionary, cap_name: String) -> bool:

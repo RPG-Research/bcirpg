@@ -6,9 +6,11 @@ save embeds as its `character` block (`SaveSchema.md`), so a character has one s
 appears: on its own, or inside a save.
 
 **Status:** implemented, with the character editor (`Screens/CharacterEditor`) as its only
-author. Instances in `inventory` are carried and validated, but nothing in play grants, uses or
-shows one yet — #125 places items in the world and #126 gives the character an inventory to look
-at. `Char_Capability` serialization and the save that embeds this document are #127.
+author — the one screen that writes this file, and it writes a character of its own rather than
+the one a game is playing. Instances in `inventory` are carried and validated, but nothing in play
+grants, uses or shows one yet — #125 places items in the world and #126 gives the character an
+inventory to look at, and the write-back below lands with them. `Char_Capability` serialization
+and the save that embeds this document are #127.
 
 **Related:** #111 (the two character screens this merges), #120/#125/#126 (item definitions,
 placement and inventory), #127 (`SaveSchema.md`), #121 (the system id, renamed to `OPEND6`
@@ -20,6 +22,36 @@ A character is not a game. The document says who the character is — identity, 
 sheet is written in, the sheet, and what the character carries — and never where the character
 is or what the world holds: that is the save's. So a document can be written, exported, carried
 to another table and dropped into a game without carrying a module or a place with it.
+
+## The file is the character; a play borrows it
+
+A character outlives the game it is played in. It exists before a module is chosen, and the same
+document can be carried into the next game, and into another module. The module comes with the
+game and the character comes with the player: a game reads the character document when it starts
+and applies it to the character it plays — the live `/root/PlayerCharacter`
+(`Game._apply_character_document`) — and a new game starts from this document rather than from
+whatever was played last.
+
+A play may change the character — a sheet a conflict or a use writes back to, an item gained or
+dropped, a charge spent — and those changes are the character's rather than the play-through's.
+The boundary is the same one `SaveSchema.md` draws: where the character is, what the world looks
+like and what has been said belong to the save, which keeps the places, the flags and the moves;
+the character document keeps who the character is and what they carry. So a play that ends writes
+the character back to its own file — the same write the editor makes
+(`CharacterDocument.save_to`), one writer with two callers — and never while the play is running:
+a save taken mid-play is a checkpoint, not a hand-back.
+
+The save's `character` block is the character **as that checkpoint had them**, which is what makes
+playing an older save a rewind. Handing the character back is therefore guarded rather than
+unconditional: the play would note which version of the file it read and write the character only
+while the file still holds that one, so finishing an old checkpoint cannot silently replace a
+character that later sessions have moved on. That stamp is not in the document yet; it arrives with
+the write-back. A character who died in a play is the other case to decide deliberately rather than
+by default.
+
+Until #125 and #126 land, none of the write-back is written: nothing in play changes a sheet or an
+inventory, and the editor is still the file's only author. What stands here now is the rule, so the
+mechanics that do change a character land in this shape rather than inventing one.
 
 ## The document
 
@@ -120,16 +152,21 @@ will not read listed disabled and carrying its error. **Choose** hands the docum
 new game screen, which is where the game is started; **New Character…** opens the editor on a
 blank sheet and returns here, so what was just saved is in the list. Nothing is read into the
 character by this screen: it says *which* character, and the Game scene applies it when the game
-starts (`GameCurrent.pending_character_path`).
+starts (`GameCurrent.pending_character_path`). The list chooses and makes; it does not yet open an
+existing character for editing (open question 1), so a character is modified by opening it in the
+editor by hand — which the picker's one door leads to, with no module in hand.
 
 `Screens/CharacterEditor.tscn/.gd` is the game's one character screen (the pair it replaces —
-`Character_Add` and `ImportCharacter` — was #111). It edits the live character
-(`/root/PlayerCharacter`), which is what the game plays and what a save embeds. It does not
-start a game: the new game screen chooses the module, the genre and the character, and carries
-the **Start Game** button, so a character prepared here is played from there. The picker is its
-only door — the main menu carries no Characters entry — so **Back** returns to whatever opened
-it (`GameCurrent.return_path`), which is the picker. Its actions are one stack down the left
-side, the game's screen convention, with the system picker and the sheet beside it:
+`Character_Add` and `ImportCharacter` — was #111). It edits a character of its **own** — a blank
+one, or the document **Open** reads in — and never the live character (`/root/PlayerCharacter`),
+which is the character a game is playing: a screen that is not the game does not edit it, and a
+play that is set aside is still a play. What it writes is the document, so a character can be
+built, converted and carried with no module in hand at all. It does not start a game: the new game
+screen chooses the module, the genre and the character, and carries the **Start Game** button, so a
+character prepared here is played from there. The picker is its only door — the main menu carries
+no Characters entry — so **Back** returns to whatever opened it (`GameCurrent.return_path`), which
+is the picker. Its actions are one stack down the left side, the game's screen convention, with the
+system picker and the sheet beside it:
 
 - the **system picker** comes from `GSP.get_game_options()`, starting on the character's own
   system, or the player's setting for a character that does not have one yet. Switching systems
@@ -142,7 +179,9 @@ side, the game's screen convention, with the system picker and the sheet beside 
 - **Open** takes a `.json` document (applied to the character, picker follows its system) or a
   `.csv` sheet (shown in rows, to be read in on Save). **Save** writes the document, and **Export
   CSV** writes the sheet in its notation — so a document that was opened, or a sheet that was
-  saved, is what play begins from when the new game screen starts it.
+  saved, is what play begins from when the new game screen starts it. What a character carries is
+  not the sheet's: a document's `inventory` comes in with it and goes out with the next save of it,
+  because the sheet is the sheet.
 
 ## Not here yet
 

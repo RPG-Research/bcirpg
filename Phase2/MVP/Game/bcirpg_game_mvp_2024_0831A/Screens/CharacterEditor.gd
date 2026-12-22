@@ -12,12 +12,21 @@
 #	The system picker states the notation the sheet is written in, the way a
 #	module states the system its items are written in. It drives how the sheet is
 #	entered, displayed and converted; nothing at play reads it as a mode.
+#	The character edited here is this screen's own, never the one in play: the
+#	document is a character's home, and the game reads one when it starts. The
+#	live character (/root/PlayerCharacter) is the character *in a play*, which
+#	the game loads and hands back changed when a play ends; a screen that is not
+#	the game does not edit it (Documentation/CharacterSchema.md).
 
 extends Control
 
 onready var settings = get_node("/root/GlobalSaveInstance").settingsInstance
-onready var pSingleton = get_node("/root/PlayerCharacter").pc
 onready var session = get_node("/root/GameCurrent")
+
+#The character being edited: a blank one, or the document Open reads in. Held
+#	here rather than read from /root/PlayerCharacter, so nothing this screen does
+#	can change the character a game is playing.
+var character = null
 
 #Where Back goes when nothing opened this screen: the menu, which is where a
 #	screen with no path back belongs.
@@ -42,14 +51,13 @@ var add_cap_button = null
 const CSV_TEMP_PATH = "user://csv_temp.csv"
 
 func _ready() -> void:
-	#The character picker opens this screen on a new character, and the live
-	#character is whoever was made last: a new one is a blank character document
-	#rather than an inheritance. A blank template's own document is that
-	#document, so the defaults stay where the template states them.
-	if session.new_character:
-		session.new_character = false
-		CharacterDocument.apply(
-			CharacterDocument.document(playerCharacterTemplate.new()), pSingleton)
+	#What is edited is a blank character, always: the picker's "New Character..."
+	#	is what opens this screen, and a character to edit arrives through Open.
+	#	The player's setting only supplies the system to draw a blank sheet in.
+	#	The flag and the return path are read once, so neither is left pending for
+	#	the next screen.
+	session.new_character = false
+	character = playerCharacterTemplate.new()
 	#Back goes where this screen was opened from. The picker is the only door to
 	#it now that the menu carries no Characters entry, and a character made here
 	#is saved and then chosen there.
@@ -82,8 +90,8 @@ func _unhandled_input(event):
 #Returns: the character's own system, or the player's setting when it has none
 #	yet
 func _starting_system() -> String:
-	if str(pSingleton.system) != "":
-		return str(pSingleton.system)
+	if str(character.system) != "":
+		return str(character.system)
 	return str(settings.game_selection)
 
 
@@ -125,7 +133,7 @@ func _select_system(system: String) -> void:
 #	typed here is not carried across systems: the rows and what they mean differ.
 func _on_SystemOption_item_selected(index: int) -> void:
 	_select_system($Header/SystemRow/SystemOption.get_item_text(index))
-	pSingleton.player_capabilities.clear()
+	character.player_capabilities.clear()
 	_clear_char_sheet()
 	_populate_output_character_format()
 	_say("Sheet rebuilt for " + editor_system + ".")
@@ -154,19 +162,19 @@ func _open_file_dialog():
 #	notation it carries, so what was opened is what is edited. A character
 #	without any shows the rows the chosen system expects.
 func _populate_output_character_format():
-	var has_caps = not pSingleton.player_capabilities.empty()
+	var has_caps = not character.player_capabilities.empty()
 	if editor_system == "BCIRPG_PERCENTILE":
 		if not has_caps:
-			pSingleton.is_output_B = false
-			pSingleton.output_A_label = ""
+			character.is_output_B = false
+			character.output_A_label = ""
 	elif not has_caps && GSP.get_game_input_type(editor_system).strip_edges(true,true).to_upper() == "INT":
-		pSingleton.is_output_B = false
+		character.is_output_B = false
 
-	_add_text_row("NAME", str(pSingleton.name))
-	_add_text_row("PROFESSION", str(pSingleton.profession))
-	_add_text_row("QUOTE", str(pSingleton.quote))
+	_add_text_row("NAME", str(character.name))
+	_add_text_row("PROFESSION", str(character.profession))
+	_add_text_row("QUOTE", str(character.quote))
 	if has_caps:
-		for pc_cap in pSingleton.player_capabilities:
+		for pc_cap in character.player_capabilities:
 			#A converted backend value: the conversion writes it again when the
 			#sheet is read, so it is not a row the player edits
 			if str(pc_cap.Game_Name) == "NA":
@@ -188,7 +196,7 @@ func _populate_output_character_format():
 #	longer chooses them: the picker does.
 func _system_labels() -> Array:
 	if editor_system == "BCIRPG_PERCENTILE":
-		return pSingleton.source_backend_capabilities
+		return character.source_backend_capabilities
 	var labels = []
 	for label in GSP.get_game_abilities(editor_system):
 		labels.append(str(label).strip_edges(true,true).to_upper())
@@ -381,11 +389,11 @@ func _open_character_document(path: String) -> void:
 	if not read.ok:
 		_say("Not a character document:\n" + PoolStringArray(read.errors).join("\n"))
 		return
-	CharacterDocument.apply(read.doc, pSingleton)
-	_select_system(str(pSingleton.system))
+	CharacterDocument.apply(read.doc, character)
+	_select_system(str(character.system))
 	_clear_char_sheet()
 	_populate_output_character_format()
-	_say("Opened " + str(pSingleton.name) + " (" + editor_system + ").")
+	_say("Opened " + str(character.name) + " (" + editor_system + ").")
 
 
 #FUNCTION save character document
@@ -396,20 +404,20 @@ func _open_character_document(path: String) -> void:
 #	already has one keeps it, so saving an edited character replaces its own file
 #	instead of making a second one.
 func _save_character_document() -> void:
-	if str(pSingleton.name).strip_edges() == "":
+	if str(character.name).strip_edges() == "":
 		_say("A character needs a name before it can be saved.")
 		return
-	if str(pSingleton.id) == "":
-		pSingleton.id = CharacterDocument.default_id(str(pSingleton.name))
-	var path = CharacterDocument.file_path(CharacterDocument.DEFAULT_DIR, str(pSingleton.id))
-	var saved = CharacterDocument.save_to(path, CharacterDocument.document(pSingleton))
+	if str(character.id) == "":
+		character.id = CharacterDocument.default_id(str(character.name))
+	var path = CharacterDocument.file_path(CharacterDocument.DEFAULT_DIR, str(character.id))
+	var saved = CharacterDocument.save_to(path, CharacterDocument.document(character))
 	if saved.ok:
 		_say("Saved " + path)
 	else:
 		_say("Not saved:\n" + PoolStringArray(saved.errors).join("\n"))
 
 
-#FUNCTION read the sheet into the character singleton
+#FUNCTION read the sheet into the character being edited
 #Params: None
 #Returns: Nothing; all work done in function
 #Notes: One pass over the rows: a labelled row is a capability the label names, a
@@ -417,13 +425,14 @@ func _save_character_document() -> void:
 #	is read straight into the backend values it is kept as; a system sheet is read
 #	in its own notation and converted by GSP.char_sheet_converter, which is how an
 #	imported sheet becomes backend values too.
-#	The character's inventory is not touched: the sheet is the sheet.
-func _save_data_to_singleton() -> void:
-	pSingleton.clear_character()
-	pSingleton.system = editor_system
+#	The character's inventory is not touched: the sheet is the sheet. A character
+#	opened from a document keeps what it carries through a save of it.
+func _read_sheet_into_character() -> void:
+	character.clear_character()
+	character.system = editor_system
 	var is_percentile = editor_system == "BCIRPG_PERCENTILE"
 	if is_percentile:
-		pSingleton.populate_default_character()
+		character.populate_default_character()
 	var char_labels = []
 	var char_values_A = []
 	var char_values_B = []
@@ -442,46 +451,46 @@ func _save_data_to_singleton() -> void:
 			if row_label != "":
 				_read_row(row_label, row_value, is_percentile, char_labels, char_values_A, char_values_B)
 		elif child_box.get_class() == "PanelContainer":
-			pSingleton.player_capabilities.append(_read_capacity(child_box))
+			character.player_capabilities.append(_read_capacity(child_box))
 		i = i + 1
 
 	if is_percentile:
 		#Derived values must be calculated before they are copied to output:
-		pSingleton.set_health()
-		pSingleton.set_defense()
+		character.set_health()
+		character.set_defense()
 		#A percentile sheet is single-valued: the score is the output
-		pSingleton.is_output_B = false
-		pSingleton.output_A_label = ""
+		character.is_output_B = false
+		character.output_A_label = ""
 		var char_labels_perc = []
 		var char_scores_A = []
-		for pc_cap in pSingleton.player_capabilities:
+		for pc_cap in character.player_capabilities:
 			pc_cap.Game_Name = pc_cap.name
 			pc_cap.Game_Value = pc_cap.score
 			char_labels_perc.append(pc_cap.name)
 			char_scores_A.append(pc_cap.score)
-		pSingleton.output_labels = char_labels_perc
-		pSingleton.output_scores_A = char_scores_A
+		character.output_labels = char_labels_perc
+		character.output_scores_A = char_scores_A
 	else:
 		#Output capabilities are created here, for general input.
 		var out_index = 0
 		for named in char_labels:
 			if char_values_A.size() >= out_index + 1:
-				var current = pSingleton.Capability_Source.new()
+				var current = character.Capability_Source.new()
 				#The row's label names the capability as well as the notation it
 				#was entered in; the conversion writes the backend values beside it
 				current.name = named
 				current.Game_Name = named
 				current.Game_toDisplay = false
 				current.Game_Value = char_values_A[out_index]
-				if pSingleton.is_output_B && char_values_B.size() >= out_index + 1:
+				if character.is_output_B && char_values_B.size() >= out_index + 1:
 					current.Game_Extras = char_values_B[out_index]
 					current.Game_Raw = str(char_values_A[out_index]) + "D+" + str(char_values_B[out_index])
 				else:
 					current.Game_Raw = str(current.Game_Value)
-				pSingleton.player_capabilities.append(current)
+				character.player_capabilities.append(current)
 				out_index = out_index + 1
 	#	Ref: char_sheet_converter (game:String, source_char:playerCharacterTemplate, char_in:bool)
-		pSingleton = GSP.char_sheet_converter(editor_system, pSingleton, true)
+		character = GSP.char_sheet_converter(editor_system, character, true)
 
 
 #FUNCTION: Read one labelled row into the character
@@ -492,25 +501,25 @@ func _read_row(row_label: String, row_value: String, is_percentile: bool,
 		char_labels: Array, char_values_A: Array, char_values_B: Array) -> void:
 	match row_label:
 		"NAME":
-			pSingleton.name = row_value
+			character.name = row_value
 		"PROFESSION":
-			pSingleton.profession = row_value
+			character.profession = row_value
 		"QUOTE":
-			pSingleton.quote = row_value
+			character.quote = row_value
 		_:
 			if is_percentile:
 				var pc_cap = _capability_named(row_label)
 				if pc_cap == null:
-					pc_cap = pSingleton.Capability_Source.new()
+					pc_cap = character.Capability_Source.new()
 					pc_cap.name = row_label
-					pSingleton.player_capabilities.append(pc_cap)
+					character.player_capabilities.append(pc_cap)
 				#A percentile score is kept as it was typed; the callers int() it
 				pc_cap.score = row_value
 				return
 			char_labels.append(row_label)
-			if pSingleton.is_output_B:
+			if character.is_output_B:
 				#Multi-part values, like OpenD6's #D+#: score, label, bonus
-				var split_at = row_value.find(pSingleton.output_A_label)
+				var split_at = row_value.find(character.output_A_label)
 				if split_at >= 0:
 					char_values_A.append(int(row_value.substr(0, split_at)))
 					char_values_B.append(int(row_value.substr(split_at + 1, row_value.length() - 1)))
@@ -525,7 +534,7 @@ func _read_row(row_label: String, row_value: String, is_percentile: bool,
 #Params: the label, upper case
 #Returns: the capability, or null when the character does not have it
 func _capability_named(cap_name: String):
-	for pc_cap in pSingleton.player_capabilities:
+	for pc_cap in character.player_capabilities:
 		if str(pc_cap.name).strip_edges(true,true).to_upper() == cap_name:
 			return pc_cap
 	return null
@@ -538,7 +547,7 @@ func _capability_named(cap_name: String):
 #	score is written in that system's notation, and the conversion fills the
 #	backend in (Game_toDisplay = false keeps it out of the sheet's own output).
 func _read_capacity(panel):
-	var pc_cap = pSingleton.Capability_Source.new()
+	var pc_cap = character.Capability_Source.new()
 	for cap_item in panel.get_node("MarginContainer/Rows").get_children():
 		if cap_item.get_class() == "Label" || cap_item.get_name() == "But_RemCap":
 			continue
@@ -579,7 +588,7 @@ func _read_capacity(panel):
 
 
 func _on_Save_Button_pressed():
-	_save_data_to_singleton()
+	_read_sheet_into_character()
 	_save_character_document()
 
 
@@ -590,14 +599,14 @@ func _on_Save_Button_pressed():
 #	read. The character's own file is the document Save writes; a name that is
 #	free text is made safe for a path here as it is there.
 func _on_But_ExportCSV_pressed() -> void:
-	_save_data_to_singleton()
+	_read_sheet_into_character()
 	_save_data_to_csv()
 
 
 func _save_data_to_csv() -> void:
 	var file_name = ""
-	if str(pSingleton.name) != "":
-		file_name = CharacterDocument.default_id(str(pSingleton.name)) + "_data.csv"
+	if str(character.name) != "":
+		file_name = CharacterDocument.default_id(str(character.name)) + "_data.csv"
 	else:
 		 file_name = "character_data.csv"
 
@@ -610,8 +619,8 @@ func _save_data_to_csv() -> void:
 	var file = File.new()
 	if file.open(file_path, File.WRITE) == OK:
 		var header_row = PoolStringArray(["Name","Profession","Quote"])
-		var value_row = PoolStringArray([str(pSingleton.name), str(pSingleton.profession), str(pSingleton.quote)])
-		for val in pSingleton.player_capabilities:
+		var value_row = PoolStringArray([str(character.name), str(character.profession), str(character.quote)])
+		for val in character.player_capabilities:
 			if val.Game_Name != null && val.Game_Name != "NA":
 				header_row.append(str(val.Game_Name))
 				if val.Game_Raw != null:
