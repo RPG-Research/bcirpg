@@ -15,7 +15,8 @@
 #	  * SetFlag marks the play-through where the module says it is set, and the
 #	    mark rides in the save
 #	  * MovePerson with the person alone takes them out of the module: the room
-#	    says nobody is here and every option about them is gone
+#	    stops saying anybody is here - it has no line about anybody at all - and
+#	    every option about them is gone
 #	  * MovePerson with a place puts them there, with the record the module placed
 #	    them with - their name and what they carry - so a room that asks for them
 #	    finds them, and the room they left does not
@@ -45,19 +46,20 @@ const MODULE_PATH = DIR + "/State_Test.json"
 
 # The two people the module places, each in one room, and the rooms as the game
 #	says them: a person with a conversation is named as being here, and one
-#	without is named as having nothing to say.
+#	without is named as having nothing to say. A room holding nobody has no line
+#	about anybody - the composer builds one only for somebody it can name - so
+#	the room a person has left says the room's own words and nothing else:
+#	CAMP_TEXT and CELL_TEXT are that text.
 const PRISONER = "prisoner"
 const SENTRY = "sentry"
 const CAMP_TEXT = "A camp under a cold sky."
 const CAMP_HOLDS = CAMP_TEXT + "\nHere: Prisoner."
-const CAMP_EMPTY = CAMP_TEXT + "\nNobody is here."
 const CAMP_WITH_SENTRY = CAMP_TEXT + "\nSentry is here, and has nothing to say."
 # Both of them: what a move that could not be made leaves behind, since the
 #	prisoner a save tried to move to nowhere is still where the document put them.
 const CAMP_HOLDS_BOTH = CAMP_HOLDS + "\nSentry is here, and has nothing to say."
 const CELL_TEXT = "A cell dug into the hillside."
 const CELL_HOLDS = CELL_TEXT + "\nSentry is here, and has nothing to say."
-const CELL_EMPTY = CELL_TEXT + "\nNobody is here."
 
 var failures = 0
 
@@ -122,8 +124,8 @@ func _run() -> void:
 		"and the space it ends on takes the prisoner out of the module, recording the move")
 	_press(game, "[Go on]")
 	yield(get_tree(), "idle_frame")
-	_check(_text_of(game) == CAMP_EMPTY and str(_labels(game)) == str(["Go down to the cell"]),
-		"so the room says nobody is here, and the talks about them are gone rather than answered")
+	_check(_text_of(game) == CAMP_TEXT and str(_labels(game)) == str(["Go down to the cell"]),
+		"so the room has no line about anybody, and the talks about them are gone rather than answered")
 
 	# -- MovePerson with a place: the record travels, and the room that asks for
 	#	the person finds them there
@@ -140,7 +142,7 @@ func _run() -> void:
 		"moving somebody to another room records where they went, with the room named the way a place is")
 	_press(game, "[Go on]")
 	yield(get_tree(), "idle_frame")
-	_check(_text_of(game) == CELL_EMPTY, "and the room they left says nobody is here")
+	_check(_text_of(game) == CELL_TEXT, "and the room they left has no line about anybody either")
 	_press(game, "Go back up to the camp")
 	yield(get_tree(), "idle_frame")
 	_check(_text_of(game) == CAMP_WITH_SENTRY,

@@ -18,7 +18,8 @@
 #	  * who is here is built from the records the module states rather than read
 #	    out of its prose: the names go where the converter's own words went, a
 #	    person is named by the placement and then by their blueprint, and a
-#	    space that states nobody, or states nothing at all, is told apart
+#	    space that states nobody says nothing about anybody, the same as one that
+#	    states nothing at all
 #	  * a person the module shows as a kind rather than by name - "a seagull",
 #	    the word the converter's table gives a stock creature an area never
 #	    named - is named the same way, and a line that begins with one begins as
@@ -136,8 +137,10 @@ func _run() -> void:
 	_check(placed_by_blueprint.find("Here: Sebastian.") >= 0,
 		"a person put in a space by their blueprint is named, and spoken to, by the definition")
 
-	_check(ModuleText.space_text(prose, [], null, people, {}).find("Nobody is here.") >= 0,
-		"a space that says nobody is here says it")
+	_check(ModuleText.space_text(prose, [], null, people, {}) == prose,
+		"a space whose records say it holds nobody says nothing about anybody")
+	_check(ModuleText.space_text(prose, null, null, people, {}) == prose,
+		"which reads the same as a space that states nothing about who is here at all")
 	_check(ModuleText.space_text(prose, [{"id": "nw_seagullwalk", "creature": "nw_seagullwalk"}],
 		null, people, {}).find("Something is here.") >= 0,
 		"and a space holding only someone the module never named says something is")

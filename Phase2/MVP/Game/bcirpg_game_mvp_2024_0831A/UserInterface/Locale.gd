@@ -46,9 +46,10 @@ var provisions = []
 # {id, creature, name?, conversation?, provisions?}, the tag a person was
 # placed under and the definition they were placed from. Carried verbatim, and
 # null where the module says nothing about who is here - a document written
-# before the records had a section of their own - while an empty list is a
-# space that says nobody is. The words a player reads are built from it when
-# the space is shown (ModuleText.space_text).
+# before the records had a section of their own - and an empty list is a space
+# whose records say it holds nobody. The two are told apart in the record and
+# not in the words: a space holding nobody says nothing about anybody, so both
+# leave the prose alone (ModuleText.here_lines).
 var occupants = null
 
 # Whether this play-through has been shown this space. Game.show_space() sets it

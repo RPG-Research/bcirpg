@@ -2249,10 +2249,13 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                       if _held_in_a_space(thing)]
         if provisions:
             spaces[0]["provisions"] = provisions
-        # Everyone standing in the area, and an empty list where nobody is: a
-        # space that says who is here says it whether or not anyone is, so a
-        # game can tell "nobody is here" from a space that says nothing about
-        # it at all - a hand-written module's, whose prose is left alone.
+        # Everyone standing in the area, and an empty list where nobody is: the
+        # record is what a condition asks about, and the game builds the words
+        # from it, so an area that recorded nobody is written as one that holds
+        # nobody rather than one the document says nothing about. The two read
+        # alike when shown - a space holding nobody says nothing about anybody
+        # (ModuleText.here_lines) - so what the record carries is the module's
+        # account of its own areas, not a sentence a player is told.
         spaces[0]["occupants"] = people
         report["people_placed"] += len(people)
         report["placements"] += _placements_written(provisions) + sum(

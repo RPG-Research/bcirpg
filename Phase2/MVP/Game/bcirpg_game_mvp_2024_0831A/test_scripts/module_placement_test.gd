@@ -189,9 +189,9 @@ func _run() -> void:
 	# those lines from the records when it shows one, so the fact is written
 	# once and a name stays true after someone has moved (ScriptsAndState.md,
 	# piece 2). So a space that records what is here records who is here
-	# whether or not anyone is standing in it - "nobody is here" is not the same
-	# as a space that says nothing about it - and none of them writes the
-	# sentence itself.
+	# whether or not anyone is standing in it - which is a fact about the record
+	# and not about the words, a space holding nobody saying nothing about
+	# anybody - and none of them writes the sentence itself.
 	var stated = 0
 	var quiet = 0
 	var wrote_it = 0
@@ -694,7 +694,7 @@ func _holdings(doc) -> Array:
 #	write into the text: a module that carries one is saying it twice.
 func _says_who_is_here(text) -> bool:
 	var written = str(text)
-	for sentence in ["Here: ", "Something is here.", "Nobody is here.", "nothing to say."]:
+	for sentence in ["Here: ", "Something is here.", "nothing to say."]:
 		if written.find(sentence) >= 0:
 			return true
 	return false

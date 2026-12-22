@@ -143,10 +143,11 @@ func _run() -> void:
 		_mentions(bad_nest_read, ".provisions[0].contents[0].contents[0].id: 'lantern'"),
 		"and a thing inside a thing inside a thing is checked the same way")
 
-	# Who is here is carried the same way, and the difference between a space
-	# that says nobody is and one that says nothing about it is kept: a
-	# hand-written module's spaces carry nothing, and the game leaves their own
-	# words alone (ScriptsAndState.md, piece 2).
+	# Who is here is carried the same way, and both shapes of a record about it
+	# are kept: a space whose list holds nobody, and a hand-written module's
+	# spaces, which carry nothing - the game leaves their own words alone either
+	# way, since a space holding nobody says nothing about anybody
+	# (ScriptsAndState.md, piece 2).
 	var stated = base.duplicate(true)
 	_space_dict(stated, "Boat_000")["occupants"] = [
 		{"id": "TRINCULO", "creature": "nw_gypmale", "name": "Trinculo",

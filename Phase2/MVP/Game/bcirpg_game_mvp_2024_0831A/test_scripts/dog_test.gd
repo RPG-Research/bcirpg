@@ -17,8 +17,8 @@
 #	  * a save taken in the talk carries the mark and no move: the mark and the
 #	    move are separate blocks, and what the save says is what happened so far
 #	  * the branch the player picks ends with the dog out of the module: the room
-#	    says nobody is here with its words about the place unchanged, the option
-#	    is gone rather than answered, and the move is what the save carries
+#	    stops saying anybody is here and keeps its words about the place, the
+#	    option is gone rather than answered, and the move is what the save carries
 #	  * a game opened from that save has the dog gone still, because the module
 #	    document is initial state and the save's moves are replayed onto it - the
 #	    half a fresh read of the document could not have
@@ -51,9 +51,10 @@ const HELP = "[[Help the animal !!]]"
 const LEAVE = "[[Leave the animal alone]]"
 const RELEASED = "You feel bad for the creature and release it from the ropes. After resting for a bit, it gets back up and trots off into the rocks."
 # Who is in the scrub, as the game says it: the dog is the only one there with
-#	anything to say, and after the talk there is nobody at all.
+#	anything to say, and after the talk the room says nothing about anybody at
+#	all - the line for a space holding nobody is no line, so the middle of the
+#	text is HERE before the talk and simply absent from it after.
 const HERE = "Here: Dog."
-const NOBODY = "Nobody is here."
 # The scrub's words about the place itself, which do not change while the
 #	play-through is in it: the room's own line about the ground, the line the
 #	game builds for the things the module placed there, and the ways on, which
@@ -73,11 +74,14 @@ const SCRUB_WAYS = "\nWays on: Caliban's ground and the beach."
 var failures = 0
 
 
-# The whole text of the scrub with one line for who is here: HERE while the dog
-#	is, NOBODY once the talk's end script has taken it away, and nothing else
-#	differing.
+# The whole text of the scrub with the line for who is here spliced in where the
+#	game puts it: the room's own words about the place, that line, the line the
+#	game builds for the things the module placed there, and the ways on. An
+#	empty `who` is a room holding nobody, for which the composer builds no line
+#	at all, so nothing is spliced in.
 func _scrub_text(who: String) -> String:
-	return SCRUB_PLACE + "\n" + who + "\n" + SCRUB_HOLDS + SCRUB_WAYS
+	return SCRUB_PLACE + "\n" + (who + "\n" if not who.empty() else "") + \
+		SCRUB_HOLDS + SCRUB_WAYS
 
 
 func _ready() -> void:
@@ -163,8 +167,8 @@ func _run() -> void:
 	yield(get_tree(), "idle_frame")
 	_check(str(game.current_space.locale_name) == "The_scrub_hub",
 		"and the talk leaves the player back in the room they were in")
-	_check(_text_of(game) == _scrub_text(NOBODY),
-		"which now says nobody is here in the same words about the place: the animal was never the room's prose, so the scrub is true the moment the dog has gone")
+	_check(_text_of(game) == _scrub_text(""),
+		"which now says nothing about anybody, with the very same words about the place: the animal was never the room's prose, so the scrub is true the moment the dog has gone")
 	_check(_options_labelled(game, "Talk to Dog").empty(),
 		"and it is not offered a talk with somebody who is not there")
 
@@ -182,7 +186,7 @@ func _run() -> void:
 	_check(str(game.current_space.locale_name) == "The_scrub_hub",
 		"a game opened from that save is back in the scrub")
 	_check(int(game.flags.get("WeMet", -1)) == 1, "with the mark it was saved with")
-	_check(_text_of(game).find(NOBODY) >= 0 and _options_labelled(game, "Talk to Dog").empty(),
+	_check(_text_of(game) == _scrub_text("") and _options_labelled(game, "Talk to Dog").empty(),
 		"and the dog gone: the move was replayed onto a document that places it, which is the half a fresh read could not have")
 
 	# -- the other half: a save taken in the talk, before anything moved, opens
@@ -204,7 +208,7 @@ func _run() -> void:
 	_press(game, "[Continue]")
 	yield(get_tree(), "idle_frame")
 	_check(str(game.current_space.locale_name) == "The_scrub_hub" and \
-			_text_of(game).find(NOBODY) >= 0,
+			_text_of(game) == _scrub_text(""),
 		"the branch the player did not pick first finds the dog here and takes it away all the same")
 
 	session.end_session()

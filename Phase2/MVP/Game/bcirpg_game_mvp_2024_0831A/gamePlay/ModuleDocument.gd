@@ -23,8 +23,10 @@
 #	who is here rather than saying it twice (ScriptsAndState.md, piece 2). The
 #	section those records name is what a person is: creature_definitions gives
 #	the words a placement does not carry, and a module without the section -
-#	every hand-written one - has spaces that say nothing about who is here,
-#	which is a different thing from a space that says nobody is.
+#	every hand-written one - records nothing about who is here, which the words
+#	no longer tell apart from a space whose record says it holds nobody: both
+#	say nothing, a room that holds nobody having nothing to tell a player
+#	(ModuleText.here_lines).
 #	The document is checked before it is built. It is tolerant about what it
 #	does not need - version, module, system, notes and unknown keys ride along -
 #	and strict about what the game consumes, so a malformed module says what is
@@ -344,8 +346,10 @@ static func _validate_space(space, path: String, ids: Dictionary, gotos: Array,
 	# holds something, so an absent list and an empty one both leave a space
 	# saying nothing about the things in it - which is every space of a
 	# hand-written module, and the reason the words are only built from what is
-	# stated (ModuleText.space_text). Who is here is the other way round: a space
-	# that says nobody is says it, so an absent list would lose that.
+	# stated (ModuleText.space_text). Who is here is carried the same way for a
+	# different reason: the records are what a condition asks about, and an
+	# absent list and an empty one both leave a space holding nobody, which the
+	# words no longer tell apart either (ModuleText.here_lines).
 	if space.has("provisions"):
 		if typeof(space["provisions"]) != TYPE_ARRAY:
 			errors.append(path + ".provisions: not an array")

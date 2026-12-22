@@ -327,13 +327,20 @@ static func thing_name(thing_id: String, items) -> String:
 #	the module never named is still somebody standing there, so a space holding
 #	only such a person says something is here rather than reading out a machine
 #	key; and a space holding only named people with nothing to say has the
-#	second line to name them with, so it says nothing else - "nobody is here"
-#	would be contradicted by the line under it, and "something is here" would
-#	say what the name already says. A person is shown as the placement named
-#	them, and as their definition names them where the area gave no name of its
-#	own. The line about the silent ones is a sentence of the composer's own, so
-#	it is begun with a capital, which is what a name of a kind needs and what a
-#	person's own name already has.
+#	second line to name them with, so it says nothing else - "something is here"
+#	would say what the name already says. A space holding nobody says nothing
+#	about anybody, and an empty list of occupants builds the same lines an
+#	absent one does: the list is the module's record of who it placed here,
+#	which a condition asks about (Game._occupant_record), and not a sentence
+#	about what a player is looking at. The line an empty list used to build -
+#	"Nobody is here." - presumed somebody was expected: a room that never held
+#	anyone would be telling a player who asked nothing that there is nothing
+#	there, and a room somebody has just left has already told them so, in the
+#	words that sent them off and in the options that went with it. A person is
+#	shown as the placement named them, and as their definition names them where
+#	the area gave no name of its own. The line about the silent ones is a
+#	sentence of the composer's own, so it is begun with a capital, which is what
+#	a name of a kind needs and what a person's own name already has.
 static func here_lines(occupants, definitions) -> Array:
 	if typeof(occupants) != TYPE_ARRAY:
 		return []
@@ -355,8 +362,6 @@ static func here_lines(occupants, definitions) -> Array:
 		lines.append("Here: %s." % _and_list(speakable))
 	elif unnamed > 0:
 		lines.append("Something is here.")
-	elif silent.empty():
-		lines.append("Nobody is here.")
 	if not silent.empty():
 		lines.append(_sentence("%s %s here, and %s nothing to say."
 			% [_and_list(silent), "are" if silent.size() > 1 else "is",
