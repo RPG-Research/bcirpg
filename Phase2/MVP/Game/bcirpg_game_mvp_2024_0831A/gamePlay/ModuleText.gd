@@ -17,6 +17,10 @@
 #	Who stands in a space is the other half of the same work: a module records
 #	the people it placed rather than writing them into its prose, so the lines
 #	about them are built from those records when the space is shown.
+#	What a thing says when it is looked at is that work again, one question on: a
+#	module writes a description for a thing it means a player to be able to look
+#	at, and which of the things in a space carry one is what decides whether the
+#	space offers to look at them at all (examinable, ScriptsAndState.md §4 q9).
 #	Nothing here touches the scene tree, the autoloads or a window, so the
 #	filling can be exercised by a headless MainLoop (test_scripts/).
 
@@ -105,7 +109,7 @@ static func what_lines(provisions, items) -> Array:
 	for thing in provisions:
 		if typeof(thing) != TYPE_DICTIONARY:
 			continue
-		var shown = _thing_name(thing, items)
+		var shown = thing_name(thing, items)
 		if shown != "":
 			held.append(shown)
 	if held.empty():
@@ -113,9 +117,81 @@ static func what_lines(provisions, items) -> Array:
 	return ["You can see: %s." % _and_list(held)]
 
 
-# What a player is shown for a thing: what the module calls it, or the id of the
-# definition it was placed from where the module has no name for it.
-static func _thing_name(thing: Dictionary, items) -> String:
+#FUNCTION: What in a space can be looked at more closely
+#Params: provisions - the things the space states, or anything where it states
+#	none
+#	items - {item id: definition}
+#Returns: one {id, name, description} per thing the module wrote about, in the
+#	order the space states them, or [] where the module wrote about none
+#Notes: A thing earns an option of its own only when the module wrote words
+#	about it that the room's own text does not say. What a space holds is read
+#	out as one line - "You can see: a chest" - and for a thing with nothing
+#	behind it that line is the whole of it, so the object stays prose and no
+#	more; the words are the definition's own description, which is the field a
+#	module writes for a thing a player is meant to be able to look at
+#	(ItemSchemas.md §4: the wireframe's Base Desc, and the original's radial
+#	menu before it, whose Examine read out the area manual's Description).
+#	Two things placed from one definition are offered once, because the words
+#	are the definition's and would be the same words twice: the three chests a
+#	converted area named alike are one option here, which is the half of
+#	ScriptsAndState.md §4 q10 that is still open - what tells two alike things
+#	apart.
+#	A container's contents are the container's business, here as in the line
+#	about what is here: only what the space itself states is offered, so looking
+#	at a chest is not also looking at what is inside it.
+static func examinable(provisions, items) -> Array:
+	if typeof(provisions) != TYPE_ARRAY:
+		return []
+	var offered = []
+	var seen = {}
+	for thing in provisions:
+		if typeof(thing) != TYPE_DICTIONARY:
+			continue
+		var id = str(thing.get("id", "")).strip_edges()
+		if id == "" or seen.has(id):
+			continue
+		var words = examine_text(id, items)
+		if words == "":
+			continue
+		seen[id] = true
+		offered.append({"id": id, "name": thing_name(thing, items), "description": words})
+	return offered
+
+
+#FUNCTION: What a thing says when it is looked at
+#Params: item_id - the id of the definition the thing was placed from
+#	items - {item id: definition}
+#Returns: the words the module wrote about it, or "" where it wrote none
+#Notes: The definition's own description, with nothing composed around it: the
+#	option that reached the screen already named the thing, so no name is put to
+#	it again, and a module whose prose is meant to read as an answer - "You
+#	examine the chest and notice that it is locked with a golden lock that looks
+#	like a heart." - writes it that way. That the words are the module's own is
+#	the rule everywhere else a module supplies them, and the reason this screen
+#	has no frame of the game's composing.
+#	The genre overrides a description may carry beside its default are the
+#	toolset's, as they are for a name: the default is what this game reads.
+static func examine_text(item_id: String, items) -> String:
+	if typeof(items) != TYPE_DICTIONARY or not items.has(item_id):
+		return ""
+	var definition = items[item_id]
+	if typeof(definition) != TYPE_DICTIONARY:
+		return ""
+	var described = definition.get("description")
+	if typeof(described) != TYPE_DICTIONARY:
+		return ""
+	return str(described.get("default", "")).strip_edges()
+
+
+#FUNCTION: What a player is shown for a thing
+#Params: thing - one provision the space states
+#	items - {item id: definition}
+#Returns: what the module calls it, or the id of the definition it was placed
+#	from where the module has no name for it
+#Notes: Public because the option offering to look at a thing names it the same
+#	way the line about what is here does: one naming, two places that reach for
+#	it.
+static func thing_name(thing: Dictionary, items) -> String:
 	var id = str(thing.get("id", "")).strip_edges()
 	if typeof(items) == TYPE_DICTIONARY and items.has(id):
 		var definition = items[id]

@@ -84,18 +84,31 @@ func _run() -> void:
 
 	# Provisions are carried verbatim on the space, and the things they name are
 	# held by the document the way a person's definition is: this is the reader
-	# the game says what is here from (ScriptsAndState.md, piece 5).
-	var all_placed = true
+	# the game says what is here from (ScriptsAndState.md, piece 5). The tracked
+	# module places things in one space and no other — the shore, where looking at
+	# a thing (ScriptsAndState.md §5) is demonstrable out of the box — so this is
+	# also where a space with nothing on it is told from a space without the key.
+	var placing = []
 	for region in regions:
 		for location in region.contained_subLocations:
 			for space in location.contained_subLocations:
-				if typeof(space.provisions) != TYPE_ARRAY or not space.provisions.empty():
-					all_placed = false
-	_check(all_placed, "the module places nothing, and every space carries an empty list")
+				if typeof(space.provisions) != TYPE_ARRAY:
+					placing.append("%s: not an array" % space.locale_name)
+				elif not space.provisions.empty():
+					placing.append(space.locale_name)
+	_check(_same(placing, ["Shore_001"]), "the module places things on the shore and nowhere else")
+	var shore = _find_space(regions, "Shore_001")
+	_check(shore.provisions.size() == 2 and shore.provisions[0]["id"] == "chest" and
+		shore.provisions[1]["id"] == "driftwood",
+		"and the things it names are carried in the order it names them")
 
+	# The fixture adds its own definitions to the module's, rather than replacing
+	# them: a document's placements are checked against the definitions it holds,
+	# so a fixture that dropped the module's would fail on the module's own shore
+	# instead of on what it came to test.
 	var placed = base.duplicate(true)
-	placed["items"] = {"item_definitions": [
-		{"id": "torch", "name": {"default": "a torch"}}, {"id": "oil"}]}
+	placed["items"]["item_definitions"].append({"id": "torch", "name": {"default": "a torch"}})
+	placed["items"]["item_definitions"].append({"id": "oil"})
 	_space_dict(placed, "Boat_000")["provisions"] = [{"id": "torch", "quantity": 2,
 		"contents": [{"id": "oil", "quantity": 1}]}]
 	var placed_read = ModuleDocument.load_path(_write("placed.json", placed))
@@ -106,7 +119,7 @@ func _run() -> void:
 		placed_boat.provisions[0]["contents"][0]["id"] == "oil",
 		"and the placements, nesting included, are carried on the space")
 	var item_definitions = ModuleDocument.item_definitions(placed_read.doc)
-	_check(item_definitions.size() == 2 and
+	_check(item_definitions.has("torch") and item_definitions.has("oil") and
 		item_definitions["torch"]["name"]["default"] == "a torch",
 		"and what a thing is, by the id its placement names")
 	_check(ModuleDocument.item_definitions({}).empty(), "and nothing defines nothing")
@@ -114,14 +127,15 @@ func _run() -> void:
 	# A thing is placed from a definition its own document holds, the same rule a
 	# person is placed under.
 	var unknown_thing = base.duplicate(true)
-	unknown_thing["items"] = {"item_definitions": [{"id": "torch"}]}
+	unknown_thing["items"]["item_definitions"].append({"id": "torch"})
 	_space_dict(unknown_thing, "Boat_000")["provisions"] = [{"id": "lantern"}]
 	var unknown_thing_read = ModuleDocument.load_path(_write("unknown_thing.json", unknown_thing))
 	_check(not unknown_thing_read.ok and
 		_mentions(unknown_thing_read, ".provisions[0].id: 'lantern' is not a definition this module holds"),
 		"a thing placed from a definition the module does not hold is refused")
 	var bad_nest = base.duplicate(true)
-	bad_nest["items"] = {"item_definitions": [{"id": "torch"}, {"id": "oil"}]}
+	bad_nest["items"]["item_definitions"].append({"id": "torch"})
+	bad_nest["items"]["item_definitions"].append({"id": "oil"})
 	_space_dict(bad_nest, "Boat_000")["provisions"] = [{"id": "torch",
 		"contents": [{"id": "oil", "contents": [{"id": "lantern"}]}]}]
 	var bad_nest_read = ModuleDocument.load_path(_write("bad_nest.json", bad_nest))
@@ -140,7 +154,7 @@ func _run() -> void:
 		{"id": "SAILOR", "creature": "nw_humsailor", "provisions": [{"id": "torch"}]}]
 	stated["creatures"] = {"creature_definitions": [
 		{"id": "nw_gypmale"}, {"id": "nw_humsailor", "name": {"default": "Sailor"}}]}
-	stated["items"] = {"item_definitions": [{"id": "torch"}]}
+	stated["items"]["item_definitions"].append({"id": "torch"})
 	var stated_read = ModuleDocument.load_path(_write("stated.json", stated))
 	_check(stated_read.ok, "a document that records who is here loads")
 	var stated_regions = ModuleDocument.build_regions(stated_read.doc)

@@ -140,6 +140,14 @@
                   "label": "Return to **/boat**",
                   "goto": "Boat_001"
                 }
+              ],
+              "provisions": [
+                {
+                  "id": "chest"
+                },
+                {
+                  "id": "driftwood"
+                }
               ]
             },
             {
@@ -495,6 +503,12 @@
             "id": "search"
           }
         ]
+      },
+      {
+        "id": "driftwood",
+        "name": {
+          "default": "driftwood"
+        }
       },
       {
         "id": "sword",

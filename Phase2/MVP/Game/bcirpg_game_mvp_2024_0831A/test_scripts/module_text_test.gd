@@ -26,6 +26,10 @@
 #	  * what is here the same way: every thing the space holds is listed by the
 #	    module's name for it, and by the id of the definition it was placed from
 #	    where the module has no name for it
+#	  * and which of those things can be looked at more closely: one that the
+#	    module wrote a description for is offered, one it wrote nothing about is
+#	    prose and nothing more, two placed from one definition are offered once,
+#	    and the words shown are the definition's own
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    -s res://test_scripts/module_text_test.gd
@@ -164,6 +168,39 @@ func _run() -> void:
 		"a thing with a name in the module is shown by it")
 	_check(ModuleText.what_lines([chest], things) == ["You can see: jailchest."],
 		"a thing the module has no name for is shown by its id, and what it holds is its own business")
+
+	#A thing earns an option of its own only when the module wrote words about it
+	#	that the room's own text does not say: what a space holds is one line, and
+	#	for a thing with nothing behind it that line is the whole of it
+	#	(ScriptsAndState.md §4 q9).
+	var described = {
+		"dinnerchest": {"id": "dinnerchest", "name": {"default": "a chest"},
+			"description": {"default": "You examine the chest and notice that it is locked with a golden lock that looks like a heart."}},
+		"jailchest": {"id": "jailchest"}}
+	_check(ModuleText.examine_text("dinnerchest", described) ==
+		"You examine the chest and notice that it is locked with a golden lock that looks like a heart.",
+		"what a thing says when it is looked at is the description the module wrote for it")
+	_check(ModuleText.examine_text("jailchest", described).empty(),
+		"a definition the module wrote no description for says nothing")
+	_check(ModuleText.examine_text("nw_it_gem012", described).empty() and
+			ModuleText.examine_text("dinnerchest", {}).empty(),
+		"as does one this module does not hold, and every one of a module that holds none")
+
+	var lookable = ModuleText.examinable([{"id": "dinnerchest"}, {"id": "jailchest"}], described)
+	_check(lookable.size() == 1 and lookable[0]["id"] == "dinnerchest",
+		"only the things with words behind them are offered")
+	_check(lookable[0]["name"] == "a chest",
+		"offered by the name the room's own line uses for them")
+	_check(ModuleText.examinable([{"id": "dinnerchest"}, chest, {"id": "dinnerchest"}],
+			described).size() == 1,
+		"and two things placed from one definition are offered once, the words being its own")
+	_check(ModuleText.examinable([{"id": "jailchest"}, key], things).empty(),
+		"a thing with nothing said about it is prose in the room's text and no more")
+	_check(ModuleText.examinable([{"id": "blank"}],
+			{"blank": {"id": "blank", "description": {"default": "   "}}}).empty(),
+		"a description with nothing in it is not words to show")
+	_check(ModuleText.examinable(null, things).empty(),
+		"and a space that states nothing has nothing to offer")
 
 	_check(ModuleText.space_text("You are in the hall.", null, [chest, key], people, things) ==
 		"You are in the hall.\nYou can see: jailchest and Sebastian's Key.",

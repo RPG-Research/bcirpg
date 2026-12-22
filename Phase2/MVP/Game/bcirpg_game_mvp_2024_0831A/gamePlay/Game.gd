@@ -78,6 +78,27 @@ const Extended_Conflict_Source := preload("res://gamePlay/conflict/ExtendedConfl
 #Use: the running ConflictSession, or null when no conflict is in progress.
 var active_conflict = null
 
+#Name: EXAMINE_TOKEN, BACK_TOKEN
+#Use: the two destinations the game makes for itself, for the screen on which a
+#	thing is looked at: "EXAMINE:<item id>" shows what a thing says, and "BACK:"
+#	- a token with nothing after the colon - is the way to the room behind that
+#	screen.
+#	An option's destination is normally the id of a space the module wrote, so a
+#	token the game makes is prefixed with a word no space id would begin with;
+#	the conflict system's "CONFLICT:" is the same convention (and a module's own
+#	gotos are checked against the spaces the document holds, so none of them can
+#	be read as one of these).
+#	The option offering to look at a thing is added to a space's own options
+#	only where the module wrote words about the thing that the room's text does
+#	not say (ModuleText.examinable, ScriptsAndState.md §4 q9).
+const EXAMINE_TOKEN := "EXAMINE:"
+const BACK_TOKEN := "BACK:"
+#The words on those two buttons. A thing's option carries the thing's name -
+#	"Examine a chest" - because the button is the only place that says which
+#	thing the player is about to look at.
+const EXAMINE_LABEL := "Examine"
+const BACK_LABEL := "Back"
+
 #Name: nodeArray
 #Use: Contains Locales of type SPACE for current location of the party in the game.
 #	Location instance, instantiated from the UserInterface/Location.gd script.
@@ -561,6 +582,9 @@ func runJSON_NodeBuilder(module_file_path:String)->Array:
 #	play-through's record of where it has been is kept (Locale.visited). The
 #	mark is unconditional: the space a save records was arrived at too, and it
 #	is set before the save below, so the arrival is in the file that records it.
+#	A thing the module says more about than the room's own text does is offered
+#	after the space's own options (_add_examine_options), which is the one other
+#	way a screen is reached from here.
 func show_space(space: Locale) -> void:
 	current_space = space
 	space.visited = true
@@ -569,11 +593,56 @@ func show_space(space: Locale) -> void:
 	for i in range(space.options_array.size()):
 		if i < space.destinations_array.size():
 			create_option(space.options_array[i], space.destinations_array[i])
+	_add_examine_options(space)
 	focus_first_option()
 	#A space is where the game writes its own save; the flag keeps the opening
 	#	render out of it (see autosave_armed).
 	if autosave_armed:
 		_autosave()
+
+
+#FUNCTION: Offer to look at the things in a space that have words of their own
+#Params: the space's Locale
+#Returns: Nothing; one option per thing is added, after the space's own
+#Notes: After them, because the ways on and the people are what the space is
+#	for and a thing's screen is a side room off it - and the keyboard still
+#	lands on the first option, so what a space is for is unmoved.
+#	A space states the things in it, and which of them carry words the room does
+#	not say is the module's own answer (ModuleText.examinable): a room holding
+#	nothing worth looking at - which is every space of a module that writes no
+#	descriptions - grows no options here at all.
+func _add_examine_options(space: Locale) -> void:
+	for thing in ModuleText.examinable(space.provisions, loaded_items):
+		create_option("%s %s" % [EXAMINE_LABEL, thing["name"]],
+			EXAMINE_TOKEN + str(thing["id"]))
+
+
+#FUNCTION: Show what a thing says when it is looked at
+#Params: item_id - the id of the definition the thing was placed from
+#Returns: Nothing; the words take the place of the room's text
+#Notes: A screen of its own rather than a line added to the room's: the room's
+#	text is the module's answer for the place, and looking at a thing is a
+#	second answer to it, which the player leaves by the way back
+#	(ScriptsAndState.md §4 q9). The words are the module's own, with nothing
+#	composed around them; the option that reached here named the thing, so the
+#	screen does not name it again.
+#	It is not a place: nothing is marked and no save is written for it. The way
+#	back renders the room again through show_space, the one place a space
+#	reaches the screen, which marks and saves as it always does - both already
+#	true of the room the player is standing in, so nothing in the file changes.
+func show_examine(item_id: String) -> void:
+	var words = ModuleText.examine_text(item_id, loaded_items)
+	if words == "":
+		#The option was built from a description that was there when the room was
+		#	shown, so this is a module that changed underneath the play, or a token
+		#	no option of this game made. Say so rather than show a blank screen.
+		var msg = "Examine: nothing is defined for '%s'." % item_id
+		push_error(msg)
+		words = "[Module error] " + msg
+	create_response(words)
+	clear_prior_options()
+	create_option(BACK_LABEL, BACK_TOKEN)
+	focus_first_option()
 
 
 #FUNCTION: What a space says
@@ -752,12 +821,39 @@ func add_option_to_game(optionNew: Control) -> void:
 
 #DKM TEMP: these need to be dynamically added with the options themselves
 
+#FUNCTION: An option was pressed
+#Params: the pressed option's destination: the id of a space the module wrote,
+#	or one of the two tokens the game makes for itself
+#Returns: Nothing
+#Notes: The three answers are told apart here and nowhere else: a token for
+#	looking at a thing opens that screen, the way back from it renders the room
+#	the player is standing in, and anything else names a space in the module.
 func _on_option_pressed(destinationSelected: String) -> void:
 	#print("Destination node for pressed option is: " + destinationSelected)
 	if destinationSelected.begins_with(Conflict_Session_Source.TOKEN_PREFIX):
 		_forward_conflict_choice(destinationSelected)
 		return
+	if destinationSelected.begins_with(EXAMINE_TOKEN):
+		show_examine(destinationSelected.substr(EXAMINE_TOKEN.length()))
+		return
+	if destinationSelected == BACK_TOKEN:
+		_return_to_room()
+		return
 	change_node(destinationSelected)
+
+
+#FUNCTION: Put the room back after looking at something in it
+#Params: None
+#Returns: Nothing; the room's text and options are on screen again
+#Notes: The room is the one the player was standing in, so it is rendered by
+#	show_space like any other arrival rather than by a second path to the
+#	screen. That marks the space and writes the autosave, as arriving anywhere
+#	does - both already true of the room being stood in, so what is on screen
+#	changes and the file does not.
+func _return_to_room() -> void:
+	if current_space == null:
+		return
+	show_space(current_space)
 
 #FUNCTION: Focus First Option
 #Params: None
