@@ -378,11 +378,52 @@ static func _validate_option(option, path: String, gotos: Array, errors: Array) 
 		errors.append(path + ".goto: missing or not a non-empty string")
 	else:
 		gotos.append({"path": path, "id": goto})
+	if option.has("requires"):
+		_validate_requires(option["requires"], path + ".requires", errors)
 
 
-# The two checks the game indexes into before it knows the counts, so a module
-# that would run out of parameters or options is refused here rather than in the
+# What an option asks of the play-through before it is shown: a person standing
+# in the place, and a flag the play-through carries. Both are optional and an
+# option stating neither is offered always - which is every option of a module
+# that states no conditions, and every option of a hand-written one.
+#
+# The two flags are asked together or not at all: a `flag` with nothing to
+# compare it to would be a condition the reader has to invent an answer for.
+# Nothing here asks the module to define the flag: a flag is the play-through's
+# own, set as it goes (the SetFlag action below), and a condition naming one
+# nothing has set is the flag's absence, which reads as 0.
+static func _validate_requires(requires, path: String, errors: Array) -> void:
+	if typeof(requires) != TYPE_DICTIONARY:
+		errors.append(path + ": not an object")
+		return
+	if requires.has("occupant"):
+		if typeof(requires["occupant"]) != TYPE_STRING or requires["occupant"] == "":
+			errors.append(path + ".occupant: not a non-empty string")
+	if requires.has("flag") != requires.has("is"):
+		errors.append(path + ": flag and is are asked together or not at all")
+		return
+	if requires.has("flag"):
+		if typeof(requires["flag"]) != TYPE_STRING or requires["flag"] == "":
+			errors.append(path + ".flag: not a non-empty string")
+		var value = requires["is"]
+		if typeof(value) != TYPE_INT and typeof(value) != TYPE_REAL:
+			errors.append(path + ".is: not a number")
+		elif int(value) != value:                 # a flag is a whole number
+			errors.append(path + ".is: not a whole number")
+
+
+# The checks the game indexes into before it knows the counts, so a module that
+# would run out of parameters or options is refused here rather than in the
 # middle of play.
+#
+# The two the play-through's own state is changed by are checked the same way.
+# SetFlag names a flag and the number to give it, and it takes ShowText's place
+# on the space it stands on: the game shows the space and sets the flag, so an
+# action that could not say what to set is refused rather than run.
+# MovePerson names the person, and then either nothing - they are out of the
+# module, which is what the original's EscapeArea does - or the region,
+# location and space they are standing in now. Anything between the two is not
+# a move this game can make.
 static func _check_action(action, params, options, path: String, errors: Array) -> void:
 	if typeof(action) != TYPE_STRING:
 		return
@@ -393,6 +434,30 @@ static func _check_action(action, params, options, path: String, errors: Array) 
 			errors.append(path + ".action_params: AbilityCheck_Conditional requires 2 parameters")
 		if typeof(options) == TYPE_ARRAY and options.size() < 2:
 			errors.append(path + ".options: AbilityCheck_Conditional requires 2 options")
+	elif action == "SetFlag":
+		if typeof(params) != TYPE_ARRAY or params.size() != 2:
+			errors.append(path + ".action_params: SetFlag requires 2 parameters")
+		elif not _is_whole_number_text(params[1]):
+			errors.append(path + ".action_params[1]: SetFlag needs a whole number")
+	elif action == "MovePerson":
+		if typeof(params) != TYPE_ARRAY or (params.size() != 1 and params.size() != 4):
+			errors.append(path +
+				".action_params: MovePerson requires 1 parameter (and the person "
+				+ "leaves) or 4 (region, location and space they move to)")
+		else:
+			for i in range(params.size()):
+				if typeof(params[i]) != TYPE_STRING or params[i] == "":
+					errors.append(path + ".action_params[%d]: not a non-empty string" % i)
+
+
+# Whether a parameter states a whole number, which the game reads a flag as.
+# A parameter is a string in the document (the schema), but a number is what
+# the game keeps, and "1.5" is a flag this game has no answer for.
+static func _is_whole_number_text(value) -> bool:
+	var text = str(value).strip_edges()
+	if text == "" or not text.is_valid_float():
+		return false
+	return int(float(text)) == float(text)
 
 
 #FUNCTION: The module as Locale objects
@@ -457,8 +522,8 @@ static func _build_space(space_dict: Dictionary):
 	if typeof(params) == TYPE_ARRAY:
 		for param in params:
 			space.locale_action_params.append(str(param))
-	# One option object fills both arrays, so a label and its goto cannot land
-	# on different rows.
+	# One option object fills all three arrays, so a label, its goto and what it
+	# asks of the play-through cannot land on different rows.
 	var options = space_dict.get("options")
 	if typeof(options) == TYPE_ARRAY:
 		for option in options:
@@ -466,6 +531,14 @@ static func _build_space(space_dict: Dictionary):
 				continue
 			space.options_array.append(str(option.get("label", "")))
 			space.destinations_array.append(str(option.get("goto", "")))
+			var requires = option.get("requires")
+			if typeof(requires) != TYPE_DICTIONARY:
+				space.requires_array.append({})
+			else:
+				# Carried as the document states it: the game reads the three
+				# fields it knows (Game._option_offered) rather than this reader
+				# inventing a shape for them.
+				space.requires_array.append(requires.duplicate(true))
 	var start = space_dict.get("start", false)
 	space.is_starting_locale = typeof(start) == TYPE_BOOL and start
 	var provisions = space_dict.get("provisions")

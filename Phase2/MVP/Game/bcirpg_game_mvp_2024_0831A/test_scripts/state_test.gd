@@ -1,0 +1,336 @@
+#STATE TEST:
+#	Headless test for the play-through's own state - what a module's actions set
+#	and move, and what an option asks before it is offered
+#	(Documentation/ScriptsAndState.md pieces 3 and 4): `requires` on an option,
+#	and the `SetFlag` and `MovePerson` actions.
+#	Driven by playing a module written for the test, because the module is what
+#	states a condition and an action, and a play is what reads them.
+#	What it checks:
+#	  * a flag nothing has set reads as 0, so the option asking for that state is
+#	    the one offered and the option asking for 1 is not - and with the flag set,
+#	    the other way round, which is the pair a converted conversation's openings
+#	    carry and the filter that replaces the source's ordered starting list
+#	  * an option asking for somebody who is not in the room is not offered, and
+#	    one asking for somebody who is becomes offered when they arrive
+#	  * SetFlag marks the play-through where the module says it is set, and the
+#	    mark rides in the save
+#	  * MovePerson with the person alone takes them out of the module: the room
+#	    says nobody is here and every option about them is gone
+#	  * MovePerson with a place puts them there, with the record the module placed
+#	    them with - their name and what they carry - so a room that asks for them
+#	    finds them, and the room they left does not
+#	  * every move is in the save in the order it happened, and a game opened from
+#	    that save has them all made again: the module document is initial state,
+#	    so the absence of a person is the one thing a fresh read could not have
+#	  * a save written before the game kept either block opens with the module as
+#	    its document states it
+#	  * and a move the module can no longer make - a person it does not place, a
+#	    place it does not have - is passed over with the person left standing,
+#	    because a play can go on without it
+#	Run from this project:
+#	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
+#	    res://test_scripts/state_test.tscn
+#	Exits non-zero on failure.
+
+extends Node
+
+const Game_Scene = preload("res://gamePlay/Game.tscn")
+const GameSave = preload("res://gamePlay/GameSave.gd")
+const ModuleDocument = preload("res://gamePlay/ModuleDocument.gd")
+const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
+const CharacterTemplate = preload("res://globalScripts/playerCharacterTemplate.gd")
+
+const DIR = "user://state_test"
+const MODULE_PATH = DIR + "/State_Test.json"
+
+# The two people the module places, each in one room, and the rooms as the game
+#	says them: a person with a conversation is named as being here, and one
+#	without is named as having nothing to say.
+const PRISONER = "prisoner"
+const SENTRY = "sentry"
+const CAMP_TEXT = "A camp under a cold sky."
+const CAMP_HOLDS = CAMP_TEXT + "\nHere: Prisoner."
+const CAMP_EMPTY = CAMP_TEXT + "\nNobody is here."
+const CAMP_WITH_SENTRY = CAMP_TEXT + "\nSentry is here, and has nothing to say."
+# Both of them: what a move that could not be made leaves behind, since the
+#	prisoner a save tried to move to nowhere is still where the document put them.
+const CAMP_HOLDS_BOTH = CAMP_HOLDS + "\nSentry is here, and has nothing to say."
+const CELL_TEXT = "A cell dug into the hillside."
+const CELL_HOLDS = CELL_TEXT + "\nSentry is here, and has nothing to say."
+const CELL_EMPTY = CELL_TEXT + "\nNobody is here."
+
+var failures = 0
+
+
+func _ready() -> void:
+	yield(get_tree(), "idle_frame")
+	yield(_run(), "completed")
+	get_tree().quit(failures)
+
+
+func _run() -> void:
+	print("--- state test ---")
+	var session = get_node("/root/GameCurrent")
+	var autosave = GameSave.autosave_path()
+	var slot = GameSave.save_file_path(GameSave.DEFAULT_DIR, "State Test")
+	_remove(autosave)
+	_remove(slot)
+
+	var module_path = _write_module()
+	var read = ModuleDocument.load_path(module_path)
+	_check(read.ok, "the module written for the test reads, and validates")
+	if not read.ok:
+		print("      (" + PoolStringArray(read.errors).join("; ") + ")")
+		return
+
+	var character_path = _write_character("State Probe")
+	session.begin_new_game(module_path, character_path)
+	var game = yield(_start_game(session), "completed")
+
+	# -- a condition reads a flag nothing has set as 0
+	_check(_text_of(game) == CAMP_HOLDS, "the room says who is in it, built from the record it places")
+	_check(str(_labels(game)) == str(["Talk to the prisoner", "Go down to the cell"]),
+		"and offers the talk the module guards with the flag's absence, not the one it guards with the flag")
+	_check(game.flags.empty(), "nothing being marked, which is why that one is the talk on offer")
+
+	# -- SetFlag: the mark, where the module sets it
+	_press(game, "Talk to the prisoner")
+	yield(get_tree(), "idle_frame")
+	_check(str(game.current_space.locale_name) == "camp__talk_e00" and \
+			_text_of(game) == "The prisoner looks up as you come near.",
+		"the talk opens on the space the module marked, saying what it says")
+	_check(str(game.flags) == str({"met": 1}),
+		"and arriving there marks the play-through, which is the state the module's own action set")
+
+	# -- the other side of the pair, from a real play: the mark is what changes
+	#	which of the two talks the room offers, with the prisoner still in it
+	_press(game, "[Cut the ropes]")
+	yield(get_tree(), "idle_frame")
+	_press(game, "[Leave them where they are]")
+	yield(get_tree(), "idle_frame")
+	_check(str(game.current_space.locale_name) == "camp" and _text_of(game) == CAMP_HOLDS,
+		"the way back is the room again, with the prisoner still in it")
+	_check(str(_labels(game)) == str(["Talk to the prisoner again", "Go down to the cell"]),
+		"and now the talk for a play-through that has met them is the one offered, the other being gone")
+
+	# -- MovePerson with the person alone: out of the module
+	_press(game, "Talk to the prisoner again")
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == "The prisoner has nothing more to say to you.",
+		"the talk the mark opened says what the module wrote for it")
+	_check(str(game.people_moved) == str([{"person": PRISONER, "to": []}]),
+		"and the space it ends on takes the prisoner out of the module, recording the move")
+	_press(game, "[Go on]")
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == CAMP_EMPTY and str(_labels(game)) == str(["Go down to the cell"]),
+		"so the room says nobody is here, and the talks about them are gone rather than answered")
+
+	# -- MovePerson with a place: the record travels, and the room that asks for
+	#	the person finds them there
+	_press(game, "Go down to the cell")
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == CELL_HOLDS, "the cell says the sentry is in it")
+	_check(str(_labels(game)) == str(["Send the sentry back up", "Go back up to the camp"]),
+		"and the room the sentry is in offers nothing about the prisoner, who is nowhere")
+	_press(game, "Send the sentry back up")
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == "You send the sentry back up to the camp." and \
+			str(game.people_moved) == str([{"person": PRISONER, "to": []},
+				{"person": SENTRY, "to": ["Testland", "The Camp", "camp"]}]),
+		"moving somebody to another room records where they went, with the room named the way a place is")
+	_press(game, "[Go on]")
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == CELL_EMPTY, "and the room they left says nobody is here")
+	_press(game, "Go back up to the camp")
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == CAMP_WITH_SENTRY,
+		"while the room they went to names them, out of the record the module placed them with")
+	_check(str(_labels(game)) == str(["Call out to the sentry", "Go down to the cell"]),
+		"and offers what the module guards with them being here, which it did not before they arrived")
+
+	# -- the save: both blocks, in the order the moves happened
+	var played = game.get_save_state("State Test")
+	_check(GameSave.save_to(slot, played.doc).ok, "a save of the play writes")
+	_check(str(played.doc.get("flags", {})) == str({"met": 1}) and \
+			str(played.doc.get("moves", [])) == str([{"person": PRISONER, "to": []},
+				{"person": SENTRY, "to": ["Testland", "The Camp", "camp"]}]),
+		"carrying the mark and both moves, the second one naming where the sentry stands")
+
+	session.end_session()
+	session.begin_from_save(slot)
+	game = yield(_start_game(session), "completed")
+	_check(str(game.flags) == str({"met": 1}), "a game opened from it has the mark back")
+	_check(_text_of(game) == CAMP_WITH_SENTRY and \
+			str(_labels(game)) == str(["Call out to the sentry", "Go down to the cell"]),
+		"and both moves made again onto a document that places neither person where the play left them")
+
+	# -- a save written before either block was kept: the module as its document
+	#	states it, and nothing invented for it
+	var early = GameSave.load_path(slot)
+	early.doc.erase("flags")
+	early.doc.erase("moves")
+	_check(GameSave.save_to(slot, early.doc).ok,
+		"a save written before the play-through's own state was kept is a save that writes")
+	session.end_session()
+	session.begin_from_save(slot)
+	game = yield(_start_game(session), "completed")
+	_check(game.flags.empty() and _text_of(game) == CAMP_HOLDS and \
+			str(_labels(game)) == str(["Talk to the prisoner", "Go down to the cell"]),
+		"and it opens on the module the document states: the prisoner here, the sentry in the cell, and nothing marked")
+
+	# -- a move the module can no longer make: a person it does not place, and a
+	#	place it does not have. Both are passed over, and the person a move cannot
+	#	be made for stays where the document puts them.
+	var stale = GameSave.load_path(slot)
+	stale.doc["moves"] = [{"person": "ghost", "to": []},
+		{"person": PRISONER, "to": ["Nowhere", "Nowhere", "Nowhere"]},
+		{"person": SENTRY, "to": ["Testland", "The Camp", "camp"]}]
+	_check(GameSave.save_to(slot, stale.doc).ok,
+		"a save naming a person and a place the module does not have is a save that writes")
+	session.end_session()
+	session.begin_from_save(slot)
+	game = yield(_start_game(session), "completed")
+	_check(_text_of(game) == CAMP_HOLDS_BOTH,
+		"and it opens with the moves the module can make made, and the rest passed over")
+	_check(str(_labels(game)) == str(["Talk to the prisoner", "Call out to the sentry", "Go down to the cell"]),
+		"the prisoner standing where the document places them, the move naming a place this module does not have having changed nothing")
+	_check(str(game.people_moved) == str([{"person": SENTRY, "to": ["Testland", "The Camp", "camp"]}]),
+		"and only the move that was made recorded, a move the module cannot make not being one")
+
+	session.end_session()
+	_remove(autosave)
+	_remove(slot)
+	_remove(character_path)
+	_remove(module_path)
+	yield(get_tree(), "idle_frame")
+
+
+# Start a game the way a screen does: the session holds the pending choices and
+#	the Game scene the singleton points at reads them in _ready().
+func _start_game(session):
+	var game = Game_Scene.instance()
+	get_tree().root.add_child(game)
+	yield(get_tree(), "idle_frame")
+	session.gameCurrent_scene = game
+	return game
+
+
+# Press an option by its label, as the button's own button_up handler does.
+func _press(game, label: String) -> void:
+	for option in game.options_container.get_children():
+		if str(option.text) == label:
+			option.emit_signal("option_pressed", option.destinationLabel)
+			return
+	print("      (there is no option '%s' on this screen: %s)" % [label, str(_labels(game))])
+
+
+func _labels(game) -> Array:
+	var labels = []
+	for option in game.options_container.get_children():
+		labels.append(str(option.text))
+	return labels
+
+
+func _text_of(game) -> String:
+	return str(game.current_text.get_child(0).text)
+
+
+# A module written for the test: two rooms, a person in each, a talk that marks
+#	the play-through and can end by taking the prisoner away, and a way to send
+#	the sentry into the other room. The camp's options ask for the flag on both
+#	sides and for the sentry, who is not in the camp until the play puts them
+#	there.
+func _write_module() -> String:
+	Directory.new().make_dir_recursive(DIR)
+	var doc = {
+		"version": "1.0",
+		"module": "StateTest",
+		"system": "OPEND6",
+		"regions": [{
+			"name": "Testland",
+			"description": "A region written for the state test.",
+			"locations": [{
+				"name": "The Camp",
+				"spaces": [
+					{"id": "camp", "action": "ShowText", "action_params": [], "start": true,
+						"text": CAMP_TEXT,
+						"options": [
+							{"label": "Talk to the prisoner", "goto": "camp__talk_e00",
+								"requires": {"occupant": PRISONER, "flag": "met", "is": 0}},
+							{"label": "Talk to the prisoner again", "goto": "camp__talk_e05",
+								"requires": {"occupant": PRISONER, "flag": "met", "is": 1}},
+							{"label": "Call out to the sentry", "goto": "camp__sentry_e00",
+								"requires": {"occupant": SENTRY}},
+							{"label": "Go down to the cell", "goto": "cell"}],
+						"occupants": [{"id": PRISONER, "creature": "prisonerbody",
+							"name": "Prisoner", "conversation": "talk"}]},
+					{"id": "cell", "action": "ShowText", "action_params": [],
+						"text": CELL_TEXT,
+						"options": [
+							{"label": "Send the sentry back up", "goto": "cell__send"},
+							{"label": "Go back up to the camp", "goto": "camp"}],
+						"occupants": [{"id": SENTRY, "creature": "sentrybody",
+							"name": "Sentry"}]},
+					{"id": "camp__talk_e00", "action": "SetFlag",
+						"action_params": ["met", "1"],
+						"text": "The prisoner looks up as you come near.",
+						"options": [{"label": "[Cut the ropes]", "goto": "camp__talk_e01"}]},
+					{"id": "camp__talk_e01", "action": "ShowText", "action_params": [],
+						"text": "The ropes are old, and give at the third strand.",
+						"options": [
+							{"label": "[Set them free]", "goto": "camp__talk_e03"},
+							{"label": "[Leave them where they are]", "goto": "camp"}]},
+					{"id": "camp__talk_e03", "action": "MovePerson",
+						"action_params": [PRISONER],
+						"text": "The prisoner is gone before you turn around.",
+						"options": [{"label": "[Go on]", "goto": "camp"}]},
+					{"id": "camp__talk_e05", "action": "MovePerson",
+						"action_params": [PRISONER],
+						"text": "The prisoner has nothing more to say to you.",
+						"options": [{"label": "[Go on]", "goto": "camp"}]},
+					{"id": "camp__sentry_e00", "action": "ShowText", "action_params": [],
+						"text": "The sentry is close enough to hear you.",
+						"options": [{"label": "[Go on]", "goto": "camp"}]},
+					{"id": "cell__send", "action": "MovePerson",
+						"action_params": [SENTRY, "Testland", "The Camp", "camp"],
+						"text": "You send the sentry back up to the camp.",
+						"options": [{"label": "[Go on]", "goto": "cell"}]},
+				],
+			}],
+		}],
+		"creatures": {"creature_definitions": [
+			{"id": "prisonerbody", "name": {"default": "a prisoner"}},
+			{"id": "sentrybody", "name": {"default": "a sentry"}},
+		]},
+	}
+	var file = File.new()
+	file.open(MODULE_PATH, File.WRITE)
+	file.store_string(JSON.print(doc, "  "))
+	file.close()
+	return MODULE_PATH
+
+
+func _write_character(name_text: String) -> String:
+	var template = CharacterTemplate.new()
+	template.id = CharacterDocument.default_id(name_text)
+	template.name = name_text
+	template.system = "OPEND6"
+	var path = CharacterDocument.file_path(CharacterDocument.DEFAULT_DIR, template.id)
+	var written = CharacterDocument.save_to(path, CharacterDocument.document(template))
+	if not written.ok:
+		print("      (the character would not write: " + str(written.errors) + ")")
+		return ""
+	return path
+
+
+func _remove(path: String) -> void:
+	if File.new().file_exists(path):
+		Directory.new().remove(path)
+
+
+func _check(condition: bool, what: String) -> void:
+	if condition:
+		print("PASS  " + what)
+	else:
+		failures = failures + 1
+		print("FAIL  " + what)

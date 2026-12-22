@@ -8,7 +8,7 @@ module document cannot carry, the places it acts on are the document's
 save's (`SaveSchema.md`). It is written to be done in pieces, each working before the next is
 added.
 
-**Status:** pieces 1 and 2 of five are implemented, and with them the first half of piece 5. Piece 1
+**Status:** pieces 1–4 of five are implemented, and with them the first half of piece 5. Piece 1
 is the converter writing who and what the original placed in a space
 (`Phase2/Tools/nwn_to_module.py`; `spaces[].occupants` and `spaces[].provisions`, and the
 definitions they name in `items.item_definitions` and `creatures.creature_definitions`). Piece 2 is
@@ -19,10 +19,17 @@ module no longer writes the sentence twice, and a line stays true after someone 
 here is read the same way and at the same moment: a room's things are named from the same records
 (`ModuleText.what_lines`), and the converter names the things and the people the source could not,
 so a room says "a chest and a heap of gold" rather than a resref and a grove with a bird in it says
-"A seagull is here" rather than that something is. Nothing acts on the records yet: nothing moves a
-person or a thing and nothing takes one, which is piece 4 and the rest of piece 5. Pieces 3–5 are
-plan, and the shapes they need are §4's open decisions. The engine's four other ways to reach a thing
-are carried beside them — looking at one, §5, and the verbs the original itself offered on it, use,
+"A seagull is here" rather than that something is. The records now carry state of their own: piece 3
+is an option that asks before it is offered — for a person standing in the room, and for a flag
+(`options[].requires`) — and a space that sets one (`SetFlag`), and piece 4 is a person moved, out of
+the module or into another space (`MovePerson`), which is the source's `EscapeArea` and
+`ActionForceMoveToObject` read as far as a document can carry them. Both are the play-through's
+rather than the module's: they ride in a save beside `place`, and opening one replays them onto the
+document, which is initial state (§4 q1, answered there, and `SaveSchema.md`). What is left is a
+thing that moves and a use that changes the world, which is the rest of piece 5 — nothing takes a
+thing yet. Piece 5 is plan, and the shapes it needs are §4's open decisions. The engine's four other
+ways to reach a thing are carried beside them — looking at one, §5, and the verbs the original
+itself offered on it, use,
 open and bash — though only looking at one has the module's own words behind it: the rest are the
 toolset's own boxes, and what they do is #128, the tracks' use carrying the one line the converter
 wrote for it (§2), the source's script for it being absent.
@@ -121,7 +128,10 @@ later pieces have something to act on. A space now carries two records beside it
 ```json
 { "id": "The_Great_Hall_hub", "action": "ShowText", "action_params": [],
   "text": "You are in the Great Hall.\nIn the castle at night: …\nWays on: Prospero's abode and the outer castle.",
-  "options": [ { "label": "Talk to King", "goto": "The_Great_Hall__fixed_alanso_e04" },
+  "options": [ { "label": "Talk to King", "goto": "The_Great_Hall__fixed_alanso_e04",
+                 "requires": { "occupant": "KingAlanso" } },
+               { "label": "Talk to Katana", "goto": "The_Great_Hall__fixed_katana_e02",
+                 "requires": { "occupant": "plotMirror" } },
                { "label": "Go to the outer castle", "goto": "The_Great_Hall_to_The_outer_castle" } ],
   "provisions": [ { "id": "jailchest",
                     "contents": [ { "id": "nw_it_mpotion021" },
@@ -278,6 +288,21 @@ The rules, and where each comes from:
   a room is never bare of something a player could be shown. What a container holds is not read
   out with it: the chest is in the room, and its contents are the chest's business until there is
   an inventory to open (#126).
+- **What the play-through has done is the document's to ask about and to change, and it is not what
+  is here.** Two shapes carry §1's scripts. An option may **ask** before it is offered — `requires`,
+  a person standing in this space and a flag holding a number, each optional, a flag nothing has set
+  reading as 0 the way the original's `GetLocalInt` answers for one — and a space may **change** the
+  play-through with one of two actions beside the seven the game already dispatches: `SetFlag` names
+  a flag and the number to give it, and stands where `ShowText` would, so the space says its own
+  words and the change is read off the screen they are on; `MovePerson` names a person and then
+  either nothing — they are out of the module, which is what the dog's `EscapeArea` comes to, a run
+  to a waypoint nobody can see — or the region, location and space they now stand in, which is
+  `ActionForceMoveToObject` as far as a document can carry it without coordinates (§6). What a
+  condition asks after and what a move moves are the same handle: the tag the module placed a person
+  under, which is what the original's own scripts look a person up by. The converter writes a
+  condition of that kind on every option that starts a conversation with somebody the module places,
+  which is what the example above shows, and asks after a flag, or moves a person, only where it
+  could read the script that made it (§3).
 - **What is not written**: scenery — a fruit tree, a bed — which the text still reads from the
   props as it always has; and a door or placeable that carries a conversation, which is already
   an option, or a way on. A record is for what a later piece will act on. The worked example is
@@ -307,8 +332,8 @@ which is what the `NAMES` table is for.
 | --- | --- | --- | --- |
 | 1 | What is here | the module document: who and what the original placed (§2) | implemented |
 | 2 | The words come from the records | `ModuleDocument.gd` carries occupants onto the `Locale`, and `ModuleText.space_text` builds the hub's "Here: …" and the line about people with nothing to say from what the space holds — on every screen that shows a space, through `Game.space_text` — so the module stops writing the sentence and a name stays true after someone has moved | implemented |
-| 3 | A line changes something, and an option can require it | an option gains a condition — a flag set, a thing carried — and a space gains a `SetFlag` action beside the seven the game already dispatches; the flags themselves are the save's (or the character's: §4 q1) | plan |
-| 4 | People move, and leave | a `MovePerson` action: the source's `ActionForceMoveToObject`, Trinculo off the shore, the sailor behind him. Needs 2 (the text follows) and 3 (a line does it) | plan |
+| 3 | A line changes something, and an option can require it | an option gains a condition — a flag set, a thing carried — and a space gains a `SetFlag` action beside the seven the game already dispatches; the flags themselves are the save's (or the character's: §4 q1) | implemented for a flag and for a person standing here; a thing carried is not |
+| 4 | People move, and leave | a `MovePerson` action: the source's `ActionForceMoveToObject`, Trinculo off the shore, the sailor behind him. Needs 2 (the text follows) and 3 (a line does it) | implemented, in both forms: out of the module, and into a named space |
 | 5 | Things move, and a use changes the world | taking the key, opening the chest with it; `GrantItem` / `RemoveItem` are already named in `ModuleSchemas.md` §2's action row, and what a provision materialises into is #125/#127 | reading implemented; the rest plan |
 
 The order matters: 2 is what made 1 worth having (the records stopped being a second copy of
@@ -317,18 +342,40 @@ and an instance: it is the piece the schema's `provisions` was designed for. Its
 came with 2, since "what is here" and "who is here" are the same kind of record read the same
 way — what is left of 5 is a thing leaving the room, and what it is when it does.
 
+**How 3 and 4 were read.** The document runs no script, so what a script did has to be read at
+conversion time and written as a fact — and where the reading cannot be made, the run says so
+rather than guessing at it. The converter holds one table of the scripts whose meaning it knows
+(`nwn_to_module.py`, `CONVERSATION_SCRIPTS`), keyed by the name a conversation's own event gives:
+`meetdog` sets `WeMet` to 1, `metdog` opens a line only while that flag is set, and `rundoggy`
+takes the injured animal out of the module. Those are the only three it reads, and they are the
+whole of what 26 scripts hanging on a conversation's events add to the document — one flag and one
+departure, from the three the table knows and not from the 23 it does not. The rest is reported
+twice over. **23 scripts on a conversation** have no reading at all, and nothing they did is in
+the document; the run lists them,
+and `deaddog_f7` is one of them, which is why the dog can be killed and nothing in the document
+dies — the kill ending carries the escape and the author's own words and no death. **Six openings**
+are guarded by a script the tool cannot read, so the option is left opening where the original
+lists it first rather than hidden behind a condition nobody wrote: Sebastian's conversation twice
+(`p1d10seb_atboat`, `p1d10seb_talked`), `alanso1`, `sc_katana_add01`, `p1i3s_trnc2`, and `sc_001`
+on a conversation no one carries — all six of them also in the 23, so the guard is a script the
+run is already reporting, not a third kind of gap. Where a script's effect is real but a document
+cannot carry it whole, the run says what it read and the shape changes to fit: `rundoggy`'s
+`EscapeArea` sends the dog to a waypoint the module ships, a document has no coordinates (§6), so
+`MovePerson` with nothing after the person's name is the reading — the dog is out of the module,
+which is what a player sees when it runs.
+
 ## 4. Open decisions
 
 | # | question | issue |
 | --- | --- | --- |
-| 1 | Is a flag the character's or the world's? The original's are all the character's (`GetPCSpeaker()`), which is what a save's character document holds; a chest that has been unlocked once is the island's. Do both exist, and which does a line set by default? | #127 |
+| 1 | Is a flag the character's or the world's? **Answered: the play-through's, kept beside `place` in the save and not in the character document** — so a line sets the play-through's flag, and a flag is not a thing's condition (`SaveSchema.md`, `flags`). The original's flags are all on `GetPCSpeaker()` because the engine has nowhere else to put them, not because they are the character's: the character document is a sheet and an inventory, and a flag is what has happened to the play rather than what somebody is. What has happened to *a thing* — a chest unlocked once, which is the island's — is not a flag and does not come through here; it is an instance's own condition, which is q8's second half and #127. | #127 |
 | 2 | Is a person an identity or a placement? The module places a `Trinculo` on the ship and a `TRINCULO` on the kelp shore — one man in two chapters, two records, and the source's `GetObjectByTag("TRINCULO")` finds one of them. The creatures section answers the first half — a definition is an identity, an occupant a placement of it — but not this one: both of those placements name the module's own copies of two different stock blueprints, so the two Trinculos still share nothing but a display name. Whether an author would rather define one person and place him twice is open. | #125 |
 | 3 | Does the document say what a thing *is* or what this one is? The wax seal is placed under a name and a description, and the module ships no blueprint for it, so the copy of that stock ring took the placement's words as its own — right while one placement names it, and wrong the moment two disagree, which is why a blueprint its placements name two ways is defined with none of them. A placement's own name and description still have no field. The creature side drew the line the other way — an occupant keeps the words its placement supplies — and the item side has not. | #125 |
 | 4 | 26 of the 31 item definitions and 11 of the 17 creature definitions carry nothing but an id: the module is self-contained now, but for NWN's stock blueprints it has no words to be self-contained *with*, and a player shown one of them is shown a machine key. **Answered**: the converter names them from `NAMES` on the way in (§2), which is where an author puts words to the rest — all 26 things ("a gem", "a potion", "a creature's weapon") and all 11 people. None is left for the author's own word: the last, `nw_it_crewps031`, has no word of its own in its resref, so it is named by what the module does with it — the crab wears it. The names are the source's handle read aloud, so a thing is "a gem" and not which gem, and a person is "a traveller" and not anyone in particular. | #120, #125 |
 | 5 | Do the records replace the composed text or sit beside it? 21 of 21 areas carry hand-written prose, and the composed scene is still the converter's fallback for the ones that do not. Answered for the half this work has reached: who is here is the records', and the composed text no longer says it (piece 2). Whether the scene itself stops being composed is open. | #125 |
 | 6 | Does a use live on the item (`ItemSchemas.md`'s `uses[]`) or on the space's options? The key opens a chest by the chest's own rule, which is neither. | #126 |
 | 7 | How does the document say a space fills after the game has begun — a person who arrives, or a thing that appears — when the source's only way of saying it is an encounter (§1)? The document holds no polygon and no trigger, so the granularity it does have is "the player comes into this space", and an arrival that has happened is state, the same kind as a chest that stays unlocked (q1). Whatever the shape is, it has to carry **a thing as well as a person**: an occupant and a provision are both a placement of a definition (§2), so a thing that arrives must not be a second mechanism. The source cannot help here — no script in the module creates, gives, takes or destroys an item, and the one script that creates anything at all is the unwired `p1d10_trigger` (§1) — so a thing's only state in the original is a chest's lock. Nor does the source show a second arrival: the crab's encounter is single-shot (`Reset` 0, `Respawns` 0), so nothing here says whether a space may fill more than once, or whether what arrives can leave again. | #125 |
-| 8 | Does a play-through remember where it has been? **Answered for the record; the reading is still open.** A save now carries `places` — one `{region, location, space, ...}` record per place the play-through has state for, `visited` today, beside `place` and keyed the same way (`SaveSchema.md`) — the flag is set in `Game.show_space()`, the one place a space reaches the screen, collected by `Game.place_states()` and put back by `Game._restore_place_states()`. `Locale.visited`, declared and un-used until now, **is** the record rather than a flag beside one (`UserInterface/Locale.gd`). A place's own record is the shape the rest of a place's state will take, a field rather than a list beside it. Nothing reads any of it to decide anything yet, and that half is not a save's: "if it has not been visited, then on entering…" is an arrival condition, which is q7's question, and the word for it belongs to the module document. What settled the record: nothing in the source remembers a place either — every flag the author set is on the speaker (§1) and none is a place — and the `History` singleton, the only thing a play-through accumulates, is memory only. A set of places reached is **the world's state rather than the character's** — the same call q1 asks for — so it belongs beside `place` and not in the character document, which is a sheet and an inventory. It is the one shape here that asks nothing of the module: every move already goes through `change_node()` or `_relocate_to()`/`_set_place()`, and the document already states the map — 22 locations in Ilmatar, 46 distinct ways between them, every one of them reachable, each portal space's `ChangeLocation` naming region, location and space — so a map can be drawn from what is already here. Two things it would leave off or do without: the converter's bucket `Unplaced conversations` (17 conversation spaces, itself a destination once), which is not a place on an island, and any x or y, which §6 rules out — so a map here is a graph of places and ways rather than a picture. No issue names a map; #127 is where the set persists. The same question asked of a creature — has this person been met — is what a place's record is shaped for, and asked of an item — is this chest open, is this thing broken — it is a field on the instance, which is already the world's per-object record (q1, q6). | #127 |
+| 8 | Does a play-through remember where it has been? **Answered for the record; the reading is still open.** A save now carries `places` — one `{region, location, space, ...}` record per place the play-through has state for, `visited` today, beside `place` and keyed the same way (`SaveSchema.md`) — the flag is set in `Game.show_space()`, the one place a space reaches the screen, collected by `Game.place_states()` and put back by `Game._restore_place_states()`. `Locale.visited`, declared and un-used until now, **is** the record rather than a flag beside one (`UserInterface/Locale.gd`). A place's own record is the shape the rest of a place's state will take, a field rather than a list beside it. Nothing reads any of it to decide anything yet, and that half is not a save's: "if it has not been visited, then on entering…" is an arrival condition, which is q7's question, and the word for it belongs to the module document. What settled the record: nothing in the source remembers a place either — every flag the author set is on the speaker (§1) and none is a place — and the `History` singleton, the only thing a play-through accumulates, is memory only. A set of places reached is **the world's state rather than the character's** — the same call q1 asks for — so it belongs beside `place` and not in the character document, which is a sheet and an inventory. It is the one shape here that asks nothing of the module: every move already goes through `change_node()` or `_relocate_to()`/`_set_place()`, and the document already states the map — 22 locations in Ilmatar, 46 distinct ways between them, every one of them reachable, each portal space's `ChangeLocation` naming region, location and space — so a map can be drawn from what is already here. Two things it would leave off or do without: the converter's bucket `Unplaced conversations` (17 conversation spaces, itself a destination once), which is not a place on an island, and any x or y, which §6 rules out — so a map here is a graph of places and ways rather than a picture. No issue names a map; #127 is where the set persists. The same question asked of a creature — has this person been met — the source answers as a flag on the player, which is what piece 3 sets and the save keeps (q1); asked of a place — has this place been entered before — a place's record is shaped for it; and asked of an item — is this chest open, is this thing broken — it is a field on the instance, which is already the world's per-object record (q1, q6). | #127 |
 | 9 | **Where does an object's verb answer? Answered: a screen of its own, with the way back made by the engine** (§5) — offered only for a thing whose definition carries an answer the room's own text does not say, whether that is the description a player looks at it with or a use of its own. The words were never in doubt: an item definition already carried `description` (`ItemSchemas.md` §4, §7), `ModuleDocument._validate_definition_words` already checked its shape for items and creatures, and §13's list of what the runtime reads (`name`, `score`, `modifier`, `defend`) showed nothing read it. What decided it: the room's own text is the module's answer for the place and looking at a thing is a second answer to it, so it takes the pane and `Back` puts the room back, which is one `show_space(current_space)` call because the room's options are rebuilt by the render that shows any space. The same answer covers a thing with **several** verbs, which was the open half of it: a thing with one is offered as that verb and the thing, a thing with more is offered as itself and opens a page carrying its description with its other verbs listed under it, so the page is what the thing *is* and looking at it is never one of their buttons — one level, where two would be a page whose only content is that it has a page (§5). What is left of the question: a verb whose whole answer is one sentence and whose right outcome is to stay put — a chest refusing to open — can still say it in the room's own pane, which is what `_relocate_to`'s missing-place error already does with a line, and a container's contents are a list a player must act on rather than read, which is this screen one noun over, with open as the verb in front of it (#126). A **person** is not offered: a creature definition carries a description too, and the original's radial menu shows Examine on a creature as well, but whether looking at a person is the same verb as looking at a thing is not decided here (§5). Prior thought, neither half of it a decision: the archived `_toArchive/CommandProcessor.gd` answered it by not having a screen at all — `process_command` returned a string that *became* the room's text, so an examine was a line and there was nothing to go back to — while `talk()`, the one verb of its five that was ever implemented (`Go`, `Wait`, `Talk`, `Examine`, `Scream`, `ItemSchemas.md` §12), was implemented the other way, as conversation spaces the module states with the way back stated too ("Ok. I will be going now."). The conversion document settles only how a verb is *offered*, not where its answer goes: `Phase2/Documentation/BCIRPG_Character_Conversion_2025_0427A.pdf` ("presented to player on list of actions. Use Pistol? Selected", quoted in #128). | #125, #126, #128 |
 | 10 | **Can two alike things be told apart?** A room's things are named by their definitions and definitions repeat: the Great Hall's three chests are three definitions the converter's table (`Phase2/Tools/nwn_to_module.py`, `NAMES`) names "a chest", and two more of its six containers are "a barrel" and "some jars". As prose that is what the source reads like now — "You can see: a chest, a barrel, a chest, a heap of gold, a chest and some jars." — and as a list of options it is not: three buttons reading `a chest` (each opening `Open` and `Bash`) cannot be chosen with Tab and Enter, and cannot be told apart read aloud. The line before them has the same trouble one notch milder: the tracks in Stephano's camp are three placements of one definition, so the room reads "You can see: tracks, tracks and tracks." — which is true of the source and reads like a stutter, and is why `quantity` on a provision is the other shape §4 records without anything reading it. The source never had the problem because identity was the object the player clicked rather than the word on it (a radial menu keyed by the object: *The Aurora Toolset Manual* v1.06 §8.3.6), which a flat option list has nothing of. The format's answer where the problem has been met — people — is `ModuleSchemas.md` §4's "a definition carries what the blueprint says, a placement carries what the author typed over it": an occupant carries `name`, and it wins over the definition's. A provision carries `id`, `quantity` and `contents` and no name (`ModuleDocument._validate_provision`), so a `name` on the provision is the shape; what is open is the other half — whether the converter reaches for the source's own distinguishing word where it has one (these three instances' `LocName`s are `dinnerChest`, `bathChest` and `JailChest`, and the converter's rule is to claim only what the source's handle says) or leaves the generic word and leaves naming to the author in the toolset. | #120, #125 |
 
@@ -491,11 +538,15 @@ to do, so the same work says how any of the rest is offered and where each of th
   module has: the dog, its rope, and the two rooms the tracks stand in. The scene's real
   interaction is the dog's, and that is the module's own writing: The scrub holds the injured
   animal, whose conversation offers to help it — the document carries that beside the tracks, with
-  the author's words, since recreating the Phase 1 game is what this is for.
+  the author's words, since recreating the Phase 1 game is what this is for. Its escape comes
+  through as well, and is the one place reading a script had to change the shape of what it says:
+  `rundoggy` walks the animal off to a waypoint the module ships, and a document has no
+  coordinates, so what the document can say is that the dog is gone (§3) — which is what a player
+  watching it run comes to anyway.
 
 ## 7. What holds it
 
-- `test_scripts/module_placement_test.gd` — 54 checks over the converted module: that it reads
+- `test_scripts/module_placement_test.gd` — 65 checks over the converted module: that it reads
   and validates, that every record is the shape the schema states and a definition id is in the
   item schema's alphabet, that a person's conversation is one their space actually offers, that
   a container holds what was put in it, that the things the original left in its holders are the
@@ -517,8 +568,39 @@ to do, so the same work says how any of the rest is offered and where each of th
   its `Examine`, and eleven things offered in all, each with the verbs the original offered on it —
   the eight containers and the door opened and bashed, the tree bashed, the tracks used — and the
   tracks' use alone carrying words, the converter's line for it (`WORDS`), the rest wordless for
-  `Game.NOTHING_YET` to answer.
+  `Game.NOTHING_YET` to answer. And, on top of all of that, the dog: that its conversation's own
+  scripts came through the converter — the two `Talk to Dog` options and the condition each asks,
+  the two openings they go to, the `SetFlag` of `WeMet` standing on the space the animal whimpers
+  on, all four of the conversation's endings carrying `MovePerson` of the animal, and the kill
+  ending's text being the author's — and then the document as a whole, which is the check that
+  would catch the next script read wrongly: **13** options in it ask a condition, none of them
+  asks after a flag nothing sets, every flag asked about is asked on both sides (set, and unset),
+  and exactly one flag is set anywhere in the document.
   `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . -s res://test_scripts/module_placement_test.gd`
+- `test_scripts/dog_test.gd` — 26 checks on the dog, played rather than read: it walks the shipped
+  module from the ship to the scrub by label and finds the animal there, with exactly one `Talk to
+  Dog` offered and nothing marked yet; pressing it gives the whimper and `WeMet` set to 1, and a
+  save taken there carries the flag and no moves; helping the animal gives the author's release
+  line and takes the dog **out of the module**, which the record says and the room then shows —
+  `Nobody is here.`, and no `Talk to Dog` at all. A save taken after that carries both blocks, and
+  loading it leaves the dog gone; loading the mid-conversation save puts it back in the scrub with
+  the mark still set, and the `Leave the animal alone` branch still finds and removes it. The one
+  state a faithful play-through cannot reach — `WeMet` set with the dog still standing there, since
+  every ending of the source's conversation runs `rundoggy` — is reached by taking a save
+  mid-conversation rather than by fabricating one.
+  `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . res://test_scripts/dog_test.tscn`
+- `test_scripts/state_test.gd` — 27 checks on the two shapes themselves, against a module written
+  for the test (two rooms, a flag, and both forms of a move), so that each rule is checked where
+  the converted module can only show one instance of it: a flag nothing has set reads as 0 and the
+  pair of options flips once `SetFlag` has run; an option asking for somebody who is not here is
+  not offered, and is offered once they arrive; `MovePerson` with nothing after the name removes a
+  person, and with region, location and space it moves them — so the destination's gated option
+  appears and the room names them — and both go into the save in the order they happened and are
+  replayed on load. Then the stale records: a save whose blocks are erased opens as the document
+  states, a move naming a person the module does not place and a move naming a place it does not
+  have are both passed over with the person left standing, and neither reaches the new save's
+  record.
+  `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . -s res://test_scripts/state_test.gd`
 - `test_scripts/module_text_test.gd` — 54 checks on the one place a module's words become the
   player's: the tokens a module names the character with, and the lines built from a space's
   records. Where a person's name and dialogue come from, that a space stating nobody is here says
@@ -581,6 +663,14 @@ to do, so the same work says how any of the rest is offered and where each of th
   those words are the converter's. An author's words are only
   listed as having nowhere to go when the placement has no blueprint and no resref either, which is
   what a thing must have to be defined by; nothing, today.
+  Then what it read out of the module's scripts (§3), which is the part an author has to be able to
+  check rather than trust: the flags a conversation's script sets, written as a `SetFlag` action
+  (one, `WeMet` = 1), the people an end script takes away, written as a `MovePerson` action (one,
+  the injured animal), and the three scripts whose meaning it read (`meetdog`, `metdog`,
+  `rundoggy`). And then the two kinds of reading it could not make, named so that nothing is
+  silently missing: the **six openings** guarded by a script it cannot read, each left opening
+  where the original lists it first and named with the conversation it belongs to, and the **23
+  scripts on a conversation** it had no reading for at all, so nothing they did is in the document.
   `python3 Phase2/Tools/nwn_to_module.py Phase1/P1_Ilmatar_Masterv5c_DKM_updates.mod Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/modules/Module_Demo_004_Tempestia.json --system BFRPG --check`
 - `test_scripts/shipped_modules_test.gd` — the converted module still opens, every goto
   resolves, and every `ChangeLocation` names a place that exists.

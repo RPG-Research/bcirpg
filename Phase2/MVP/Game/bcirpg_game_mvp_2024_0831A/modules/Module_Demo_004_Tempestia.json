@@ -28,7 +28,10 @@
               "options": [
                 {
                   "label": "Talk to Sebastian",
-                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e18"
+                  "goto": "Sebastian's_camp__p1d10seb_dialog1_e18",
+                  "requires": {
+                    "occupant": "p1D10Sebastian"
+                  }
                 },
                 {
                   "label": "Go north-east to the beach",
@@ -411,7 +414,10 @@
               "options": [
                 {
                   "label": "Talk to Prospero",
-                  "goto": "Prospero's_abode__p1_b12_final_ft_e00"
+                  "goto": "Prospero's_abode__p1_b12_final_ft_e00",
+                  "requires": {
+                    "occupant": "Prospero"
+                  }
                 },
                 {
                   "label": "Leave",
@@ -808,15 +814,24 @@
               "options": [
                 {
                   "label": "Talk to Trinculo",
-                  "goto": "The_ship__p1_g1_tut2_trink_e00"
+                  "goto": "The_ship__p1_g1_tut2_trink_e00",
+                  "requires": {
+                    "occupant": "Trinculo"
+                  }
                 },
                 {
                   "label": "Talk to Sebastian",
-                  "goto": "The_ship__p1_g1_tut_sebtin_e00"
+                  "goto": "The_ship__p1_g1_tut_sebtin_e00",
+                  "requires": {
+                    "occupant": "Sebastian"
+                  }
                 },
                 {
                   "label": "Talk to Stephano",
-                  "goto": "The_ship__p1_g1_tut_steph_e00"
+                  "goto": "The_ship__p1_g1_tut_steph_e00",
+                  "requires": {
+                    "occupant": "Stephano"
+                  }
                 },
                 {
                   "label": "Take the door to the beach",
@@ -1060,11 +1075,17 @@
               "options": [
                 {
                   "label": "Talk to King",
-                  "goto": "The_Great_Hall__fixed_alanso_e04"
+                  "goto": "The_Great_Hall__fixed_alanso_e04",
+                  "requires": {
+                    "occupant": "KingAlanso"
+                  }
                 },
                 {
                   "label": "Talk to Katana",
-                  "goto": "The_Great_Hall__fixed_katana_e02"
+                  "goto": "The_Great_Hall__fixed_katana_e02",
+                  "requires": {
+                    "occupant": "plotMirror"
+                  }
                 },
                 {
                   "label": "Go to Prospero's abode",
@@ -1440,7 +1461,10 @@
               "options": [
                 {
                   "label": "Talk to Caliban",
-                  "goto": "Caliban's_ground__calibanf6_e00"
+                  "goto": "Caliban's_ground__calibanf6_e00",
+                  "requires": {
+                    "occupant": "CALIBAN"
+                  }
                 },
                 {
                   "label": "Go north to the dry bed",
@@ -1713,7 +1737,10 @@
               "options": [
                 {
                   "label": "Talk to Trinculo",
-                  "goto": "The_kelp_shore__p1i3conv_trnculo_e06"
+                  "goto": "The_kelp_shore__p1i3conv_trnculo_e06",
+                  "requires": {
+                    "occupant": "TRINCULO"
+                  }
                 },
                 {
                   "label": "Go south-west to the beach",
@@ -1924,7 +1951,10 @@
               "options": [
                 {
                   "label": "Talk to Ariel",
-                  "goto": "The_woods__figure1_e00"
+                  "goto": "The_woods__figure1_e00",
+                  "requires": {
+                    "occupant": "ARIEL_E9"
+                  }
                 },
                 {
                   "label": "Go north to the green shade",
@@ -2034,7 +2064,10 @@
               "options": [
                 {
                   "label": "Talk to Stephano",
-                  "goto": "Stephano's_camp__p1f4shipstephano_e00"
+                  "goto": "Stephano's_camp__p1f4shipstephano_e00",
+                  "requires": {
+                    "occupant": "NPC_Stephano"
+                  }
                 },
                 {
                   "label": "Go south to the beach",
@@ -2274,7 +2307,21 @@
               "options": [
                 {
                   "label": "Talk to Dog",
-                  "goto": "The_scrub__p1_f7_inj_dog_e05"
+                  "goto": "The_scrub__p1_f7_inj_dog_e05",
+                  "requires": {
+                    "occupant": "p1_F7_injured_animal",
+                    "flag": "WeMet",
+                    "is": 1
+                  }
+                },
+                {
+                  "label": "Talk to Dog",
+                  "goto": "The_scrub__p1_f7_inj_dog_e00",
+                  "requires": {
+                    "occupant": "p1_F7_injured_animal",
+                    "flag": "WeMet",
+                    "is": 0
+                  }
                 },
                 {
                   "label": "Go north to Caliban's ground",
@@ -2342,8 +2389,11 @@
             },
             {
               "id": "The_scrub__p1_f7_inj_dog_e00",
-              "action": "ShowText",
-              "action_params": [],
+              "action": "SetFlag",
+              "action_params": [
+                "WeMet",
+                "1"
+              ],
               "text": "*whines*",
               "options": [
                 {
@@ -2374,8 +2424,10 @@
             },
             {
               "id": "The_scrub__p1_f7_inj_dog_e02",
-              "action": "ShowText",
-              "action_params": [],
+              "action": "MovePerson",
+              "action_params": [
+                "p1_F7_injured_animal"
+              ],
               "text": "You kill the animal for reasons best known to yourself.",
               "options": [
                 {
@@ -2386,8 +2438,10 @@
             },
             {
               "id": "The_scrub__p1_f7_inj_dog_e03",
-              "action": "ShowText",
-              "action_params": [],
+              "action": "MovePerson",
+              "action_params": [
+                "p1_F7_injured_animal"
+              ],
               "text": "You decide to leave the animal to its own business and continue on your way.",
               "options": [
                 {
@@ -2398,8 +2452,10 @@
             },
             {
               "id": "The_scrub__p1_f7_inj_dog_e04",
-              "action": "ShowText",
-              "action_params": [],
+              "action": "MovePerson",
+              "action_params": [
+                "p1_F7_injured_animal"
+              ],
               "text": "You feel bad for the creature and release it from the ropes. After resting for a bit, it gets back up and trots off into the rocks.",
               "options": [
                 {
@@ -2410,8 +2466,10 @@
             },
             {
               "id": "The_scrub__p1_f7_inj_dog_e05",
-              "action": "ShowText",
-              "action_params": [],
+              "action": "MovePerson",
+              "action_params": [
+                "p1_F7_injured_animal"
+              ],
               "text": "*Bark*",
               "options": [
                 {

@@ -194,10 +194,15 @@ def erf_resources(path):
 # ---------------------------------------------------------------- reading
 
 def read_dialogue(data):
-    """A .dlg as {entries, replies, starting, end_scripts}.
+    """A .dlg as {entries, replies, starting, starting_scripts, end_scripts}.
 
     Entries are the NPC lines; replies the player's choices. A reply's target is
     an entry index, or None where the conversation ends.
+
+    Each starting link is read with the script that guards it: the original
+    offers a conversation's openings in order and the engine plays the first
+    whose guard passes, so the name of the guard is part of where a
+    conversation opens (see _conversation_openings).
     """
     g = Gff(data)
     root = g.struct(0)
@@ -227,13 +232,19 @@ def read_dialogue(data):
             "replies": targets,
         })
 
-    starting = [lk.get("Index") for lk in root.items("StartingList")
-                if isinstance(lk.get("Index"), int) and 0 <= lk.get("Index") < len(entries)]
+    starting, starting_scripts = [], []
+    for lk in root.items("StartingList"):
+        idx = lk.get("Index")
+        if isinstance(idx, int) and 0 <= idx < len(entries):
+            starting.append(idx)
+            #The guard is the link's Active script, which the engine runs to ask
+            #whether this way into the conversation is open.
+            starting_scripts.append(str(lk.get("Active") or "").strip())
     end_scripts = [s for s in (str(root.get("EndConversation") or "").strip(),
                                str(root.get("EndConverAbort") or "").strip())
                    if s and s != END_SCRIPT_PLACEHOLDER]
     return {"entries": entries, "replies": replies, "starting": starting,
-            "end_scripts": end_scripts}
+            "starting_scripts": starting_scripts, "end_scripts": end_scripts}
 
 
 def read_area(data):
@@ -1136,6 +1147,168 @@ WORDS = {
 }
 
 
+# What the scripts on a conversation do, where this tool has to say it for the
+# author - keyed by the script's own name, the way NAMES is keyed by a resref.
+#
+# A conversation is the one part of the source a document cannot carry whole: a
+# .dlg does not only hold its lines and its choices, it names scripts for the
+# engine to run - one on each opening, one on each entry, one on each reply,
+# and one for the end of the conversation - and a module document has no
+# scripts at all. Whether a script is even shipped does not help: what a script
+# *does* is bytecode, and the source's own .nss beside it is a copy the engine
+# never reads. So a converted conversation carries its words and its shape, and
+# where a script on it changed something the words alone do not say, this table
+# is the author's reading of it, written into the document in the document's
+# own words. Everything the table does not read is left alone and listed in the
+# run (report["scripts_not_read"], report["guards_not_read"]), because a
+# converter that guessed at a script would be inventing the module.
+#
+# What may be said of a script here, and what it comes to in the document:
+#
+#   "sets"        {"flag": name, "is": n}   SetLocalInt on the player: the
+#                                           space the script runs on gains a
+#                                           SetFlag action.
+#   "starts_when" {"flag": name, "is": n}   a starting link's guard: the option
+#                                           into that opening gains `requires`.
+#   "ends_with"   "leave"                   EscapeArea: the person carrying the
+#                                           conversation gains a MovePerson
+#                                           action on every space the
+#                                           conversation can end in. Only
+#                                           leaving is expressible, a document
+#                                           being able to put a person in a
+#                                           space it names: where a script
+#                                           sends them somewhere, the run says
+#                                           which waypoint it named.
+CONVERSATION_SCRIPTS = {
+    # meetdog is the first thing the dog says: SetLocalInt(GetPCSpeaker(),
+    # "WeMet", 1).
+    "meetdog": {"sets": {"flag": "WeMet", "is": 1}},
+    # metdog answers whether that flag is 1, and guards the *Bark* opening -
+    # the line the dog has for a player it has already met.
+    "metdog": {"starts_when": {"flag": "WeMet", "is": 1}},
+    # rundoggy is the dog's EndConversation: EscapeArea(TRUE, "ESCAPE"), which
+    # walks it to the waypoint tagged ESCAPE and takes it out of the area. It
+    # is the end of the conversation, so it runs however the conversation ends,
+    # and the dog's own last lines say the same thing ("it gets back up and
+    # trots off into the rocks").
+    "rundoggy": {"ends_with": "leave"},
+}
+
+
+def _script_of_the_table(name):
+    """What CONVERSATION_SCRIPTS says a script does, or {} for one it cannot."""
+    return CONVERSATION_SCRIPTS.get(str(name or "").strip(), {})
+
+
+def _record_scripts(dialogue, report):
+    """Count the scripts a conversation names, and say which are not read."""
+    named = [entry.get("script") for entry in dialogue.get("entries") or []]
+    named += [reply.get("script") for reply in dialogue.get("replies") or []]
+    named += list(dialogue.get("starting_scripts") or [])
+    named += list(dialogue.get("end_scripts") or [])
+    for name in sorted({str(s).strip() for s in named if str(s or "").strip()}):
+        if _script_of_the_table(name):
+            report["scripts_from_the_table"].add(name)
+        else:
+            report["scripts_not_read"].add(name)
+
+
+def _the_other_side(guard):
+    """The condition that is what a guard's own is not, where there is one.
+
+    A guard this table reads asks whether a flag is one value. A flag that is
+    not that value is the flag unset - which reads as 0, the way GetLocalInt
+    reads one - where the guard's value is 1: that is every guard here, a
+    script that sets a flag setting it to one number. Anywhere else the answer
+    is None and the caller says so.
+    """
+    return {"flag": guard["flag"], "is": 0} if int(guard["is"]) == 1 else None
+
+
+def _conversation_openings(dialogue, where, report):
+    """Where a conversation can be entered, as [(entry index, requires)].
+
+    The original lists its openings in order, each with a script that says
+    whether that way in is open, and the engine plays the first whose guard
+    passes. A document has no scripts and no rule giving one option priority
+    over another, so an opening is written as the option's own `requires` -
+    a condition, and not an order:
+
+    * a guarded opening is offered where CONVERSATION_SCRIPTS reads its guard,
+      as a flag that must be what the guard asks for;
+    * an opening with no guard at all is offered where nothing before it is -
+      which a condition can say only where exactly one readable guard stands
+      ahead of it, that flag then having to be *not* what the guard asks for;
+    * a conversation this cannot be said of is left as it was, opening where
+      the original lists its first entry, and the run names the dialogue and
+      the guard (report["guards_not_read"]), which is where the author puts
+      the next script into the table.
+
+    `where` names the conversation and the place it happens in, for the report.
+    """
+    starting = list(dialogue.get("starting") or [])
+    guards = list(dialogue.get("starting_scripts") or [])
+    while len(guards) < len(starting):
+        guards.append("")
+    if not starting:
+        return [(0, None)]
+
+    links, unread = [], []
+    for at, index in enumerate(starting):
+        name = guards[at]
+        if not name:
+            links.append({"index": index, "guard": None})
+            continue
+        guard = _script_of_the_table(name).get("starts_when")
+        if guard:
+            links.append({"index": index, "guard": guard})
+        else:
+            unread.append(name)
+    if unread:
+        for name in unread:
+            report["guards_not_read"].append("%s guarding %s" % (name, where))
+        return [(starting[0], None)]
+
+    openings = []
+    for at, link in enumerate(links):
+        requires = link["guard"]
+        if requires is None:
+            before = [l["guard"] for l in links[:at] if l["guard"]]
+            if len(before) == 1:
+                requires = _the_other_side(before[0])
+            if before and requires is None:
+                # Several guards ahead of an unguarded opening, or a guard whose
+                # flag can hold more than the one number: what the engine would
+                # reach is then neither of the two conditions a document has.
+                report["guards_not_read"].append(
+                    "the opening guarded only by %s in %s" %
+                    (" and ".join(str(g["flag"]) for g in before), where))
+                return [(starting[0], None)]
+        openings.append((link["index"], requires))
+    return openings
+
+
+# The option that offers a conversation, with where it opens and what the play
+# has to be for it to be offered. A condition on an option is a filter, not a
+# choice the game orders: two options for one conversation are written with
+# conditions that cannot both hold, which is what the original's ordered
+# StartingList comes to for a listener.
+def _conversation_option(label, branch, index, requires, occupant=None):
+    option = {"label": label, "goto": "%s_e%02d" % (branch, index)}
+    condition = {}
+    if occupant:
+        # A person carried the conversation into the area, so the option goes
+        # when they do: the module does not offer to speak to someone who is
+        # not here (ScriptsAndState.md, the dog's escape).
+        condition["occupant"] = occupant
+    if requires:
+        condition["flag"] = requires["flag"]
+        condition["is"] = int(requires["is"])
+    if condition:
+        option["requires"] = condition
+    return option
+
+
 def _name_from_the_table(definitions, report, counted_as):
     """Name the definitions the source could not, from NAMES.
 
@@ -1518,7 +1691,7 @@ def _object_label(obj, dialogue):
     return _opening_line(dialogue)
 
 
-def _conversation_spaces(dialogue, branch, back_goto, report):
+def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None):
     """One dialogue as spaces, ids prefixed by `branch` so they stay unique
     across the whole document.
 
@@ -1534,9 +1707,51 @@ def _conversation_spaces(dialogue, branch, back_goto, report):
     the end a space of its own said "The conversation ends." in the way of the
     text behind it, and cost a press: the reply that leads nowhere is already a
     way out, and it reads as one ("Farewell.", "Say nothing more.").
+
+    What the conversation's scripts did is carried on the space they ran on
+    (CONVERSATION_SCRIPTS): a space whose entry script set a flag takes the
+    SetFlag action in place of the ShowText that does nothing but show it, and a
+    space the conversation can only end in takes the MovePerson action that a
+    leaving script asks for. A space that both sets a flag and ends the
+    conversation cannot say both, and says so instead of choosing.
+
+    `leaving` is the id of the person who carried the conversation here, where
+    one did: it is whose leaving script moves them, and a conversation a thing
+    carries has none - nothing in the document moves a thing yet.
     """
     def space_id(i):
         return "%s_e%02d" % (branch, i)
+
+    def the_flag_a_space_sets(entry):
+        """The flag this entry's own script sets, as [name, value] or []."""
+        told = _script_of_the_table(entry.get("script")).get("sets")
+        return [told["flag"], str(told["is"])] if told else []
+
+    def the_person_the_end_takes(options, where):
+        """The id of the person the end of the conversation takes out of the
+        module, where this space is one it ends in, or "".
+
+        The engine runs the DLG's EndConversation when the dialogue closes,
+        which in a document is the space every way out of which leads back out:
+        a reply with no further entry, or an entry with no replies at all.
+        Where a space can end the conversation but need not - one of two replies
+        leads on - the effect has no home, and the run says so rather than
+        moving a person the player may still be speaking to.
+        """
+        if not leaving:
+            return ""
+        if "leave" not in [_script_of_the_table(name).get("ends_with")
+                           for name in dialogue.get("end_scripts") or []]:
+            return ""
+        out_of_here = [str(option.get("goto")) == back_goto for option in options]
+        if all(out_of_here):
+            return leaving
+        if any(out_of_here):
+            # An entry with a choice, one way out of which is out of the
+            # conversation: it may end here or go on, so where the leaving
+            # script belongs is not for this tool to decide.
+            report["end_effects_with_nowhere_to_go"].append(where)
+        return ""
 
     spaces = []
     reached = set()
@@ -1564,8 +1779,29 @@ def _conversation_spaces(dialogue, branch, back_goto, report):
                     options.append({"label": label, "goto": back_goto})
         else:
             options.append({"label": "Say nothing more.", "goto": back_goto})
-        spaces.append({"id": space_id(i), "action": "ShowText", "action_params": [],
-                       "text": text, "options": options})
+        space = {"id": space_id(i), "action": "ShowText", "action_params": [],
+                 "text": text, "options": options}
+        # What the conversation's own scripts do, read out of the name of each
+        # (CONVERSATION_SCRIPTS). A script that set a flag ran as the line was
+        # spoken, and the space is the line: SetFlag shows its space the way
+        # ShowText does, so it takes that action's place rather than being run
+        # beside it. A space that both sets a flag and ends the conversation
+        # cannot say both, and the run says which it kept.
+        sets = the_flag_a_space_sets(entry)
+        takes = the_person_the_end_takes(options, space["id"])
+        if sets and takes:
+            report["effects_in_one_space"].append(
+                "%s in %s" % (space["id"], dialogue.get("resref")))
+        if sets:
+            space["action"], space["action_params"] = "SetFlag", sets
+            report["flags_from_the_source"].setdefault(sets[0], int(sets[1]))
+        elif takes:
+            space["action"], space["action_params"] = "MovePerson", [takes]
+            # One line per conversation rather than per space: the script is the
+            # dialogue's, and it leaves the same person out of every ending it has.
+            report["people_leaving_by_script"].add("%s from %s (%s)" % (
+                takes, dialogue.get("resref"), " and ".join(dialogue["end_scripts"])))
+        spaces.append(space)
 
     report["unreachable_entries"] += sum(
         1 for i in range(len(dialogue["entries"])) if i not in reached)
@@ -1592,6 +1828,14 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "entry_area": "", "door_links": 0, "self_links": 0,
         "unresolved_links": [], "empty_areas": [],
         "placed_conversations": [], "unplaced_conversations": [],
+        # What the conversations' own scripts did, where this tool could read
+        # them out of their names (CONVERSATION_SCRIPTS), and what it could not:
+        # the flags the source set, the people its end scripts took away, and
+        # every script name it met and had no reading for.
+        "scripts_from_the_table": set(), "scripts_not_read": set(),
+        "guards_not_read": [], "flags_from_the_source": {},
+        "people_leaving_by_script": set(),
+        "end_effects_with_nowhere_to_go": [], "effects_in_one_space": [],
         "left_by_script": [], "written_area_text": [], "text_for_no_area": [],
         "silent_creatures": [], "nameless_creatures": [], "spawned_creatures": [],
         "conversations_with_things": [],
@@ -1801,14 +2045,15 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             if convo:
                 placed.add(convo)
                 offered.add(convo)
-                first = _starting_index(dialogues[convo])
                 # An option needs something to call the speaker, so a creature
                 # the author left unnamed falls back to the handle it was
                 # placed under, which is at least the author's own word.
                 label = given or str(creature.get("Tag") or "someone").strip()
                 who.append(label)
-                options.append({"label": "Talk to %s" % label,
-                                "goto": "%s__%s_e%02d" % (slug, convo, first)})
+                for index, requires in _conversation_openings(
+                        dialogues[convo], "%s in %s" % (convo, loc_name), report):
+                    options.append(_conversation_option("Talk to %s" % label,
+                        "%s__%s" % (slug, convo), index, requires, person["id"]))
             elif given:
                 # Present, but carries no dialogue: named in the record and
                 # nothing to say. The run counts them apart from the people
@@ -1842,8 +2087,11 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                                   "", "", by_resref, creature_by_resref, report))
             report["spawned_creatures"].append(
                 "%s in %s (blueprint %s)" % (label, loc_name, blueprint.get("resref")))
-            options.append({"label": "Talk to %s" % label,
-                            "goto": "%s__%s_e%02d" % (slug, convo, _starting_index(dialogues[convo]))})
+            for index, requires in _conversation_openings(
+                    dialogues[convo], "%s in %s" % (convo, loc_name), report):
+                options.append(_conversation_option("Talk to %s" % label,
+                    "%s__%s" % (slug, convo), index, requires,
+                    str(blueprint.get("tag") or "").strip()))
 
         # A conversation can hang on a thing as well as on a person: the toolset
         # gives a placeable or a door one when using it should say something -
@@ -1865,8 +2113,15 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             offered.add(convo)
             placed.add(convo)
             report["conversations_with_things"].append("%s in %s" % (convo, loc_name))
-            options.append({"label": _object_label(obj, dialogues[convo]),
-                            "goto": "%s__%s_e%02d" % (slug, convo, _starting_index(dialogues[convo]))})
+            # No occupant: the option is offered for the thing it hangs on, and
+            # the document moves people out of spaces rather than things
+            # (ScriptsAndState.md §3, "People move, and leave"), so there is
+            # nothing whose going would take the option away.
+            for index, requires in _conversation_openings(
+                    dialogues[convo], "%s on %s in %s" %
+                    (convo, str(obj.get("Tag") or "a thing"), loc_name), report):
+                options.append(_conversation_option(_object_label(obj, dialogues[convo]),
+                    "%s__%s" % (slug, convo), index, requires))
 
         # Where you can go. Each door out resolves to the area holding the object
         # it names; a door onto the same area, and one naming something absent,
@@ -2037,9 +2292,23 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         slug = slug_of(resref)
         done_here = set()
         c_here = contents.get(resref, {})
-        carried = [_conversation_of(creature, dialogues, blueprints)
-                   for creature in c_here.get("creatures", [])]
-        carried += [convo for _blueprint, convo in spawned.get(resref, [])]
+        # Who carries each conversation into this area, by the id the occupant
+        # record gives them - the tag the module placed them under, which is
+        # what an option's condition names and what a leaving script moves. A
+        # conversation a thing carries has none, since the document moves people
+        # out of spaces and not things.
+        carrier = {}
+        for creature in c_here.get("creatures", []):
+            convo = _conversation_of(creature, dialogues, blueprints)
+            tag = str(creature.get("Tag") or "").strip()
+            if convo and tag:
+                carrier.setdefault(convo, tag)
+        carried = list(carrier)
+        for blueprint, convo in spawned.get(resref, []):
+            tag = str(blueprint.get("tag") or "").strip()
+            if convo and tag:
+                carrier.setdefault(convo, tag)
+            carried.append(convo)
         carried += [_object_conversation(obj, dialogues)
                     for obj in c_here.get("placeables", []) + c_here.get("doors", [])]
         # Where a conversation a door carries ends: through the door, because
@@ -2057,9 +2326,11 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             if not convo or convo in done_here or convo not in placed:
                 continue                       # two carriers may hold one conversation
             done_here.add(convo)
+            _record_scripts(dialogues[convo], report)
             locations_by_name[names[resref]]["spaces"].extend(
                 _conversation_spaces(dialogues[convo], "%s__%s" % (slug, convo),
-                                     door_through.get(convo, hub_of(resref)), report))
+                                     door_through.get(convo, hub_of(resref)), report,
+                                     carrier.get(convo, "")))
 
     report["placed_conversations"] = sorted(placed)
 
@@ -2075,14 +2346,18 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         u_hub, u_leave = "%s_hub" % u_slug, "%s_leave" % u_slug
         u_spaces, u_options = [], []
         for resref in unplaced:
+            _record_scripts(dialogues[resref], report)
             u_spaces.extend(_conversation_spaces(dialogues[resref], "unplaced__%s" % resref,
                                                  u_hub, report))
-            first = _starting_index(dialogues[resref])
             # Named by what it opens with, not by its resref: a player picking
             # from this list should read the line, and the run names the resref
-            # it came from for whoever has to go and place it properly.
-            u_options.append({"label": _opening_line(dialogues[resref]) or resref,
-                              "goto": "unplaced__%s_e%02d" % (resref, first)})
+            # it came from for whoever has to go and place it properly. Nobody
+            # carries one of these, so no option here says who has to be present.
+            for index, requires in _conversation_openings(
+                    dialogues[resref], "%s (no one carries it)" % resref, report):
+                u_options.append(_conversation_option(
+                    _opening_line(dialogues[resref]) or resref,
+                    "unplaced__%s" % resref, index, requires))
         u_options.append({"label": "Leave", "goto": u_leave})
         u_spaces.append({"id": u_leave, "action": "ChangeLocation",
                          "action_params": [region_display, names[entry_area], hub_of(entry_area)],
@@ -2513,6 +2788,32 @@ def main(argv=None):
     if report["left_by_script"]:
         print("  areas the original leaves by script, given a way back: %s"
               % ", ".join(report["left_by_script"]))
+    if report["flags_from_the_source"]:
+        print("  flags a conversation's script sets, written as a SetFlag action: %s"
+              % ", ".join("%s = %d" % (name, report["flags_from_the_source"][name])
+                          for name in sorted(report["flags_from_the_source"])))
+    if report["people_leaving_by_script"]:
+        print("  people a conversation's end script takes away, written as a "
+              "MovePerson action: %d conversation(s) (%s)"
+              % (len(report["people_leaving_by_script"]),
+                 "; ".join(sorted(report["people_leaving_by_script"]))))
+    if report["scripts_from_the_table"]:
+        print("  conversation scripts this tool read the meaning of, the document "
+              "holding no scripts: %s" % ", ".join(sorted(report["scripts_from_the_table"])))
+    if report["guards_not_read"]:
+        print("  openings guarded by a script this tool cannot read, left opening "
+              "where the original lists them first: %s" % "; ".join(report["guards_not_read"]))
+    if report["scripts_not_read"]:
+        print("  scripts on a conversation this tool had no reading for, so nothing "
+              "they did is in the document: %d (%s)"
+              % (len(report["scripts_not_read"]), ", ".join(sorted(report["scripts_not_read"]))))
+    if report["end_effects_with_nowhere_to_go"]:
+        print("  conversations that can end in a space without ending there, so the "
+              "end script has no home: %s"
+              % ", ".join(report["end_effects_with_nowhere_to_go"]))
+    if report["effects_in_one_space"]:
+        print("  spaces a flag and an ending both claim, so the flag was kept: %s"
+              % ", ".join(report["effects_in_one_space"]))
     if report["empty_areas"]:
         print("  areas with nothing to do: %s" % ", ".join(report["empty_areas"]))
     if report["renamed_locations"]:

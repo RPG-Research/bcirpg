@@ -168,6 +168,28 @@ var game_genre = ""
 #	under; the player's settings supply it for a new game. It changes no rule.
 var played_player = {}
 
+#Name: flags
+#Use: What this play-through has marked, {name: number}, as the module's SetFlag
+#	actions set it and its options' conditions read it - the original's
+#	SetLocalInt/GetLocalInt on the player character, which the engine kept on the
+#	object because a module has nowhere else to put it. A flag nothing has set is
+#	absent rather than 0: the game reads an absent flag as 0 the way GetLocalInt
+#	does, and writes only what was set, so a save says what happened.
+#	The flags are the play-through's rather than the character's, and they ride
+#	in the save beside `place` (GameSave.gd's `flags`) rather than in the
+#	character document, which is a sheet and an inventory
+#	(Documentation/ScriptsAndState.md §4 q1).
+var flags = {}
+
+#Name: people_moved
+#Use: Who a MovePerson action has taken out of the module, or put somewhere else,
+#	in the order it happened: one {person, to} record per move, `to` being
+#	[region, location, space] or [] for a person who is gone. Carried in the save
+#	and replayed on load, because the module document is initial state and would
+#	otherwise put a person the play-through has moved back where they were
+#	(GameSave.gd's `moves`).
+var people_moved = []
+
 #Name: autosave_armed
 #Use: Whether arriving at a space writes the game's own save (GameCurrent's
 #	autosave slot). Armed at the end of _ready(), because the space a game opens
@@ -565,6 +587,12 @@ func runXML_NodeBuilder(module_file_path:String)->Array:
 #	missing or malformed says why, in the output and in the console, and loads
 #	nothing: there is then no option to press, so play stops at the message.
 func runJSON_NodeBuilder(module_file_path:String)->Array:
+	#Reading a module is a play-through beginning: the flags a play-through sets
+	#	and the people it moves are its own, and a save restores them after this
+	#	(GameSave.gd's `flags` and `moves`). Nothing from the last one is carried
+	#	into this one, and the module document's own state is where each begins.
+	flags = {}
+	people_moved = []
 	var read = ModuleDocument.load_path(module_file_path)
 	if not read.ok:
 		return _module_load_failed(module_file_path, read.errors)
@@ -595,13 +623,18 @@ func runJSON_NodeBuilder(module_file_path:String)->Array:
 #	A thing the module has replies for is offered after the space's own options
 #	(_add_thing_options), which is the one other way a screen is reached from
 #	here.
+#	An option the play-through does not meet the condition of is not offered at
+#	all (_option_offered): a person the module no longer has here is not
+#	somebody to talk to, and a line the original guarded with a flag is the line
+#	for a play-through in that state. The keyboard still lands on the first
+#	option that is there, so what a space is for is unmoved.
 func show_space(space: Locale) -> void:
 	current_space = space
 	space.visited = true
 	create_response(space_text(space))
 	clear_prior_options()
 	for i in range(space.options_array.size()):
-		if i < space.destinations_array.size():
+		if i < space.destinations_array.size() and _option_offered(space, i):
 			create_option(space.options_array[i], space.destinations_array[i])
 	_add_thing_options(space)
 	focus_first_option()
@@ -609,6 +642,85 @@ func show_space(space: Locale) -> void:
 	#	render out of it (see autosave_armed).
 	if autosave_armed:
 		_autosave()
+
+
+#FUNCTION: Whether a space offers one of its own options
+#Params: the space, and the option's row in the space's three parallel arrays
+#Returns: true when the option is shown, which is what an option that asks
+#	nothing always is
+#Notes: The one place a condition in the module is read, so an option asking for
+#	somebody who is not here and one asking for a flag the play-through is not in
+#	the state of are answered the same way on every screen. An option past the
+#	end of the array asks nothing: a space built by a loader that states no
+#	conditions (the XML one) has no rows to read.
+#	A person has to be standing in this space, which is what the option is on: a
+#	conversation is something done with somebody in the room, and a person the
+#	play-through has seen leave is no longer offered. A flag has to be the number
+#	the condition names, with a flag nothing has set reading as 0 - the way the
+#	original's GetLocalInt answers for one - so the two complementary conditions a
+#	converted conversation's openings carry let exactly one of them through.
+func _option_offered(space: Locale, index: int) -> bool:
+	if index >= space.requires_array.size():
+		return true
+	var requires = space.requires_array[index]
+	if typeof(requires) != TYPE_DICTIONARY:
+		return true
+	if requires.has("occupant") and not _person_is_here(space, str(requires["occupant"])):
+		return false
+	if requires.has("flag"):
+		return _flag_value(str(requires["flag"])) == int(requires.get("is", 0))
+	return true
+
+
+#FUNCTION: Whether a person is standing in a space
+#Params: the space, and the id the module placed the person under
+#Returns: true when the space's occupants hold that id
+#Notes: The ids are the tags the module placed people under, which is what an
+#	option's condition names and what a MovePerson action moves, so a record
+#	carried from one space to another is still found by the id it was written
+#	with. A space that states no occupants (null) has nobody in it.
+func _person_is_here(space: Locale, id: String) -> bool:
+	return _occupant_record(space, id) != null
+
+
+#FUNCTION: A person's own record, as the space that holds them states it
+#Params: the space, and the id the module placed the person under
+#Returns: the {id, creature, ...} record, or null when nobody here has that id
+#Notes: The one place a person's record is looked up in a space, so what a
+#	condition asks and what a move moves cannot come to disagree.
+func _occupant_record(space: Locale, id: String):
+	if typeof(space.occupants) != TYPE_ARRAY:
+		return null
+	for person in space.occupants:
+		if typeof(person) == TYPE_DICTIONARY and str(person.get("id", "")) == id:
+			return person
+	return null
+
+
+#FUNCTION: The number a flag holds
+#Params: the flag's name
+#Returns: the number the play-through set it to, or 0 where nothing has set it
+#Notes: Reading an absent flag as 0 is the original's own answer to reading one
+#	(GetLocalInt on a local integer nothing ever set), and it is what makes the
+#	two conditions a converted conversation's openings carry a pair: an option
+#	asking for WeMet = 1 and one asking for WeMet = 0 are never both offered,
+#	and one of them always is.
+func _flag_value(name: String) -> int:
+	if not flags.has(name):
+		return 0
+	return int(flags[name])
+
+
+#FUNCTION: Mark what a play-through has done
+#Params: the flag's name and the number to give it, as a SetFlag action states
+#	them
+#Returns: Nothing
+#Notes: The only place a flag is written. A flag set twice keeps the last
+#	number, the way SetLocalInt does, and the save writes the flags as they
+#	stand rather than a history of them: what a play-through is in the state of
+#	is the last word on it.
+func _set_flag(name: String, value: int) -> void:
+	flags[name] = value
 
 
 #FUNCTION: Offer what the things in a space can be asked to do
@@ -996,6 +1108,20 @@ func change_node(destinationNode: String, _destinationParams: Array = []) -> voi
 	#Run provided action:
 	if target_Locale.locale_action == "ShowText":
 		show_space(target_Locale)
+	#The play-through's own state, changed by the action and then shown: a space
+	#	that sets a flag or moves a person still says its own words, and the screen
+	#	it says them on is the one the change is read from - a room whose people
+	#	have changed says so in the same breath. SetFlag stands where ShowText
+	#	would, and MovePerson stands on the space the conversation ends in, so
+	#	neither is ever run beside a text of its own.
+	elif target_Locale.locale_action == "SetFlag" && target_Locale.locale_action_params.size() == 2:
+		_set_flag(target_Locale.locale_action_params[0],
+			int(target_Locale.locale_action_params[1]))
+		show_space(target_Locale)
+	elif target_Locale.locale_action == "MovePerson" && \
+			target_Locale.locale_action_params.size() >= 1:
+		_move_person(target_Locale.locale_action_params)
+		show_space(target_Locale)
 	elif target_Locale.locale_action == "ChangeLocation" && target_Locale.destinations_array.size() == 1:
 		if (target_Locale.locale_action_params.size() == 3):
 			_relocate_to(target_Locale.locale_action_params)
@@ -1065,6 +1191,67 @@ func change_node(destinationNode: String, _destinationParams: Array = []) -> voi
 	focus_first_option()
 
 
+#FUNCTION: Move a person out of the module, or to another space
+#Params: the action's parameters: the person's id, and then either nothing -
+#	they are out of the module, which is what the original's EscapeArea does -
+#	or the region, location and space they now stand in
+#Returns: Nothing; an id the module does not have, or a place it does not have,
+#	is reported and nothing moves
+#Notes: The record travels with the person rather than being written again, so
+#	who they are - the definition they were placed from, their name, the
+#	conversation they carry - is what the module said about them wherever they
+#	end up. A person not in the module is one whose record is in no space at all:
+#	there is one way to be here, and that is to stand in a space, and an option
+#	asking after somebody finds them there or not at all (_person_is_here).
+#	Every move is recorded (people_moved) so a save can restore a play-through
+#	onto a module document, which is initial state and would otherwise have the
+#	person back where the document placed them.
+func _move_person(params: Array) -> void:
+	var id = str(params[0])
+	var where = []
+	if params.size() >= 4:
+		where = [str(params[1]), str(params[2]), str(params[3])]
+	var from = _space_holding(id)
+	if from == null:
+		push_warning("MovePerson: %s is not in this module." % id)
+		return
+	var person = _occupant_record(from, id)
+	#Where they are going is settled before they are taken out of where they are:
+	#	a move the module cannot make leaves the person standing, which is what
+	#	this function promises, and the erase below is the move itself.
+	var to = null
+	if not where.empty():
+		var found = findRelocationLocation(where)
+		if found["space"] == null:
+			push_warning("MovePerson: there is no place %s in this module." % str(where))
+			return
+		to = found["space"]
+	from.occupants.erase(person)
+	if to == null:
+		people_moved.append({"person": id, "to": []})
+		return
+	if typeof(to.occupants) != TYPE_ARRAY:
+		to.occupants = []
+	to.occupants.append(person)
+	people_moved.append({"person": id, "to": where})
+
+
+#FUNCTION: The space a person stands in
+#Params: the id the module placed them under
+#Returns: the Locale whose occupants hold that id, or null when none does
+#Notes: Every space of the module is asked, not the location the player is in: a
+#	move names the person and not where they are, the way the original's scripts
+#	look a person up by tag, and a conversation that leaves somebody in another
+#	area is a move like any other.
+func _space_holding(id: String):
+	for region in regionsArray:
+		for location in region.contained_subLocations:
+			for space in location.contained_subLocations:
+				if _occupant_record(space, id) != null:
+					return space
+	return null
+
+
 #FUNCTION: Move to another location
 #Params: region, location and space names, as a ChangeLocation action gives them
 #Returns: Nothing
@@ -1121,7 +1308,8 @@ func get_save_state(save_name: String) -> Dictionary:
 		"space": current_space.locale_name}
 	return {"ok": true, "errors": [],
 		"doc": GameSave.build(save_name, loaded_module, doc_place, game_genre,
-			played_player, pSingleton.pc, instances, place_states())}
+			played_player, pSingleton.pc, instances, place_states(), flags,
+			people_moved)}
 
 
 #FUNCTION: The state of the places this play-through has been in
@@ -1215,6 +1403,17 @@ func load_game_save(path: String) -> void:
 		return
 	instances = save.instances.duplicate(true)
 	_restore_place_states(save.get("places"))
+	#The play-through's own state, put back onto the module document the game has
+	#	just read: what it marked (flags) and who its actions took out of the
+	#	module or put somewhere else (people_moved, replayed in the order it
+	#	happened, which is the move itself and not a second way of making one).
+	#	Both blocks are optional, the way the player's is: a save written before
+	#	the game kept them holds no flags and no moves, and loads with the module
+	#	as its document states it.
+	var recorded = save.get("flags")
+	flags = recorded.duplicate(true) if typeof(recorded) == TYPE_DICTIONARY else {}
+	people_moved = []
+	_replay_moves(save.get("moves"))
 	game_genre = str(save.genre)
 	#The save's own record of who was playing wins, the way its genre does; a save
 	#written before that record existed keeps the settings' answer.
@@ -1246,6 +1445,34 @@ func _restore_place_states(places) -> void:
 			str(entry.get("location", "")), str(entry.get("space", ""))])
 		if found["space"] != null and bool(entry.get("visited", false)):
 			found["space"].visited = true
+
+
+#FUNCTION: Put back the people a save's play-through moved
+#Params: the save's list of move records, or null in a save written before the
+#	game kept one
+#Returns: Nothing; a move the module cannot make is reported and passed over
+#Notes: Every move is replayed through _move_person, the function the action
+#	itself runs, rather than being read into a state of its own: a move is a
+#	thing that happened and the module document is where the play-through
+#	started from, so putting the people back is making the same moves again -
+#	one way of moving a person stands in the game, and not two.
+#	A record the module can no longer make - a person the document has stopped
+#	placing, a space it has dropped - is passed over the way a place record is,
+#	and the play goes on: what is restored is what can be.
+func _replay_moves(moves) -> void:
+	if typeof(moves) != TYPE_ARRAY:
+		return
+	for entry in moves:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var id = str(entry.get("person", ""))
+		if id == "":
+			continue
+		var where = entry.get("to")
+		if typeof(where) != TYPE_ARRAY or where.empty():
+			_move_person([id])
+		elif where.size() >= 3:
+			_move_person([id, str(where[0]), str(where[1]), str(where[2])])
 
 
 #FUNCTION: The keyboard starts here
@@ -1308,4 +1535,9 @@ func _show_load_error(kind: String, path: String, what: String, errors: Array) -
 	current_region = null
 	current_location = null
 	current_space = null
+	#The play-through goes with the module it was being played on: a flag set and
+	#	a person moved are answers about a document that is no longer loaded, and
+	#	what is left on screen is the message, with no options to press.
+	flags = {}
+	people_moved = []
 	clear_prior_options()

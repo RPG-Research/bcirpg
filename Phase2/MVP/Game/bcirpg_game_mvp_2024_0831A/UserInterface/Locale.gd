@@ -19,6 +19,20 @@ var locale_action = "Default action"
 var locale_action_params = []
 var options_array = []
 var destinations_array = []
+# What each option of the two arrays above asks of the play-through, by the same
+# index, as the module document states it: {occupant?, flag?, is?}, or an empty
+# object for an option that asks nothing. It is the third array of the row the
+# other two make, so a label, where it goes and what it needs cannot land on
+# different rows, and it is empty where the document states nothing - every
+# space of a hand-written module, and the XML loader's.
+#	A person's id has to be standing in the location the space is in, and a flag
+#	has to equal the number the document asks for; a flag nothing has set reads
+#	as 0, which is what the original's GetLocalInt answers for one. The game
+#	reads it in show_space (Game._option_offered):
+#	an option whose condition does not hold is not shown, which is how a
+#	conversation follows the person who carries it and how a guarded opening of
+#	the original's is offered (Documentation/ScriptsAndState.md §3, §4 q1).
+var requires_array = []
 var contained_subLocations = []
 var is_starting_locale = false;
 # What a space starts with, as the module document states it: a list of

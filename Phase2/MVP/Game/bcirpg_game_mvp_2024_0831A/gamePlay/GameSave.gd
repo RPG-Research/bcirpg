@@ -27,6 +27,18 @@
 #	what a space does the first time and what it does after is not the module
 #	document's to say (Documentation/ScriptsAndState.md §4 q8), and the record is
 #	here so that the play-through is not lost while that is decided.
+#	What the play itself has done is kept in two more optional blocks beside
+#	`place`: `flags`, {name: number}, is what the module's SetFlag
+#	actions have marked - the original's SetLocalInt on the player character,
+#	which the engine kept on the object because a module has nowhere else to put
+#	it - and `moves` is one {person, to} record per MovePerson action, `to` being
+#	[region, location, space] or [] for a person the play-through has taken out
+#	of the module. A flag belongs to the play-through rather than to the
+#	character, whose document is a sheet and an inventory, so it is kept here and
+#	not there (Documentation/ScriptsAndState.md §4 q1); and a person's record is
+#	a placement's, so the move is kept here as the fact it is and replayed onto
+#	the module document on load (Game.gd, _replay_moves) rather than the document
+#	being rewritten.
 #	Nothing here touches the scene tree or an autoload, so the reader can be
 #	exercised by a headless MainLoop (test_scripts/).
 
@@ -47,8 +59,9 @@ const AUTOSAVE_NAME = "Autosave"
 #Params: the slot name, {id, path, version?} for the module, {region,
 #	location, space}, the genre the game is played in, {name, risk_threshold}
 #	for the player at the keyboard, the character template, the world's
-#	instance list, and the places with the state the play-through has for them,
-#	each {region, location, space, ...}
+#	instance list, the places with the state the play-through has for them,
+#	each {region, location, space, ...}, what the play-through has marked
+#	({name: number}), and the people its actions have moved, each {person, to}
 #Returns: the document save_to() writes
 #Notes: The genre is the game's, not the player's: a game (and in a
 #	multiplayer session, every participant) plays in the genre it was started
@@ -57,7 +70,7 @@ const AUTOSAVE_NAME = "Autosave"
 #	validated by save_to() before it is written.
 static func build(save_name: String, module_info: Dictionary, place: Dictionary,
 		genre: String, player: Dictionary, character, instances: Array,
-		places: Array = []) -> Dictionary:
+		places: Array = [], flags: Dictionary = {}, moves: Array = []) -> Dictionary:
 	var character_data = {}
 	if character != null and character.has_method("to_dict"):
 		character_data = CharacterDocument.document(character)
@@ -70,6 +83,8 @@ static func build(save_name: String, module_info: Dictionary, place: Dictionary,
 		"player": player.duplicate(true),
 		"place": place.duplicate(true),
 		"places": places.duplicate(true),
+		"flags": flags.duplicate(true),
+		"moves": moves.duplicate(true),
 		"character": character_data,
 		"instances": instances.duplicate(true)
 	}
@@ -100,6 +115,8 @@ static func validate(doc) -> Array:
 	_validate_module(doc.get("module"), errors)
 	_validate_place(doc.get("place"), errors)
 	_validate_places(doc.get("places"), errors)
+	_validate_flags(doc.get("flags"), errors)
+	_validate_moves(doc.get("moves"), errors)
 	CharacterDocument.validate(doc.get("character"), errors, "character")
 
 	var instances = doc.get("instances")
@@ -168,6 +185,69 @@ static func _validate_places(places, errors: Array) -> void:
 					[i, field])
 		if places[i].has("visited") and typeof(places[i]["visited"]) != TYPE_BOOL:
 			errors.append("places[%d].visited: not a flag" % i)
+
+
+#FUNCTION: Check the block recording what the play-through has marked
+#Params: the block, and the error list to add to
+#Returns: None
+#Notes: Optional like the others: a save written before the game kept it holds
+#	none, and loads with nothing marked. Every value must be a number, because a
+#	flag is read as one and a condition in the module asks whether it is one -
+#	and a whole number, since the number is what a condition compares.
+#	A flag nothing has set is not a flag the save writes, so the block says what
+#	happened and nothing else: a name in it is a name the play-through set.
+static func _validate_flags(flags, errors: Array) -> void:
+	if flags == null:
+		return
+	if typeof(flags) != TYPE_DICTIONARY:
+		errors.append("flags: not an object")
+		return
+	for name in flags:
+		var value = flags[name]
+		if typeof(value) != TYPE_INT and typeof(value) != TYPE_REAL:
+			errors.append("flags.%s: not a number" % str(name))
+		elif int(value) != value:
+			errors.append("flags.%s: not a whole number" % str(name))
+
+
+#FUNCTION: Check the list recording the people the play-through moved
+#Params: the list, and the error list to add to
+#Returns: None
+#Notes: Optional, and every entry must name a person: a move that names nobody
+#	is a record of nothing, and the game would rather refuse the save than keep
+#	less of the play-through than it holds. `to` is checked for being the place
+#	the person was sent to - three names, or an empty list for a person taken out
+#	of the module - and left unchecked when it is not, which is a move the game
+#	passes over rather than one it cannot read.
+#	Whether the person is still in the module, and whether the place still
+#	exists, is not asked here, for the reason the place records are not asked
+#	about: a module the document has changed under a save is not a fault of the
+#	save, and the game passes over what it cannot do (Game.gd, _replay_moves).
+static func _validate_moves(moves, errors: Array) -> void:
+	if moves == null:
+		return
+	if typeof(moves) != TYPE_ARRAY:
+		errors.append("moves: not an array")
+		return
+	for i in range(moves.size()):
+		if typeof(moves[i]) != TYPE_DICTIONARY:
+			errors.append("moves[%d]: not an object" % i)
+			continue
+		if not ItemInstance.non_empty_string(moves[i].get("person")):
+			errors.append("moves[%d].person: missing or not a non-empty string" % i)
+		var to = moves[i].get("to")
+		if to == null:
+			continue
+		if typeof(to) != TYPE_ARRAY:
+			errors.append("moves[%d].to: not an array" % i)
+			continue
+		if not to.empty():
+			if to.size() != 3:
+				errors.append("moves[%d].to: not three names" % i)
+				continue
+			for k in range(to.size()):
+				if not ItemInstance.non_empty_string(to[k]):
+					errors.append("moves[%d].to[%d]: not a non-empty string" % [i, k])
 
 
 #FUNCTION: Check the block recording who was at the keyboard

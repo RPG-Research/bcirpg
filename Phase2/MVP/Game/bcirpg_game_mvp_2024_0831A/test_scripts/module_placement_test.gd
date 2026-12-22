@@ -78,6 +78,14 @@ const TREE_WORDS = "Birds play in the branches above you"
 # module text refers to items by it (**/id** flags).
 const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789_"
 
+# The dog, and the lines the source's own guards choose between: what a
+#	conversation's scripts leave in the document is piece 3 and piece 4 of
+#	Documentation/ScriptsAndState.md, and this is the one conversation in the
+#	module whose scripts the converter's table can read.
+const DOG = "p1_F7_injured_animal"
+const WHINES = "*whines*"
+const BARK = "*Bark*"
+
 var failures = 0
 
 
@@ -561,6 +569,102 @@ func _run() -> void:
 			and ModuleText.use_text("jailchest", "open", items) == "",
 		"and the one use the converter gave words to says them, the rest being the game's own to answer")
 
+	# -- the dog: what a conversation's own scripts leave in the document
+	#
+	# A module document holds no scripts, so the converter writes down what the
+	# source's own said (nwn_to_module.py, CONVERSATION_SCRIPTS): a space may set
+	# a flag, a space a conversation can only end in may move a person out of the
+	# module, and an option may ask for the state of one before it is offered.
+	# The dog in the scrub is the one conversation in this module whose scripts
+	# the converter's table can read, and it covers the whole of the mechanism:
+	# `meetdog` sets WeMet on the player as the talk opens, `metdog` guards the
+	# second of the source's two starting links, and `rundoggy` is the
+	# conversation's own end script - EscapeArea, which runs the dog off to a
+	# tagged waypoint, and is in this game a person out of the module.
+	var scrub_hub = _space_of_id(doc, "The_scrub_hub")
+	var talk = _options_labelled(scrub_hub, "Talk to Dog")
+	_check(talk.size() == 2, "the room the dog is caught in offers talking to it")
+	_check(talk.size() == 2 and \
+			_condition(talk[0]) == "flag=WeMet,is=1,occupant=" + DOG and \
+			_condition(talk[1]) == "flag=WeMet,is=0,occupant=" + DOG,
+		"as the pair the source's two starting links are: the line for a play-through that has met it, and the line for one that has not")
+	_check(talk.size() == 2 and \
+			str(talk[0].get("goto", "")) == "The_scrub__p1_f7_inj_dog_e05" and \
+			str(talk[1].get("goto", "")) == "The_scrub__p1_f7_inj_dog_e00",
+		"each reaching the line the source's own guard chooses it for")
+	_check(_space_text(doc, "The_scrub__p1_f7_inj_dog_e05") == BARK and \
+			_space_text(doc, "The_scrub__p1_f7_inj_dog_e00") == WHINES,
+		"and those being the two lines the source wrote for those groups")
+
+	# The mark, and what it guards: the talk's opening space sets the flag, which
+	#	is where the source set it - on the player, when the conversation began,
+	#	the engine having nowhere else to keep it (ScriptsAndState.md §4 q1).
+	var whines = _space_of_id(doc, "The_scrub__p1_f7_inj_dog_e00")
+	_check(str(whines.get("action", "")) == "SetFlag" and _params(whines) == "WeMet,1",
+		"the space the talk opens in is where the mark is set, as the source's own script set it")
+
+	# And the other half: the conversation's end script belongs to the
+	#	conversation and not to one way through it, so every line the talk can end
+	#	on moves the dog out. That is what the source did however the talk went -
+	#	including the ending where the animal is killed, whose own `deaddog_f7` is
+	#	a script the converter's table cannot read, so what a death comes to is not
+	#	in the document and the ending says only what the author wrote.
+	var moved = []
+	for ending in ["The_scrub__p1_f7_inj_dog_e02", "The_scrub__p1_f7_inj_dog_e03",
+			"The_scrub__p1_f7_inj_dog_e04", "The_scrub__p1_f7_inj_dog_e05"]:
+		var leave = _space_of_id(doc, ending)
+		if str(leave.get("action", "")) == "MovePerson" and _params(leave) == DOG:
+			moved.append(ending)
+	_check(moved.size() == 4,
+		"every line the talk can end on takes the dog out of the module, which is what the source's end script did however the talk went")
+	_check(_space_text(doc, "The_scrub__p1_f7_inj_dog_e02").begins_with("You kill the animal"),
+		"the ending where the animal dies says what the author wrote, the source's own death script being one the table cannot read")
+
+	# What the game reads, read here instead: a condition is about somebody the
+	#	room it stands in holds, a flag it asks after is one the document sets
+	#	somewhere, and a flag is asked after on both sides - the state the source's
+	#	guard asks for, and the state it does not - so a play-through in either
+	#	state is offered exactly one of the two, which is the ordered starting
+	#	list the source had, written as a filter.
+	var gated = 0
+	var homeless = 0
+	var one_sided = 0
+	var unset = {}
+	var marks = _flags_set_in(doc)
+	for whose in holdings:
+		var options = whose["space"].get("options", [])
+		for option in options:
+			if typeof(option) != TYPE_DICTIONARY or not option.has("requires"):
+				continue
+			gated += 1
+			var who = str(option["requires"].get("occupant", ""))
+			if who != "" and not _person_here(whose["space"], who):
+				homeless += 1
+				print("        %s: '%s' asks for %s, who is not here"
+					% [whose["space"].get("id"), option.get("label"), who])
+			var flag = str(option["requires"].get("flag", ""))
+			if flag != "" and not marks.has(flag):
+				unset[flag] = true
+				print("        %s: '%s' asks after %s, which nothing sets"
+					% [whose["space"].get("id"), option.get("label"), flag])
+			if flag != "" and not _aside_the_other(options, option):
+				one_sided += 1
+				print("        %s: '%s' asks after %s on one side only"
+					% [whose["space"].get("id"), option.get("label"), flag])
+	_check(gated == 13 and homeless == 0,
+		"every option that asks for somebody asks about a room's own people (%d condition(s), none homeless)" % gated)
+	_check(unset.empty(),
+		"and every flag one asks after is one the document sets somewhere (%s)" % str(unset.keys()))
+	_check(one_sided == 0,
+		"and every flag is asked after on both sides: the state the source's guard asks for, and the state it does not")
+	# The mark is the play-through's own: the source kept it on the player
+	#	character because the engine had nowhere else, and here it is the save's
+	#	(ScriptsAndState.md §4 q1), which is why the document names it and sets it
+	#	in one place and nowhere else.
+	_check(_flags_set_in(doc).size() == 1 and _flags_set_in(doc).has("WeMet") and \
+			marks.has("WeMet"),
+		"the one flag the module's conditions turn on being the one its own script set")
+
 	_finish()
 
 
@@ -795,6 +899,100 @@ func _conversation_is_offered(doc, conversation: String) -> bool:
 							str(option.get("goto", "")).find("__" + conversation + "_e") >= 0:
 						return true
 	return false
+
+
+#FUNCTION: One space of the document, by the id it is written under
+#Returns: the space record, or {} where the document holds none
+func _space_of_id(doc, id: String) -> Dictionary:
+	for region in doc.get("regions", []):
+		if typeof(region) != TYPE_DICTIONARY:
+			continue
+		for location in region.get("locations", []):
+			if typeof(location) != TYPE_DICTIONARY:
+				continue
+			for space in location.get("spaces", []):
+				if typeof(space) == TYPE_DICTIONARY and str(space.get("id", "")) == id:
+					return space
+	return {}
+
+
+#FUNCTION: What a space says, as the document writes it
+func _space_text(doc, id: String) -> String:
+	return str(_space_of_id(doc, id).get("text", ""))
+
+
+#FUNCTION: A space's options under one label
+func _options_labelled(space, label: String) -> Array:
+	var out = []
+	for option in space.get("options", []):
+		if typeof(option) == TYPE_DICTIONARY and str(option.get("label", "")) == label:
+			out.append(option)
+	return out
+
+
+#FUNCTION: An action's parameters as one string
+func _params(space) -> String:
+	var params = space.get("action_params", [])
+	var said = []
+	for param in params:
+		said.append(str(param))
+	return PoolStringArray(said).join(",")
+
+
+#FUNCTION: A condition as one string, its parts sorted, so two can be compared
+#Notes: Godot 3's Dictionary == is reference equality, and a document's key order
+#	is the order it was written in, so a condition is compared by its parts. The
+#	number is compared as it prints, which is how a JSON round trip leaves it:
+#	"is": 1 is read back as a float and prints as 1.
+func _condition(option) -> String:
+	var requires = option.get("requires", {})
+	if typeof(requires) != TYPE_DICTIONARY:
+		return "<none>"
+	var said = []
+	for key in requires.keys():
+		said.append("%s=%s" % [str(key), str(requires[key])])
+	said.sort()
+	return PoolStringArray(said).join(",")
+
+
+#FUNCTION: Whether a space holds a person by that id
+func _person_here(space, id: String) -> bool:
+	for person in space.get("occupants", []):
+		if typeof(person) == TYPE_DICTIONARY and str(person.get("id", "")) == id:
+			return true
+	return false
+
+
+#FUNCTION: Whether another option in the same space asks after the same flag with
+#	the other number
+#Notes: The two are the same record compared by identity, which is what Godot 3's
+#	Dictionary == gives: the one option is not another option.
+func _aside_the_other(options, option) -> bool:
+	var requires = option.get("requires", {})
+	for other in options:
+		if typeof(other) != TYPE_DICTIONARY or other == option:
+			continue
+		var theirs = other.get("requires", {})
+		if typeof(theirs) != TYPE_DICTIONARY:
+			continue
+		if str(theirs.get("flag", "")) == str(requires.get("flag", "")) and \
+				int(theirs.get("is", 0)) != int(requires.get("is", 0)):
+			return true
+	return false
+
+
+#FUNCTION: Every flag the document's own spaces set, by name
+func _flags_set_in(doc) -> Dictionary:
+	var marks = {}
+	for region in doc.get("regions", []):
+		for location in region.get("locations", []):
+			for space in location.get("spaces", []):
+				if typeof(space) != TYPE_DICTIONARY or str(space.get("action", "")) != "SetFlag":
+					continue
+				var params = space.get("action_params", [])
+				if params.size() == 2:
+					marks[str(params[0])] = true
+	return marks
 
 
 #FUNCTION: One definition by id, or null

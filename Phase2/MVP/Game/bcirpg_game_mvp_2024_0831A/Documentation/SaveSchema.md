@@ -4,10 +4,10 @@ Design note for the file a play-through is kept in. One JSON document per named 
 `gamePlay/GameSave.gd`, in `user://saves/<name>.json`. The single-player screen lists the
 directory and plays one; the Save Game screen writes a slot and leaves the game.
 
-**Status:** implemented for position, where the play-through has been, the character document and
-the world's item instances. Instances are carried and validated but the game creates none yet —
-#125 places items and #126 shows an inventory. Output history, conflict state and
-provision-drawing bookkeeping are not in this save.
+**Status:** implemented for position, where the play-through has been, what it has marked and who
+its actions have moved, the character document and the world's item instances. Instances are
+carried and validated but the game creates none yet — #125 places items and #126 shows an
+inventory. Output history, conflict state and provision-drawing bookkeeping are not in this save.
 
 ## A save is a checkpoint
 
@@ -59,6 +59,10 @@ state into it.
     { "region": "Realm of Tempestia", "location": "Island of Sorrows",
       "space": "Deck_000", "visited": true }
   ],
+  "flags": { "WeMet": 1 },
+  "moves": [
+    { "person": "p1_F7_injured_animal", "to": [] }
+  ],
   "character": { "id": "gandalf", "name": "Gandalf", "profession": "Wizard",
                  "system": "OPEND6", "player_capabilities": [ ... ],
                  "inventory": [ ... ] },
@@ -93,8 +97,9 @@ state into it.
 - **places** is what the play-through knows about the places it has been in: one record per place,
   `{ region, location, space, ... }`, keyed exactly as `place` is and matched the same way. The
   state is the world's rather than the character's, which is why it is here and not in the
-  character document. The record is the place's own, so a later piece adds a field to it — who
-  has been met there, what has been taken from it — instead of a list of its own beside this one;
+  character document. The record is the place's own, so a later piece adds a field to it — what
+  has been taken from it, whether a thing here has been opened — instead of a list of its own
+  beside this one;
   what a place carries today is `visited`, a flag the game sets on every space it shows.
   A place's record is a set and not a path: leaving a space does not take it out, nothing records
   an order, and nothing records how often. A space is recorded when it is shown, whatever brought
@@ -106,6 +111,26 @@ state into it.
   loads, and its record then holds the single space it opens on. An entry naming a place this
   module no longer has is passed over on load rather than refused — the save is read without the
   module, and a play can go on without the record of a place that is gone.
+- **flags** is what the play-through has marked: `{name: number}`, one entry per `SetFlag` action
+  a space ran (`ScriptsAndState.md` §2). It is the original's `SetLocalInt(GetPCSpeaker(), …)`,
+  which the engine kept on the player's own object because a module has nowhere else to put it —
+  and the note's §4 q1 asked whether a flag is the character's: **it is not**, because the
+  character document is a sheet and an inventory rather than a play-through's memory, so a flag
+  rides here beside `place`. A flag nothing has set is not written, so a name in this block
+  is a name the play-through set, and a condition asking after a flag the block does not hold gets
+  the 0 the module's own `GetLocalInt` would have answered with. Values are whole numbers, which
+  is what a condition compares against.
+- **moves** is one `{person, to}` record per `MovePerson` action, in the order they happened.
+  `person` is the tag the module placed someone under — the same handle a condition names, and the
+  one the original's own scripts look a person up by — and `to` is `[region, location, space]` for
+  a person sent to a named space, or `[]` for a person the play-through has taken out of the module
+  altogether, which is what the source's `EscapeArea` comes to. The move is kept as the fact it is
+  and **replayed onto the module document on load** rather than the document being rewritten: the
+  module is initial state, so putting the people back is making the same moves again in the same
+  order. A move the module cannot make — a person it no longer places, a place it no longer has —
+  is passed over with the person left standing, the way a place record naming a missing place is,
+  and only moves that happened are recorded: a move naming nobody is a record of nothing, and the
+  save refuses to keep less of the play-through than it holds.
 - **character** *is* the character document (`CharacterSchema.md`), embedded verbatim: the
   character's identity, the game system its sheet is written in, the sheet itself (the
   template's own fields plus every `Char_Capability`, including `uses_current`/`uses_max`, so
@@ -133,7 +158,8 @@ the game offers no options, so nothing is half-loaded.
 ## Save and load in the game
 
 - `Game.get_save_state(name)` captures the module reference, the current place, the character
-  singleton and the instance list. It refuses when no module or place is loaded.
+  singleton, the instance list, the flags the play has set and the moves it has made. It refuses
+  when no module or place is loaded.
 - `Game.load_game_save(path)` validates, resolves and rebuilds the module graph, restores the
   character onto the singleton, and renders the saved space **without running its action** —
   loading a save on a die-roll or conflict test must not reroll or restart it.
@@ -151,6 +177,17 @@ the game offers no options, so nothing is half-loaded.
   carrying the set, a place restored that the game does not open on, and a save with no list or a
   place the module has dropped both still opening — and `game_save_test.gd` holds the document's
   round trip and what it refuses.
+- What the play has marked and moved is restored the same way, and read the same way: a save that
+  carries no `flags` or no `moves` — every save written before the game kept them — loads with an
+  empty set and the people where the module puts them, so the module document alone is what such a
+  save opens on. Reading a module is a play-through beginning, so the game clears both when it
+  reads one (a new game, or a save about to be restored into it) and then puts the save's back:
+  `load_game_save()` takes the `flags` block as it stands and replays the `moves` in order through
+  the same `_move_person` a `MovePerson` action uses, so a person is put where the save says by the
+  move that put them there. `test_scripts/dog_test.gd` plays that out — the dog's `SetFlag` in a
+  save, its escape in another, both in one, and a save taken mid-conversation that still finds the
+  animal in the scrub — and `state_test.gd` does it against a module written for the test, both
+  `MovePerson` forms included, and the stale records a module that changed under a save leaves.
 - `Game.show_space()` writes the autosave, once the game is up: `autosave_armed` is set at the end
   of `_ready()`, because the space a game opens on is rendered while the character is still being
   settled onto the singleton, and a save written then would record one with no id and no system.
@@ -167,11 +204,12 @@ the game offers no options, so nothing is half-loaded.
   history viewer pages through those same responses — but nothing writes it into a save, and a
   new game or a loaded save starts with an empty history.
 - What has happened **to** the things in the world, which is the same kind of state a place now
-  carries: nothing records meeting an occupant — a space's `occupants` are carried from the module
-  verbatim, and no play-through writes to them — and an instance records no condition beyond
-  `quantity` and `charges_current`, so an open chest or a broken thing has nowhere to be said.
-  A place's record is the shape the first belongs in, and an instance is where the second would
-  go; both are `ScriptsAndState.md` §4 q8's other half.
+  carries: nothing records a condition *on* an occupant — a space's `occupants` are carried from
+  the module verbatim, and what a play-through changes about them is a `moves` record and, for
+  having met someone, a flag, rather than a field on the placement — and an instance records no
+  condition beyond `quantity` and `charges_current`, so an open chest or a broken thing has nowhere
+  to be said. A place's record is the shape the first belongs in, and an instance is where the
+  second would go; both are `ScriptsAndState.md` §4 q8's other half.
 
 ## Open questions
 
