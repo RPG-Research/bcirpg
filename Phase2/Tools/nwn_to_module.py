@@ -299,6 +299,28 @@ def read_module_ifo(data):
             "start_year": root.get("Mod_StartYear")}
 
 
+def _toolset_boxes(obj):
+    """The toolset's own verb boxes on a placement, ticked ones only.
+
+    *The Aurora Toolset Manual* v1.06 §8.3.1 has the four things a player can do
+    with a placeable: use it (`Useable`, and only while it is not also a
+    container), open it (a container's click opens the inventory instead), bash
+    it while it is not a plot, or examine its name and its description. These are
+    the boxes behind that list, and they are read off the placement rather than
+    off a blueprint because the toolset writes them into the object the area
+    placed - every object, ticked or not, so an unticked box is a 0 in the file
+    and never an absent field, and only a ticked one says anything.
+    """
+    boxes = {}
+    if obj.get("HasInventory"):
+        boxes["container"] = True
+    if obj.get("Useable"):
+        boxes["useable"] = True
+    if obj.get("Plot"):
+        boxes["plot"] = True
+    return boxes
+
+
 def read_area_contents(data):
     """An area's .git: what is actually placed in it.
 
@@ -354,9 +376,9 @@ def read_area_contents(data):
         entry = pick(p, ("Tag", "LocName", "TemplateResRef", "Description") + STARTER_EVENTS)
         entry["contents"] = contents(p)
         #HasInventory is the source's own word for a container, kept whether or
-        #not the module put anything in it: an empty chest is still a chest.
-        if p.get("HasInventory"):
-            entry["container"] = True
+        #not the module put anything in it: an empty chest is still a chest. The
+        #rest of the boxes are read beside it: _toolset_boxes.
+        entry.update(_toolset_boxes(p))
         return entry
 
     return {
@@ -375,6 +397,7 @@ def read_area_contents(data):
         "doors": [pick(d, ("Tag", "LinkedTo", "LinkedToModule", "TemplateResRef",
                            "Description", "LocName", "GenericType_New", "Conversation")
                           + STARTER_EVENTS) | {"contents": contents(d)}
+                  | _toolset_boxes(d)
                   for d in items("Door List")],
         "triggers": [pick(t, ("Tag", "LinkedTo", "LinkedToModule", "TransitionDestin"))
                      for t in items("TriggerList")],
@@ -856,10 +879,15 @@ def _held_in_a_space(thing):
 
     A thing is held when it holds something - a chest's contents are placements
     inside it, and a placement names a definition, so a thing with contents has
-    to be one - and when the author wrote words about it, because words are what
-    a room offers a thing by and a room cannot offer what it has no record of
-    (ScriptsAndState.md §5). Everything else an area places is scenery: a tree
-    nobody wrote about, a fence, a campfire stands in the area's own prose and
+    to be one - and when the author made something of it, because a room offers a
+    thing by what it can answer with and a room cannot offer what it has no
+    record of (ScriptsAndState.md §5). The author makes something of a thing by
+    writing words about it - a description is what a room offers to look at - or
+    by ticking a box that gives it a verb: `Useable` is the toolset's own lever
+    for a placeable being interactive at all, and the tracks the original lets a
+    player follow are the one thing in this module it is ticked on and nothing
+    else is. Everything else an area places is scenery: a tree nobody wrote about
+    and nobody can use, a fence, a campfire stands in the area's own prose and
     nowhere else, which is most of what an area places.
 
     ModuleSchemas.md §4 states the same thing from the other side: a provision
@@ -870,10 +898,40 @@ def _held_in_a_space(thing):
     the catalogue defines a placeable that holds something by its tag, and a
     door has no tag of its own to be defined by - every door of a stock kind
     wears the one resref - so nothing here keeps a door's own inventory. A door
-    is a way on, and nothing opens one yet (#125, #126).
+    is a way on - the room offers the way through it as an option of the room's
+    own - and the verb the toolset gives it is carried beside that, doing nothing
+    yet (#125, #126).
     """
-    return bool(thing.get("container") or thing.get("contents")
+    return bool(thing.get("container") or thing.get("contents") or thing.get("useable")
                 or str(thing.get("Description") or "").strip())
+
+
+def _verbs_the_source_offers(thing, kind):
+    """The verbs the original offered on a placed thing, as its own boxes say.
+
+    The same manual page _toolset_boxes reads: a player can use a placeable with
+    `Useable` ticked and not also a container, open it when it is a container,
+    bash it while it is not a plot, or examine it. A door opens - that is what a
+    door is - and is bashed on the same rule as anything else. Looking at a thing
+    is not listed: a description is the thing's own words and the game offers the
+    verb for it itself (ScriptsAndState.md §5), so what is here is a thing's
+    verbs *besides* being looked at.
+
+    Nothing resolves any of them. A verb is carried because it is what the
+    original offered, so that a player can be shown the whole of what a thing can
+    be asked and so that the game has something to answer for (#128).
+    """
+    holds = bool(thing.get("container") or thing.get("contents"))
+    verbs = []
+    if kind == "doors":
+        verbs.append("open")
+    elif thing.get("useable") and not holds:
+        verbs.append("use")
+    if holds and "open" not in verbs:
+        verbs.append("open")
+    if not thing.get("plot"):
+        verbs.append("bash")
+    return verbs
 
 
 def _thing_id(thing, by_resref):
@@ -995,12 +1053,15 @@ NAMES = {
     "dinnerchest": "a chest",
     "jailchest": "a chest",
     "p1h5lootbag": "a loot bag",
-    # Scenery the author wrote words for, named the same way. The source ships
+    # Scenery the author made something of, named the same way. The source ships
     # no blueprint for these, so each takes the definition its resref names, and
-    # the toolset typed no name on the one placement that has words (LocName
-    # "Exit" is the tag EXIT read back, and the tree has none at all).
+    # the toolset typed no name on any of them (LocName "Exit" is the tag EXIT
+    # read back, the tree and the tracks have none at all). The tracks are the
+    # one thing here he gave a verb to and no words: `Useable` ticked on every
+    # placement of them, and `Plot` with it, so they are used and not bashed.
     "nw_door_stone": "a stone door",
     "x3_plc_treem017": "a tree",
+    "tracks": "tracks",
     # Blueprints the module ships, named by the resref's own word.
     "castlekey": "a castle key",
     # The one shipped thing the module wears rather than places: it_crewps025 is
@@ -1075,12 +1136,20 @@ def _catalogue(blueprints, contents, report):
       ships no blueprint for this module's chests, so the thing placed is the only
       word there is: its tag is the id, the name it was placed under is the name,
       and HasInventory is the container aspect;
-    * a thing the author described is a definition whether or not it holds
-      anything itself: a room offers a thing by the words it can answer with, so
-      the scenery a space would not otherwise record - a stone door, a fruit
-      tree - is a thing it holds, and is defined here by the source's own resref
-      like anything else the module ships no blueprint for. The words an author
-      wrote on one placement are the definition's, and so the kind's;
+    * a thing the author made something of is a definition whether or not it
+      holds anything itself: a room offers a thing by what it can answer with, so
+      the scenery a space would not otherwise record - a stone door, a fruit tree
+      the author wrote about, the tracks he lets a player follow - is a thing it
+      holds, and is defined here by the source's own resref like anything else
+      the module ships no blueprint for. The words an author wrote on one
+      placement are the definition's, and so the kind's;
+    * a thing's other verbs are the definition's too, since the boxes behind them
+      are what the author ticked on the thing rather than words he wrote about
+      it, and a definition is where a thing's verbs live (ItemSchemas.md §8). A
+      converted verb carries no words at all: the original's `OnUsed` script is
+      not something a module document can run, and nothing here invents prose for
+      it. What the game says when a use has no words is the game's business
+      (ScriptsAndState.md §5);
     * a blueprint the module does not ship is defined all the same, because the
       document is self-contained: a reference out of it would be a reference into
       somebody else's catalogue, and nothing outside the file can say what is
@@ -1170,32 +1239,37 @@ def _catalogue(blueprints, contents, report):
             # _thing_id knows a container by its tag instead.
             report["containers"] += 1
 
-    # Scenery the author wrote about: a thing that holds nothing of its own - a
-    # door, a tree - but is a thing a space holds all the same, because a room
-    # offers a thing by the words it can answer with (_held_in_a_space). The
-    # source ships no blueprint for it, so it is defined the way the source's
-    # own resref names any unshipped thing - which means the placements of one
-    # resref share the definition, as they do for a stock gem, and the words an
-    # author wrote on one of them become the kind's.
-    described_scenery = {}
+    # Scenery a space holds because the author made something of it and it holds
+    # nothing of its own - a door, a tree the author wrote about, the tracks he
+    # lets a player follow - since a room offers a thing by what it can answer
+    # with (_held_in_a_space). The source ships no blueprint for any of them, so
+    # each is defined the way the source's own resref names any unshipped thing,
+    # which means the placements of one resref share the definition, as they do
+    # for a stock gem, and the words an author wrote on one of them become the
+    # kind's.
+    held_scenery, described_scenery = set(), {}
     for resref in sorted(contents):
         for kind in ("placeables", "doors"):
             for thing in contents[resref].get(kind, []):
-                said = str(thing.get("Description") or "").strip()
+                if not _held_in_a_space(thing):
+                    continue
                 tpl = str(thing.get("TemplateResRef") or "").strip().lower()
-                if not said or not tpl:
+                if not tpl:
                     continue
                 if thing.get("container") or thing.get("contents"):
                     continue                  # a holder is defined above, by its tag
-                described_scenery.setdefault(tpl, set()).add(said)
+                held_scenery.add(tpl)
+                said = str(thing.get("Description") or "").strip()
+                if said:
+                    described_scenery.setdefault(tpl, set()).add(said)
 
-    for tpl in sorted(described_scenery):
+    for tpl in sorted(held_scenery):
         identifier = by_resref.get(tpl) or _safe_id(tpl)
         define(identifier,
                description=agreed(described_scenery, tpl, "described_two_ways"))
         by_resref[tpl] = identifier
         places, areas = _places_of(contents, tpl)
-        report["described_scenery"].append(
+        report["scenery_a_space_holds"].append(
             "%s (%d area(s), %d placement(s))" % (identifier, areas, places))
 
     # Everything else anything references. Placed last so that a blueprint the
@@ -1213,6 +1287,38 @@ def _catalogue(blueprints, contents, report):
             if tpl:
                 by_resref[tpl] = identifier
             report["stock_blueprints"] += 1
+
+    # What the original offered on each thing besides looking at it, carried as
+    # the definition's own uses (_verbs_the_source_offers). Read off the
+    # placements, because the boxes are the area object's and a blueprint this
+    # module ships carries none of them, and written here rather than at each
+    # define() call because a container is defined by its tag and a piece of
+    # scenery by its resref: this is the one place both are known (_thing_id).
+    #
+    # A thing whose placements offer different verbs has no one answer to put in
+    # a definition, which describes a kind - the same rule the names and the
+    # descriptions follow - so it is defined with none and the run reports it.
+    offered = {}
+    for resref in sorted(contents):
+        for kind in ("placeables", "doors"):
+            for thing in contents[resref].get(kind, []):
+                if not _held_in_a_space(thing):
+                    continue
+                identifier, held = _thing_id(thing, by_resref)
+                if not held or identifier not in definitions:
+                    continue
+                offered.setdefault(identifier, set()).add(
+                    tuple(_verbs_the_source_offers(thing, kind)))
+
+    for identifier in sorted(offered):
+        agreed_on = offered[identifier]
+        if len(agreed_on) > 1:
+            report["verbs_two_ways"].add(identifier)
+            continue
+        verbs = list(next(iter(agreed_on)))
+        if verbs:
+            definitions[identifier]["uses"] = [{"id": verb} for verb in verbs]
+            report["verbs_from_the_source"] += 1
 
     report["definitions_without_a_name"] = sum(
         1 for record in definitions.values() if "name" not in record)
@@ -1449,11 +1555,15 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "shipped_blueprints": 0, "stock_blueprints": 0,
         "definitions_with_a_description": 0,
         "blueprints_named_two_ways": set(),
-        # Scenery an author wrote words about, which the document therefore
+        # Scenery an author made something of, which the document therefore
         # places as a thing a space holds (see _catalogue): each is listed when
-        # the resref is placed more than once, since the words then belong to
-        # the kind rather than to that one placement.
-        "described_scenery": [], "described_two_ways": set(),
+        # the resref is placed more than once, since the words and the verbs then
+        # belong to the kind rather than to that one placement.
+        "scenery_a_space_holds": [], "described_two_ways": set(),
+        # The verbs the original offered on a placed thing, besides looking at it
+        # (see _verbs_the_source_offers): how many definitions carry them, and the
+        # things whose placements disagree about which they are.
+        "verbs_from_the_source": 0, "verbs_two_ways": set(),
         # An author's words about a thing nothing else identifies: a placement
         # with no resref cannot be defined by one, so its words have no home.
         "descriptions_without_a_place": [],
@@ -1988,8 +2098,11 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             "Empty dialogue lines in the source became %r for text and %r for a label." %
             (EMPTY_LINE_TEXT, CONTINUE_LABEL),
             "What the original placed is placed here: the chests and bags an area holds, "
-            "with what is inside them, the scenery the author wrote words about, which a "
-            "room offers to look at, and the people standing in it. Every blueprint "
+            "with what is inside them, the scenery the author made something of - wrote "
+            "words about or gave a verb to - and the people standing in it. A thing's "
+            "verbs are the toolset's own boxes rather than the author's prose, so a "
+            "converted use carries no words, and a room offers the verb all the same. "
+            "Every blueprint "
             "anything was placed from is defined here too, including the stock NWN ones "
             "the module does not ship, whose ids are the source's own resrefs and whose "
             "records carry only what the source says about them.",
@@ -2359,7 +2472,7 @@ def main(argv=None):
           "places, %d things it places as scenery (below), and %d stock blueprints it "
           "defines its own copy of; %d with no name in the source" % (
               report["definitions"], report["shipped_blueprints"], report["containers"],
-              len(report["described_scenery"]), report["stock_blueprints"],
+              len(report["scenery_a_space_holds"]), report["stock_blueprints"],
               report["definitions_without_a_name"]))
     if report["named_from_the_table"]:
         print("  named from this tool's names table, the source having no words for them: %d"
@@ -2369,15 +2482,23 @@ def main(argv=None):
               % ", ".join(report["definitions_still_unnamed"]))
     print("  things a room offers to look at, their definition carrying words the "
           "room's own text does not say: %d" % report["definitions_with_a_description"])
-    if report["described_scenery"]:
-        print("  scenery the author wrote words for, placed as a thing a space holds, so "
-              "a room offers to look at it: %s" % ", ".join(report["described_scenery"]))
+    if report["scenery_a_space_holds"]:
+        print("  scenery the author made something of, placed as a thing a space holds, so "
+              "a room offers it: %s" % ", ".join(report["scenery_a_space_holds"]))
         print("      the words are the definition's, and a definition describes a kind: "
               "a resref placed more than once would say them everywhere a space held one")
     if report["described_two_ways"]:
         print("  things placed more than once whose placements are described differently, "
               "so defined with no words rather than one of them: %s"
               % ", ".join(sorted(report["described_two_ways"])))
+    if report["verbs_from_the_source"]:
+        print("  things the original offered a verb on besides looking at them, carried as "
+              "the definition's own uses with no words to answer with: %d definition(s)"
+              % report["verbs_from_the_source"])
+    if report["verbs_two_ways"]:
+        print("  things placed more than once whose placements offer different verbs, so "
+              "defined with none rather than one of them: %s"
+              % ", ".join(sorted(report["verbs_two_ways"])))
     if report["descriptions_without_a_place"]:
         print("  an author's words about a thing with no blueprint and no resref to be "
               "defined by, so nothing reads them: %d"

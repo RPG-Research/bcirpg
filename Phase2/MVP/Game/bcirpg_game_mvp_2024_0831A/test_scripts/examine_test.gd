@@ -18,6 +18,10 @@
 #	    looking at the thing being what that page *is*, not one of the verbs on it
 #	  * asking it to do one of them answers with the words the module wrote for
 #	    that use, the name it left in them filled from the definition
+#	  * a use the module wrote no words for at all is offered the same way, a
+#	    verb being what a thing is asked to do rather than something it says, and
+#	    answered with the game's own words instead - which is what every verb of
+#	    a converted module gets, its verbs being the original's own boxes
 #	  * none of those screens is a place: no space is marked by one and no save is
 #	    written for it
 #	  * Back leaves the thing altogether and puts the room back, however deep
@@ -53,6 +57,14 @@ const STORE_SAID = STORE_TEXT + "\nYou can see: a sea chest."
 # {Name}, which is the definition's own name put in where the module left it.
 const SEA_CHEST_WORDS = "The lid is heavier than it looks, and the lock has been broken off."
 const SEA_CHEST_SEARCHED = "You rummage through a sea chest, past the rigging and the salt-crusted rope."
+
+# A thing with one verb and no words behind it, which is what a converted module
+# carries: the original's boxes rather than the author's prose. The option is
+# built and the screen is shown, and what the screen says is the game's own
+# answer for a use the module has no words to answer with (Game.NOTHING_YET).
+const CELLAR_TEXT = "A cellar, under the floor of the store."
+const CELLAR_SAID = CELLAR_TEXT + "\nYou can see: a hatchway."
+const HATCHWAY_OPENED = "You open a hatchway. Nothing happens."
 
 var failures = 0
 
@@ -137,17 +149,17 @@ func _run() -> void:
 	_press(game, 0)
 	yield(get_tree(), "idle_frame")
 	_check(_text_of(game) == STORE_SAID, "a room holding such a thing says what it holds")
-	_check(str(_labels(game)) == str(["a sea chest"]),
+	_check(str(_labels(game)) == str(["Go down into the cellar", "a sea chest"]),
 		"and offers the thing itself rather than one of the things it can be asked to do")
-	_check(str(_destinations(game)) == str(["THING:seachest"]),
-		"the option carrying the definition the page is about")
+	_check(str(_destinations(game)) == str(["cellar", "THING:seachest"]),
+		"the option carrying the definition the page is about, after the space's own")
 
 	#Its own page: what the module wrote about it, then what else it can be asked
 	#	to do by the verb alone. Looking at the thing is what the page *is*, so
 	#	Examine is not one of them, and the way back is last.
 	places_before = game.place_states().size()
 	_remove(autosave)
-	_press(game, 0)
+	_press(game, 1)
 	yield(get_tree(), "idle_frame")
 	_check(_text_of(game) == SEA_CHEST_WORDS, "the thing's page says what the module wrote about it")
 	_check(str(_labels(game)) == str(["Search", "Back"]),
@@ -169,10 +181,32 @@ func _run() -> void:
 	#	it, and the room is what a player returns to from anywhere inside it.
 	_press(game, 0)
 	yield(get_tree(), "idle_frame")
-	_check(_text_of(game) == STORE_SAID and str(_labels(game)) == str(["a sea chest"]),
+	_check(_text_of(game) == STORE_SAID and str(_labels(game)) == str(["Go down into the cellar", "a sea chest"]),
 		"and the way back from inside the thing is the room, however deep the play went")
 	_check(File.new().file_exists(autosave),
 		"that being an arrival at the room, which is where the game saves")
+
+	#A thing whose only reply is a verb the module wrote no words for, which is
+	#	what a converted module carries: the verbs the original offered on a thing
+	#	and no prose at all (nwn_to_module.py, _verbs_the_source_offers). The verb
+	#	is one of the thing's own nevertheless - a thing is offered by what the
+	#	module states and not by what it says - so the room offers it as the one
+	#	thing it can be asked to do, and the screen answers with the game's own
+	#	words for a use the module left empty (Game.NOTHING_YET, #128).
+	_press(game, 0)
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == CELLAR_SAID,
+		"a room holding a thing the module wrote a verb for and no words says what it holds")
+	_check(str(_labels(game)) == str(["Open a hatchway"]),
+		"and offers it as the one thing it can be asked to do, though the module wrote no words for it")
+	_check(str(_destinations(game)) == str(["VERB:hatchway:open"]),
+		"the option carrying the definition and the verb the module states")
+
+	_press(game, 0)
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == HATCHWAY_OPENED,
+		"and asking it says what came of the verb and the thing, there being no words of the module's to say")
+	_check(str(_labels(game)) == str(["Back"]), "with the way back, as every screen of a thing's is")
 
 	session.end_session()
 	_remove(autosave)
@@ -249,8 +283,12 @@ func _write_module() -> String:
 						"provisions": [{"id": "plainbox"}]},
 					{"id": "store", "action": "ShowText", "action_params": [],
 						"text": STORE_TEXT,
-						"options": [],
+						"options": [{"label": "Go down into the cellar", "goto": "cellar"}],
 						"provisions": [{"id": "seachest"}]},
+					{"id": "cellar", "action": "ShowText", "action_params": [],
+						"text": CELLAR_TEXT,
+						"options": [],
+						"provisions": [{"id": "hatchway"}]},
 				],
 			}],
 		}],
@@ -262,6 +300,8 @@ func _write_module() -> String:
 				"description": {"default": SEA_CHEST_WORDS},
 				"uses": [{"id": "search", "description": {"success": {"default":
 					"You rummage through {Name}, past the rigging and the salt-crusted rope."}}}]},
+			{"id": "hatchway", "name": {"default": "a hatchway"},
+				"uses": [{"id": "open"}]},
 		]},
 	}
 	var file = File.new()

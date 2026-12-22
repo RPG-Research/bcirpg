@@ -32,8 +32,11 @@
 #	    about is prose and nothing more, two placed from one definition are
 #	    offered once, and the words shown are the definition's own, a use's with
 #	    the thing's name put where the module left it
-#	  * a use the module wrote no words for is not a verb, since a button that
-#	    answers with a blank screen is worse than no button
+#	  * a use is a verb by what it is and not by what it says: a module may state
+#	    one and write no words for it - a converted module's verbs are the boxes
+#	    the original ticked rather than the author's prose - so one is offered all
+#	    the same, and the words a screen with none of the module's shows are the
+#	    game's own to give (Game.show_verb)
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    -s res://test_scripts/module_text_test.gd
@@ -218,6 +221,8 @@ func _run() -> void:
 				{"id": "break", "description": {"success": {"default": "You break the {Name} open."}}}]},
 		"lantern": {"id": "lantern", "name": {"default": "a lantern"},
 			"uses": [{"id": "light", "description": {"failure": {"default": "It will not catch."}}}]},
+		"tracks": {"id": "tracks", "name": {"default": "tracks"},
+			"uses": [{"id": "use"}]},
 		"keyed": {"id": "keyed",
 			"uses": [{"id": "turn", "description": {"success": {"default": "The {Name} turns."}}}]}}
 
@@ -236,8 +241,14 @@ func _run() -> void:
 	_check(_same(ModuleText.uses_of("barrel", replying),
 			[{"id": "search", "label": "Search"}, {"id": "break", "label": "Break"}]),
 		"a thing's uses are its verbs, in the order it states them, each named by its own word")
-	_check(ModuleText.uses_of("lantern", replying).empty(),
-		"a use with nothing to answer with is not offered as a verb, so no button shows a blank screen")
+	_check(_same(ModuleText.uses_of("lantern", replying),
+			[{"id": "light", "label": "Light"}]),
+		"a use whose only message is the one this game cannot reach is still a verb: a use is offered by what it is and not by what it says")
+	_check(_same(ModuleText.uses_of("tracks", replying), [{"id": "use", "label": "Use"}]) and
+			ModuleText.use_text("tracks", "use", replying).empty(),
+		"and so is one the module states with no words at all, which is what a converted module carries: the original's own boxes, and no prose")
+	_check(_same(ModuleText.verbs_of("tracks", replying), [{"id": "use", "label": "Use"}]),
+		"the one verb being the whole of such a thing's, so a room offers it as the one thing it can be asked to do")
 	_check(_same(ModuleText.verbs_of("barrel", replying), ModuleText.uses_of("barrel", replying)),
 		"a thing the module wrote no description for is looked at no way at all, having no words to be looked at with")
 	_check(_same(ModuleText.verbs_of("dinnerchest", described),

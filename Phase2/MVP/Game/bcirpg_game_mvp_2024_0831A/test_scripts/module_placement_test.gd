@@ -42,6 +42,11 @@
 #	    author described is a thing a space holds, whether or not it holds
 #	    anything itself, so the stone door and the fruit tree are in the document
 #	    and their rooms offer to look at them
+#	  * and so do the verbs the original itself offered, on the same rule: a thing
+#	    with a box ticked on it is a thing the module has a reply for, so the door
+#	    is opened and bashed, the tree is bashed, the tracks are used, and the
+#	    eight containers are opened and bashed - each carried as a use with no
+#	    words, since the toolset's boxes are not the author's prose
 #	The records are read at play: this is pieces 1 and 2 of
 #	Documentation/ScriptsAndState.md, and the first half of piece 5 - the module
 #	records what the original placed, and the words about it are built when a
@@ -295,10 +300,15 @@ func _run() -> void:
 			var shown = _shown_thing(thing, definitions)
 			if shown == "":
 				continue
-			if shown == str(thing.get("id", "")):
-				by_id_things += 1
-			else:
+			# Counted by whether the definition carries a name of its own, not by
+			# whether the words for it differ from the id: the converter's table
+			# names one of these things with the word the source's own resref
+			# already said - the tracks - so a name and an id can be the same word
+			# and the thing is shown by a name all the same.
+			if _named_in_the_module(thing, definitions):
 				by_name_things += 1
+			else:
+				by_id_things += 1
 			if built.find(shown) < 0:
 				listed_in_words += 1
 				print("        %s: the words built for it do not show %s"
@@ -514,18 +524,30 @@ func _run() -> void:
 			ways += 1
 	_check(ways == 2, "and the ways out of the scrub are offered beside it, as they were")
 
-	# And a room holding one offers it: a description is the one reply such a
-	# thing has, so the converted module offers exactly four things to look at -
-	# the two containers and the two pieces of scenery. What the containers hold
-	# is inside them and is not offered beside them, which is #126's question.
-	var offered = []
+	# And a room holding one offers it: what a room offers is every thing the
+	# module wrote a reply for - the description a player looks at it with, or a
+	# verb the original itself offered on it, which the converter carries as a use
+	# with no words (nwn_to_module.py, _verbs_the_source_offers). The verbs are the
+	# toolset's own, the four of §8.3.1 of *The Aurora Toolset Manual* - use,
+	# open, bash, examine, which ScriptsAndState.md §6 quotes - so the converted
+	# module offers eleven things rather than the two it described: the eight
+	# containers and the stone door, each opened and each bashed; the fruit tree,
+	# bashed, being no container and not a plot; and the tracks, used alone, being
+	# a plot with nothing else ticked on them. What the containers hold is inside
+	# them and is not offered beside them, which is #126's question.
+	var offered = {}
 	for whose in holdings:
 		for thing in ModuleText.doable(whose["space"].get("provisions"), _item_index(definitions)):
-			if not offered.has(thing["id"]):
-				offered.append(thing["id"])
-	_check(offered.size() == 4 and offered.has("p1d10seb_loot") and offered.has("p1h5lootbag") \
-			and offered.has("nw_door_stone") and offered.has("x3_plc_treem017"),
-		"so the rooms holding them are the four things the converted module offers to look at")
+			offered[str(thing["id"])] = _verb_ids(thing["verbs"])
+	_check(offered.size() == 11 and offered.has("p1d10seb_loot") and offered.has("p1h5lootbag") \
+			and offered.has("nw_door_stone") and offered.has("x3_plc_treem017") and offered.has("tracks"),
+		"so the rooms holding them are every thing the original gave a verb to (%d), not only the two it described"
+			% offered.size())
+	_check(str(offered.get("jailchest")) == str(["open", "bash"]) and \
+			str(offered.get("nw_door_stone")) == str(["examine", "open", "bash"]) and \
+			str(offered.get("x3_plc_treem017")) == str(["examine", "bash"]) and \
+			str(offered.get("tracks")) == str(["use"]),
+		"each with the verbs the original offered on it: looked at where the author wrote words, and used, opened or bashed as the toolset's own boxes say")
 
 	_finish()
 
@@ -650,6 +672,37 @@ func _shown_thing(thing, items) -> String:
 				return str(item["name"].get("default", "")).strip_edges()
 			return id
 	return id
+
+
+#FUNCTION: Whether the definition a thing was placed from carries a name of its
+#	own
+#Params: thing - a record a space states
+#	definitions - the items section, as the document holds it
+#Returns: true where that definition has a name with words in it
+#Notes: A definition with no name is what a room shows by the id of the
+#	definition, so this is what tells the two apart - not whether the words for a
+#	thing happen to read the same as its id.
+func _named_in_the_module(thing, definitions) -> bool:
+	var id = str(thing.get("id", ""))
+	for item in definitions:
+		if typeof(item) != TYPE_DICTIONARY or str(item.get("id", "")) != id:
+			continue
+		var named = item.get("name")
+		if typeof(named) != TYPE_DICTIONARY:
+			return false
+		return str(named.get("default", "")).strip_edges() != ""
+	return false
+
+
+#FUNCTION: The ids of the verbs ModuleText listed for a thing
+#Params: verbs - the [{id, label}] ModuleText.doable put on a thing
+#Returns: their ids, in the order it listed them
+func _verb_ids(verbs) -> Array:
+	var ids = []
+	for verb in verbs:
+		if typeof(verb) == TYPE_DICTIONARY:
+			ids.append(str(verb.get("id", "")))
+	return ids
 
 
 #FUNCTION: One creature definition by id, or null

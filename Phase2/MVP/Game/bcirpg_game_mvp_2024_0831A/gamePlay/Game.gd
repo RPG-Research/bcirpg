@@ -102,6 +102,13 @@ const BACK_TOKEN := "BACK:"
 #	saying which thing it is about.
 const BACK_LABEL := "Back"
 
+#What a verb the module states and says nothing about is answered with: the
+#	verb, the thing its own name calls it, and what came of it - which is
+#	nothing, since the effect behind a converted use is what nothing resolves
+#	yet (#128). Written here rather than put in the module, because the module
+#	has no words for these verbs at all and the game is what has to answer.
+const NOTHING_YET := "You %s %s. Nothing happens."
+
 #Name: nodeArray
 #Use: Contains Locales of type SPACE for current location of the party in the game.
 #	Location instance, instantiated from the UserInterface/Location.gd script.
@@ -665,12 +672,20 @@ func show_thing(item_id: String) -> void:
 #	composed around them; the button that reached here named the thing.
 #	Looking at a thing answers with its description and every other verb with
 #	the use's own words (ModuleText.examine_text, ModuleText.use_text).
+#	A use the module states and says nothing about is answered here instead,
+#	because the module has no words for it to answer with: a converted module
+#	carries the verbs the original offered on a thing - the toolset's boxes -
+#	and no prose at all, so the game says what came of the verb and the thing,
+#	which is nothing yet (ScriptsAndState.md §5, #128). The button that reached
+#	here named both, so the line names them again and nothing else.
 func show_verb(item_id: String, verb_id: String) -> void:
 	var words = ""
 	if verb_id == ModuleText.EXAMINE_VERB:
 		words = ModuleText.examine_text(item_id, loaded_items)
 	else:
 		words = ModuleText.use_text(item_id, verb_id, loaded_items)
+		if words == "":
+			words = NOTHING_YET % [verb_id, ModuleText.thing_name(item_id, loaded_items)]
 	if words == "":
 		#The option was built from words that were there when the room was shown,
 		#	so this is a module that changed underneath the play, or a token no

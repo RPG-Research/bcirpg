@@ -145,6 +145,9 @@ static func what_lines(provisions, items) -> Array:
 #	can be asked to do (ItemSchemas.md §4 and §8 - the wireframe's Base Desc and
 #	its Use(s), and the original's radial menu before them, which is where both
 #	came from).
+#	A verb the module states and says nothing about is still a verb: a converted
+#	module carries what the original offered on a thing, and the answer a use
+#	with no words gets is the game's to give (uses_of).
 #	Two things placed from one definition are offered once, because the replies
 #	are the definition's and would be the same replies twice: the three chests a
 #	converted area named alike are one option here, which is the half of
@@ -194,13 +197,16 @@ static func verbs_of(item_id: String, items) -> Array:
 #FUNCTION: The uses a thing has, as verbs
 #Params: item_id - the id of the definition the thing was placed from
 #	items - {item id: definition}
-#Returns: one {id, label} per use of the definition that has words to answer
-#	with, in the order it states them
+#Returns: one {id, label} per use the definition states, in the order it states
+#	them
 #Notes: A use is a verb of the thing's own, so its id is the verb - "search",
-#	"drink", "play" - and the format states each one with the words it answers
-#	with (ItemSchemas.md §8). A use the module wrote no words for is left out
-#	rather than offered as a button that would show a blank screen; what it
-#	would have done is its effect, which nothing here resolves yet (#128).
+#	"drink", "open" - and the format states each one with the words it answers
+#	with (ItemSchemas.md §8). A module may state a verb and no words at all, and
+#	a converted module does: the verbs it carries are the ones the original
+#	offered on a thing, which are the toolset's boxes rather than the author's
+#	prose. So a use is offered by what it is and not by what it says - the effect
+#	behind it is what nothing here resolves yet (#128) - and a screen with no
+#	words of the module's to show is answered in the game's own (Game.show_verb).
 static func uses_of(item_id: String, items) -> Array:
 	var uses = _item_definition(item_id, items).get("uses")
 	if typeof(uses) != TYPE_ARRAY:
@@ -210,7 +216,7 @@ static func uses_of(item_id: String, items) -> Array:
 		if typeof(use) != TYPE_DICTIONARY:
 			continue
 		var id = str(use.get("id", "")).strip_edges()
-		if id == "" or use_text(item_id, id, items) == "":
+		if id == "":
 			continue
 		verbs.append({"id": id, "label": id.capitalize()})
 	return verbs
@@ -242,9 +248,10 @@ static func examine_text(item_id: String, items) -> String:
 #Notes: A use carries up to three messages - success, failure, empty - each
 #	genre-mapped on its own (ItemSchemas.md §8). This reads the one the game can
 #	reach: nothing here rolls, so failure has no way to arrive, and nothing
-#	counts a pool yet, so neither has empty (#128). A use with no success
-#	message is answered with nothing, which is why it is not offered as a verb
-#	at all (uses_of).
+#	counts a pool yet, so neither has empty (#128). A use with no success message
+#	answers with nothing here, which is not the same as the use going unoffered:
+#	a module may state a verb and no words, and the game answers for the gap
+#	itself (uses_of, Game.show_verb).
 #	{Name} is written where the module wants the thing's name said, since the
 #	words are the definition's and the name is too, so it is put to the name
 #	here - the one place a use's words are read.
