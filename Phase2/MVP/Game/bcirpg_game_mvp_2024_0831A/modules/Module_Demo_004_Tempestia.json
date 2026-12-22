@@ -1451,13 +1451,13 @@
         },
         {
           "name": "Caliban's ground",
-          "description": "Dead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean. Caliban is out here looking for something edible. Ways on: the dry bed and the scrub.",
+          "description": "Dead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean. Ways on: the dry bed and the scrub.",
           "spaces": [
             {
               "id": "Caliban's_ground_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Caliban's ground.\nDead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean. Caliban is out here looking for something edible.\nWays on: the dry bed and the scrub.",
+              "text": "You are in Caliban's ground.\nDead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean.\nWays on: the dry bed and the scrub.",
               "options": [
                 {
                   "label": "Talk to Caliban",
@@ -1579,8 +1579,10 @@
             },
             {
               "id": "Caliban's_ground__calibanf6_e04",
-              "action": "ShowText",
-              "action_params": [],
+              "action": "MovePerson",
+              "action_params": [
+                "CALIBAN"
+              ],
               "text": "Hmmm... I see. Well I must go I need to find something edible on this island.",
               "options": [
                 {
@@ -1591,8 +1593,10 @@
             },
             {
               "id": "Caliban's_ground__calibanf6_e05",
-              "action": "ShowText",
-              "action_params": [],
+              "action": "MovePerson",
+              "action_params": [
+                "CALIBAN"
+              ],
               "text": "... Let's hope you pay attention to your surroundings next time.",
               "options": [
                 {
@@ -1603,8 +1607,10 @@
             },
             {
               "id": "Caliban's_ground__calibanf6_e06",
-              "action": "ShowText",
-              "action_params": [],
+              "action": "MovePerson",
+              "action_params": [
+                "CALIBAN"
+              ],
               "text": "Excellent, Master will be pleased.",
               "options": [
                 {
@@ -2054,13 +2060,13 @@
         },
         {
           "name": "Stephano's camp",
-          "description": "A campfire among the rocks and driftwood, where Stephano stopped on his way to look for the others. Ways on: the beach and the dry bed.",
+          "description": "A campfire among the rocks and driftwood. Ways on: the beach and the dry bed.",
           "spaces": [
             {
               "id": "Stephano's_camp_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in Stephano's camp.\nA campfire among the rocks and driftwood, where Stephano stopped on his way to look for the others.\nWays on: the beach and the dry bed.",
+              "text": "You are in Stephano's camp.\nA campfire among the rocks and driftwood.\nWays on: the beach and the dry bed.",
               "options": [
                 {
                   "label": "Talk to Stephano",
@@ -2228,8 +2234,10 @@
             },
             {
               "id": "Stephano's_camp__p1f4shipstephano_e05",
-              "action": "ShowText",
-              "action_params": [],
+              "action": "MovePerson",
+              "action_params": [
+                "NPC_Stephano"
+              ],
               "text": "Alright I will meet with you back at the ship. I really do wish we knew more about this island.",
               "options": [
                 {

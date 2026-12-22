@@ -1262,6 +1262,15 @@ READ_AS_WORDS = {"tracks": "use"}
 #                                           space it names: where a script
 #                                           sends them somewhere, the run says
 #                                           which waypoint it named.
+#   "takes"       "leave"                   EscapeArea on one line of the
+#                                           conversation rather than at its end:
+#                                           the person is gone once that line is
+#                                           said. An entry's line is the space
+#                                           it is spoken on; a reply's line is
+#                                           the player's, and the space it leads
+#                                           on to is the entry that answers it,
+#                                           so that is the space whose action
+#                                           takes the person away.
 CONVERSATION_SCRIPTS = {
     # meetdog is the first thing the dog says: SetLocalInt(GetPCSpeaker(),
     # "WeMet", 1).
@@ -1275,6 +1284,38 @@ CONVERSATION_SCRIPTS = {
     # and the dog's own last lines say the same thing ("it gets back up and
     # trots off into the rocks").
     "rundoggy": {"ends_with": "leave"},
+    # p1f4steph_exit is the reply that sends Stephano back to the ship -
+    # EscapeArea(FALSE, "WP_npcExit"), whose source is in the module beside the
+    # compiled copy. It is a line rather than the end of the conversation: the
+    # offer to take him back is one of the things a player can say on three
+    # lines of the conversation, and the line he answers it on is "Alright I
+    # will meet with you back at the ship", which is where the document says he
+    # goes. The other reply on those lines, p1f4stephstay, is the toolset's
+    # empty script for "Say nothing." and does nothing, so it is left unread.
+    "p1f4steph_exit": {"takes": "leave"},
+}
+
+
+# A conversation whose endings take the person away, where the module says so
+# with a script that nothing carries - keyed by the .dlg it is, saying who the
+# person is.
+#
+# The table above reads the scripts a conversation *names*: the engine runs
+# those, and the .dlg is where they are attached. Caliban is the other way
+# round. The module ships the toolset's own "NPC leaves area after
+# conversation" pair for him - calibanfruitpath, EscapeArea(FALSE,
+# WP_CALIBAN_F6), a walk, and calibantreef6, the same call running - and
+# attaches neither to anything: his conversation names no script at all, no
+# object in any area carries either, and the waypoint they name, WP_CALIBAN_F6,
+# is in no area of the module, where the only Caliban waypoint shipped is
+# WP_CALIBAN_01, where he stands. So the author wrote the ending and never
+# wired it, and what he wrote is what is read: the conversation's endings take
+# him out of the module, which is what the dog's EscapeArea comes to (the table
+# above, and ScriptsAndState.md §5). Nothing here is read off the scripts'
+# names - the scripts were read, and they say EscapeArea for Caliban, the man
+# the conversation is with.
+LEAVING_CONVERSATIONS = {
+    "calibanf6": "CALIBAN",
 }
 
 
@@ -1815,14 +1856,18 @@ def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None):
 
     What the conversation's scripts did is carried on the space they ran on
     (CONVERSATION_SCRIPTS): a space whose entry script set a flag takes the
-    SetFlag action in place of the ShowText that does nothing but show it, and a
-    space the conversation can only end in takes the MovePerson action that a
-    leaving script asks for. A space that both sets a flag and ends the
-    conversation cannot say both, and says so instead of choosing.
+    SetFlag action in place of the ShowText that does nothing but show it, a
+    space a leaving script takes the person out of takes the MovePerson action,
+    and a space a reply's own line takes them out of takes it too, that space
+    being the entry the reply leads on to. A space that both sets a flag and
+    takes a person away cannot say both, and says so instead of choosing.
 
     `leaving` is the id of the person who carried the conversation here, where
     one did: it is whose leaving script moves them, and a conversation a thing
-    carries has none - nothing in the document moves a thing yet.
+    carries has none - nothing in the document moves a thing yet. A conversation
+    the module leaves by a script nothing carries is the one other way a person
+    is taken away, and the reading names both the conversation and the person
+    (LEAVING_CONVERSATIONS).
     """
     def space_id(i):
         return "%s_e%02d" % (branch, i)
@@ -1833,8 +1878,9 @@ def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None):
         return [told["flag"], str(told["is"])] if told else []
 
     def the_person_the_end_takes(options, where):
-        """The id of the person the end of the conversation takes out of the
-        module, where this space is one it ends in, or "".
+        """The person the end of the conversation takes out of the module, and
+        the script that says so, as (id, said) - or ("", "") where this space
+        is not one it ends in, or where no script says anybody leaves.
 
         The engine runs the DLG's EndConversation when the dialogue closes,
         which in a document is the space every way out of which leads back out:
@@ -1842,21 +1888,28 @@ def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None):
         Where a space can end the conversation but need not - one of two replies
         leads on - the effect has no home, and the run says so rather than
         moving a person the player may still be speaking to.
+
+        Two things may say it: the end script, where the conversation names one
+        (CONVERSATION_SCRIPTS), and this tool's reading of the module's own
+        escape scripts for the person where the conversation names none and
+        nothing carries them (LEAVING_CONVERSATIONS).
         """
         if not leaving:
-            return ""
-        if "leave" not in [_script_of_the_table(name).get("ends_with")
-                           for name in dialogue.get("end_scripts") or []]:
-            return ""
+            return ("", "")
+        by_its_script = [name for name in dialogue.get("end_scripts") or []
+                         if _script_of_the_table(name).get("ends_with") == "leave"]
+        by_the_reading = LEAVING_CONVERSATIONS.get(str(dialogue.get("resref")), "") == leaving
+        if not by_its_script and not by_the_reading:
+            return ("", "")
         out_of_here = [str(option.get("goto")) == back_goto for option in options]
         if all(out_of_here):
-            return leaving
+            return (leaving, " and ".join(by_its_script))
         if any(out_of_here):
             # An entry with a choice, one way out of which is out of the
             # conversation: it may end here or go on, so where the leaving
             # script belongs is not for this tool to decide.
             report["end_effects_with_nowhere_to_go"].append(where)
-        return ""
+        return ("", "")
 
     spaces = []
     reached = set()
@@ -1890,23 +1943,64 @@ def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None):
         # (CONVERSATION_SCRIPTS). A script that set a flag ran as the line was
         # spoken, and the space is the line: SetFlag shows its space the way
         # ShowText does, so it takes that action's place rather than being run
-        # beside it. A space that both sets a flag and ends the conversation
-        # cannot say both, and the run says which it kept.
+        # beside it. A space that both sets a flag and takes a person away cannot
+        # say both, and the run says which it kept.
         sets = the_flag_a_space_sets(entry)
-        takes = the_person_the_end_takes(options, space["id"])
-        if sets and takes:
+        leaves, said = the_person_the_end_takes(options, space["id"])
+        # A line whose own script says it takes the person away is the space it
+        # is spoken on - the NPC's line here, a player's reply's the space it
+        # leads on to, below.
+        if not leaves and leaving and \
+                _script_of_the_table(entry.get("script")).get("takes") == "leave":
+            leaves, said = leaving, str(entry.get("script"))
+        if sets and leaves:
             report["effects_in_one_space"].append(
                 "%s in %s" % (space["id"], dialogue.get("resref")))
         if sets:
             space["action"], space["action_params"] = "SetFlag", sets
             report["flags_from_the_source"].setdefault(sets[0], int(sets[1]))
-        elif takes:
-            space["action"], space["action_params"] = "MovePerson", [takes]
-            # One line per conversation rather than per space: the script is the
-            # dialogue's, and it leaves the same person out of every ending it has.
-            report["people_leaving_by_script"].add("%s from %s (%s)" % (
-                takes, dialogue.get("resref"), " and ".join(dialogue["end_scripts"])))
+        elif leaves:
+            space["action"], space["action_params"] = "MovePerson", [leaves]
+            # One line per conversation rather than per space: a leaving script
+            # takes the same person out of every ending the conversation has.
+            if said:
+                report["people_leaving_by_script"].add("%s from %s (%s)" % (
+                    leaves, dialogue.get("resref"), said))
+            else:
+                report["people_leaving_unwired"].add("%s from %s" % (
+                    leaves, dialogue.get("resref")))
         spaces.append(space)
+
+    # A line that takes the person away where the conversation's end does not: a
+    # reply's own script (CONVERSATION_SCRIPTS, "takes"), which the engine runs as
+    # the player's line is taken, so the space it leads on to - the entry that
+    # answers it - is the space the person is gone by. Only where that reply
+    # leads to one space: a reply that forks takes the person away once and says
+    # what follows in two places, and which of them he left on is not this tool's
+    # to choose.
+    by_id = {space["id"]: space for space in spaces}
+    read = set()
+    for i, entry in enumerate(dialogue["entries"]):
+        for reply_index in entry["replies"]:
+            if reply_index in read:
+                continue                       # one reply, offered on many lines
+            read.add(reply_index)
+            reply = dialogue["replies"][reply_index]
+            if _script_of_the_table(reply.get("script")).get("takes") != "leave" \
+                    or not leaving:
+                continue
+            targets = [t for t in reply["targets"] if 0 <= t < len(dialogue["entries"])]
+            if len(targets) != 1:
+                report["end_effects_with_nowhere_to_go"].append(space_id(i))
+                continue
+            onward = by_id[space_id(targets[0])]
+            if onward["action"] != "ShowText":
+                report["effects_in_one_space"].append(
+                    "%s in %s" % (onward["id"], dialogue.get("resref")))
+                continue
+            onward["action"], onward["action_params"] = "MovePerson", [leaving]
+            report["people_leaving_by_script"].add("%s from %s (%s)" % (
+                leaving, dialogue.get("resref"), reply.get("script")))
 
     report["unreachable_entries"] += sum(
         1 for i in range(len(dialogue["entries"])) if i not in reached)
@@ -1935,11 +2029,13 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "placed_conversations": [], "unplaced_conversations": [],
         # What the conversations' own scripts did, where this tool could read
         # them out of their names (CONVERSATION_SCRIPTS), and what it could not:
-        # the flags the source set, the people its end scripts took away, and
-        # every script name it met and had no reading for.
+        # the flags the source set, the people its scripts took away - its own
+        # and the module's unattached ones, read from this tool's table
+        # (LEAVING_CONVERSATIONS) - and every script name it met and had no
+        # reading for.
         "scripts_from_the_table": set(), "scripts_not_read": set(),
         "guards_not_read": [], "flags_from_the_source": {},
-        "people_leaving_by_script": set(),
+        "people_leaving_by_script": set(), "people_leaving_unwired": set(),
         "end_effects_with_nowhere_to_go": [], "effects_in_one_space": [],
         "left_by_script": [], "written_area_text": [], "text_for_no_area": [],
         "silent_creatures": [], "nameless_creatures": [], "spawned_creatures": [],
@@ -2911,10 +3007,16 @@ def main(argv=None):
               % ", ".join("%s = %d" % (name, report["flags_from_the_source"][name])
                           for name in sorted(report["flags_from_the_source"])))
     if report["people_leaving_by_script"]:
-        print("  people a conversation's end script takes away, written as a "
+        print("  people a conversation's own script takes away, written as a "
               "MovePerson action: %d conversation(s) (%s)"
               % (len(report["people_leaving_by_script"]),
                  "; ".join(sorted(report["people_leaving_by_script"]))))
+    if report["people_leaving_unwired"]:
+        print("  people the module's own escape scripts take away, where the "
+              "conversation names no script and nothing carries them - this tool's "
+              "reading of them, written as a MovePerson action: %d conversation(s) (%s)"
+              % (len(report["people_leaving_unwired"]),
+                 "; ".join(sorted(report["people_leaving_unwired"]))))
     if report["scripts_from_the_table"]:
         print("  conversation scripts this tool read the meaning of, the document "
               "holding no scripts: %s" % ", ".join(sorted(report["scripts_from_the_table"])))

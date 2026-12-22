@@ -57,6 +57,11 @@
 #	    the tracks themselves: those words are the definition's own, so a room
 #	    offers looking at the tracks and no verb at all (the converter's
 #	    READ_AS_WORDS)
+#	  * and what the source's conversation scripts did, which a document holds as
+#	    state rather than as scripts: the flag a talk sets, the option a later one
+#	    guards, and the people it takes out of the module - the dog in the scrub,
+#	    Stephano on the line his offer of the walk back leads on to, and Caliban,
+#	    whose own escape scripts the module ships and carries nowhere
 #	The records are read at play: this is pieces 1 and 2 of
 #	Documentation/ScriptsAndState.md, and the first half of piece 5 - the module
 #	records what the original placed, and the words about it are built when a
@@ -89,11 +94,17 @@ const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789_"
 
 # The dog, and the lines the source's own guards choose between: what a
 #	conversation's scripts leave in the document is piece 3 and piece 4 of
-#	Documentation/ScriptsAndState.md, and this is the one conversation in the
-#	module whose scripts the converter's table can read.
+#	Documentation/ScriptsAndState.md. Its scripts cover the whole of the
+#	mechanism, and two more of the module's conversations are read for a
+#	departure alone - Stephano's, whose reply script takes him off on a line
+#	rather than at the conversation's end, and Caliban's, which names no script
+#	at all and whose pair of escape scripts the module carries nowhere, so the
+#	converter reads them by the conversation they were written for.
 const DOG = "p1_F7_injured_animal"
 const WHINES = "*whines*"
 const BARK = "*Bark*"
+const CALIBAN = "CALIBAN"
+const STEPHANO = "NPC_Stephano"
 
 var failures = 0
 
@@ -648,8 +659,8 @@ func _run() -> void:
 	# source's own said (nwn_to_module.py, CONVERSATION_SCRIPTS): a space may set
 	# a flag, a space a conversation can only end in may move a person out of the
 	# module, and an option may ask for the state of one before it is offered.
-	# The dog in the scrub is the one conversation in this module whose scripts
-	# the converter's table can read, and it covers the whole of the mechanism:
+	# The dog in the scrub is the conversation whose scripts cover the whole of
+	# the mechanism - the only one that both sets a flag and takes somebody away:
 	# `meetdog` sets WeMet on the player as the talk opens, `metdog` guards the
 	# second of the source's two starting links, and `rundoggy` is the
 	# conversation's own end script - EscapeArea, which runs the dog off to a
@@ -692,6 +703,45 @@ func _run() -> void:
 		"every line the talk can end on takes the dog out of the module, which is what the source's end script did however the talk went")
 	_check(_space_text(doc, "The_scrub__p1_f7_inj_dog_e02").begins_with("You kill the animal"),
 		"the ending where the animal dies says what the author wrote, the source's own death script being one the table cannot read")
+
+	# -- the other two who leave: a line of a conversation, and a pair of
+	# scripts nothing carries
+	#
+	# Stephano goes on a *line* rather than at the conversation's end: his reply
+	# `p1f4steph_exit` is EscapeArea(FALSE, WP_npcExit), the offer to walk him
+	# back to the ship is one of the things a player can say on four lines of the
+	# conversation, and the line he answers it on is the space the MovePerson
+	# stands in - a reply's own line being its own, the space it leads on to is
+	# where the person goes (`takes`, CONVERSATION_SCRIPTS).
+	var offer = "You should come back to the ship with me, Stephano. (You will return to the ship in silence.)"
+	var to_the_ship = _space_of_id(doc, "Stephano's_camp__p1f4shipstephano_e05")
+	_check(str(to_the_ship.get("action", "")) == "MovePerson" and _params(to_the_ship) == STEPHANO,
+		"the line the offer of the walk back leads on to is where Stephano goes, which is the space his reply's own script takes him away on")
+	var lines_leading_there = 0
+	for line in ["Stephano's_camp__p1f4shipstephano_e01", "Stephano's_camp__p1f4shipstephano_e02",
+			"Stephano's_camp__p1f4shipstephano_e03", "Stephano's_camp__p1f4shipstephano_e04"]:
+		for option in _options_labelled(_space_of_id(doc, line), offer):
+			if str(option.get("goto", "")) == "Stephano's_camp__p1f4shipstephano_e05":
+				lines_leading_there += 1
+	_check(lines_leading_there == 4,
+		"each of the four lines the conversation offers it on reaches that one line, so taking the offer anywhere in the talk is what takes him away")
+
+	# Caliban's is not in his conversation: the module ships the toolset's own
+	# escape pair for him - `calibanfruitpath`, a walk, and `calibantreef6` - and
+	# attaches neither to anything, and the waypoint they name is in no area. So
+	# the reading is the converter's rather than the engine's
+	# (LEAVING_CONVERSATIONS), keyed by the conversation, and it comes to what the
+	# dog's comes to: every line his conversation can end on takes him out.
+	var caliban_out = []
+	for ending in ["Caliban's_ground__calibanf6_e04", "Caliban's_ground__calibanf6_e05",
+			"Caliban's_ground__calibanf6_e06"]:
+		var leave = _space_of_id(doc, ending)
+		if str(leave.get("action", "")) == "MovePerson" and _params(leave) == CALIBAN:
+			caliban_out.append(ending)
+	_check(caliban_out.size() == 3,
+		"every line Caliban's conversation can end on takes him out of the module, which is what the pair of escape scripts the module ships for him and carries nowhere says - the converter's reading of them, not the engine's word")
+	_check(_space_text(doc, "Caliban's_ground__calibanf6_e06").begins_with("Excellent, Master will be pleased."),
+		"and each of those lines still says the author's own words, the action standing beside the text rather than instead of it")
 
 	# What the game reads, read here instead: a condition is about somebody the
 	#	room it stands in holds, a flag it asks after is one the document sets

@@ -314,14 +314,16 @@ The rules, and where each comes from:
   play-through with one of two actions beside the seven the game already dispatches: `SetFlag` names
   a flag and the number to give it, and stands where `ShowText` would, so the space says its own
   words and the change is read off the screen they are on; `MovePerson` names a person and then
-  either nothing — they are out of the module, which is what the dog's `EscapeArea` comes to, a run
-  to a waypoint nobody can see — or the region, location and space they now stand in, which is
-  `ActionForceMoveToObject` as far as a document can carry it without coordinates (§6). What a
+  either nothing — they are out of the module, which is what an `EscapeArea` comes to, a run to a
+  waypoint nobody can see, and what the dog's, Caliban's and Stephano's all come to — or the region,
+  location and space they now stand in, which is `ActionForceMoveToObject` as far as a document can
+  carry it without coordinates (§6). What a
   condition asks after and what a move moves are the same handle: the tag the module placed a person
   under, which is what the original's own scripts look a person up by. The converter writes a
   condition of that kind on every option that starts a conversation with somebody the module places,
   which is what the example above shows, and asks after a flag, or moves a person, only where it
-  could read the script that made it (§3).
+  could read the script that made it — a script the conversation names, or, for Caliban, ones the
+  module ships for him that nothing carries (§3).
 - **What is not written**: scenery — a fruit tree, a bed — which the text still reads from the
   props as it always has; and a door or placeable that carries a conversation, which is already
   an option, or a way on. A record is for what a later piece will act on. The worked example is
@@ -365,23 +367,62 @@ way — what is left of 5 is a thing leaving the room, and what it is when it do
 conversion time and written as a fact — and where the reading cannot be made, the run says so
 rather than guessing at it. The converter holds one table of the scripts whose meaning it knows
 (`nwn_to_module.py`, `CONVERSATION_SCRIPTS`), keyed by the name a conversation's own event gives:
-`meetdog` sets `WeMet` to 1, `metdog` opens a line only while that flag is set, and `rundoggy`
-takes the injured animal out of the module. Those are the only three it reads, and they are the
-whole of what 26 scripts hanging on a conversation's events add to the document — one flag and one
-departure, from the three the table knows and not from the 23 it does not. The rest is reported
-twice over. **23 scripts on a conversation** have no reading at all, and nothing they did is in
-the document; the run lists them,
-and `deaddog_f7` is one of them, which is why the dog can be killed and nothing in the document
+`meetdog` sets `WeMet` to 1, `metdog` opens a line only while that flag is set, `rundoggy` takes
+the injured animal out of the module, and `p1f4steph_exit` takes Stephano out of it when the player
+offers to walk him back to the ship. Those are the only four it reads, and they are the whole of
+what 26 scripts hanging on a conversation's events add to the document — one flag and **three
+departures**, from the four the table knows and not from the 22 it does not. Two of the departures
+are the conversation's own scripts, and they sit in two different places in it: `rundoggy` is the
+DLG's EndConversation, which the engine runs when the dialogue closes however it closes, so every
+ending the conversation has carries `MovePerson` of the dog; `p1f4steph_exit` is on one *line* of
+Stephano's — the player's offer, on three lines of the conversation — which the engine runs as that
+reply is taken, so the space the reply leads on to is the entry that answers it and there the
+`MovePerson` stands (`takes`, `CONVERSATION_SCRIPTS`). An entry's line can say the same thing about
+its own space; none does here. **22 scripts on a conversation** have no reading at all, and nothing
+they did is in the document; the run lists them, and `deaddog_f7` is one of them, which is why the
+dog can be killed and nothing in the document
 dies — the kill ending carries the escape and the author's own words and no death. **Six openings**
 are guarded by a script the tool cannot read, so the option is left opening where the original
 lists it first rather than hidden behind a condition nobody wrote: Sebastian's conversation twice
 (`p1d10seb_atboat`, `p1d10seb_talked`), `alanso1`, `sc_katana_add01`, `p1i3s_trnc2`, and `sc_001`
-on a conversation no one carries — all six of them also in the 23, so the guard is a script the
+on a conversation no one carries — all six of them also in the 22, so the guard is a script the
 run is already reporting, not a third kind of gap. Where a script's effect is real but a document
 cannot carry it whole, the run says what it read and the shape changes to fit: `rundoggy`'s
 `EscapeArea` sends the dog to a waypoint the module ships, a document has no coordinates (§6), so
 `MovePerson` with nothing after the person's name is the reading — the dog is out of the module,
 which is what a player sees when it runs.
+
+**The third departure, which no conversation asks for.** Caliban's is not in his conversation at
+all. The module ships the toolset's own "NPC leaves area after conversation" pair for him —
+`calibanfruitpath` (`EscapeArea(FALSE, WP_CALIBAN_F6)`, a walk) and `calibantreef6` (the same call
+running) — and attaches neither to anything: his `.dlg` names no script, no object in any area
+carries either one, and the waypoint they name, `WP_CALIBAN_F6`, is in no area of the module, where
+the only Caliban waypoint shipped is `WP_CALIBAN_01`, where he stands. The author wrote the ending
+and never wired it. So this reading is the author's words rather than the engine's, it is keyed by
+the conversation and names the person rather than by a script's name
+(`nwn_to_module.py`, `LEAVING_CONVERSATIONS`), and what it comes to in the document is what the
+dog's comes to: the conversation's three endings, each the only way out of itself, carrying
+`MovePerson` of Caliban. The run reports it apart from the departures a conversation's own scripts
+ask for, so that whoever reads the run can tell the engine's word from this tool's reading of the
+module's. Nothing else here is left over from that pair: the two scripts are still reported as
+unread for what they mean *as scripts* — a document has no place to run one — the reading is what
+they were for.
+
+Two more things the module means by moving somebody are *not* read, and the run reports them with
+the rest. Ten replies of the kelp shore's conversation send the sailor or Trinculo to a waypoint
+**in that same space** — `WP_locI3toI4v2`, one of the three at the way out toward the next stretch
+of shore (`p1i3s_s_wlk_away` on three of them, `p1i3s_s_pnch_wlk` on four, `p1i3s_t_wlk_away` on
+three, all but the first also having the sailor attack Trinculo first, and `p1i3s_s_punch_t` on one
+more, which punches without walking). The document's places are the areas, so a waypoint inside the
+area a person is already
+standing in has nowhere to put them: the move would say they are where they already are, and what
+it means — walked to the other side of the shore — is a distance the document does not keep (§6).
+That is the difference between these and a leaving: `rundoggy` and `p1f4steph_exit` take a
+person out of the module, `calibanf6`'s reading moves one out, and these three name a place the
+person never left. The other is `p1d10seb_onheart`, which walks Sebastian toward whichever player
+he can see and then starts a conversation with them: its target is a person rather than a place,
+and what it does is an opening, not a move — it is a heartbeat that fires again and again and the
+flags it keeps on the player to fire once are among the 22 the run cannot read.
 
 ## 4. Open decisions
 
@@ -750,12 +791,16 @@ to do, so the same work says how any of the rest is offered and where each of th
   what a thing must have to be defined by; nothing, today.
   Then what it read out of the module's scripts (§3), which is the part an author has to be able to
   check rather than trust: the flags a conversation's script sets, written as a `SetFlag` action
-  (one, `WeMet` = 1), the people an end script takes away, written as a `MovePerson` action (one,
-  the injured animal), and the three scripts whose meaning it read (`meetdog`, `metdog`,
-  `rundoggy`). And then the two kinds of reading it could not make, named so that nothing is
-  silently missing: the **six openings** guarded by a script it cannot read, each left opening
-  where the original lists it first and named with the conversation it belongs to, and the **23
-  scripts on a conversation** it had no reading for at all, so nothing they did is in the document.
+  (one, `WeMet` = 1), the people a conversation's own script takes away, written as a `MovePerson`
+  action and named with the script that says so (two, the injured animal at its conversation's end
+  and Stephano on the reply that sends him back to the ship), the one departure no conversation asks
+  for — this tool's own reading of the module's unwired escape scripts, written the same way and
+  named apart from the engine's so a reader can tell which is which (Caliban) — and the four scripts
+  whose meaning it read (`meetdog`, `metdog`, `p1f4steph_exit`, `rundoggy`). And then the two kinds
+  of reading it could not make, named so that nothing is silently missing: the **six openings**
+  guarded by a script it cannot read, each left opening where the original lists it first and named
+  with the conversation it belongs to, and the **22 scripts on a conversation** it had no reading
+  for at all, so nothing they did is in the document.
   `python3 Phase2/Tools/nwn_to_module.py Phase1/P1_Ilmatar_Masterv5c_DKM_updates.mod Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/modules/Module_Demo_004_Tempestia.json --system BFRPG --check`
 - `test_scripts/shipped_modules_test.gd` — the converted module still opens, every goto
   resolves, and every `ChangeLocation` names a place that exists.
