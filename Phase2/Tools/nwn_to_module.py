@@ -1124,12 +1124,14 @@ NAMES = {
 # description may.
 WORDS = {
     # The tracks cross the scrub, whose own prose has an animal caught in rope
-    # and whining, and the same tracks stand at Stephano's camp. The line is
-    # the half of that scene the rooms leave out, and the reason a player would
-    # read the trail as running between the two.
+    # and whining, and the same tracks stand at Stephano's camp. The line keeps
+    # to what the module has - a dog, a rope, and tracks in two rooms - because
+    # the dog the tracks belong to is the module's own creature, placed in this
+    # area with a conversation (p1_f7_inj_dog: help it, leave it, or kill it),
+    # and nothing here is a plot the author did not write.
     "tracks": {
-        "use": "The tracks are fresh, and boot prints walk beside them: "
-               "whoever set the snare came from the camp, and went back to it.",
+        "use": "The tracks are fresh, and small: a dog's, and a rope has "
+               "dragged beside them. They run between here and the camp.",
     },
 }
 

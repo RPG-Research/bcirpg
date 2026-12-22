@@ -23,8 +23,15 @@ so a room says "a chest and a heap of gold" rather than a resref and a grove wit
 person or a thing and nothing takes one, which is piece 4 and the rest of piece 5. Pieces 3–5 are
 plan, and the shapes they need are §4's open decisions. The engine's four other ways to reach a thing
 are carried beside them — looking at one, §5, and the verbs the original itself offered on it, use,
-open and bash — though only looking at one has words of the module's behind it: the rest are the
-toolset's own boxes, and what they do is #128.
+open and bash — though only looking at one has the module's own words behind it: the rest are the
+toolset's own boxes, and what they do is #128, the tracks' use carrying the one line the converter
+wrote for it (§2), the source's script for it being absent.
+
+The rule behind all of it is fidelity: where the Phase 1 module did something, Phase 2 does that
+thing, and a difference is only ever somewhere Phase 2 cannot yet reach it — a wordless use has to
+be answered with something (§5), and a conversion cannot read a script the module never shipped.
+What is added rather than recovered is therefore labelled as the tool's, in the run that writes it
+and in the tables it comes from, and never put in the source's mouth.
 
 Related:
 
@@ -208,7 +215,10 @@ The rules, and where each comes from:
   cannot read (§6); so the converter keeps a second table, `WORDS`, keyed the way `NAMES` is and
   then by verb, for the uses whose intent the scene makes plain enough to put in the module's
   voice. One line is in it — the tracks' — and the run lists every use it wrote, because those
-  words are the converter's and not the source's.
+  words are the converter's and not the source's. It says only what the module has: a dog's
+  tracks, a rope dragged beside them, and the two rooms the tracks stand in. The dog is the
+  module's own creature, placed in The scrub with its conversation (§6), so nothing there is a
+  plot the author did not write.
 - **What the source could not name, the converter names from a table of its own.** A stock
   blueprint's name is a StrRef into NWN's `dialog.tlk`, and a placeable is often placed under a
   tag and nothing else, so those 26 are unnamed because the words are not in the module rather
@@ -477,9 +487,11 @@ to do, so the same work says how any of the rest is offered and where each of th
   toolset manual describes the same tag-named one-liner for triggers). The module names the script
   on all six placements and ships neither it nor any conversation named `tracks` — none of its 17
   dialogues has that resref — so in the Phase 1 module clicking the tracks did nothing at all. The
-  line the page shows is therefore the converter's own, from `WORDS` (§2), and says where the
-  trail runs. The scene's real interaction is the dog's: The scrub holds the injured animal, whose
-  conversation offers to help it, and the document carries that beside the tracks.
+  line the page shows is therefore the converter's own, from `WORDS` (§2), and says only what the
+  module has: the dog, its rope, and the two rooms the tracks stand in. The scene's real
+  interaction is the dog's, and that is the module's own writing: The scrub holds the injured
+  animal, whose conversation offers to help it — the document carries that beside the tracks, with
+  the author's words, since recreating the Phase 1 game is what this is for.
 
 ## 7. What holds it
 

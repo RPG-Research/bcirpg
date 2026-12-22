@@ -557,7 +557,7 @@ func _run() -> void:
 	# wordless and the game answers it in its own voice (Game.NOTHING_YET).
 	var items = _item_index(definitions)
 	_check(ModuleText.use_text("tracks", "use", items) == \
-			"The tracks are fresh, and boot prints walk beside them: whoever set the snare came from the camp, and went back to it." \
+			"The tracks are fresh, and small: a dog's, and a rope has dragged beside them. They run between here and the camp." \
 			and ModuleText.use_text("jailchest", "open", items) == "",
 		"and the one use the converter gave words to says them, the rest being the game's own to answer")
 
