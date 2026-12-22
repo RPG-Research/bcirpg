@@ -41,7 +41,8 @@ on — Enter chooses it and the buttons beside the list act on it, while a doubl
 - **the genre** — asked here because it belongs to the game, not to the player; settings only
   supply the starting selection;
 - **the character** — chosen on `Screens/CharacterPicker.tscn`, which lists the documents in
-  `user://characters` and is also where one is made (the editor's only door).
+  `user://characters` and is also where one is made and where one is changed (the editor's only
+  door).
 
 **Start Game** is disabled until there is a module and a character. A character whose file has
 gone is not a character: the row says "not chosen yet" and Start stays refused.

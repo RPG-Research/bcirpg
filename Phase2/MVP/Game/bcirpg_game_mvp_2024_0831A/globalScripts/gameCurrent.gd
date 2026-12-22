@@ -38,9 +38,10 @@ var current_save_path = ""
 #	the character editor is reached from the picker, and from nowhere else.
 var return_path = ""
 
-#One-shot: the character editor opens on a blank sheet, which is what "New
-#	Character" in the picker means. Cleared by the editor when it reads it.
-var new_character = false
+#One-shot: the character document the editor opens on, when a screen hands it
+#	one - the character picker's Edit... An empty path is a blank sheet, which is
+#	what New Character... means. Cleared by the editor when it reads it.
+var edit_character_path = ""
 
 #The quit prompt, while one is up.
 var quit_prompt = null

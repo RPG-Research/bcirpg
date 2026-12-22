@@ -32,7 +32,7 @@ var settings = null
 
 func _ready() -> void:
 	yield(get_tree(), "idle_frame")
-	_run()
+	yield(_run(), "completed")
 	get_tree().quit(failures)
 
 
@@ -95,7 +95,7 @@ func _run() -> void:
 		"saving a character that was just opened writes the same document")
 
 	#A percentile sheet keeps its numbers under their own labels.
-	_new_character()
+	yield(_new_character(), "completed")
 	_select_system(PERCENTILE)
 	_check(_labels() == ["NAME", "PROFESSION", "QUOTE", "AG", "APP", "CO", "QU", "MD",
 		"ST", "CH", "EM", "IN", "ME", "MX", "PR", "RE", "SD"],
@@ -138,7 +138,7 @@ func _run() -> void:
 	_check(_cap_score(perc.doc, "HEALTH") == 30,
 		"with Health derived from CO, which the sheet does not have a row for")
 
-	_new_character()
+	yield(_new_character(), "completed")
 	editor._on_FileDialog_file_selected(percentile_path)
 	_check(_picker_system() == PERCENTILE, "reopening it points the picker at percentile")
 	_check(_value_for("SD") == "140" and _value_for("AG") == "10",
@@ -165,7 +165,7 @@ func _run() -> void:
 	#capability, and only a capability that carries a use's fields is a panel.
 	var foreign_path = SHEET_DIR + "/foreign.json"
 	_write_text(foreign_path, _foreign_document())
-	_new_character()
+	yield(_new_character(), "completed")
 	editor._on_FileDialog_file_selected(foreign_path)
 	_check(_picker_system() == "BFRPG", "a document's own system is the one it is edited in")
 	_check(_labels() == ["NAME", "PROFESSION", "QUOTE", "STR", "DEX", "LUCK"],
@@ -208,9 +208,9 @@ func _run() -> void:
 	pc.inventory = [{"id": "in_play_ring", "definition_id": "one_ring",
 		"source_module": "Module_Demo_003_Loc", "quantity": 1,
 		"charges_current": 2, "equipped": true}]
-	session.new_character = true
+	session.edit_character_path = ""
 	session.return_path = PICKER_PATH
-	_reopen()
+	yield(_reopen(), "completed")
 	_check(_labels() == ["NAME", "PROFESSION", "QUOTE", "AGILITY", "COORDINATION",
 		"PHYSIQUE", "CHARISMA", "INTELLECT", "ACUMEN"] and
 		_value_for("NAME") == "" and _panel_named("") == null,
@@ -219,14 +219,31 @@ func _run() -> void:
 		"and is edited in the player's setting, having no system of its own")
 	_check(editor.get_node("Actions/But_Cancel").next_scene_path == PICKER_PATH,
 		"Back goes where this screen was opened from")
-	_check(not session.new_character and session.return_path == "",
+	_check(session.edit_character_path == "" and session.return_path == "",
 		"and both are read once, not left pending for the next screen")
 	_check(str(pc.name) == "In Play" and str(pc.id) == "in_play" and
 		pc.system == PERCENTILE and pc.inventory.size() == 1 and
 		str(pc.player_capabilities[0].score) == "77",
 		"and the character a game is playing is left as it was")
 
-	_reopen()
+	#A character to change, asked for the way the picker's Edit... asks for one:
+	#	the document handed over is opened, so the screen arrives with the character
+	#	already on it rather than blank.
+	session.edit_character_path = percentile_path
+	session.return_path = PICKER_PATH
+	yield(_reopen(), "completed")
+	_check(_value_for("NAME") == "Tester" and _value_for("SD") == "140",
+		"a character handed over to edit is opened, not started blank")
+	_check(_picker_system() == PERCENTILE, "in the system its document is written in")
+	_check(editor.get_node("Actions/Save_Button").has_focus(),
+		"with the keyboard on saving the change, which is what this door is for")
+	_check(session.edit_character_path == "" and session.return_path == "",
+		"and the hand-over is read once, not left pending for the next screen")
+	_check(str(pc.name) == "In Play" and pc.system == PERCENTILE and
+		pc.inventory.size() == 1 and str(pc.player_capabilities[0].score) == "77",
+		"and the character a game is playing is still left as it was")
+
+	yield(_reopen(), "completed")
 	_check(editor.get_node("Actions/But_Cancel").next_scene_path == MENU_SCENE,
 		"a screen nothing opened goes back to the menu")
 
@@ -237,11 +254,15 @@ func _run() -> void:
 #Params: None
 #Returns: Nothing; the editor under test is a new one
 #Notes: A screen is changed to, not kept, so what it reads at the start is read
-#	again here rather than poked at on the one already open.
+#	again here rather than poked at on the one already open. The keyboard it
+#	takes and the focus it sets are deferred, so a frame is yielded here the way
+#	opening a screen passes one: nothing the screen does at the start has
+#	happened until a frame has.
 func _reopen() -> void:
 	editor.queue_free()
 	editor = Editor_Scene.instance()
 	add_child(editor)
+	yield(get_tree(), "idle_frame")
 
 
 #A character document as something outside this game would write it: no
@@ -335,8 +356,8 @@ func _select_system(system: String) -> void:
 #	picker asks for one and the screen is opened on it. This screen keeps no
 #	character of its own between visits, so it is reached again rather than cleared.
 func _new_character() -> void:
-	get_node("/root/GameCurrent").new_character = true
-	_reopen()
+	get_node("/root/GameCurrent").edit_character_path = ""
+	yield(_reopen(), "completed")
 
 
 func _has_cap(doc: Dictionary, cap_name: String) -> bool:

@@ -2,8 +2,8 @@
 #	Headless test for the screen a character is chosen on. What it checks is
 #	what that screen is for: the characters the player has are listed and one can
 #	be chosen, a character whose file will not read is shown rather than hidden,
-#	and making one is a request the editor reads (a blank sheet, and a way back
-#	here) rather than something this screen does itself.
+#	and making one or changing one is a request the editor reads (which document
+#	to open, and a way back here) rather than something this screen does itself.
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    res://test_scripts/character_picker_test.tscn
@@ -30,13 +30,14 @@ func _run() -> void:
 	print("--- character picker test ---")
 	var session = get_node("/root/GameCurrent")
 	session.pending_character_path = ""
-	session.new_character = false
+	session.edit_character_path = ""
 	session.return_path = ""
 
 	#No characters yet.
 	var screen = yield(_show(), "completed")
 	_check(_node(screen, "EmptyLabel").visible, "with no characters, the screen says so")
 	_check(_node(screen, "Buttons/But_Choose").disabled, "and there is nothing to choose")
+	_check(_node(screen, "Buttons/But_Edit").disabled, "and nothing to edit")
 	_check(_node(screen, "Buttons/But_New").has_focus(),
 		"so the keyboard starts on making one")
 	_leave(screen)
@@ -51,6 +52,7 @@ func _run() -> void:
 	_check(str(characters.get_item_text(0)) == "Probe Character  —  OPEND6",
 		"under its name and the system it is written in")
 	_check(not _node(screen, "Buttons/But_Choose").disabled, "and it can be chosen")
+	_check(not _node(screen, "Buttons/But_Edit").disabled, "and it can be edited")
 	_check(screen.chosen_path() == path, "and the character that would be chosen is the one selected")
 	_check(_node(screen, "Buttons/But_Choose").has_focus(), "with the keyboard on it")
 
@@ -78,10 +80,26 @@ func _run() -> void:
 	screen._refresh()
 	_check(screen.chosen_path() == path, "the character already chosen is the one selected")
 
-	#Making a character is a request the editor reads.
-	screen.begin_new_character()
-	_check(session.new_character, "making a character asks the editor for a blank sheet")
+	#And the same choice when that file has since gone bad: a row that will not read
+	#	is nothing to choose or edit, even as the character the new game was told to
+	#	use. chosen_path() answers "" for it, so an enabled button would do nothing.
+	session.pending_character_path = broken
+	screen._refresh()
+	_check(screen.chosen_path() == "" and _node(screen, "Buttons/But_Choose").disabled
+			and _node(screen, "Buttons/But_Edit").disabled,
+		"a chosen character whose file will not read is neither choosable nor editable")
+
+	#Both doors into the editor are one request: which document to open, and where
+	#	to come back to. A blank sheet is a new character; a document is a change to
+	#	one the player already has.
+	screen.begin_character(path)
+	_check(session.edit_character_path == path,
+		"editing a character hands its document to the editor")
 	_check(session.return_path == PICKER_PATH, "and tells it to come back here")
+
+	screen.begin_character("")
+	_check(session.edit_character_path == "", "making a character asks the editor for a blank sheet")
+	_check(session.return_path == PICKER_PATH, "and tells it to come back here the same way")
 
 	session.pending_character_path = ""
 	_leave(screen)

@@ -8,8 +8,9 @@
 #	see rather than something that quietly went missing.
 #	This is the editor's only door: the main menu carries no Characters entry, so
 #	a character is made from the screen a game is started from. New Character...
-#	opens the editor on a blank sheet and comes back here, so what was just saved
-#	is in the list.
+#	opens the editor on a blank sheet and Edit... opens it on the character
+#	selected, which is how one already made is changed; both come back here, so
+#	what was just saved is in the list.
 
 extends Control
 
@@ -22,6 +23,7 @@ onready var session = get_node("/root/GameCurrent")
 onready var character_list = $Background/MarginContainer/Rows/ItemList
 onready var empty_label = $Background/MarginContainer/Rows/EmptyLabel
 onready var choose_button = $Background/MarginContainer/Rows/Buttons/But_Choose
+onready var edit_button = $Background/MarginContainer/Rows/Buttons/But_Edit
 
 var characters = []
 
@@ -58,12 +60,26 @@ func _refresh() -> void:
 		if str(record.path) == chosen_path:
 			chosen_row = index
 	empty_label.visible = characters.empty()
-	#select() does not emit item_selected, so the button has to be set here too.
+	#select() does not emit item_selected, so the buttons have to be set here too.
+	#A row that will not read is not one the player can act on, even when it is the
+	#	character the new game was already told to use: chosen_path() answers "" for
+	#	it, so a button left enabled would be a button that does nothing.
 	var select = chosen_row if chosen_row >= 0 else first_readable
-	choose_button.disabled = select < 0
+	if select >= 0 and character_list.is_item_disabled(select):
+		select = -1
+	_set_actions_enabled(select >= 0)
 	if select >= 0:
 		character_list.select(select)
 	_focus_start(select)
+
+
+#FUNCTION: Say what can be done with a character
+#Params: whether a character that reads is selected
+#Returns: Nothing; Choose and Edit are the two things this screen does with one,
+#	and a row that will not read can do neither
+func _set_actions_enabled(enabled: bool) -> void:
+	choose_button.disabled = not enabled
+	edit_button.disabled = not enabled
 
 
 func _focus_start(selected: int) -> void:
@@ -74,7 +90,7 @@ func _focus_start(selected: int) -> void:
 
 
 func _on_ItemList_item_selected(index: int) -> void:
-	choose_button.disabled = character_list.is_item_disabled(index)
+	_set_actions_enabled(not character_list.is_item_disabled(index))
 
 
 func _on_ItemList_item_activated(index: int) -> void:
@@ -105,18 +121,35 @@ func chosen_path() -> String:
 	return str(character_list.get_item_metadata(row))
 
 
-#FUNCTION: Make a character
-#Params: None
+#FUNCTION: Ask the editor for a character
+#Params: the document to open on, or "" for a blank sheet
 #Returns: Nothing; the editor is told what to open on, and where to come back to
 #Notes: The editor reads these two when it starts, which is why they are set
 #	here rather than passed: a screen is changed to by path, with no arguments.
-func begin_new_character() -> void:
-	session.new_character = true
+#	Both of this screen's doors into the editor are this request - a blank sheet
+#	for a new character, a document for one already made - so the editor needs no
+#	notion of which door it came in by, only of what to open.
+func begin_character(path: String) -> void:
+	session.edit_character_path = path
 	session.return_path = "res://Screens/CharacterPicker.tscn"
 
 
 func _on_But_New_pressed() -> void:
-	begin_new_character()
+	begin_character("")
+	var _err = get_tree().change_scene(EDITOR_SCENE)
+
+
+#FUNCTION: Change a character the player already has
+#Params: None
+#Returns: Nothing; the selected document is what the editor opens on, and it comes
+#	back here, so what was just saved is in the list
+#Notes: The editor is the file's one author (Documentation/CharacterSchema.md), so
+#	this is the way a character is changed: no module in hand, and no game on.
+func _on_But_Edit_pressed() -> void:
+	var path = chosen_path()
+	if path == "":
+		return
+	begin_character(path)
 	var _err = get_tree().change_scene(EDITOR_SCENE)
 
 

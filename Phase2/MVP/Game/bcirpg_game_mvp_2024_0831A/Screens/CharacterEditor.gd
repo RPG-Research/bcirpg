@@ -51,26 +51,34 @@ var add_cap_button = null
 const CSV_TEMP_PATH = "user://csv_temp.csv"
 
 func _ready() -> void:
-	#What is edited is a blank character, always: the picker's "New Character..."
-	#	is what opens this screen, and a character to edit arrives through Open.
-	#	The player's setting only supplies the system to draw a blank sheet in.
-	#	The flag and the return path are read once, so neither is left pending for
+	#A character of this screen's own: a blank one, or the document the picker
+	#	handed over when it opened this screen for Edit... (see the header).
+	#	The path and the return path are read once, so neither is left pending for
 	#	the next screen.
-	session.new_character = false
+	var opening = str(session.edit_character_path)
+	session.edit_character_path = ""
 	character = playerCharacterTemplate.new()
 	#Back goes where this screen was opened from. The picker is the only door to
-	#it now that the menu carries no Characters entry, and a character made here
-	#is saved and then chosen there.
+	#it now that the menu carries no Characters entry, and a character made or
+	#changed here is saved and then chosen there.
 	$Actions/But_Cancel.next_scene_path = session.return_path if session.return_path != "" \
 		else MENU_SCENE
 	session.return_path = ""
 	_fill_system_options()
-	_select_system(_starting_system())
-	_populate_output_character_format()
-	#The keyboard starts on the first thing this screen is for: opening a
-	#character. Starting a game is not something this screen does - it is done
-	#from the new game screen, which chooses the module and the genre first.
-	$Actions/But_OpenFile.call_deferred("grab_focus")
+	if opening == "":
+		#A blank sheet, in the system the player's setting names. The keyboard
+		#	starts on the first thing this screen is for: opening a character.
+		#	Starting a game is not something this screen does - it is done from the
+		#	new game screen, which chooses the module and the genre first.
+		_select_system(_starting_system())
+		_populate_output_character_format()
+		$Actions/But_OpenFile.call_deferred("grab_focus")
+	else:
+		#A character to change: reading the document in is what Open does with a
+		#	file chosen by hand, and the system and the sheet come from it. The
+		#	keyboard starts on saving the change the player came here to make.
+		_open_character_document(opening)
+		$Actions/Save_Button.call_deferred("grab_focus")
 
 func _on_OpenFile_Button_pressed():
 	_open_file_dialog()

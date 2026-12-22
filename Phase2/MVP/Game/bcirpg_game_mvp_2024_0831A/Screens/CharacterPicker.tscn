@@ -63,6 +63,11 @@ rect_min_size = Vector2( 180, 40 )
 clip_text = true
 text = "Choose"
 
+[node name="But_Edit" type="Button" parent="Background/MarginContainer/Rows/Buttons"]
+rect_min_size = Vector2( 180, 40 )
+clip_text = true
+text = "Edit..."
+
 [node name="But_New" type="Button" parent="Background/MarginContainer/Rows/Buttons"]
 rect_min_size = Vector2( 330, 40 )
 clip_text = true
@@ -76,5 +81,6 @@ text = "Back"
 [connection signal="item_selected" from="Background/MarginContainer/Rows/ItemList" to="." method="_on_ItemList_item_selected"]
 [connection signal="item_activated" from="Background/MarginContainer/Rows/ItemList" to="." method="_on_ItemList_item_activated"]
 [connection signal="pressed" from="Background/MarginContainer/Rows/Buttons/But_Choose" to="." method="_on_But_Choose_pressed"]
+[connection signal="pressed" from="Background/MarginContainer/Rows/Buttons/But_Edit" to="." method="_on_But_Edit_pressed"]
 [connection signal="pressed" from="Background/MarginContainer/Rows/Buttons/But_New" to="." method="_on_But_New_pressed"]
 [connection signal="pressed" from="Background/MarginContainer/Rows/Buttons/But_Back" to="." method="_on_But_Back_pressed"]

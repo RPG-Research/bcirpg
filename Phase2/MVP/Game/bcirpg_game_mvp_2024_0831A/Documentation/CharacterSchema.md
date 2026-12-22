@@ -149,19 +149,23 @@ which is what the old writer's own comment asked for.
 A character is chosen on `Screens/CharacterPicker.tscn/.gd`: it lists the documents in
 `user://characters` (`CharacterDocument.list_characters`) by name and system, with a file that
 will not read listed disabled and carrying its error. **Choose** hands the document's path to the
-new game screen, which is where the game is started; **New Character…** opens the editor on a
-blank sheet and returns here, so what was just saved is in the list. Nothing is read into the
-character by this screen: it says *which* character, and the Game scene applies it when the game
-starts (`GameCurrent.pending_character_path`). The list chooses and makes; it does not yet open an
-existing character for editing (open question 1), so a character is modified by opening it in the
-editor by hand — which the picker's one door leads to, with no module in hand.
+new game screen, which is where the game is started. **Edit…** and **New Character…** both open
+the editor and both return here, so what was just saved is in the list: Edit… opens it on the
+character selected and New Character… on a blank sheet, and what it opens on — a document or a
+blank sheet — is the one thing the editor is told (`GameCurrent.edit_character_path`, empty for
+the blank sheet, which is why the editor needs no notion of which button was pressed). Nothing is
+read into the character by this screen: it says *which* character, and the Game scene applies it
+when the game starts (`GameCurrent.pending_character_path`). Choose and Edit are enabled by the
+same rule — a row that will not read can do neither — so the list chooses, changes and makes a
+character, and the picker is where one is reached with no module in hand.
 
 `Screens/CharacterEditor.tscn/.gd` is the game's one character screen (the pair it replaces —
 `Character_Add` and `ImportCharacter` — was #111). It edits a character of its **own** — a blank
-one, or the document **Open** reads in — and never the live character (`/root/PlayerCharacter`),
-which is the character a game is playing: a screen that is not the game does not edit it, and a
-play that is set aside is still a play. What it writes is the document, so a character can be
-built, converted and carried with no module in hand at all. It does not start a game: the new game
+one, or a document read in, which is either the picker's **Edit…** or **Open** by hand — and never
+the live character (`/root/PlayerCharacter`), which is the character a game is playing: a screen
+that is not the game does not edit it, and a play that is set aside is still a play. What it writes
+is the document, so a character can be built, converted and carried with no module in hand at all.
+It does not start a game: the new game
 screen chooses the module, the genre and the character, and carries the **Start Game** button, so a
 character prepared here is played from there. The picker is its only door — the main menu carries
 no Characters entry — so **Back** returns to whatever opened it (`GameCurrent.return_path`), which
@@ -195,6 +199,6 @@ system picker and the sheet beside it:
 
 | # | question |
 | --- | --- |
-| 1 | A character is listed and picked on the picker, which is where one is made and where the editor is reached from. Should a character also be editable from that list — the way the saves list is only a list, and editing one is the game's business — rather than only replaceable by importing another document? |
+| 1 | A character is listed and picked on the picker, which is where one is made and where the editor is reached from. Should a character also be editable from that list — the way the saves list is only a list, and editing one is the game's business — rather than only replaceable by importing another document? **Answered: yes, Edit… on the list.** Everything editing needed was already on the screen — the selected document's path (`chosen_path()`) and the trip back (`return_path`) — and the alternative was not editing at all: importing a document makes a second file where the first was the character. What the saves list does not have is the same thing for the same reason in reverse: a save is the game's, and the game is where one is picked up, while a character is the player's and this screen is the only place the player meets one. So **Edit…** stands beside **New Character…**, both hand the editor one thing — which document to open, `GameCurrent.edit_character_path`, empty for a blank sheet — and the editor is one screen with two doors rather than two doors with two behaviours. |
 | 2 | Does `system` belong in the document at all, or should the sheet record the notation per capability? One per character matches one per module, and a foreign sheet imports in one system at a time. |
 | 3 | The editor's system picker offers `GSP.get_game_options()` — the systems the library lists, which may have no converter (`ItemSchemas.md` §11, question 13). Should the game refuse a system it cannot convert, or accept it as a notation it displays unchanged? |
