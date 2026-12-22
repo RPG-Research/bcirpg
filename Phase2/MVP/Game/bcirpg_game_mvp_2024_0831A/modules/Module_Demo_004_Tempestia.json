@@ -3056,7 +3056,12 @@
         "id": "tracks",
         "uses": [
           {
-            "id": "use"
+            "id": "use",
+            "description": {
+              "success": {
+                "default": "The tracks are fresh, and boot prints walk beside them: whoever set the snare came from the camp, and went back to it."
+              }
+            }
           }
         ],
         "name": {

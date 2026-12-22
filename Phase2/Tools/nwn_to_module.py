@@ -1059,6 +1059,7 @@ NAMES = {
     # read back, the tree and the tracks have none at all). The tracks are the
     # one thing here he gave a verb to and no words: `Useable` ticked on every
     # placement of them, and `Plot` with it, so they are used and not bashed.
+    # What use of them says is WORDS', further down.
     "nw_door_stone": "a stone door",
     "x3_plc_treem017": "a tree",
     "tracks": "tracks",
@@ -1106,6 +1107,31 @@ NAMES = {
 }
 
 
+# The words the author meant a use to say, where this tool has to say them for
+# him - keyed as NAMES is, by the definition's id, and then by the verb.
+#
+# A use's words are a script's: the toolset fires `OnUsed`, and the script says
+# what came of it. A script is bytecode, which a document cannot read, and the
+# module does not always ship it either - the tracks' `x1_tracks_used` is a
+# stock `x1_` script the .mod only names, six times, once per placement's
+# `OnUsed` field. So a converted use carries its verb and, most of the time, no
+# words, and the game answers it with its own line (Game.NOTHING_YET). Where
+# the scene makes the script's intent plain, this table says it in the
+# module's voice, and the run reports every use it wrote: the words are this
+# tool's, not the source's. A line may name the thing as {Name}, as a
+# description may.
+WORDS = {
+    # The tracks cross the scrub, whose own prose has an animal caught in rope
+    # and whining, and the same tracks stand at Stephano's camp. The line is
+    # the half of that scene the rooms leave out, and the reason a player would
+    # read the trail as running between the two.
+    "tracks": {
+        "use": "The tracks are fresh, and boot prints walk beside them: "
+               "whoever set the snare came from the camp, and went back to it.",
+    },
+}
+
+
 def _name_from_the_table(definitions, report, counted_as):
     """Name the definitions the source could not, from NAMES.
 
@@ -1117,6 +1143,24 @@ def _name_from_the_table(definitions, report, counted_as):
             continue
         record["name"] = {"default": NAMES[identifier]}
         report[counted_as] += 1
+
+
+def _words_from_the_table(definitions, report):
+    """Give a use the words WORDS holds for it, where the source has none.
+
+    Called once the verbs are written, since a use is what words hang on. Only
+    a use's own message is touched: a thing a room holds for its verb alone
+    stays a thing with no description, and is offered the same way.
+    """
+    for identifier, record in definitions.items():
+        if identifier not in WORDS:
+            continue
+        for use in record.get("uses") or []:
+            said = WORDS[identifier].get(str(use.get("id", "")).strip())
+            if not said:
+                continue
+            use["description"] = {"success": {"default": said}}
+            report["words_from_the_table"].add("%s/%s" % (identifier, use["id"]))
 
 
 def _catalogue(blueprints, contents, report):
@@ -1319,6 +1363,10 @@ def _catalogue(blueprints, contents, report):
         if verbs:
             definitions[identifier]["uses"] = [{"id": verb} for verb in verbs]
             report["verbs_from_the_source"] += 1
+
+    # The words the script behind a use would have said, where the scene says
+    # them plainly enough that this tool can (WORDS). Most uses have none.
+    _words_from_the_table(definitions, report)
 
     report["definitions_without_a_name"] = sum(
         1 for record in definitions.values() if "name" not in record)
@@ -1564,6 +1612,9 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # (see _verbs_the_source_offers): how many definitions carry them, and the
         # things whose placements disagree about which they are.
         "verbs_from_the_source": 0, "verbs_two_ways": set(),
+        # The uses this tool gave words to, the source's script not being here to
+        # say them (see WORDS), listed as "definition/verb".
+        "words_from_the_table": set(),
         # An author's words about a thing nothing else identifies: a placement
         # with no resref cannot be defined by one, so its words have no home.
         "descriptions_without_a_place": [],
@@ -2493,8 +2544,10 @@ def main(argv=None):
               % ", ".join(sorted(report["described_two_ways"])))
     if report["verbs_from_the_source"]:
         print("  things the original offered a verb on besides looking at them, carried as "
-              "the definition's own uses with no words to answer with: %d definition(s)"
-              % report["verbs_from_the_source"])
+              "the definition's own uses: %d definition(s)" % report["verbs_from_the_source"])
+    if report["words_from_the_table"]:
+        print("  uses this tool gave words to, the source's script not being here to say "
+              "them: %s" % ", ".join(sorted(report["words_from_the_table"])))
     if report["verbs_two_ways"]:
         print("  things placed more than once whose placements offer different verbs, so "
               "defined with none rather than one of them: %s"

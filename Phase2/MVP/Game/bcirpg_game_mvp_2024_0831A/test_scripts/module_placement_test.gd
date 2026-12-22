@@ -45,8 +45,9 @@
 #	  * and so do the verbs the original itself offered, on the same rule: a thing
 #	    with a box ticked on it is a thing the module has a reply for, so the door
 #	    is opened and bashed, the tree is bashed, the tracks are used, and the
-#	    eight containers are opened and bashed - each carried as a use with no
-#	    words, since the toolset's boxes are not the author's prose
+#	    eight containers are opened and bashed - each carried as a use, with no
+#	    words but the one line the converter's words table gives the tracks,
+#	    since the toolset's boxes are not the author's prose
 #	The records are read at play: this is pieces 1 and 2 of
 #	Documentation/ScriptsAndState.md, and the first half of piece 5 - the module
 #	records what the original placed, and the words about it are built when a
@@ -526,8 +527,9 @@ func _run() -> void:
 
 	# And a room holding one offers it: what a room offers is every thing the
 	# module wrote a reply for - the description a player looks at it with, or a
-	# verb the original itself offered on it, which the converter carries as a use
-	# with no words (nwn_to_module.py, _verbs_the_source_offers). The verbs are the
+	# verb the original itself offered on it, which the converter carries as a use,
+	# with no words but the tracks' (nwn_to_module.py, _verbs_the_source_offers
+	# and WORDS, below). The verbs are the
 	# toolset's own, the four of §8.3.1 of *The Aurora Toolset Manual* - use,
 	# open, bash, examine, which ScriptsAndState.md §6 quotes - so the converted
 	# module offers eleven things rather than the two it described: the eight
@@ -548,6 +550,16 @@ func _run() -> void:
 			str(offered.get("x3_plc_treem017")) == str(["examine", "bash"]) and \
 			str(offered.get("tracks")) == str(["use"]),
 		"each with the verbs the original offered on it: looked at where the author wrote words, and used, opened or bashed as the toolset's own boxes say")
+
+	# The source's script for the tracks is not in the module to say what using
+	# them comes to, so the converter says it from its words table instead
+	# (nwn_to_module.py, WORDS) - and only there: every other converted use is
+	# wordless and the game answers it in its own voice (Game.NOTHING_YET).
+	var items = _item_index(definitions)
+	_check(ModuleText.use_text("tracks", "use", items) == \
+			"The tracks are fresh, and boot prints walk beside them: whoever set the snare came from the camp, and went back to it." \
+			and ModuleText.use_text("jailchest", "open", items) == "",
+		"and the one use the converter gave words to says them, the rest being the game's own to answer")
 
 	_finish()
 
