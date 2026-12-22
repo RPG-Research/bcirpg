@@ -86,7 +86,11 @@ last row, so a button reading the selection acts on that row whatever the player
 **chosen** instead — Enter on it, or a click, which is what
 `ItemList_Controls.walked_by_keyboard` tells apart from the keyboard's walk — and the chosen row is
 drawn filled in the theme's own selected colour, the walk being that same colour drawn thin. So a
-player can see what Play or Delete is about to act on before pressing it.
+player can see what Play or Delete is about to act on before pressing it. A doubled click is the
+one thing the mouse is given that the keyboard is not: doubling on a row means "open this", so it
+chooses the row *and* presses Play, while Enter goes on only choosing, which is what keeps Delete
+reachable for a player who has no mouse. `ItemList_Controls.activated_by_mouse` is what tells the
+two apart, since in Godot 3.5 a doubled click and Enter arrive as the same `item_activated`.
 `Screens/SinglePlayer.gd` is the only screen with such a row so far; a second verb on a row
 anywhere else needs the same treatment rather than a button that reads the selection.
 

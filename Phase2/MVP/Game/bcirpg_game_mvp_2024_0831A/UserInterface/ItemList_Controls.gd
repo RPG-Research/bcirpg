@@ -13,7 +13,9 @@
 #	character, or, where a row has two things that can be done with it, chooses
 #	the row the buttons then act on. That last case is why a walk and a click have
 #	to be told apart here: both move the selection, and walked_by_keyboard says
-#	which of them just did.
+#	which of them just did. It is also why a doubled click has to be told from
+#	Enter: in Godot 3.5 they are the same signal, and activated_by_mouse says
+#	which of them it was.
 #	The ancestor of this script is the archived _toArchive/ItemList_Controls.gd,
 #	which stepped the selection on Enter, back when Enter could not activate a
 #	row anyway. Tab is the better key for it: Enter stays "take this one".
@@ -38,6 +40,19 @@ var arrived_by_tab = false
 #	walk as passing over rather than pointing. Clicking a row, or pressing Enter
 #	on it, is pointing - see Screens/SinglePlayer.gd, the screen that needs it.
 var walked_by_keyboard = false
+
+#Whether the row now being taken was taken with the mouse rather than by Enter.
+#	In Godot 3.5 a list's item_activated is what a double click and the Enter key
+#	both arrive as, and it says nothing about which of them it was - measured: a
+#	single click emits item_selected alone, a doubled one emits item_selected and
+#	then item_activated, and Enter emits item_activated alone. A screen whose row
+#	has one thing to be done with it does not care. One whose row has two - a
+#	save, which can be played or deleted - does: a doubled click is a mouse
+#	saying play, while Enter stays the key that chooses the row the buttons act
+#	on, which is the only way a two-button player can reach Delete. This is what
+#	that screen reads, and it is set from the doubled press itself, which reaches
+#	here before the list handles it - see Screens/SinglePlayer.gd.
+var activated_by_mouse = false
 
 #A left click that landed on the list, and the row that was selected when it did.
 #	Kept only until the engine has read the click - see _report_the_click().
@@ -64,6 +79,10 @@ func _input(event) -> void:
 		or event.is_action_pressed("ui_focus_prev"))
 	if event is InputEventMouseButton and event.pressed:
 		walked_by_keyboard = false
+		#A doubled press is the mouse's own way of taking a row, and the list is
+		#	about to say so with item_activated - which cannot be told from Enter's
+		#	by the screen that hears it. Read from the press, before that.
+		activated_by_mouse = event.button_index == BUTTON_LEFT and event.doubleclick
 		#A click on a row is a choice the engine reports by moving the selection -
 		#	and says nothing at all when the row it landed on was already the one
 		#	selected, which is a click a screen would never hear. See
@@ -79,6 +98,11 @@ func _input(event) -> void:
 		#Arrow keys as well as Tab: for whoever does have a keyboard, a row is
 		#	chosen with Enter the same way, and the two walks behave alike.
 		walked_by_keyboard = true
+		activated_by_mouse = false
+	elif event.is_action_pressed("ui_accept"):
+		#Enter takes a row without a mouse: whatever a doubled click left behind,
+		#	the key is what is taking this one.
+		activated_by_mouse = false
 	if not is_visible_in_tree():
 		return
 	if get_focus_owner() != self:

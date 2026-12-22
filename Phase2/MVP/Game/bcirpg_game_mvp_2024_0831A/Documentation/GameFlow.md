@@ -28,7 +28,9 @@ where to go and does nothing else: what a game needs is asked by the screen that
 
 Continuing puts the set-aside game back on screen; playing a save hands its path to the Game
 scene. The session is offered rather than jumped into: a game is only ever resumed *or* replaced,
-and the saves list and New Game stay reachable either way.
+and the saves list and New Game stay reachable either way. A save row is chosen rather than acted
+on — Enter chooses it and the buttons beside the list act on it, while a double click plays it
+(`Documentation/TwoKeyInterface.md`).
 
 ## What a new game needs
 

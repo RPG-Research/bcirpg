@@ -27,7 +27,9 @@
 #	forward means walking to its last row, and a button reading the selection
 #	would only ever act on that row. The row is chosen instead - Enter on it, or a
 #	click - and the buttons act on the chosen one, which is drawn filled so a
-#	player can see what they are about to play or delete.
+#	player can see what they are about to play or delete. A mouse is not held to
+#	the two keys, though, and the two buttons are one press each: a double click
+#	on a row chooses it and plays it, which is what a mouse means by doubling.
 
 extends Control
 
@@ -190,10 +192,12 @@ func _on_ItemList_item_selected(index: int) -> void:
 #FUNCTION: Choose the save the buttons act on
 #Params: index - the row that was chosen, or -1 for nothing
 #Returns: Nothing; the row is drawn as chosen and the buttons follow it
-#Notes: What choosing means is behind this: Enter on a row - the list's own
-#	item_activated - and a click both arrive here. Nothing here plays a save: a
-#	row can be played or deleted, so what happens to it is what the button beside
-#	it says, and the row says which one that is by being drawn filled.
+#Notes: What choosing means is behind this: Enter on a row, a click, and a double
+#	click all arrive here, Enter as the list's own item_activated. Nothing here
+#	plays a save: a row can be played or deleted, so what happens to it is what
+#	the button beside it says, and the row says which one that is by being drawn
+#	filled. The one caller that goes on to do something does so by its own hand -
+#	see _on_ItemList_item_activated().
 func _mark(index: int) -> void:
 	marked = index
 	_draw_the_mark()
@@ -284,16 +288,27 @@ func _on_DeleteDialog_confirmed() -> void:
 	_refresh()
 
 
-#FUNCTION: Enter on a save
+#FUNCTION: Enter on a save, or a double click on one
 #Params: index - the row the keyboard is on
 #Returns: Nothing; that save is chosen, and the buttons beside the list say what
-#	can be done with it
+#	can be done with it - and a double click plays it
 #Notes: Enter chooses rather than plays. Playing is what the Play button is for,
 #	and the row it acts on has to be chosen somewhere the keyboard can reach:
 #	Enter is the only key a two-button player has left, and the row is where they
 #	are standing when they mean it.
+#	A double click is the mouse saying something else - it is not a key a
+#	two-button player has, and it is what a mouse does when it means "open this"
+#	- so it takes the row *and* presses Play, which is the same one press the
+#	button itself makes and goes through the same handler. The two arrive here as
+#	the same signal in Godot 3.5 (measured: a doubled click emits item_selected
+#	and then item_activated, and Enter emits item_activated alone), and
+#	ItemList_Controls.activated_by_mouse is what tells them apart. Nothing is
+#	done here that Play would refuse: a save that cannot be read is still
+#	refused, by marked_save_path(), in the handler this calls.
 func _on_ItemList_item_activated(index: int) -> void:
 	_mark(index)
+	if save_list.activated_by_mouse and not play_button.disabled:
+		play_button.emit_signal("pressed")
 
 
 #FUNCTION: Set up a new game

@@ -19,6 +19,9 @@
 #	    list; on the saves it is a choice, and the walk is not
 #	  * Shift-Tab walks back up, for whoever does have a keyboard
 #	  * Enter still takes the row: that is the list's own item_activated
+#	  * a doubled click arrives as that same signal, and the press is what tells it
+#	    apart from Enter - so a screen can send the mouse what doubling means: on
+#	    the saves, playing one, where Enter goes on only choosing it
 #	  * on the saves, taking a row chooses it, and the buttons beside the list act
 #	    on the chosen row rather than on the row the walk had to end on to reach
 #	    them - the one list in the game whose rows have two things to do with them
@@ -53,6 +56,10 @@ var failures = 0
 #	the signal the screens' own buttons follow.
 var heard = []
 var activated = []
+
+#How many times the single player screen's Play button was pressed. Counted
+#	rather than played: what that screen does with a press is change the scene.
+var play_presses = 0
 
 
 func _ready() -> void:
@@ -142,6 +149,27 @@ func _one_list() -> void:
 	yield(get_tree(), "idle_frame")
 	yield(_press("ui_accept"), "completed")
 	_check(activated == [0], "Enter takes the row the keyboard is on")
+
+	#The same signal from the mouse. In Godot 3.5 a doubled click and Enter are
+	#	both item_activated and there is nothing in the signal to tell them apart,
+	#	so the press is what carries it - and the list is where a screen is told
+	#	which of the two just happened. Measured against a real window: a doubled
+	#	press arrives with doubleclick set on it, and the list reports that.
+	activated = []
+	#Aimed at the second row through the list's own arithmetic for how tall one is
+	#	rather than at a fixed offset: a row's height is the theme's, and the two
+	#	themes the game does not start in draw them half as tall.
+	var row_height = list._row_height()
+	_double_click(list.get_global_rect().position
+		+ Vector2(60, row_height + row_height * 0.5))
+	yield(get_tree(), "idle_frame")
+	yield(get_tree(), "idle_frame")
+	_check(activated == [1], "a doubled click takes the row under the pointer")
+	_check(list.activated_by_mouse, "and the list says it was the mouse that took it")
+	activated = []
+	yield(_press("ui_accept"), "completed")
+	_check(activated == [1], "Enter takes that row with the same signal")
+	_check(not list.activated_by_mouse, "and is not read as the mouse")
 
 	#No rows: nothing to walk, so the keyboard is not held there.
 	list.clear()
@@ -257,6 +285,69 @@ func _save_list() -> void:
 	yield(get_tree(), "idle_frame")
 	yield(get_tree(), "idle_frame")
 	_check(screen.marked == 1, "a click on the empty space below the saves chooses nothing")
+
+	#A doubled click on a save plays it, which is the one thing on this screen the
+	#	mouse does that the keyboard does not: Enter has to stay the key that
+	#	chooses the row, or a two-button player cannot reach Delete. What is watched
+	#	is the press the double click makes and not the play it starts - this
+	#	screen's Play changes the scene, which a test of the screen cannot do - so
+	#	the button is disconnected from the screen and heard here instead. The check
+	#	is still about the screen's own wiring: the double click goes through the
+	#	press of the button the player would press, the one time it is pressed.
+	list.connect("item_activated", self, "_on_activated")
+	play_button.disconnect("pressed", screen, "_on_But_Play_pressed")
+	play_button.connect("pressed", self, "_on_play_pressed")
+
+	#The two saves to double click, found by name rather than by row: the screen
+	#	lists them in the order the saves' own listing puts them, which is not the
+	#	order they were written in. The row is aimed at by the list's own arithmetic
+	#	for how tall one is, since a row is the theme's height and two of the three
+	#	themes the game ships draw them half as tall as the one it starts in.
+	var unreadable = _row_saying(list, "Second Save")
+	var rows_are = list._row_height()
+	var top = list.get_global_rect().position
+	var at_the_one_that_reads = top + Vector2(60, rows_are * (readable + 0.5))
+	var at_the_one_that_does_not = top + Vector2(60, rows_are * (unreadable + 0.5))
+	_check(readable != unreadable and screen.saves[readable].ok
+		and not screen.saves[unreadable].ok,
+		"the save checked as played reads, and the other one does not")
+
+	#A save that cannot be read: doubling on it is not a play. Play is disabled for
+	#	that file, and the press the double click makes is the one the button
+	#	refuses - while the row is chosen all the same, which is what Delete needs.
+	activated = []
+	play_presses = 0
+	_double_click(at_the_one_that_does_not)
+	yield(get_tree(), "idle_frame")
+	yield(get_tree(), "idle_frame")
+	_check(activated == [unreadable], "a doubled click takes the save it landed on")
+	_check(list.activated_by_mouse, "and the list reports it as the mouse")
+	_check(play_presses == 0, "which plays nothing, the file not being one that can be played")
+	_check(screen.marked == unreadable, "though it chooses that save all the same")
+
+	#The save that reads: doubling on it is a play.
+	play_presses = 0
+	_double_click(at_the_one_that_reads)
+	yield(get_tree(), "idle_frame")
+	yield(get_tree(), "idle_frame")
+	_check(activated == [unreadable, readable],
+		"a doubled click on the save that reads takes that row")
+	_check(play_presses == 1, "and plays it, pressing Play the once the button is pressed")
+	_check(screen.marked == readable and screen.marked_save_path() != "",
+		"the save played being the one the click landed on")
+
+	#Enter is not the mouse, and is left as it was: it chooses, and what is done
+	#	with the chosen save is what the button says. The list kept the focus the
+	#	click gave it, so the key is heard - the row is taken, which is checked, so
+	#	the signal arrived - and that is what makes the silence about playing mean
+	#	something.
+	activated = []
+	play_presses = 0
+	yield(_press("ui_accept"), "completed")
+	_check(activated == [readable], "Enter takes the row the keyboard is on")
+	_check(not list.activated_by_mouse, "and is not read as the mouse")
+	_check(play_presses == 0, "so Enter goes on choosing a save rather than playing it")
+	_check(screen.marked == readable, "and the buttons still act on the save it chose")
 	_leave(screen)
 	yield(get_tree(), "idle_frame")
 
@@ -444,6 +535,13 @@ func _on_activated(index: int) -> void:
 	activated.append(index)
 
 
+#The single player screen's Play button, heard in place of the screen: what the
+#	screen does with a press is change the scene, and a test of the screen cannot
+#	let that happen - see _save_list().
+func _on_play_pressed() -> void:
+	play_presses += 1
+
+
 #FUNCTION: The row a list has chosen
 #Params: list - the list
 #Returns: its index, or -1 when it has chosen nothing
@@ -474,6 +572,29 @@ func _click(at: Vector2) -> void:
 		event.position = at
 		event.global_position = at
 		Input.parse_input_event(event)
+
+
+#FUNCTION: Double click a point, the way a mouse does
+#Params: at - a position, in the space the controls' global rects are in
+#Returns: Nothing; two clicks are handed over, the second press marked as the
+#	second of a pair
+#Notes: Two clicks, because that is what the engine reacts to - measured with a
+#	real double click in a real window on Godot 3.5: the second press is what
+#	arrives with doubleclick set, and that flag is the whole of what a list reads.
+#	It has to be set by hand here, and that is measured too: two presses handed to
+#	the queue one after the other arrive with doubleclick false, because
+#	Input.parse_input_event does not pair them - the pairing is the window's. A
+#	helper that clicked twice and set nothing would be testing two single clicks.
+func _double_click(at: Vector2) -> void:
+	for click in 2:
+		for pressed in [true, false]:
+			var event = InputEventMouseButton.new()
+			event.button_index = BUTTON_LEFT
+			event.pressed = pressed
+			event.position = at
+			event.global_position = at
+			event.doubleclick = pressed and click == 1
+			Input.parse_input_event(event)
 
 
 #FUNCTION: Whether a row is drawn as chosen

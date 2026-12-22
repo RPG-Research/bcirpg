@@ -2,7 +2,10 @@
 #	Headless test for the screen a game is played from: the game that is running
 #	(set aside by More Options, and still there when the player comes back to the
 #	menu), the saves the player has written, and the rule that nothing is offered
-#	to play when there is nothing to play.
+#	to play when there is nothing to play. Nothing here presses Play: what that
+#	button does is change the scene. What the row's two verbs are - Enter choosing
+#	the row the buttons act on, a doubled click playing it - is checked in
+#	test_scripts/two_key_list_test.gd, which drives this screen's own list.
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    res://test_scripts/single_player_test.tscn
