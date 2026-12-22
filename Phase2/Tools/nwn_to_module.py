@@ -995,6 +995,55 @@ def _placements_written(placements):
     return len(placements) + sum(_placements_written(p.get("contents", [])) for p in placements)
 
 
+def _container_slots(definitions, locations, report):
+    """Give each container the most things any one placement of it holds.
+
+    NWN says only that a placeable is a container (HasInventory) and never how
+    much one holds: the only word on that is what the author put inside it. The
+    items schema has the field for it (container.slots, ItemSchemas.md), and the
+    toolset fills it in when it reads and writes a document - the most things any
+    one placement of the thing holds, or 1 where nothing is placed in it. This
+    tool writes the whole document, so a run that left the field empty would drop
+    what the toolset had filled in; it is written here, by the same rule, and the
+    run says what it wrote.
+
+    Counted through the provisions this run wrote rather than the source's own
+    contents, so the count is of what the document holds: a thing inside a chest is
+    counted for the chest, and a container inside one is counted on its own - the
+    nesting _catalogue gives such a container its own definition for, and
+    _placement writes into a placement's contents.
+    """
+    holds = {}
+
+    def count(placements):
+        for placement in placements:
+            inside = placement.get("contents")
+            inside = inside if isinstance(inside, list) else []
+            tag = str(placement.get("id", ""))
+            if tag and int(holds.get(tag, 0)) < len(inside):
+                holds[tag] = len(inside)
+            count(inside)
+
+    for location in locations:
+        for space in location.get("spaces", []):
+            count(space.get("provisions") or [])
+            for person in space.get("occupants") or []:
+                count(person.get("provisions") or [])
+
+    written = {}
+    for record in definitions:
+        aspects = record.get("aspects")
+        if not isinstance(aspects, dict):
+            continue
+        container = aspects.get("container")
+        if not isinstance(container, dict) or "slots" in container:
+            continue      # a count that is there is the document's, as the toolset keeps it
+        identifier = str(record.get("id", ""))
+        container["slots"] = max(1, int(holds.get(identifier, 0)))
+        written[identifier] = container["slots"]
+    report["container_slots"] = written
+
+
 def _person(creature, name, conversation, by_resref, creature_by_resref, report):
     """Someone standing in a space, as the module document records them.
 
@@ -1902,6 +1951,9 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # What the conversion of a placement found (see _catalogue): the things
         # themselves, what could be defined from them, and what could not.
         "definitions": 0, "definitions_without_a_name": 0, "containers": 0,
+        # How much each container holds, as _container_slots wrote it: the items
+        # schema's own field, which the source has no word for.
+        "container_slots": {},
         "named_from_the_table": 0, "definitions_still_unnamed": [],
         "creatures_named_from_the_table": 0,
         "shipped_blueprints": 0, "stock_blueprints": 0,
@@ -2473,6 +2525,11 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     # are worth saying rather than dropping the text without a word.
     report["text_for_no_area"] = sorted(r for r in area_text if r not in areas)
 
+    # How much each container holds, read off the placements now that every one of
+    # them is written: the items schema's field, which the source has no word for
+    # and the toolset would otherwise have to fill in again after this run.
+    _container_slots(definitions, locations, report)
+
     doc = {
         "version": "module-schema-draft-1",
         "module": module_id,
@@ -2894,6 +2951,14 @@ def main(argv=None):
     if report["named_from_the_table"]:
         print("  named from this tool's names table, the source having no words for them: %d"
               % report["named_from_the_table"])
+    if report["container_slots"]:
+        print("  containers told how much they hold, the source saying only that a thing is "
+              "one: %s"
+              % ", ".join("%s: %d" % (identifier, report["container_slots"][identifier])
+                          for identifier in sorted(report["container_slots"])))
+        print("      the most things any one placement of it holds, or 1 where nothing is "
+              "placed in it (ItemSchemas.md, container.slots) - the count the toolset fills "
+              "in when it writes a document, so a run no longer drops it")
     if report["definitions_still_unnamed"]:
         print("  things with no name to show, so the game says their id: %s"
               % ", ".join(report["definitions_still_unnamed"]))

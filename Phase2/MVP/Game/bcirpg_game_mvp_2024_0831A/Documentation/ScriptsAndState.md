@@ -153,9 +153,15 @@ The rules, and where each comes from:
 
 - **A thing placed in a space is a provision**, and its shape is the one `ModuleSchemas.md` §4
   already states: `{id, quantity?, contents?}`, held by the space it is in. A container's
-  contents nest: what is in the chest is inside the chest, not listed beside it. A person
-  carries things the same way (`occupants[].provisions`), which is the same relation the
-  character schema gives a character's starting kit: a holder, and what is held.
+  contents nest: what is in the chest is inside the chest, not listed beside it. A container
+  also says how much it holds — `aspects.container.slots`, the items schema's field
+  (`ItemSchemas.md`) — and that is the record's one part the source has no word for: NWN says
+  only that a placeable *is* a container (`HasInventory`), never how much one holds. It is read
+  off the module the way the toolset reads it when it writes a document — the most things any
+  one placement of the thing holds, or 1 where nothing is placed in it — so that a run of the
+  converter, which writes the whole file, does not drop the counts the toolset had filled in.
+  A person carries things the same way (`occupants[].provisions`), which is the same relation
+  the character schema gives a character's starting kit: a holder, and what is held.
 - **Who is here is its own list**, because a person is a placement and not a definition:
   `occupants` says where someone stands, and what they *are* is in `creatures` beside `items`.
   An occupant is `{id, creature, name?, conversation?, provisions?}` — the tag the module placed
@@ -568,14 +574,16 @@ to do, so the same work says how any of the rest is offered and where each of th
 
 ## 7. What holds it
 
-- `test_scripts/module_placement_test.gd` — 65 checks over the converted module: that it reads
+- `test_scripts/module_placement_test.gd` — 67 checks over the converted module: that it reads
   and validates, that every record is the shape the schema states and a definition id is in the
   item schema's alphabet, that a person's conversation is one their space actually offers, that
-  a container holds what was put in it, that the things the original left in its holders are the
-  things the document holds (the key inside the sack in Sebastian's camp, the seven things in
-  the chest by the jail), that the module is self-contained — **every** placement and every
-  occupant names a definition its own section holds, a stock blueprint included — that the names
-  the source could not give are the converter's table's (a gem is "a gem", a seagull is "a
+  a container holds what was put in it and says how much that is — the most things any one
+  placement of it holds, or 1 where nothing is placed in it, read off the placements rather
+  than taken from the converter's word for it, that the things the original left in its holders
+  are the things the document holds (the key inside the sack in Sebastian's camp, the seven
+  things in the chest by the jail), that the module is self-contained — **every** placement and
+  every occupant names a definition its own section holds, a stock blueprint included — that the
+  names the source could not give are the converter's table's (a gem is "a gem", a seagull is "a
   seagull", a traveller is the appearance whose source word is a slur, and the one resref with no
   word of its own is named for what the crab equips it as), and that the
   words come from the records: every space holding what is here states who is here, none of them
@@ -675,7 +683,12 @@ to do, so the same work says how any of the rest is offered and where each of th
   It reports no unresolvable reference now: the file it writes holds no reference its own two
   sections cannot resolve, in items or in creatures. It says how many definitions it named from its
   `NAMES` table, and would list anything it could not name at all, so the author knows where the
-  table wants a word — nothing, today. It also says how many definitions carry words a room will
+  table wants a word — nothing, today. It names every container with the count it gave it, that
+  being the one field of a record the source has no word for: the items schema asks a container
+  for the most things any one placement of it holds, or 1 where nothing is placed in it, and
+  the run writes that count rather than leaving it for the toolset to fill in after it — eight
+  today, from the empty jars, barrel and gold heap's one apiece to the jail chest's seven. It
+  also says how many definitions carry words a room will
   offer to look at (seven, today: the six the author wrote and the tracks' line of the converter's),
   and which of them it placed as scenery rather than found: three —
   the stone door, the fruit tree and the tracks, each with how many areas and placements wear that

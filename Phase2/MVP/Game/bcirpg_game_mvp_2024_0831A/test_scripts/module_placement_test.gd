@@ -13,7 +13,9 @@
 #	  * a person's conversation is one the space actually offers, so a record
 #	    cannot name a dialogue no option reaches
 #	  * a container holds what was put in it, nested inside it, rather than the
-#	    space listing the contents beside the container
+#	    space listing the contents beside the container, and states how much it
+#	    holds - the most any one placement of it holds, or one where nothing is
+#	    placed in it - which the source says only by putting things inside
 #	  * the things the original left in its holders are the things the document
 #	    holds, by name where the module named them
 #	  * every occupant names the creature definition it was placed from, and the
@@ -373,6 +375,43 @@ func _run() -> void:
 	_check(containers == 8, "the eight containers the original placed are defined as containers")
 	_check(undefined_ids.empty(),
 		"and every placement names a definition this module holds (%d dangle)" % undefined_ids.size())
+
+	# How much a container holds is nowhere in the source: NWN says only that a
+	# placeable is one. The items schema asks the document for a count
+	# (ItemSchemas.md, container.slots), the toolset fills it in when it reads and
+	# writes a document, and the converter writes it as it writes the rest of the
+	# file - the most things any one placement of the container holds, or 1 where
+	# nothing is placed in it - so a run does not drop what the toolset wrote.
+	# Read here off the placements rather than taken from the converter's word for
+	# it: what a thing holds is the contents nested inside it.
+	var holds = {}
+	for whose in placements:
+		var placement = whose["placement"]
+		var inside = placement.get("contents", [])
+		var held = inside.size() if typeof(inside) == TYPE_ARRAY else 0
+		var held_id = str(placement.get("id", ""))
+		if held_id != "" and int(holds.get(held_id, 0)) < held:
+			holds[held_id] = held
+	var counted = 0
+	var uncounted = []
+	var miscounted = []
+	for definition in definitions:
+		var aspects = definition.get("aspects", {})
+		if typeof(aspects) != TYPE_DICTIONARY or not aspects.has("container"):
+			continue
+		var container = aspects["container"]
+		var id = str(definition.get("id", ""))
+		if typeof(container) != TYPE_DICTIONARY or not container.has("slots"):
+			uncounted.append(id)
+			continue
+		counted += 1
+		if int(container["slots"]) != max(1, int(holds.get(id, 0))):
+			miscounted.append("%s: %d, not %d" % [id, int(container["slots"]),
+				max(1, int(holds.get(id, 0)))])
+	_check(counted == containers and uncounted.empty(),
+		"every container states how much it holds, the source saying so only by putting things in it (%d, none without a count)" % counted)
+	_check(miscounted.empty(),
+		"and the count is the most things any one placement of it holds, or one where nothing is placed in it (%s)" % ", ".join(miscounted))
 
 	# The stock blueprints are defined here rather than left dangling: NWN's
 	# palette is not part of this module, so the module holds its own copy,

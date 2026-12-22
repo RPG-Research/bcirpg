@@ -2960,7 +2960,9 @@
           "default": "The little sack is made of fine-spun cotton, tightly stitched. You think you may have seen Sebastian carrying this as he left the boat."
         },
         "aspects": {
-          "container": {}
+          "container": {
+            "slots": 4
+          }
         },
         "uses": [
           {
@@ -2974,7 +2976,9 @@
       {
         "id": "dinnerchest",
         "aspects": {
-          "container": {}
+          "container": {
+            "slots": 1
+          }
         },
         "uses": [
           {
@@ -2991,7 +2995,9 @@
       {
         "id": "x3_plc_barrel1",
         "aspects": {
-          "container": {}
+          "container": {
+            "slots": 1
+          }
         },
         "uses": [
           {
@@ -3008,7 +3014,9 @@
       {
         "id": "bathchest",
         "aspects": {
-          "container": {}
+          "container": {
+            "slots": 5
+          }
         },
         "uses": [
           {
@@ -3025,7 +3033,9 @@
       {
         "id": "x0_tres_goldlow",
         "aspects": {
-          "container": {}
+          "container": {
+            "slots": 1
+          }
         },
         "uses": [
           {
@@ -3042,7 +3052,9 @@
       {
         "id": "jailchest",
         "aspects": {
-          "container": {}
+          "container": {
+            "slots": 7
+          }
         },
         "uses": [
           {
@@ -3059,7 +3071,9 @@
       {
         "id": "x3_plc_jars001",
         "aspects": {
-          "container": {}
+          "container": {
+            "slots": 1
+          }
         },
         "uses": [
           {
@@ -3079,7 +3093,9 @@
           "default": "Wonder what this is doing here?"
         },
         "aspects": {
-          "container": {}
+          "container": {
+            "slots": 1
+          }
         },
         "uses": [
           {
