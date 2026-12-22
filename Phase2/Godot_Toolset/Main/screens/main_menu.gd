@@ -2,14 +2,21 @@
 #	The toolset's entry screen: the wizards, the app's own actions, and the
 #	module the app is working on. Its windows hold unsaved work, so a request
 #	to close the app is turned into a request to close each window first: a
-#	window whose content refuses keeps the app open. Godot accepts the window
-#	close on its own by default, which would skip that question entirely.
+#	window whose content refuses keeps the app open. Before that question the
+#	app writes what it holds for every file the run opened (ItemSession.flush),
+#	so a close merges and this is where the merged trees reach their files; a
+#	document that does not validate keeps the app open where the work is. Godot
+#	accepts the window close on its own by default, which would skip that
+#	question entirely.
 #	The module is the one the author is working in, one at a time, which is how
 #	the Aurora toolset works. The menu is the one place that asks for a module
 #	when there is none - on a first run, or after the remembered module has been
 #	moved away - and File > New module... writes one where the author names it
 #	while File > Open module... opens one that is there. The wizards do not ask:
-#	an author who is inside a module is not looking for a file.
+#	an author who is inside a module is not looking for a file. File > Save and
+#	File > Reload are the app's too, rather than a button on each editor: one
+#	module is open, so writing it and reading it again are things the app does,
+#	and every window on the module follows the one tree the session holds.
 #	The module itself is not carried on the form: a row saying which module is
 #	open and a button beside it took room from the screen the author works on,
 #	and which module is open is one of the app's own settings, kept in the file
@@ -20,9 +27,16 @@
 #	for wizards. Godot 3.5 cannot mount a window inside a panel, so a dialog can
 #	never wear the panel's chrome.
 #	The View menu moves around the module: its Module Tree window shows what the
-#	module holds and opens with it, and its Items and Regions items bring up the
-#	two editors. Bringing one up raises the window that already holds it rather
-#	than stacking another copy.
+#	module holds, is opened by View > Module Tree, when a module is opened, and at
+#	startup for a remembered module - down the left side, its title bar below the
+#	menu row rather than over it; its Module, Items, Creatures and Regions items
+#	bring up the four windows. The Tools menu holds the two things that are
+#	not a view of the module's sections: genre substitution and the older module
+#	editor. Bringing one up raises the window that already holds it rather
+#	than stacking another copy. A window pushed behind another is brought back by
+#	pressing it: the press raises the window it lands on before the engine hands
+#	it to the control under the pointer, so clicking a form's field in a window
+#	over the one in front works the first time.
 #	The app's own actions are the menu row across the top, on the app's own bar.
 #	The menus are nodes in the scene, so the row is there to be seen and
 #	rearranged in the editor, and their items are one list in APP_ACTIONS below,
@@ -48,18 +62,31 @@ const ACTION_ABOUT := 4
 const ACTION_VIEW_MODULE_TREE := 5
 const ACTION_VIEW_ITEMS := 6
 const ACTION_VIEW_REGIONS := 7
+const ACTION_VIEW_MODULE := 8
+const ACTION_VIEW_CREATURES := 9
+const ACTION_SAVE := 10
+const ACTION_RELOAD := 11
+const ACTION_GENRE_SUBSTITUTION := 12
+const ACTION_MODULE_CREATION := 13
 const APP_ACTIONS := [
 	{"menu": "File", "id": ACTION_NEW_MODULE, "label": "New module...", "accel": 0},
 	{"menu": "File", "id": ACTION_OPEN_MODULE, "label": "Open module...", "accel": 0},
+	{"menu": "File", "id": ACTION_SAVE, "label": "Save", "accel": KEY_MASK_CTRL | KEY_S},
+	{"menu": "File", "id": ACTION_RELOAD, "label": "Reload", "accel": 0},
 	{"menu": "File", "id": ACTION_QUIT, "label": "Quit", "accel": KEY_MASK_CTRL | KEY_Q},
 	{"menu": "View", "id": ACTION_VIEW_MODULE_TREE, "label": "Module Tree", "accel": 0},
+	{"menu": "View", "id": ACTION_VIEW_MODULE, "label": "Module", "accel": 0},
 	{"menu": "View", "id": ACTION_VIEW_ITEMS, "label": "Items", "accel": 0},
+	{"menu": "View", "id": ACTION_VIEW_CREATURES, "label": "Creatures", "accel": 0},
 	{"menu": "View", "id": ACTION_VIEW_REGIONS, "label": "Regions", "accel": 0},
+	{"menu": "Tools", "id": ACTION_GENRE_SUBSTITUTION, "label": "Genre Substitution", "accel": 0},
+	{"menu": "Tools", "id": ACTION_MODULE_CREATION, "label": "Module Creation", "accel": 0},
 	{"menu": "Help", "id": ACTION_ABOUT, "label": "About", "accel": 0},
 ]
-# Quitting is an input action rather than only a line in a popup: an accelerator
-# on a popup item answers while that popup is open, and Ctrl+Q has to work with
-# no menu in sight.
+# Saving and quitting are input actions rather than only lines in a popup: an
+# accelerator on a popup item answers while that popup is open, and Ctrl+S and
+# Ctrl+Q have to work with no menu in sight.
+const SAVE_ACTION := "app_save"
 const QUIT_ACTION := "app_quit"
 # What the app is called, what it is shown as, and which version of itself this
 # build is. All three are the project file's, kept beside each other there, so a
@@ -91,12 +118,21 @@ const ABOUT_LINKS := [
 
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
+const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
 const MODULE_TREE = preload("res://screens/module_tree/module_tree.tscn")
 const ITEMS_SCENE := "res://screens/wizards/item_creation/item_creation_wizard.tscn"
-const REGIONS_SCENE := "res://screens/wizards/module_creation/module_creation_wizard.tscn"
+const MODULE_SCENE := "res://screens/module_editor/module_editor.tscn"
+const CREATURES_SCENE := "res://screens/creatures_editor/creatures_editor.tscn"
+const REGIONS_SCENE := "res://screens/regions_editor/regions_editor.tscn"
+const GENRE_SCENE := "res://screens/wizards/genre_substitution/genre_substitution_wizard.tscn"
+const MODULE_CREATION_SCENE := "res://screens/wizards/module_creation/module_creation_wizard.tscn"
 const ITEMS_TITLE := "Items"
-const REGIONS_TITLE := "Module Editor"
+const MODULE_TITLE := "Module"
+const CREATURES_TITLE := "Creatures"
+const REGIONS_TITLE := "Regions"
+const GENRE_TITLE := "Genre Substitution"
+const MODULE_CREATION_TITLE := "Module Editor"
 
 # The two things the module picker does. It is one dialog, and its mode is what
 # it is for: opened on a module that is there, or on a name for a new one. Godot
@@ -124,7 +160,7 @@ var module_tree = null
 func _ready() -> void:
 	get_tree().set_auto_accept_quit(false)
 	_build_menu()
-	_ensure_quit_shortcut()
+	_ensure_shortcuts()
 	_follow_scale()
 	about_dialog.get_ok().text = "Close"
 	notice_dialog.get_ok().text = "Close"
@@ -132,11 +168,10 @@ func _ready() -> void:
 	CurrentModule.connect("module_changed", self, "_on_module_changed")
 	# Whether this menu is the app's own screen is asked once the frame turns,
 	# because a menu inside a scene that is still being built - a test's - has
-	# to be left alone.
+	# to be left alone. The module the app was started with was opened by the
+	# autoload before this screen existed, so its change was said to no one: the
+	# tree asks once the frame turns whether there is a module to show.
 	call_deferred("_ask_if_no_module")
-	# The module the app was started with was opened by the autoload before this
-	# screen existed, so its change was said to no one: the tree asks once the
-	# frame turns whether there is a module to show.
 	call_deferred("_open_module_tree_if_current")
 
 
@@ -166,6 +201,18 @@ func _menus() -> Array:
 	return menus
 
 
+#FUNCTION: A press on a window
+#Params: any input event
+#Returns: nothing
+#Notes: The windows are this screen's children and draw in that order, so the
+#	one a press lands on is raised over its neighbours before the GUI pass hands
+#	the press to the control under the pointer. A press not on a window, or one
+#	made while a dialog is up, leaves the order as it was.
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == BUTTON_LEFT:
+		WindowOpener.raise_window_at(self, event.position)
+
+
 #FUNCTION: The row from the keyboard
 #Params: an unhandled key
 #Returns: nothing
@@ -179,6 +226,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(QUIT_ACTION):
 		get_tree().set_input_as_handled()
 		quit_if_clear()
+		return
+	if event.is_action_pressed(SAVE_ACTION):
+		get_tree().set_input_as_handled()
+		_save_module()
 		return
 	if not (event is InputEventKey):
 		return
@@ -258,14 +309,26 @@ func _on_app_action(id: int) -> void:
 			prompt_for_new_module()
 		ACTION_OPEN_MODULE:
 			prompt_for_module()
+		ACTION_SAVE:
+			_save_module()
+		ACTION_RELOAD:
+			_reload_module()
 		ACTION_QUIT:
 			quit_if_clear()
 		ACTION_VIEW_MODULE_TREE:
 			_show_module_tree()
 		ACTION_VIEW_ITEMS:
 			WindowOpener.open_or_raise(self, ITEMS_SCENE, ITEMS_TITLE)
+		ACTION_VIEW_MODULE:
+			WindowOpener.open_or_raise(self, MODULE_SCENE, MODULE_TITLE)
+		ACTION_VIEW_CREATURES:
+			WindowOpener.open_or_raise(self, CREATURES_SCENE, CREATURES_TITLE)
 		ACTION_VIEW_REGIONS:
 			WindowOpener.open_or_raise(self, REGIONS_SCENE, REGIONS_TITLE)
+		ACTION_GENRE_SUBSTITUTION:
+			WindowOpener.open_or_raise(self, GENRE_SCENE, GENRE_TITLE)
+		ACTION_MODULE_CREATION:
+			WindowOpener.open_or_raise(self, MODULE_CREATION_SCENE, MODULE_CREATION_TITLE)
 		ACTION_ABOUT:
 			about_dialog.dialog_text = about_text()
 			var room = _dialog_size()
@@ -274,16 +337,28 @@ func _on_app_action(id: int) -> void:
 			var width = min(ABOUT_SIZE.x * UiScale.scale, room.x)
 			var height = min(about_dialog.get_combined_minimum_size().y, room.y)
 			about_dialog.popup_centered(Vector2(width, height))
+	# A window opened from the View menu may have read or joined the file's
+	# session; the tree follows it so the module in memory is what is drawn, and a
+	# change made there redraws the tree.
+	if is_instance_valid(module_tree) and module_tree.has_method("follow_session"):
+		module_tree.follow_session()
 
 
-func _ensure_quit_shortcut() -> void:
-	if InputMap.has_action(QUIT_ACTION):
+func _ensure_shortcuts() -> void:
+	_add_shortcut(SAVE_ACTION, KEY_S)
+	_add_shortcut(QUIT_ACTION, KEY_Q)
+
+
+# Ctrl and a key, the way a desktop app spells its own actions. A key already
+# taken by the project's input map is left as it was rather than added again.
+func _add_shortcut(action: String, scancode: int) -> void:
+	if InputMap.has_action(action):
 		return
-	InputMap.add_action(QUIT_ACTION)
+	InputMap.add_action(action)
 	var key = InputEventKey.new()
-	key.scancode = KEY_Q
+	key.scancode = scancode
 	key.control = true
-	InputMap.action_add_event(QUIT_ACTION, key)
+	InputMap.action_add_event(action, key)
 
 
 #FUNCTION: About
@@ -361,10 +436,99 @@ func link_url(action: String) -> String:
 #	existing file is one to open. Opening one seeds the screens opened after it -
 #	a wizard already open goes on working on the file it holds.
 func _on_module_file_selected(path: String) -> void:
+	# The run's work is written before another module is chosen: the frame owns
+	# the sessions, so this is where the "save when a module changes" rule lives
+	# (ItemSession.flush). A refusal keeps the author where the work is.
+	if not _flush_sessions():
+		return
 	if module_dialog.mode == FileDialog.MODE_SAVE_FILE:
 		_new_module(path)
 		return
+	if not _close_module_windows():
+		return
 	CurrentModule.open(path)
+
+
+#FUNCTION: Close the windows open on the module being left
+#Returns: whether every one of them went
+#Notes: A window on a file is a window on the module the app is working on, so
+#	another module chosen closes them: what they held is in the tree the flush
+#	just wrote, and one left open would be editing a file that is no longer
+#	current. The module tree is the frame's own window and stays: it follows the
+#	module in place rather than being stacked per module. A window that still
+#	refuses - a place window holding a draft, say - is where the author stays,
+#	and the module is not changed.
+func _close_module_windows() -> bool:
+	for child in get_children():
+		if not (child is Control) or child == module_tree_window:
+			continue
+		if child.has_method("request_close") and not child.request_close():
+			return false
+	return true
+
+
+#FUNCTION: Write what the run holds
+#Returns: whether everything was written
+#Notes: Every node window's typing is merged into its tree, then each held session
+#	with changes is written (ItemSession.flush). A refusal is said in a notice and
+#	the transition is not made, so the windows and their work are still there to
+#	be fixed with an explicit Save. Only a problem this run's edit made refuses
+#	it: a fault the file already had is reported, not a reason to be unable to
+#	leave the module.
+func _flush_sessions() -> bool:
+	var problems = ItemSession.flush(self)
+	if problems.empty():
+		return true
+	notice("Some work could not be saved:\n" + str(problems[0]), "Not saved")
+	return false
+
+
+#FUNCTION: Save the module
+#Notes: What File > Save does now that the editors carry no Save button of their
+#	own. A save is a save of the module in memory, so every open window's typing
+#	is merged into the one tree and the current module's session is written with
+#	the transition's own rule (ItemSession.flush, named that one file): a problem
+#	this run's edit made refuses it, while a fault the file already had does not
+#	keep the author from writing the rest, and the written file is read back so
+#	the revision in hand is its own. The file written is the current module's: a
+#	session the run read earlier and moved off is not rewritten by a Save the
+#	author aimed at the module they are in. Every window on the file is on the
+#	session - the regions window included - so the tree the flush writes is the
+#	one every window is looking at. A refusal is said in a notice rather than a
+#	bar: the frame has no status line, and the author asked for the whole module.
+func _save_module() -> void:
+	if not CurrentModule.has_module():
+		notice("No module is open.\nOpen one from File > Open module...", "Not saved")
+		return
+	if ItemSession.find(self, CurrentModule.path) == null:
+		notice("No editor has this module open, so there is nothing to save.", "Not saved")
+		return
+	var problems = ItemSession.flush(self, CurrentModule.path)
+	if not problems.empty():
+		notice("The module was not saved:\n" + str(problems[0]), "Not saved")
+
+
+#FUNCTION: Read the current module again
+#Notes: What File > Reload does: the session the windows share is read from the
+#	file again, so every window on the module redraws from the file as it now
+#	stands - another writer's edit, or a change made outside the app. Each
+#	window's unsaved typing is left in its window rather than merged, since
+#	reloading is the opposite of saving; a window opened on one node says it
+#	holds a change and that closing will ask which to keep. Every window on the
+#	file is on the session, so the one read is every window's reading. With no
+#	module open there is nothing to read, and a file that cannot be parsed is
+#	said in a notice rather than shown as an empty module.
+func _reload_module() -> void:
+	if not CurrentModule.has_module():
+		notice("No module is open.\nOpen one from File > Open module...", "Nothing to reload")
+		return
+	var session = ItemSession.find(self, CurrentModule.path)
+	if session == null:
+		notice("No editor has this module open, so there is nothing to reload.",
+			"Nothing to reload")
+		return
+	if not session.open(CurrentModule.path):
+		notice("The module could not be read:\n" + str(session.errors[0]), "Not reloaded")
 
 
 #FUNCTION: A new module
@@ -387,6 +551,8 @@ func _new_module(path: String) -> void:
 	var saved = api.save_path(target, {}, "", doc, ItemDocument.SECTIONS)
 	if not saved.ok:
 		notice("The module could not be created:\n" + str(saved.errors[0]))
+		return
+	if not _close_module_windows():
 		return
 	CurrentModule.open(target)
 
@@ -429,12 +595,15 @@ func _show_module_tree() -> Control:
 	return module_tree_window
 
 
-# The module the app was started with was opened before this screen existed, so
-# its change was said to no one. This is the once-at-start check the autoload's
-# signal cannot make; only the app's own screen does it, so a menu held inside
-# a test opens nothing.
+#FUNCTION: The tree the app was started with
+#Notes: The autoload opened the remembered module before this screen existed, so
+#	its change never reached the screen's listener. It is asked for once the
+#	frame has turned, which is also when the menu row above the tree has been
+#	laid out: the tree places its title bar below that row.
 func _open_module_tree_if_current() -> void:
-	if is_apps_own_screen() and CurrentModule.has_module():
+	if not is_apps_own_screen():
+		return
+	if CurrentModule.has_module():
 		_show_module_tree()
 
 
@@ -480,9 +649,11 @@ func _on_scale_changed(_scale: float) -> void:
 
 func _apply_theme() -> void:
 	theme = UiScale.make_theme()
-	DialogLayout.fit(module_dialog)
-	DialogLayout.fit(notice_dialog)
-	DialogLayout.fit(about_dialog)
+	# Every dialog this screen holds is drawn the app's way, the line around its
+	# band included - the one a module is opened with most of all, since its band
+	# stands against the menu bar it was opened from. One call, so a dialog added
+	# to the scene later needs nothing said here.
+	DialogLayout.fit_all(self)
 
 
 # Reports whether this menu is the app's own screen: the menu the tree is
@@ -545,7 +716,13 @@ func _notification(what: int) -> void:
 # The app's own Quit runs this without a window-manager request - the menu
 # item, the accelerator and Ctrl+Q all come here - so the window's place is
 # remembered here too, not only when the window manager asks.
+# The run's work is written first, as choosing another module does: leaving the
+# app is one of the two points its sessions are flushed at. Once written, the
+# editor windows have nothing to ask about and close; a window still holding a
+# draft of its own - a place window, say - still asks.
 func quit_if_clear() -> void:
+	if not _flush_sessions():
+		return
 	for child in get_children():
 		if child is Control and child.has_method("request_close"):
 			if not child.request_close():

@@ -42,6 +42,12 @@ const TITLE_CLOSE_OFFSET := 18.0
 # its content margins follow the scale with the band.
 const DIALOG_BODY := Color(0.24, 0.23, 0.27)
 const DIALOG_EDGE := Color(0.85, 0.85, 0.85)
+# The line the app outlines its windows with, and its dialogs as well. A window's
+# body is the light its own band is made of, and a dialog's band sits under the
+# menu bar it was opened from, which is that same light: without a line the two
+# run together into one grey. Windows and dialogs both take it from
+# window_edge_style(), so there is one line wherever one is drawn.
+const WINDOW_EDGE := Color(0.13, 0.13, 0.15)
 const DIALOG_MARGIN := 8.0
 const DIALOG_BUTTON_MARGIN := 32.0
 # The border a dialog that can be dragged out is grabbed by. The engine's own is
@@ -132,6 +138,26 @@ func make_dialog_frame(title: int) -> StyleBoxFlat:
 	frame.content_margin_right = DIALOG_MARGIN
 	frame.content_margin_bottom = DIALOG_MARGIN
 	return frame
+
+
+#FUNCTION: The line a window or a dialog is outlined with
+#Params: nothing
+#Returns: a stylebox that draws the line and nothing else - one pixel on every
+#	side, in the colour the app's windows have always been outlined in
+#Notes: A stylebox for the caller alone rather than one shared around: a dialog's
+#	line is drawn at the offsets DialogLayout.fit_edge writes into the stylebox it
+#	is given, so two dialogs sharing one would drag each other's offsets about.
+#	The line is one pixel whatever the type is drawn at, so nothing here follows
+#	the scale.
+static func window_edge_style() -> StyleBoxFlat:
+	var line = StyleBoxFlat.new()
+	line.draw_center = false
+	line.border_width_left = 1
+	line.border_width_top = 1
+	line.border_width_right = 1
+	line.border_width_bottom = 1
+	line.border_color = WINDOW_EDGE
+	return line
 
 
 #FUNCTION: The keys

@@ -1,7 +1,9 @@
 #PERSISTENT WINDOW:
 #	The panel every wizard is hosted in. It carries the chrome: a drag strip,
 #	resize edges, the window buttons, and the one-pixel edge the whole window is
-#	outlined with.
+#	outlined with. That edge is the app's one line rather than a stylebox of this
+#	scene's own, and the dialogs the content holds are outlined with it too, from
+#	the same place that lays them out (DialogLayout).
 #	Maximising is remembered, so the toggle restores where the panel was, and any
 #	minimum size a hosted scene asked for is put back on restore.
 #	The panel says when the state changes, so the window button's arrow turns over
@@ -14,6 +16,8 @@
 #	keeps the bar's height above it.
 
 extends Control
+
+const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 
 # Emitted when the panel goes between its place and the whole app window.
 signal maximize_changed(maximized)
@@ -51,6 +55,10 @@ onready var title_label = get_node("move/Title")
 
 
 func _ready() -> void:
+	# The outline the whole window wears comes with the panel that draws it
+	# (window_edge.gd), which is the same line a dialog wears - one stylebox in one
+	# colour for both (UiScale.window_edge_style), so a window and a dialog opened
+	# over it are outlined alike.
 	fit_chrome()
 	if pending_title != "" and title_label != null:
 		title_label.text = pending_title
@@ -63,6 +71,20 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED and is_inside_tree():
 		call_deferred("fit_chrome")
+		call_deferred("fit_dialogs")
+
+
+#FUNCTION: Fit the dialogs the content holds to the theme
+#Params: nothing
+#Returns: nothing
+#Notes: What a window holds is a screen's scene, and the dialogs in it - a
+#	question, a file picker - are drawn from the theme like everything else: their
+#	text's place, and the line that has to be laid over the band the theme's type
+#	asks for. The screen that owns a dialog fits it as well when it shows one, and
+#	fitting it from the window too is what covers the wizards whose own scenes
+#	were written before there was anything to fit.
+func fit_dialogs() -> void:
+	DialogLayout.fit_all(self)
 
 
 #FUNCTION: Fit the chrome to the theme
@@ -115,8 +137,9 @@ func _button_height() -> float:
 #	window holds reach the same rect the edge does - so the edge is drawn last or
 #	the content covers the window's outline with its own. The opener calls this
 #	once the content is in, and a window whose content is replaced calls it
-#	again.
+#	again, which is why the dialogs the new content holds are fitted here as well.
 func raise_edge() -> void:
+	fit_dialogs()
 	get_node("Edge").raise()
 
 

@@ -349,6 +349,25 @@ func _warnings() -> void:
 		"a second start is warned about")
 	_check(rd.report(two_starts)["errors"].empty(), "a second start is not refused")
 
+	# A person's conversation names a group of spaces; one the document holds no
+	# entry for is warned about rather than refused, because the game's validator
+	# reads the field as a string and asks it for prose.
+	var talkless = _module()
+	talkless["regions"][0]["locations"][0]["spaces"][0]["occupants"] = [
+		{"id": "guard_1", "creature": "guard", "conversation": "gone_talk"}]
+	_check(_contains(rd.report(talkless)["warnings"],
+		"regions[0].locations[0].spaces[0].occupants[0].conversation: names no conversation in this document"),
+		"a conversation the document does not hold is warned about")
+	_check(rd.report(talkless)["errors"].empty(), "and it is not refused")
+	var carried = _module()
+	carried["regions"][0]["locations"][0]["spaces"][0]["occupants"] = [
+		{"id": "guard_1", "creature": "guard", "conversation": "guard_talk"}]
+	carried["regions"][0]["locations"][0]["spaces"].append({
+		"id": "Boat_000__guard_talk_e00", "action": "ShowText",
+		"action_params": [], "text": "", "options": []})
+	_check(not _contains(rd.report(carried)["warnings"], "names no conversation"),
+		"one the document holds is not warned about")
+
 	var unknown = _module()
 	unknown["regions"][0]["locations"][0]["spaces"][2]["action"] = "ShowMovies"
 	_check(_contains(rd.report(unknown)["warnings"],
@@ -640,6 +659,26 @@ func _places() -> void:
 		"and the journey that named it was rewritten")
 	_check(rd.report(doc)["errors"].empty(), "a renamed region keeps the module loadable")
 
+	# A region's and a location's description is written with the name: the two
+	# are the record's own fields. A space's prose is its `text`, so a
+	# description passed for one is a caller's mistake, and so is a non-string.
+	doc = _module()
+	out = rd.rename_place(doc, {"region": 0}, "Realm", "A sea and its islands.")
+	_check(out.ok and rd.regions_of(doc)[0]["description"] == "A sea and its islands.",
+		"a region's description is written with its name")
+	_check(rd.rename_place(doc, {"region": 0}, "Realm").ok and
+		rd.regions_of(doc)[0]["description"] == "A sea and its islands.",
+		"and a rename with no description leaves the prose as it was")
+	doc = _module()
+	_check(rd.rename_place(doc, {"region": 0, "location": 0}, "Island", "A quiet island.").ok and
+		rd.locations_of(doc, 0)[0]["description"] == "A quiet island.",
+		"a location's description is written the same way")
+	_check(_same(rd.rename_place(_module(), {"region": 0, "location": 0, "space": 0},
+		"Boat_000", "Not a space's field")["errors"], ["description: not a space field"]),
+		"a space has no description to write")
+	_check(_same(rd.rename_place(_module(), {"region": 0}, "Realm", 7)["errors"],
+		["description: not a string"]), "a description that is not a string is refused")
+
 	# A rename rewrites what names the place, not every name in the document.
 	doc = _module()
 	rd.rename_place(doc, {"region": 0, "location": 0, "space": 0}, "Boat_Nought")
@@ -715,6 +754,53 @@ func _places() -> void:
 		"options[0].label: missing or empty"), "a choice with no label is refused")
 	_check(_contains(rd.set_options(_module(), "Boat_000", [{"label": "a", "goto": ""}])["errors"],
 		"options[0].goto: missing or empty"), "a choice that goes nowhere is refused")
+
+	# set_placed: what a space holds - who is standing there and what is placed
+	# there, each held by the space rather than by the definitions they name.
+	doc = _module()
+	var occupants = [{"id": "Guard_01", "creature": "guardbody", "name": "Guard",
+		"conversation": "guardtalk", "provisions": [{"id": "sword", "quantity": 1}]}]
+	var provisions = [
+		{"id": "quiver", "contents": [{"id": "arrow", "quantity": 10}]},
+		{"id": "chest", "quantity": 2, "contents": [{"id": "coin"}]},
+	]
+	_check(rd.set_placed(doc, "Boat_orphan", {"occupants": occupants, "provisions": provisions}).ok,
+		"a space is given the people standing in it and the things placed in it")
+	var held = rd.find_space(doc, "Boat_orphan")["space"]
+	_check(_json(held["occupants"]) == _json(occupants), "with the people as they were given")
+	_check(_json(held["provisions"]) == _json(provisions), "and the things, nested contents and all")
+	occupants[0]["name"] = "Changed after the call"
+	_check(str(held["occupants"][0]["name"]) == "Guard", "which are copies rather than the caller's lists")
+	_check(rd.set_placed(doc, "Boat_orphan", {"occupants": [], "provisions": []}).ok,
+		"empty lists are written as nothing")
+	_check(not held.has("occupants") and not held.has("provisions"),
+		"which erases the keys rather than leaving a space saying it holds nothing")
+	_check(rd.set_placed(doc, "Boat_orphan", {"provisions": [{"id": "lamp"}]}).ok
+		and not held.has("occupants"), "a list not given leaves the other key as the file wrote it")
+	# The shapes the game refuses are refused here in its own words.
+	_check(_contains(rd.set_placed(_module(), "Boat_000", {"provisions": "lamp"})["errors"],
+		"provisions: not an array"), "a provision list that is not a list is refused")
+	_check(_contains(rd.set_placed(_module(), "Boat_000", {"provisions": [{"id": ""}]})["errors"],
+		"provisions[0].id: missing or not a non-empty string"), "a thing with no definition is refused")
+	_check(_contains(rd.set_placed(_module(), "Boat_000",
+		{"provisions": [{"id": "a", "quantity": "ten"}]})["errors"],
+		"provisions[0].quantity: not a number"), "a quantity that is not a number is refused")
+	_check(_contains(rd.set_placed(_module(), "Boat_000",
+		{"provisions": [{"id": "a", "contents": {}}]})["errors"],
+		"provisions[0].contents: not an array"), "contents that are not a list are refused")
+	_check(_contains(rd.set_placed(_module(), "Boat_000", {"occupants": [{"id": "G"}]})["errors"],
+		"occupants[0].creature: missing or not a non-empty string"), "a person with no creature is refused")
+	_check(_contains(rd.set_placed(_module(), "Boat_000",
+		{"occupants": [{"id": "G", "creature": "g", "name": 4}]})["errors"],
+		"occupants[0].name: not a string"), "a person's name that is not a string is refused")
+	_check(_contains(rd.set_placed(_module(), "Ghost_000", {"provisions": []})["errors"],
+		"no space 'Ghost_000'"), "and a space the document does not hold is refused")
+	# A definition the module does not hold is the items side's to report, so the
+	# space holds it and the regions themselves still load.
+	doc = _module()
+	_check(rd.set_placed(doc, "Boat_000", {"provisions": [{"id": "no_such_thing"}]}).ok,
+		"a placement naming a definition the module does not hold is written")
+	_check(rd.report(doc)["errors"].empty(), "with the regions themselves still loadable")
 
 	# A choice may be written before the space it leads to exists, and the save is
 	# what refuses it - which is how an author works a space ahead of itself.
@@ -872,17 +958,19 @@ func _files() -> void:
 # Two questions, two answers: what this section's rules refuse, and what the rest
 # of the document has to say. Only the first stops a write, because the items
 # section and the header belong to the items side. Module 004 is why: its items
-# carry eight container slots the items schema wants and the file does not, and a
-# gate on those would leave the regions of the module the conversion produced
-# unwritable from the editor that owns them.
+# carried eight container slot counts the items schema wanted and the file did
+# not, and a gate on those would have left the regions of the module the
+# conversion produced unwritable from the editor that owns them. That gap is
+# given a default now, so this fixture uses a count that is there and is not a
+# number - still the items side's to refuse, still not the regions side's.
 func _save_gate() -> void:
-	# A document whose regions are sound and whose items are not: what module 004's
-	# gap looks like, written small enough to read.
+	# A document whose regions are sound and whose items are not, written small
+	# enough to read.
 	var doc = _module()
 	items.definitions_of(doc).append({"id": "harbour_chest", "name": {"default": "Chest"},
-		"aspects": {"container": {}}})
+		"aspects": {"container": {"slots": "four"}}})
 	var items_says = items.validate(doc, true)
-	_check(_contains(items_says, "items.item_definitions[0].aspects.container.slots: missing or not an int"),
+	_check(_contains(items_says, "items.item_definitions[0].aspects.container.slots: not an int"),
 		"the items side has something to say about a document whose regions are sound")
 
 	var saved = rd.save_path(GATE, items.empty_document(), "", doc)

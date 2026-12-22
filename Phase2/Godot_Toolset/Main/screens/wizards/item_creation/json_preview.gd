@@ -1,13 +1,14 @@
 #JSON PREVIEW:
-#	Read-only view of the items file as it stands in memory, printed the way
-#	ItemDocument writes it. A check on what Save would write, not a second
-#	editor: the text can be selected and scrolled but never changed.
+#	Read-only view of a section of the module as it stands in memory, printed the
+#	way ItemDocument writes it. A check on what Save would write for the window
+#	that opened it - its own subtree, not a second editor: the text can be selected
+#	and scrolled but never changed.
 #	It is the text and nothing else. The frame it is shown in - the app's own
-#	window when the items wizard opens it, a dialog when the regions editor does
-#	- draws the title, the edge and the padding, so the same view is drawn the
-#	same way in both and neither carries a band of its own. What would stop Save
-#	is said where the rest of the news is: in the title of the thing showing this
-#	and in the status bar behind it, never in a strip under the text.
+#	window when the items or creatures window opens it, a dialog when the regions
+#	editor does - draws the title, the edge and the padding, so the same view is
+#	drawn the same way in both and neither carries a band of its own. What would
+#	stop Save is said where the rest of the news is: in the title of the thing
+#	showing this and in the status bar behind it, never in a strip under the text.
 
 extends Control
 

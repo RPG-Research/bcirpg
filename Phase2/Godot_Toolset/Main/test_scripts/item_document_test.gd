@@ -11,6 +11,8 @@ const DIR = "user://item_document_test"
 const PATH = "user://item_document_test/example_items.json"
 const LEGACY = "user://item_document_test/legacy_items.json"
 const GAPPED = "user://item_document_test/gapped_items.json"
+const STOCKED = "user://item_document_test/stocked_items.json"
+const CREATURES_PATH = "user://item_document_test/creatures.json"
 
 var failures = 0
 
@@ -33,6 +35,8 @@ func _run() -> void:
 		dir.remove(PATH)
 		dir.remove(LEGACY)
 		dir.remove(GAPPED)
+		dir.remove(STOCKED)
+		dir.remove(CREATURES_PATH)
 
 	# Absence is not an error, and what a new file would be is a module document
 	var absent = api.load_path(PATH)
@@ -137,24 +141,55 @@ func _run() -> void:
 	# front of it, which is what the items wizard and the launcher want: they write
 	# the section these rules are about, so a document they reject is not written.
 	# A screen that owns another section - the regions editor - checks its own rules
-	# and writes through write_path, because a gap in this section is not its to
-	# refuse and refusing on it would leave the regions unwritable (module 004's
-	# eight container slots). Same write, same merge, one gate fewer.
+	# and writes through write_path. Same write, same merge, one gate fewer.
+	# A container the file gives no slot count is not a gap: the read and the write
+	# give it one (_with_container_slots), which is what module 004's eight
+	# containers needed.
 	var gapped = api.empty_document()
 	api.definitions_of(gapped).append({"id": "chest", "name": {"default": "Chest"},
 		"aspects": {"container": {}}})
 	var gated = api.save_path(GAPPED, api.empty_document(), "", gapped, ["items"])
-	_check(not gated.ok, "save_path refuses a document this section's rules reject")
-	_check(_contains(gated.errors, "aspects.container.slots"), "naming the rule it broke")
-	_check(not File.new().file_exists(GAPPED), "and leaves no file behind")
-	var written = api.write_path(GAPPED, api.empty_document(), "", gapped, ["items"])
-	_check(written.ok, "write_path writes the same document for a caller that did its own checking")
-	_check(written.revision != "", "and reports the revision it wrote")
-	_check(File.new().file_exists(GAPPED), "with the file there")
-	var reread = api.load_path(GAPPED)
-	_check(api.definitions_of(reread.doc).size() == 1, "holding what it was handed")
-	_check(not api.validate(reread.doc, true).empty(),
-		"which is still a document these rules refuse, since write_path does not overrule them")
+	_check(gated.ok and File.new().file_exists(GAPPED),
+		"a container with no slot count is written with a default rather than refused")
+	_check(int(api.definitions_of(api.load_path(GAPPED).doc)[0]["aspects"]["container"]["slots"]) == 1,
+		"one slot when nothing is placed in it")
+
+	# The default is a floor: a chest that holds three things has at least three
+	# slots, and it is the most any one placement of it holds.
+	var stocked = api.empty_document()
+	for tag in ["gem", "ring", "key"]:
+		api.definitions_of(stocked).append({"id": tag, "name": {"default": tag.capitalize()}})
+	api.definitions_of(stocked).append({"id": "chest", "name": {"default": "Chest"},
+		"aspects": {"container": {}}})
+	stocked["regions"] = [{
+		"name": "Hall", "description": "",
+		"locations": [{"name": "Room", "description": "", "spaces": [{
+			"id": "Hall_000", "action": "ShowText", "text": "",
+			"provisions": [{"id": "chest", "contents": [
+				{"id": "gem"}, {"id": "ring"}, {"id": "key"}]}]}]}]}]
+	var stocked_save = api.save_path(STOCKED, api.empty_document(), "", stocked, ["items", "regions"])
+	_check(stocked_save.ok, "a container the document places and stocks saves")
+	_check(int(api.definitions_of(api.load_path(STOCKED).doc)[3]["aspects"]["container"]["slots"]) == 3,
+		"with as many slots as the most anything holds in it")
+
+	# A count that is there but not a number is still this section's to refuse.
+	var miscounted = api.empty_document()
+	api.definitions_of(miscounted).append({"id": "chest", "name": {"default": "Chest"},
+		"aspects": {"container": {"slots": "four"}}})
+	var refused = api.save_path(GAPPED, api.empty_document(), "", miscounted, ["items"])
+	_check(not refused.ok, "save_path refuses a container count that is not a number")
+	_check(_contains(refused.errors, "aspects.container.slots: not an int"),
+		"naming the rule it broke")
+
+	# A message's index is answered as the tag of the record it names, for a list
+	# an author reads: the validator's own words still refuse and write.
+	var named = api.named_problems(refused.errors, miscounted)
+	_check(named.size() == refused.errors.size() and
+		named[0].begins_with("items.item_definitions[0] (chest).aspects.container.slots"),
+		"a problem is shown with the record named: " + str(named[0]))
+	_check(api.named_problems(["items.item_definitions[9].id: duplicate x"], miscounted)[0]
+		== "items.item_definitions[9].id: duplicate x",
+		"and a place no record holds is left as it was")
 
 	# Validation negatives
 	var bad_quantity = api.empty_document()
@@ -321,6 +356,166 @@ func _run() -> void:
 	var rewritten = api.load_path(LEGACY)
 	_check(rewritten.doc["items"].has("item_definitions") and not rewritten.doc.has("item_definitions"),
 		"and the file it writes is a module document")
+
+	# The creatures section is the items section one noun over (ModuleSchemas.md
+	# §3): a list of definitions under a key, and the occupants placed in spaces
+	# name them. What the validator says about both is pinned here, word for word.
+	var people = api.empty_document()
+	_check(not people.has("creatures") and api.creatures_of(people).empty(),
+		"a document written before the section existed reads as no creatures")
+	people["creatures"] = {"creature_definitions": [
+		{"id": "guard", "name": {"default": "Town Guard"},
+			"overrides": [{"genre": "FANTASY", "value": "Sentry"}],
+			"conversation": "guard_talk"},
+		{"id": "crab", "name": {"default": ""}},
+	]}
+	people["regions"] = [{
+		"name": "Realm",
+		"locations": [{
+			"name": "Island",
+			"spaces": [{
+				"id": "Shore",
+				"action": "ShowText",
+				"text": "",
+				"occupants": [
+					{"id": "guard_1", "creature": "guard"},
+					{"id": "crab_1", "creature": "crab"},
+				],
+			}, {
+				"id": "Realm__guard_talk_e00",
+			}],
+		}],
+	}]
+	_check(api.validate(people, true).empty(), "a document whose people name their creatures validates")
+	_check(api.creatures_of(people).size() == 2, "creatures_of reads the section's list")
+	_check(api.occupants_of(people, "guard").size() == 1
+		and api.occupants_of(people, "guard")[0]["id"] == "guard_1",
+		"occupants_of answers who was placed from a creature")
+	_check(api.occupants_of(people, "crab").size() == 1, "one creature's people are its own")
+	_check(api.occupants_of(people, "ghost").empty(), "and a tag nothing places answers nobody")
+
+	var wrong_people = people.duplicate(true)
+	wrong_people["creatures"]["creature_definitions"][1]["id"] = "guard"
+	wrong_people["creatures"]["creature_definitions"].append({"name": {"default": "No tag"}})
+	wrong_people["regions"][0]["locations"][0]["spaces"][0]["occupants"][0]["creature"] = "ghost"
+	var people_expected = [
+		"creatures.creature_definitions[1].id: duplicate guard",
+		"creatures.creature_definitions[2].id: missing or empty",
+		"regions[0].locations[0].spaces[0].occupants[0].creature: references unknown creature definition ghost",
+		"regions[0].locations[0].spaces[0].occupants[1].creature: references unknown creature definition crab",
+	]
+	var people_reported = api.validate(wrong_people, true)
+	_check(_same(people_reported, people_expected),
+		"duplicate and missing tags, and people naming nothing, are reported")
+	if not _same(people_reported, people_expected):
+		print("   expected: ", people_expected)
+		print("   reported: ", people_reported)
+
+	# A conversation is a reference too: the document holds a dialogue as the group
+	# of spaces its entries are, and a save wants a name that group answers.
+	var missing_talk = people.duplicate(true)
+	missing_talk["creatures"]["creature_definitions"][0]["conversation"] = "gone_talk"
+	_check(_contains(api.validate(missing_talk, true),
+		"creatures.creature_definitions[0].conversation: names no conversation in this document"),
+		"a definition naming no conversation the document holds is refused")
+	_check(not _contains(api.validate(missing_talk, false), "names no conversation"),
+		"while a load tolerates it, so the file can be opened and fixed")
+	var carried_talk = people.duplicate(true)
+	carried_talk["regions"][0]["locations"][0]["spaces"][0]["occupants"][0]["conversation"] = "gone_talk"
+	_check(_contains(api.validate(carried_talk, true),
+		"regions[0].locations[0].spaces[0].occupants[0].conversation: names no conversation in this document"),
+		"and a person carrying a dialogue the spaces do not hold is refused too")
+	carried_talk["regions"][0]["locations"][0]["spaces"][0]["occupants"][0]["conversation"] = "guard_talk"
+	_check(api.validate(carried_talk, true).empty(),
+		"one the document holds is accepted wherever it is named")
+
+	var shape = api.empty_document()
+	shape["creatures"] = []
+	_check(_same(api.validate(shape, true), ["creatures: not an object"]),
+		"a creatures section that is not an object is refused")
+	shape["creatures"] = {"creature_definitions": {}}
+	_check(_same(api.validate(shape, true),
+		["creatures.creature_definitions: missing or not an array"]),
+		"and one whose list is not a list")
+	shape["creatures"] = {"creature_definitions": [{"id": "x", "name": {"default": "X"}}]}
+	shape["regions"] = [{"name": "Realm", "locations": [{"name": "Island",
+		"spaces": [{"id": "Shore", "action": "ShowText", "text": "", "occupants": {}}]}]}]
+	_check(_same(api.validate(shape, true),
+		["regions[0].locations[0].spaces[0].occupants: not an array"]),
+		"and a space whose people are not a list")
+	shape["regions"][0]["locations"][0]["spaces"][0]["occupants"] = [
+		"not an object",
+		{"creature": "x"},
+		{"id": "b", "creature": 7},
+		{"id": "c", "creature": "ghost"},
+	]
+	var people_shape_expected = [
+		"regions[0].locations[0].spaces[0].occupants[0]: not an object",
+		"regions[0].locations[0].spaces[0].occupants[1].id: missing or empty",
+		"regions[0].locations[0].spaces[0].occupants[2].creature: missing or not a string",
+		"regions[0].locations[0].spaces[0].occupants[3].creature: references unknown creature definition ghost",
+	]
+	var people_shape_reported = api.validate(shape, true)
+	_check(_same(people_shape_reported, people_shape_expected),
+		"a person with no tag, no creature, or a creature nothing defines is reported")
+	if not _same(people_shape_reported, people_shape_expected):
+		print("   expected: ", people_shape_expected)
+		print("   reported: ", people_shape_reported)
+
+	# A load tolerates a record the editor has not finished filling; a save does
+	# not, which is the shape of the items side's rule.
+	var loose = api.empty_document()
+	loose["creatures"] = {"creature_definitions": [{"id": "x"}]}
+	_check(api.validate(loose, false).empty(), "a load tolerates a record with a tag alone")
+	_check(_same(api.validate(loose, true),
+		["creatures.creature_definitions[0].name: missing or not an object"]),
+		"while a save wants the name it shows")
+	loose["creatures"]["creature_definitions"][0]["name"] = {"default": "X"}
+	loose["creatures"]["creature_definitions"][0]["conversation"] = 5
+	_check(_same(api.validate(loose, true),
+		["creatures.creature_definitions[0].conversation: missing or empty"]),
+		"as it wants a conversation that is a name, not a number")
+
+	# The section is written and read back like any other, and a save names it only
+	# when this run changed it.
+	var first_people = api.empty_document()
+	first_people["creatures"] = {"creature_definitions": [
+		{"id": "guard", "name": {"default": "Town Guard"}}]}
+	# The conversation a later writer names is one this document holds: a dialogue
+	# is the group of its entry spaces, and this is the one entry of guard_talk.
+	first_people["regions"] = [{"name": "Realm", "locations": [{"name": "Island",
+		"spaces": [{"id": "Realm__guard_talk_e00"}]}]}]
+	var people_save = api.save_path(CREATURES_PATH, api.empty_document(), "", first_people,
+		["creatures"])
+	_check(people_save.ok, "a document whose only change is a creature saves")
+	var people_back = api.load_path(CREATURES_PATH)
+	_check(people_back.ok and api.creatures_of(people_back.doc).size() == 1
+		and api.creatures_of(people_back.doc)[0]["name"]["default"] == "Town Guard",
+		"and the section comes back as it was written")
+	_check(api.changed_sections(people_back.doc, people_back.doc.duplicate(true)).empty(),
+		"re-reading it changes no section")
+	var people_edit = people_back.doc.duplicate(true)
+	api.creatures_of(people_edit)[0]["name"]["default"] = "Sentry"
+	_check(api.changed_sections(people_back.doc, people_edit) == ["creatures"],
+		"editing one names the creatures section, and nothing else")
+
+	# Two writers on the stale revision: one changes the items, one a creature, and
+	# neither overwrites the other.
+	var item_writer = people_back.doc.duplicate(true)
+	api.definitions_of(item_writer).append(_arrow())
+	var item_save = api.save_path(CREATURES_PATH, people_back.doc, people_back.revision,
+		item_writer, ["items"])
+	_check(item_save.ok, "another window writes the items on the stale revision")
+	var creature_writer = people_back.doc.duplicate(true)
+	api.creatures_of(creature_writer)[0]["conversation"] = "guard_talk"
+	var creature_save = api.save_path(CREATURES_PATH, people_back.doc, people_back.revision,
+		creature_writer, ["creatures"])
+	_check(creature_save.ok and creature_save.merged,
+		"this window's creature edit merges beside it")
+	var both_writers = api.load_path(CREATURES_PATH).doc
+	_check(api.definitions_of(both_writers).size() == 1
+		and api.creatures_of(both_writers)[0]["conversation"] == "guard_talk",
+		"with both writers' work in the file")
 
 	print("--- %d failure(s) ---" % failures)
 	if failures > 0:

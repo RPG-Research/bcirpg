@@ -1,104 +1,95 @@
 #REGIONS EDITOR:
-#	The current module's regions, read and written: the places down the left, and
-#	the one that is selected beside them. It reads and writes the module document
-#	(ModuleSchemas.md §2) through RegionsDocument, which holds the rules and the
-#	mutations, and the form beside the tree is place_form.gd, which is only rows.
-#	The tree is the document's shape - a region holds locations, a location holds
-#	spaces - and the form is what a place is made of: a region's and a location's
-#	name, and a space's id, action, parameters, prose, start flag and choices. What
-#	the rules have to say is said where the reader is looking rather than saved up
-#	for a dialog: a space nothing can reach says so on its own row, and a choice
-#	whose goto names no space says so on the choice.
-#	The document is read with read_path rather than load_path: a screen that edits
-#	the module wants it in front of the author with its problems marked, and a
-#	document that breaks a rule is refused where it is written - Save - not where it
-#	is read. Every edit goes through a mutation of the document held in memory, and
-#	the file is written only by Save, which claims the regions section alone: another
+#	The current module's regions, read and written: the regions as a list, with the
+#	buttons that add one, remove one and open one. It reads and writes the module
+#	document (ModuleSchemas.md §2) through RegionsDocument, which holds the rules
+#	and the mutations.
+#	The list is the regions and nothing under them. What a region holds is part of
+#	what that region is: its window lists the locations it is divided into, and a
+#	location's window the spaces in it, each row a door to that place's own window
+#	with the buttons that add one and take it away. A region is typed in its own
+#	window too (place_editor.gd), which a doubled click on its row, Enter, the Edit
+#	button or an Add opens.
+#	The shape is the items window's and the creatures window's: the heading names
+#	the list and carries Show JSON, Edit, Add and Remove; a row carries the two
+#	things a reader picks it by - the region's name, and what it holds; and a
+#	picked row says what Edit will do with it. The counts, the start the document
+#	flags and what the rules have to say are said on the bar when the file is read
+#	and when it is saved, since the rows are the document's names and not its
+#	substance.
+#	The document is the file's session (ItemSession), the one tree every window on
+#	the file edits: this window joins it rather than reading the file over work
+#	another window holds, and reads the file itself only when no window holds one.
+#	The read is the session's rather than a fresh load: a screen that edits the
+#	module wants it in front of the author with its problems marked, and a document
+#	that breaks a rule is refused where it is written - Save - not where it is
+#	read. Every edit goes through a mutation of the tree held in memory, and the
+#	file is written only by Save, which claims the regions section alone: another
 #	writer's items survive a merge, and a regions section another writer changed
-#	meanwhile is a conflict rather than a silent overwrite. Edits held in memory are
-#	what the "* Modified" mark means, and closing over them asks first.
-#	The placements the schema holds per space - the people standing in one and the
-#	things placed in it - are not shown here. They belong to the items and the
-#	creatures sections, which have editors of their own, and the module tree reads
-#	them; ModuleEditor.md §8 carries whether this window should read them too as
-#	the open question for this screen.
-#	It works on the current module (CurrentModule), the document the app is working
-#	on: opening one is the frame's job, so the window carries no path field and no
-#	picker of its own. It reads the module that is current when it opens, and Reload
-#	reads the current one again. Save writes the file this window holds rather than
-#	whichever module is current now, so a module opened after this one was not read
-#	by this window and is never written over. Show JSON opens a read-only window
-#	printed the way a save would write the document.
-#	The tree and the form are panes of the window rather than a page in it: the
-#	header rows take what they need at the top, the tree and the form column share
-#	the height that is left, and each scrolls within itself. Dragging the panel
-#	taller gives the room to the tree and to the form, not to a scrollbar around
-#	both.
+#	meanwhile is a conflict rather than a silent overwrite. Edits held in memory
+#	are what the "* Modified" mark means, and closing over them asks first.
+#	It works on the current module (CurrentModule): opening one is the frame's
+#	job, so the window carries no path field and no picker of its own. The app's
+#	File > Save and File > Reload reach it through the session like every other
+#	window, and the file it writes is the one its session holds rather than
+#	whichever module is current now. Show JSON opens a read-only window printed
+#	the way a save would write the regions section, which is what this window
+#	owns.
+#	The list is a pane of the window rather than a page in it: the heading takes
+#	what it needs at the top, the list takes the height that is left and scrolls
+#	within itself. Dragging the panel taller gives the room to the list, not to a
+#	scrollbar around the whole window.
 
 extends Control
 
 const Regions = preload("res://middleware/module/RegionsDocument.gd")
+const ItemSession = preload("res://middleware/items/ItemSession.gd")
+const PlaceEditor = preload("res://screens/regions_editor/place_editor.gd")
+const WindowOpener = preload("res://user_interface/window_opener.gd")
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 
 const TITLE := "Regions"
+const PLACE_SCENE := "res://screens/regions_editor/place_editor.tscn"
 # What the panel would like to open at, the smallest it can be dragged to before
 # the panes scroll instead, and the room the panel's own chrome takes around its
-# rect - its title bar above, its resize border along the edges.
-const OPEN_SIZE := Vector2(840, 640)
-const MIN_SIZE := Vector2(560, 340)
+# rect - its title bar above, its resize border along the edges. The same opening
+# the creatures window asks for: the list is one row to a region rather than the
+# whole tree under them.
+const OPEN_SIZE := Vector2(700, 580)
+const MIN_SIZE := Vector2(430, 320)
 const FRAME_ALLOWANCE := Vector2(30, 40)
-# The status bar keeps 3px above and below its row, and the panes above it stop 6px
-# before the bar. The row is as tall as the theme's buttons.
+# The status bar keeps 3px above and below its row, and the list above it stops
+# 6px before the bar. The row is as tall as the theme's buttons.
 const STATUS_BAR_MARGIN := 3.0
 const STATUS_BAR_GAP := 6.0
-# The room the place tree keeps for itself, which is a width only - its height is
-# whatever the window has to give it. 320 rather than the 280 it was first drawn
-# at: a module's space ids are long ("Sebastian's_camp_p1d10seb_dialog_e18"), and
-# the column clips rather than wraps, so the room is what makes a row readable.
-const PLACES_WIDTH := 320.0
-const NO_MODULE_TEXT := "No module is open.\nOpen one from File > Open module..."
-# What a place made by the Add buttons is called until the author names it. A name
-# is what the validator asks for and what a tree row reads as, so a new place has
-# one; a space's is an id, which is why it is spelled like one.
+# What a region made by Add is called until the author names it. A name is what
+# the validator asks for and what a list row reads as, so a new region has one.
 const NEW_REGION := "New region"
-const NEW_LOCATION := "New location"
-const NEW_SPACE := "New_space"
 
 var api = Regions.new()
-# The document as it was read, and the one being edited. The save merges against
-# the first: what another writer changed in it since is not this window's to write.
-var base = {}
+# The file's working state, held by whichever window opened the file first and
+# joined here: the document, the revision it was read at and the mark are the
+# session's, so the regions are edited in the one tree the items and creatures
+# windows edit.
+var session = null
+# The session's tree, kept here so the readings below need no null check. It is
+# the same dictionary the session holds, and the session replaces it when it
+# reads again - which this window hears as a change.
 var doc = {}
-var revision = ""
-var loaded_path = ""
-# Why the last read failed, if it did: the window says so rather than drawing an
-# empty module from a file it could not read.
-var load_errors = []
+# Why a file this window tried to hold on its own could not be read, so the bar
+# can say that rather than claiming no module is open.
+var read_errors = []
 # What the document's own rules have to say about it. Read once per reading - and
-# again after every edit, since an edit is what the rules are about - so the
-# summary counts what is here and the tree and the form mark the rows it names.
+# again after every edit, since an edit is what the rules are about - so the bar
+# counts what is here and says what the rules make of it.
 var findings = {"errors": [], "warnings": [], "unreachable": []}
-# Edits live in memory until Save, so the bar says so.
-var modified = false
 # What the last refusal was about, so the list the button opens can be shown again
 # without the status line being read to find out.
 var problems = []
 var problems_title := "Problems"
-# While the window is drawing the tree. Selecting a row as part of that is not the
-# author picking one, and the form has not been committed yet.
-var filling := false
 
-onready var places = get_node("Master/Rows/Body/PlacesPane/Places")
-onready var form = get_node("Master/Rows/Body/FormScroll/Form")
-onready var module_value = get_node("Master/Rows/ModuleRow/ModuleValue")
-onready var summary_value = get_node("Master/Rows/SummaryRow/SummaryValue")
-onready var reload_button = get_node("Master/Rows/ModuleRow/ReloadButton")
-onready var view_json_button = get_node("Master/Rows/ModuleRow/ViewJSONButton")
-onready var add_region_button = get_node("Master/Rows/Body/PlacesPane/PlaceButtons/AddRegionButton")
-onready var add_location_button = get_node("Master/Rows/Body/PlacesPane/PlaceButtons/AddLocationButton")
-onready var add_space_button = get_node("Master/Rows/Body/PlacesPane/PlaceButtons/AddSpaceButton")
-onready var remove_button = get_node("Master/Rows/Body/PlacesPane/PlaceButtons/RemoveButton")
-onready var notice = get_node("Notice")
+onready var list = get_node("Master/Places")
+onready var add_region_button = get_node("Master/RegionsHeader/AddRegionButton")
+onready var view_json_button = get_node("Master/RegionsHeader/ViewJSONButton")
 onready var close_dialog = get_node("CloseDialog")
 onready var problems_dialog = get_node("ProblemsDialog")
 onready var problems_list = get_node("ProblemsDialog/List")
@@ -110,42 +101,36 @@ onready var json_preview = get_node("JsonDialog/Preview")
 onready var status_label = get_node("StatusBar/CommitRow/StatusLabel")
 onready var problems_button = get_node("StatusBar/CommitRow/ProblemsButton")
 onready var modified_label = get_node("StatusBar/CommitRow/ModifiedLabel")
-onready var save_button = get_node("StatusBar/CommitRow/SaveButton")
 onready var close_button = get_node("StatusBar/CommitRow/CloseButton")
 
 
 func _ready() -> void:
-	reload_button.connect("pressed", self, "_on_reload")
 	view_json_button.connect("pressed", self, "_on_view_json")
-	save_button.connect("pressed", self, "_on_save")
 	close_button.connect("pressed", self, "_on_close")
 	problems_button.connect("pressed", self, "_on_problems_pressed")
-	add_region_button.connect("pressed", self, "_on_add_region")
-	add_location_button.connect("pressed", self, "_on_add_location")
-	add_space_button.connect("pressed", self, "_on_add_space")
-	remove_button.connect("pressed", self, "_on_remove")
-	places.connect("item_selected", self, "_on_row_selected")
-	form.connect("changed", self, "_on_field_changed")
+	# The list owns the buttons that work on its rows - Edit and Remove - and the
+	# Add that needs no row; this window owns the document they work on.
+	list.connect("row_selected", self, "_on_row_selected")
+	list.connect("row_activated", self, "_on_row_activated")
+	list.connect("edit_requested", self, "_on_edit")
+	list.connect("add_requested", self, "_on_add_region")
+	list.connect("remove_requested", self, "_on_remove")
 	problems_dialog.get_ok().text = "Close"
 	close_dialog.get_ok().text = "Discard"
 	close_dialog.add_button("Save and close", true, "save")
 	json_dialog.get_ok().text = "Close"
 	fit_dialogs()
 	fit_status_bar()
-	places.rect_min_size = Vector2(PLACES_WIDTH, 0)
 	_set_window_title(TITLE)
 	_size_window()
-	refresh()
+	_load()
 
 
 func _size_window() -> void:
-	# The panel opens at half the app window, which leaves most of a place tree
-	# below the fold. Ask for as much room as the window wants at the size the type
-	# is drawn - a bigger type wants a bigger panel - but no more than the app
-	# window has to give: a panel wider than the window puts its own resize borders
-	# off the edge, where they cannot be grabbed to shrink it back. Whatever it
-	# opens at, the floor stays low, so the panel can be dragged down until the
-	# panes scroll rather than the panel refusing to shrink.
+	# The list opens at the size the creatures window asks for - one row to a
+	# region, not the tree under them - but no bigger than the app window has room
+	# for. Whatever it opens at, the floor stays low, so the panel can be dragged
+	# down until the list scrolls rather than the panel refusing to shrink.
 	var window = get_parent()
 	if not (window is Control):
 		return
@@ -163,23 +148,23 @@ func _size_window() -> void:
 
 #FUNCTION: Fit the status bar to the theme
 #Notes: The bar is a band as tall as its row plus the 3px it keeps above and below,
-#	and the panes stop 6px before the band - the panel's title bar follows its
+#	and the list stops 6px before the band - the panel's title bar follows its
 #	buttons the same way. A fixed band would let a bigger type's buttons overflow
 #	it. A window standing alone - a test's - draws with the default theme's 20px
 #	buttons and keeps the layout it had.
 func fit_status_bar() -> void:
-	var height = save_button.get_combined_minimum_size().y
+	var height = close_button.get_combined_minimum_size().y
 	var bar = get_node("StatusBar")
 	bar.margin_top = bar.margin_bottom - (height + STATUS_BAR_MARGIN * 2.0)
 	get_node("Master").margin_bottom = bar.margin_top - STATUS_BAR_GAP
 
 
 # The dialogs in this scene take their text's place from the theme, since the
-# engine places it only when a dialog is built - before it has one.
+# engine places it only when a dialog is built - before it has one - and the line
+# around them is fitted from the same theme. Every dialog the scene holds, so one
+# added to it later needs nothing said here.
 func fit_dialogs() -> void:
-	DialogLayout.fit(close_dialog)
-	DialogLayout.fit(problems_dialog)
-	DialogLayout.fit(json_dialog)
+	DialogLayout.fit_all(self)
 
 
 # The panel a screen is put in draws the title, and the chrome belongs to the
@@ -207,14 +192,29 @@ func _on_close() -> void:
 
 #FUNCTION: Close guard
 #Notes: The panel asks this before it goes, by either window button. With edits
-#	held in memory, closing would throw them away unseen, so the window refuses and
-#	puts up the question instead; the panel stays until the question is answered. A
-#	window with nothing unsaved simply lets the panel close.
+#	held in memory - this window's or a place window's, both in the file's tree -
+#	closing would throw them away unseen, so the window refuses and puts up the
+#	question instead; the panel stays until the question is answered. A window with
+#	nothing unsaved simply lets the panel close.
 func confirm_close() -> bool:
-	if not modified:
-		return true
-	close_dialog.popup_centered()
-	return false
+	if session != null and session.modified:
+		close_dialog.popup_centered()
+		return false
+	for window in _place_windows():
+		if window.has_method("has_draft") and window.has_draft():
+			close_dialog.popup_centered()
+			return false
+	return true
+
+
+#FUNCTION: The windows opened on this file's places
+#Returns: their content, in the order they were opened
+#Notes: One window per place, opened from a row here or from the module tree,
+#	each of them working on this window's session rather than on a file of its
+#	own. They are read from where the app keeps them, which is the host beside
+#	this window's panel; a window standing alone - a test's - has none.
+func _place_windows() -> Array:
+	return WindowOpener.all_scenes(_host(), PLACE_SCENE)
 
 
 func _on_close_discard() -> void:
@@ -233,6 +233,13 @@ func _on_close_action(action: String) -> void:
 
 
 func _free_window() -> void:
+	# The windows opened on this file's places go with it: they hold no file of
+	# their own and what they have typed is the tree being put away, so one left
+	# behind would be editing work nothing writes. Nothing is asked of them - the
+	# question they are part of has just been answered.
+	for content in _place_windows():
+		if content.has_method("close_now"):
+			content.close_now()
 	var window = get_parent()
 	if window != null:
 		window.queue_free()
@@ -250,194 +257,229 @@ func _notification(what: int) -> void:
 func _fit_theme() -> void:
 	fit_dialogs()
 	fit_status_bar()
+	list.refit()
 
 
 # ============================================================
 # Modified mark
 # ============================================================
 
-# The form says when a field is touched. The mark stays up once an edit has been
-# made, even if it is typed back, which is what editors do.
-func _on_field_changed() -> void:
-	_mark_modified()
+# A mutation landed: the file's tree holds unwritten work, and every window
+# showing it is told - this one redraws, the module tree follows, and a place
+# window reads its node again. The id is a space's, "" when no one place moved.
+func _place_wrote(id: String) -> void:
+	if session == null:
+		return
+	session.set_modified(true)
+	session.emit_signal("regions_changed", id)
 
 
-func _mark_modified() -> void:
-	modified = true
-	modified_label.visible = true
-
-
-func _clear_modified() -> void:
-	modified = false
-	modified_label.visible = false
+# The bar's mark follows the session's flag rather than being set beside it, so a
+# window that writes the tree without this one knowing still moves the mark.
+func _on_modified_changed(mark: bool) -> void:
+	modified_label.visible = mark
 
 
 # ============================================================
 # Reading
 # ============================================================
 
-#FUNCTION: Read the current module
+#FUNCTION: Read the current module again
 #Returns: nothing
-#Notes: The one reading of the document, on opening, on Reload and when the app
-#	opens another module. With no module open, or a file that could not be read,
-#	the window says so in place of a tree of nothing: an empty module drawn from a
-#	file that did not parse would read as a module with no places in it.
+#Notes: The one reading of the document, on Reload and when the app opens another
+#	module. The window joins the file's session - one tree per file - and reads
+#	the current module through it, so a window opened later joins this tree rather
+#	than reading over it. With no module open, or a file that could not be read,
+#	the window says so in place of a list of nothing: an empty module drawn from a
+#	file that did not parse would read as a module with no regions in it.
 func refresh() -> void:
-	base = {}
-	doc = {}
-	revision = ""
-	loaded_path = ""
-	load_errors = []
-	findings = {"errors": [], "warnings": [], "unreachable": []}
-	_clear_modified()
 	_clear_problems()
 	if not CurrentModule.has_module():
-		_show_notice(NO_MODULE_TEXT)
-		_set_status("No module open - open one from File > Open module...")
+		_show_no_module()
 		return
-	_read(CurrentModule.path, {})
+	var found = _session_for_file()
+	if found == null:
+		_show_unreadable(read_errors)
+		return
+	_join_session(found)
+	if not session.open(CurrentModule.path):
+		_show_unreadable(session.errors)
+		return
+	_redraw({})
+	_set_status("Read %s - %s" % [CurrentModule.display(session.path), _overview_text()])
 
 
-#FUNCTION: Read a module document
-#Params: the path, and the address to put the selection back on
-#Returns: nothing
-#Notes: The reading itself, so Reload reads what is current while Save rereads the
-#	file it just wrote rather than a module opened under it. A file that cannot be
-#	read is not shown as an empty one: the window says so in place of the tree, and
-#	Save refuses rather than overwriting what it could not parse.
-func _read(path: String, at: Dictionary) -> void:
-	var loaded = api.read_path(path)
-	if not loaded.ok:
-		load_errors = loaded.errors
-		_show_notice(_unreadable_text(path, loaded))
-		_show_errors(loaded.errors, "Not loaded: ", "Problems - not loaded")
+#FUNCTION: Open the current module
+#Notes: What the window does on opening: join the session another window holds
+#	for the file and draw the list as it stands, reading the file itself only when
+#	no window holds one. Reading again over what another window holds unsaved is
+#	Reload's business, not a window's, so this never reopens a session it finds.
+func _load() -> void:
+	_clear_problems()
+	if not CurrentModule.has_module():
+		_show_no_module()
 		return
-	base = loaded.doc
-	doc = base.duplicate(true)
-	revision = str(loaded.revision)
-	loaded_path = path
-	load_errors = []
-	findings = api.report(doc)
-	notice.visible = false
-	places.visible = true
-	form.visible = true
-	module_value.text = _module_name(path)
-	# A row picked in the document that was open before is not a row of this one,
-	# so the form is left asking to be told what to show unless the caller names an
-	# address that is still there.
+	var found = _session_for_file()
+	if found == null:
+		_show_unreadable(read_errors)
+		return
+	_join_session(found)
+	_redraw({})
+	_set_status("Read %s - %s" % [CurrentModule.display(session.path), _overview_text()])
+
+
+#FUNCTION: The file's work when no window holds it
+#Returns: the session another window holds for this module, one read from the
+#	file here, or null when no module is open or the file cannot be read
+#Notes: The same rule the item and creature windows follow, so one file has one
+#	tree whichever door was opened first.
+func _session_for_file() -> Reference:
+	read_errors = []
+	var held = ItemSession.find(_host(), CurrentModule.path)
+	if held != null:
+		return held
+	if not CurrentModule.has_module():
+		return null
+	var opened = ItemSession.new()
+	if not opened.open(CurrentModule.path):
+		read_errors = opened.errors
+		return null
+	read_errors = []
+	return opened
+
+
+#FUNCTION: Hold a session and follow it
+#Notes: The window keeps the meta the other windows find the session by, and the
+#	frame keeps it for the run, so work merged when a window closes is still the
+#	file's tree when another opens it. A session this window already follows is
+#	not connected twice.
+func _join_session(found: Reference) -> void:
+	if session != found:
+		session = found
+		set_meta(ItemSession.SESSION_META, session)
+		if not session.is_connected("changed", self, "_on_session_changed"):
+			session.connect("changed", self, "_on_session_changed")
+		if not session.is_connected("regions_changed", self, "_on_regions_changed"):
+			session.connect("regions_changed", self, "_on_regions_changed")
+		if not session.is_connected("modified_changed", self, "_on_modified_changed"):
+			session.connect("modified_changed", self, "_on_modified_changed")
+	ItemSession.hold(_host(), session)
+	doc = session.doc
+	modified_label.visible = session.modified
+
+
+#FUNCTION: Draw the list from the session
+#Params: the address to put the selection back on
+#Notes: The drawing on its own, so a change made in another window redraws the
+#	rows without claiming to have read the file.
+func _redraw(at: Dictionary) -> void:
+	doc = session.doc if session != null else {}
 	_show_places(at)
-	# A file just read is not an edit, so the mark is cleared after everything the
-	# reading fills in rather than before it.
-	_clear_modified()
-	_set_status("Read %s - %s" % [CurrentModule.display(path), _counts_text()])
 
 
-# What the window says when the file could not be read: the file as the app spells
-# it, and the first of the problems that stopped it.
-func _unreadable_text(path: String, loaded: Dictionary) -> String:
-	var reason = "the file could not be read"
-	if not loaded.errors.empty():
-		reason = str(loaded.errors[0])
-	return "Could not read %s\n%s" % [CurrentModule.display(path), reason]
+#FUNCTION: The whole tree moved
+#Params: the record id, "" when the whole tree was replaced
+#Notes: A save, a reload or a merge from another window replaces the tree every
+#	window is looking at, so the rows are drawn from it again. One node's change
+#	is not this window's news: the rows read names and counts from the tree, and
+#	regions_changed is what says a place moved.
+func _on_session_changed(id: String) -> void:
+	if id != "" or session == null:
+		return
+	_redraw(_selection_at())
 
 
-func _show_notice(text: String) -> void:
-	places.clear()
-	places.visible = false
-	form.clear()
-	form.visible = false
-	module_value.text = "(no module)"
-	summary_value.text = ""
-	notice.text = text
-	notice.visible = true
+#FUNCTION: A place was written into the tree
+#Params: the space id that changed, "" when no one place moved
+#Notes: What a place window says after writing through RegionsDocument. A
+#	region's row reads its name and how much is under it, so the whole list is
+#	drawn rather than the one row.
+func _on_regions_changed(_id: String) -> void:
+	if session == null:
+		return
+	_redraw(_selection_at())
+
+
+# What the window says when there is no module to read: the list is empty, and the
+# bar says where one is opened. Nothing is held.
+func _show_no_module() -> void:
+	_forget()
+	list.show_regions([])
+	_update_buttons()
+	_set_status("No module open - open one from File > Open module...")
+
+
+# What the window says when the file could not be read: the list says it was not
+# read rather than showing an empty module, and the bar carries the reader's own
+# words for why.
+func _show_unreadable(errors: Array) -> void:
+	_forget()
+	list.show_unreadable()
+	_update_buttons()
+	_show_errors(errors, "Not loaded: ", "Problems - not loaded")
+
+
+# Nothing is shown and nothing is held: a document drawn from a file that did not
+# parse would read as a module with no regions in it.
+func _forget() -> void:
+	doc = {}
+	session = null
+	findings = {"errors": [], "warnings": [], "unreachable": []}
+	if has_meta(ItemSession.SESSION_META):
+		remove_meta(ItemSession.SESSION_META)
+
+
+# ============================================================
+# The regions
+# ============================================================
+
+#FUNCTION: Draw the regions in the list
+#Params: the address to put the selection back on, if any
+#Returns: nothing
+#Notes: What every mutation ends with, and what a rename needs as well: the rows
+#	say what the document says, and the counts are the document's own rules read
+#	again rather than the ones it was opened with.
+func _show_places(at: Dictionary) -> void:
+	findings = api.report(doc)
+	list.show_regions(_region_rows(), int(at.get("region", -1)))
 	_update_buttons()
 
 
-# ============================================================
-# The places
-# ============================================================
-
-#FUNCTION: Draw the document in the tree
-#Returns: nothing
-#Notes: Regions, the locations in them, the spaces in those - each row saying what
-#	it holds and carrying the address the form and the mutations both read. The
-#	root is hidden rather than naming the module twice, since the row above the
-#	tree names it. Two facts are marked on a space's row rather than left for the
-#	reader to work out: where the module starts, and a space no walk from that start
-#	reaches.
-func _fill_places() -> void:
-	places.clear()
-	var root = places.create_item()
-	root.set_text(0, module_value.text)
-	var start = str(api.start_of(doc).get("id", ""))
+# The rows the list draws: one per region, in document order, saying what the
+# document calls it and how much is under it. The index is the region's own in
+# the document's array, since that is what every mutation here addresses.
+func _region_rows() -> Array:
+	var rows = []
 	var regions = api.regions_of(doc)
 	for r in range(regions.size()):
 		var region = regions[r]
 		if typeof(region) != TYPE_DICTIONARY:
 			continue
-		var locations = api.locations_of(doc, r)
-		var region_row = places.create_item(root)
-		region_row.set_text(0, "%s (%s)" % [_named(region, "(unnamed region)"),
-			_plural(locations.size(), "location")])
-		region_row.set_metadata(0, {"kind": "region", "at": {"region": r}})
-		for l in range(locations.size()):
-			var location = locations[l]
-			if typeof(location) != TYPE_DICTIONARY:
-				continue
-			var spaces = api.spaces_of(doc, r, l)
-			var location_row = places.create_item(region_row)
-			location_row.set_text(0, "%s (%s)" % [_named(location, "(unnamed location)"),
-				_plural(spaces.size(), "space")])
-			location_row.set_metadata(0, {"kind": "location", "at": {"region": r, "location": l}})
-			for s in range(spaces.size()):
-				var space = spaces[s]
-				if typeof(space) != TYPE_DICTIONARY:
-					continue
-				var id = _text_or(space, "id", "(no id)")
-				var space_row = places.create_item(location_row)
-				space_row.set_text(0, _place_text(id, id == start, findings["unreachable"].has(id)))
-				space_row.set_metadata(0, {"kind": "space", "at": {"region": r, "location": l,
-					"space": s}, "id": id})
+		rows.append({"index": r, "name": _named(region, "(unnamed region)"),
+			"contents": _contents_text(r)})
+	return rows
 
 
-# What a space's row reads as: its id, and what is worth saying about it. Marked
-# in the order a reader asks - it is where the module starts, and whether anyone
-# can get there - so the two read as one phrase rather than two brackets.
-func _place_text(id: String, is_start: bool, is_unreachable: bool) -> String:
-	var marks = PoolStringArray()
-	if is_start:
-		marks.append("start")
-	if is_unreachable:
-		marks.append("nothing reaches it")
-	if marks.empty():
-		return id
-	return "%s (%s)" % [id, marks.join(", ")]
+# What a region's row says it holds: its locations, and the spaces in them, in the
+# numbers the counts are.
+func _contents_text(region_index: int) -> String:
+	var locations = api.locations_of(doc, region_index)
+	var spaces = 0
+	for l in range(locations.size()):
+		spaces += api.spaces_of(doc, region_index, l).size()
+	return "%s, %s" % [_plural(locations.size(), "location"), _plural(spaces, "space")]
 
 
-#FUNCTION: Draw the document again
-#Params: the address to put the selection back on, if any
-#Returns: nothing
-#Notes: What every mutation ends with, and what a rename needs as well: the rows
-#	say what the document says, and the marks and the counts are the document's own
-#	rules read again rather than the ones it was opened with.
-func _show_places(at: Dictionary) -> void:
-	findings = api.report(doc)
-	_summary()
-	filling = true
-	_fill_places()
-	if not at.empty():
-		_select_at(at)
-	filling = false
-	_fill_selected()
-
-
-func _summary() -> void:
+# What the document holds and what its own rules have to say, in one line: the
+# reader's first question about a module is whether it is sound, so a document
+# with nothing wrong says so rather than saying nothing.
+func _overview_text() -> String:
 	var parts = PoolStringArray()
 	parts.append(_counts_text())
 	var start = api.start_of(doc)
 	parts.append("no start" if start.empty() else "starts at " + str(start["id"]))
 	parts.append(_findings_text())
-	summary_value.text = parts.join(", ")
+	return parts.join(", ")
 
 
 # How much is in the document, in the numbers the counts are: "2 regions, 3
@@ -449,9 +491,7 @@ func _counts_text() -> String:
 		_plural(_space_count(), "space")]
 
 
-# What the document's own rules have to say, in one phrase: the reader's first
-# question about a module is whether it is sound, so a document with nothing wrong
-# says so rather than saying nothing.
+# What the document's own rules have to say, in one phrase.
 func _findings_text() -> String:
 	var parts = PoolStringArray()
 	if not findings["errors"].empty():
@@ -484,119 +524,76 @@ func _space_count() -> int:
 # The selection
 # ============================================================
 
-#FUNCTION: A row of the place tree was picked
-#Notes: A commit that writes anything draws the rows again (a row reads a name, a
-#	start mark and a count from the document), and Godot 3.5 refuses to rebuild a
-#	tree from inside its own item_selected handling: `Tree::clear` and
-#	`Tree::create_item` do nothing while the tree is emitting, so drawing the rows
-#	there would leave them reading the place they read before the edit with no say
-#	so. The work is put at the end of the frame instead, where the tree is its own
-#	again; nothing else about it differs from _on_place_selected.
-func _on_row_selected() -> void:
-	call_deferred("_on_place_selected")
-
-
-#FUNCTION: Show what the selected row holds, having committed the one before it
-#Notes: The form shows whatever row is selected, which is the one the mutations
-#	take an address for, so the row that was showing is committed before the new
-#	one is filled - what the author typed belongs to the place they typed it about.
-#	A row that is not one of the three kinds - the hidden root - leaves the form
-#	saying what to do rather than showing a place that is not there.
-func _on_place_selected() -> void:
-	if filling:
+#FUNCTION: A row of the list was picked
+#Notes: The selection decides what Edit and Remove can work on, and the bar says
+#	what picking it means. The list enables its own buttons; the line is this
+#	window's, since it reads the document for the region's name.
+func _on_row_selected(index: int) -> void:
+	if index < 0:
 		return
+	_set_status("%s - double-click it, or press Edit, to edit it" % _label_at({"region": index}, "region"))
+
+
+#FUNCTION: A row of the list was opened
+#Notes: Double-clicking a row and Enter on it are the list's one activation. It
+#	opens the region's own window, the same one the Edit button and an Add open.
+func _on_row_activated(index: int) -> void:
+	_open_place("region", {"region": index})
+
+
+#FUNCTION: Open the selected region
+func _on_edit() -> void:
 	var at = _selection_at()
-	var done = _commit_form()
-	if done["wrote"]:
-		# The rows read a name, a start mark and a count from the document, so what
-		# was just written is drawn again, with the row the author moved to selected.
-		_show_places(at)
-	else:
-		_fill_selected()
-	if not done["errors"].empty():
-		_show_errors(done["errors"])
-	elif done["renamed"] != "":
-		_set_status("Renamed to %s - press Save to write it" % done["renamed"])
-
-
-#FUNCTION: Fill the form from the selected row
-func _fill_selected() -> void:
-	var meta = _meta_of(places.get_selected())
-	var record = {} if meta.empty() else _record_at(meta["at"], str(meta.get("kind", "")))
-	if record.empty():
-		form.show_placeholder()
-		_update_buttons()
+	if at.empty():
+		_set_status("Pick a region to edit")
 		return
-	var at = meta["at"]
-	var kind = str(meta["kind"])
-	if kind == "region":
-		form.fill_region(record, at, _region_counts(at))
-	elif kind == "location":
-		form.fill_location(_record_at(at, "region"), record, at,
-			api.spaces_of(doc, int(at["region"]), int(at["location"])).size())
-	else:
-		form.fill_space(record, at, _context(record))
-	_update_buttons()
+	_open_place("region", at)
 
 
-# How much is under a region: what its own row reads as, and what the form shows.
-func _region_counts(at: Dictionary) -> Dictionary:
-	var r = int(at["region"])
-	var locations = api.locations_of(doc, r)
-	var spaces = 0
-	for l in range(locations.size()):
-		spaces += api.spaces_of(doc, r, l).size()
-	return {"locations": locations.size(), "spaces": spaces}
+#FUNCTION: A place's own window
+#Params: the kind of place, and the address it sits at
+#Returns: nothing
+#Notes: One window per place, keyed by what names it (place_editor.window_key), so
+#	the list, a parent place's window and the module tree ask for the same window
+#	rather than stacking a second. The window joins this session rather than
+#	reading the file over what other windows hold.
+func _open_place(kind: String, at: Dictionary) -> void:
+	var host = _host()
+	if host == null or session == null or kind == "":
+		return
+	var key = PlaceEditor.window_key(kind, at, session.doc)
+	var window = WindowOpener.open_or_raise(host, PLACE_SCENE, _place_title(kind, at), key)
+	if window == null:
+		return
+	for content in window.get_children():
+		if content.has_method("show_place"):
+			content.show_place(kind, at, session)
+			break
 
 
-# What the form cannot work out from the record it is given: where the walk from
-# the start arrives, what leads here, what a choice may be pointed at, and the
-# actions the toolset's list carries.
-func _context(record: Dictionary) -> Dictionary:
-	var id = str(record.get("id", ""))
-	var links = {"outgoing": [], "incoming": []}
-	if id != "":
-		links = api.links_of(doc, id)
-	return {
-		"is_start": str(api.start_of(doc).get("id", "")) == id,
-		"unreachable": findings["unreachable"].has(id),
-		"links": links,
-		"ids": _space_ids(),
-		"actions": api.ACTIONS,
-	}
+# What a place's window reads as before it names itself: its kind and what the
+# document calls it.
+func _place_title(kind: String, at: Dictionary) -> String:
+	if kind == "space":
+		return "Space - " + _label_at(at, "space")
+	if kind == "location":
+		return "Location - %s / %s" % [_label_at(at, "region"), _label_at(at, "location")]
+	return "Region - " + _label_at(at, "region")
 
 
-# The three buttons that add a place are enabled by what is selected: a location
-# belongs to a region, a space to a location, and a removal needs something to
-# remove. The rows a button cannot work on are already the answer to why it is
-# dimmed, so the line below stays for what the document itself refuses.
+# Add is the one button that needs no row - a region sits under nothing - so it
+# follows only whether there is a module at all. Edit and Remove are the list's,
+# which knows what is picked.
 func _update_buttons() -> void:
-	var none = loaded_path == ""
-	var at = _selection_at()
-	add_region_button.disabled = none
-	add_location_button.disabled = none or at.empty()
-	add_space_button.disabled = none or at.empty() or not at.has("location")
-	remove_button.disabled = none or at.empty()
+	add_region_button.disabled = session == null or session.path == ""
 
 
 func _selection_at() -> Dictionary:
-	var meta = _meta_of(places.get_selected())
-	return {} if meta.empty() else meta["at"]
+	var index = list.selected_index()
+	return {} if index < 0 else {"region": index}
 
 
-func _selection_kind() -> String:
-	var meta = _meta_of(places.get_selected())
-	return "" if meta.empty() else str(meta.get("kind", ""))
-
-
-func _meta_of(row) -> Dictionary:
-	if row == null:
-		return {}
-	var meta = row.get_metadata(0)
-	return meta if typeof(meta) == TYPE_DICTIONARY else {}
-
-
-# The record an address names, by walking the document the way the tree was drawn
+# The record an address names, by walking the document the way the rows were drawn
 # rather than by looking a name up: the row the author is looking at is the record
 # being edited, whether or not the document gives it a name to be found by.
 func _record_at(at: Dictionary, kind: String) -> Dictionary:
@@ -622,223 +619,55 @@ func _at_index(records: Array, index: int) -> Dictionary:
 	return record if typeof(record) == TYPE_DICTIONARY else {}
 
 
-func _select_at(at: Dictionary) -> void:
-	var row = _row_at(at)
-	if row == null:
-		return
-	row.select(0)
-	places.scroll_to_item(row)
-
-
-func _row_at(at: Dictionary):
-	var row = places.get_root()
-	if row == null:
-		return null
-	for level in ["region", "location", "space"]:
-		if not at.has(level):
-			break
-		row = _child_at(row, int(at[level]))
-		if row == null:
-			return null
-	return row
-
-
-# The nth row under a row, walked rather than indexed: 3.5's TreeItem.get_children
-# gives the first child and does not type-check against a declared Array.
-func _child_at(parent: TreeItem, index: int):
-	var child = parent.get_children()
-	var at = 0
-	while child != null:
-		if at == index:
-			return child
-		child = child.get_next()
-		at += 1
-	return null
-
-
-# ============================================================
-# Committing what the form holds
-# ============================================================
-
-#FUNCTION: What the form asks the document to change
-#Returns: {errors, renamed, wrote}: what the document refused, the name a rename
-#	landed on ("" when the form named nothing new), and whether the document was
-#	changed at all
-#Notes: Nothing is called for a field the author left as it was, so moving the
-#	selection over a form is not an edit and the modified mark means what it says.
-#	The name goes first for a space: every other field is addressed by the id, and a
-#	rename is what rewrites the choices that name it. A commit that wrote anything
-#	is the caller's cue to draw the rows again, since a row reads a name, a start
-#	mark and a count from the document.
-func _commit_form() -> Dictionary:
-	var out = {"errors": [], "renamed": "", "wrote": false}
-	if form.kind == "":
-		return out
-	var edited = form.edited()
-	if form.kind == "space":
-		return _commit_space(edited)
-	var record = _record_at(form.at, form.kind)
-	if record.empty():
-		return out
-	if _differs(str(record.get("name", "")), edited["name"]):
-		var renamed = api.rename_place(doc, form.at, edited["name"])
-		if renamed.ok:
-			out["renamed"] = edited["name"]
-			out["wrote"] = true
-			_mark_modified()
-		else:
-			out["errors"] = renamed.errors
-	return out
-
-
-func _commit_space(edited: Dictionary) -> Dictionary:
-	var out = {"errors": [], "renamed": "", "wrote": false}
-	var id = form.id
-	if _differs(id, edited["name"]):
-		var renamed = api.rename_place(doc, form.at, edited["name"])
-		if not renamed.ok:
-			out["errors"] = renamed.errors
-			return out
-		id = edited["name"]
-		out["renamed"] = id
-		out["wrote"] = true
-		# The form is addressed by the id it now holds: a second commit is a rename
-		# from this name to itself, which the document allows, and not a rename from
-		# a name the space no longer has.
-		form.id = id
-	if id == "":
-		# A space the document gives no id to: the rest of its fields are addressed
-		# by id, so there is nothing else that can be written until it has one.
-		return out
-	var space = _record_at(form.at, "space")
-	if space.empty():
-		return out
-	var errors = []
-	var fields = {}
-	for field in edited["fields"].keys():
-		var held = space.get(field, false if field == "start" else "")
-		if _differs(held, edited["fields"][field]):
-			fields[field] = edited["fields"][field]
-	if not fields.empty():
-		var set = api.set_space(doc, id, fields)
-		errors.append_array(set.errors)
-		if set.ok:
-			out["wrote"] = true
-	var options = space.get("options")
-	if _differs([] if typeof(options) != TYPE_ARRAY else options, edited["options"]):
-		var given = api.set_options(doc, id, edited["options"])
-		errors.append_array(given.errors)
-		if given.ok:
-			out["wrote"] = true
-	if out["wrote"]:
-		_mark_modified()
-	out["errors"] = errors
-	return out
-
-
-# Whether a value the form holds differs from the one the document holds. JSON
-# spells both the same way, which is the comparison 3.5 has for two dictionaries.
-func _differs(held, typed) -> bool:
-	return JSON.print(held) != JSON.print(typed)
-
-
 # ============================================================
 # Adding and removing
 # ============================================================
 
 #FUNCTION: Add a region
-#Notes: A new place has to exist before the author can name it - a tree with no row
-#	in it has nowhere to type - so it is added under a name that is not taken, and
-#	the form the selection moves to is where the name it keeps is given. The rows
-#	the form holds are committed first, so the new place is added to the document as
-#	the author has it rather than to the one it was read as.
+#Notes: A new place has to exist before the author can name it - a list with no row
+#	in it has nowhere to type - so it is added under a name that is not taken and
+#	opened in its own window, which is where the name it keeps is given (as the
+#	items list opens a window on the item it made).
 func _on_add_region() -> void:
-	if not _commit_or_report():
+	if session == null or session.path == "":
+		_set_status("No module open - open one from File > Open module...")
 		return
 	var name = _fresh_name(NEW_REGION, _region_names(), " ")
 	var added = api.add_region(doc, name)
 	if not added.ok:
 		_show_errors(added.errors)
 		return
-	_mark_modified()
-	_show_places({"region": api.regions_of(doc).size() - 1})
-	_set_status("Added %s - give it a name, then Save" % name)
+	var at = {"region": api.regions_of(doc).size() - 1}
+	_place_wrote("")
+	_show_places(at)
+	_open_place("region", at)
+	_set_status("Added %s - name it in its window, then File > Save writes it" % name)
 
 
-func _on_add_location() -> void:
-	if not _commit_or_report():
-		return
-	var at = _selection_at()
-	if at.empty():
-		_set_status("Pick a region to add a location to")
-		return
-	var r = int(at["region"])
-	var name = _fresh_name(NEW_LOCATION, _location_names(r), " ")
-	var added = api.add_location(doc, r, name)
-	if not added.ok:
-		_show_errors(added.errors)
-		return
-	_mark_modified()
-	_show_places({"region": r, "location": api.locations_of(doc, r).size() - 1})
-	_set_status("Added %s to %s - give it a name, then Save" % [name, _label_at({"region": r}, "region")])
-
-
-func _on_add_space() -> void:
-	if not _commit_or_report():
-		return
-	var at = _selection_at()
-	if at.empty() or not at.has("location"):
-		_set_status("Pick a location to add a space to")
-		return
-	var r = int(at["region"])
-	var l = int(at["location"])
-	var name = _fresh_name(NEW_SPACE, _space_ids(), "_")
-	var added = api.add_space(doc, {"region": r, "location": l}, name)
-	if not added.ok:
-		_show_errors(added.errors)
-		return
-	_mark_modified()
-	_show_places({"region": r, "location": l, "space": api.spaces_of(doc, r, l).size() - 1})
-	_set_status("Added %s to %s - give it an id, then Save" % [name, _label_at(at, "location")])
-
-
-#FUNCTION: Remove the selected place
-#Notes: A location goes with its spaces and a region with its locations, which is
-#	what the tree makes visible; everything invisible that would break - a choice
-#	that names a space being removed, a ChangeLocation that names the place, a space
-#	the module starts in - is refused by the document and named in the list.
+#FUNCTION: Remove the selected region
+#Notes: A region goes with its locations and their spaces, which is what the row
+#	counts; everything invisible that would break - a choice that names a space
+#	being removed, a ChangeLocation that names the place, a space the module starts
+#	in - is refused by the document and named in the list. The windows open on
+#	what went resolve it as gone and close themselves.
 func _on_remove() -> void:
-	if not _commit_or_report():
-		return
 	var at = _selection_at()
 	if at.empty():
-		_set_status("Pick a place to remove")
+		_set_status("Pick a region to remove")
 		return
-	var kind = _selection_kind()
-	var label = _label_at(at, kind)
+	var label = _label_at(at, "region")
 	var gone = api.remove_place(doc, at)
 	if not gone.ok:
 		_show_errors(gone.errors)
 		return
-	_mark_modified()
+	_place_wrote("")
 	_show_places({})
-	_set_status("Removed %s - press Save to write it" % label)
-
-
-# The commit every change to the shape of the document starts with, and the report
-# that goes with a refusal: an edit that is refused would otherwise be dropped
-# silently by the change that follows it.
-func _commit_or_report() -> bool:
-	var errors = _commit_form()["errors"]
-	if errors.empty():
-		return true
-	_show_errors(errors)
-	return false
+	_set_status("Removed %s - File > Save writes it" % label)
 
 
 # A name for a place that is about to be made rather than the one it will keep: the
-# validator refuses a name that is missing, and a tree row has to be there before
-# the author can type over it. The number is what makes it the only one.
+# validator refuses a name that is missing, and a row has to be there before the
+# author can type over it. The number is what makes it the only one.
 func _fresh_name(name: String, taken: Array, join: String) -> String:
 	if not taken.has(name):
 		return name
@@ -856,29 +685,6 @@ func _region_names() -> Array:
 	return names
 
 
-func _location_names(region_index: int) -> Array:
-	var names = []
-	for location in api.locations_of(doc, region_index):
-		if typeof(location) == TYPE_DICTIONARY:
-			names.append(str(location.get("name", "")))
-	return names
-
-
-# Every space id in the document, in document order: what a choice may be pointed
-# at. A space with no id is left out rather than offered as a blank.
-func _space_ids() -> Array:
-	var ids = []
-	for r in range(api.regions_of(doc).size()):
-		for l in range(api.locations_of(doc, r).size()):
-			for space in api.spaces_of(doc, r, l):
-				if typeof(space) != TYPE_DICTIONARY:
-					continue
-				var id = _text_or(space, "id", "")
-				if id != "":
-					ids.append(id)
-	return ids
-
-
 # What an address is called: a region's or a location's name, a space's id.
 func _label_at(at: Dictionary, kind: String) -> String:
 	var record = _record_at(at, kind)
@@ -893,40 +699,31 @@ func _label_at(at: Dictionary, kind: String) -> String:
 # Saving and showing
 # ============================================================
 
-func _on_reload() -> void:
-	refresh()
-
-
 #FUNCTION: Save
 #Returns: true when the file was written
-#Notes: Writes the module this window read, with the form's own rows committed
-#	first, since what the author is looking at is what they mean to save. What this
-#	run changed is named by the document API rather than worked out here: naming a
-#	section this run left alone would turn another writer's edit to it into a
-#	conflict. A document the rules refuse is not written, and the errors are the
-#	game's own words for what is wrong with it.
+#Notes: The entry point the suites drive and the close question's "Save and
+#	close" runs; File > Save writes the module through the session like every
+#	window's. Every open place window's typing is merged into the tree before it
+#	is written. The save claims the regions section alone: another writer's items
+#	survive a merge, and a fault elsewhere in the document is reported rather than
+#	refusing the regions their write.
 func _on_save() -> bool:
-	var errors = []
-	var done = {"renamed": "", "wrote": false}
-	if loaded_path == "":
-		errors.append("no module is open - open one from File > Open module...")
-	else:
-		done = _commit_form()
-		errors.append_array(done["errors"])
-	if not errors.empty():
-		# A commit that wrote something has changed what a row reads as, and the
-		# window is staying open, so the rows are drawn again on the way out.
-		if done["wrote"]:
-			_show_places(form.at)
-		_show_errors(errors)
+	if session == null or session.path == "":
+		_show_errors(["no module is open - open one from File > Open module..."])
 		return false
-	var at = form.at.duplicate()
-	var saved = api.save_path(loaded_path, base, revision, doc)
+	var kept = ItemSession.merge_open_windows(_host(), self)
+	if not kept.empty():
+		_show_errors(kept)
+		return false
+	var at = _selection_at()
+	var saved = session.save_regions()
 	if not saved.ok:
 		_show_errors(saved.errors)
 		return false
-	var shown = CurrentModule.display(loaded_path)
-	_read(loaded_path, at)
+	# The session read the file back on a successful write, so what is drawn is
+	# the document as the file now stands rather than this window's memory of it.
+	_show_places(at)
+	var shown = CurrentModule.display(session.path)
 	var note = " (merged with another writer)" if saved.merged else ""
 	# The rest of the document was not this save's to write, so what it is missing is
 	# shown rather than refused. The bar says what the save did and how much is still
@@ -942,32 +739,27 @@ func _on_save() -> bool:
 	return true
 
 
-#FUNCTION: Show the document
-#Notes: The same read-only view the items wizard opens, over this window's
-#	document: what a Save would write, which is the document held in memory with
-#	what the form holds committed into it. The view is the text and nothing else
-#	- no band under it saying what it is - so what it shows is said in the
-#	dialog's title: the plain title while the text is what a save would write,
-#	and the title with the reason on it when it is not, since then the text is
-#	not the document the file would get. The view is shown in this window's own
-#	dialog and it is exclusive: what the author is reading is the whole document,
-#	and nothing behind it is half-committed while they read it.
+#FUNCTION: Show the regions
+#Notes: The same read-only view the items wizard opens, over the section this
+#	window owns: the regions as a Save would write them - not the whole file, which
+#	is the module window's business. Every open place window's typing is merged
+#	into the tree first, the way the save merges it, so what is printed is what the
+#	save would write. The view is the text and nothing else - no band under it
+#	saying what it is - so what it shows is said in the dialog's title: the plain
+#	title while the text is what a save would write, and the title with the reason
+#	on it when it is not. The view is shown in this window's own dialog and it is
+#	exclusive: what the author is reading is this window's section.
 func _on_view_json() -> void:
-	var done = _commit_form()
-	# What was written changes what a row reads as, so the rows are drawn again
-	# before the document is printed, and the selected place is shown from what the
-	# document now holds.
-	if done["wrote"]:
-		_show_places(form.at)
-	var title = "Module - current JSON"
-	if loaded_path == "":
+	var kept = ItemSession.merge_open_windows(_host(), self) if session != null else []
+	var title = "Regions - current JSON"
+	if session == null or session.path == "":
 		title += " - no module is open; there is nothing to show"
-	elif not load_errors.empty():
+	elif not session.errors.empty():
 		title += " - the file did not load; nothing was read"
-	elif not done["errors"].empty():
-		title += " - " + str(done["errors"][0])
+	elif not kept.empty():
+		title += " - " + str(kept[0])
 	json_dialog.window_title = title
-	json_preview.show_json(JSON.print(doc, "  "))
+	json_preview.show_json(JSON.print(doc.get("regions", []), "  "))
 	json_dialog.popup_centered()
 	# The dialog lays its band, its body and its children out as it is shown, and
 	# the edge it wears is fitted from where it put them, so it is fitted here as
@@ -1011,6 +803,7 @@ func _show_errors(errors: Array, prefix := "Not saved: ", title := "Problems - n
 #	instead, so the button is the only way to read what it left standing. Nothing
 #	is written to the bar here.
 func _set_problems(parts: Array, title: String, in_bar := true) -> void:
+	parts = api.named_problems(parts, doc)
 	problems = parts
 	problems_title = title
 	problems_button.visible = not parts.empty() and (parts.size() > 1 or not in_bar)
@@ -1060,11 +853,9 @@ func _write_status(text: String) -> void:
 # what the document calls itself. Read off the path this window holds rather than
 # the one the app has current, so a window left open over a module the app has
 # moved on from still says which file it is writing.
-func _module_name(path: String) -> String:
-	var base = path.get_file()
-	if base.ends_with(".json"):
-		return base.substr(0, base.length() - ".json".length())
-	return base
+func _host() -> Node:
+	var window = get_parent()
+	return window.get_parent() if window != null else null
 
 
 func _named(record: Dictionary, fallback: String) -> String:

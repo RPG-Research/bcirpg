@@ -1,10 +1,14 @@
 #ITEM LIST:
-#	The master half of the item editor: one row per definition, the tag and the
-#	default name, with Add and Remove beside the heading. The rows are the file
-#	as it stands in memory, so a removal shows up here before it is written, and
-#	the same list is what Save writes.
-#	The list is as tall as the rows it holds at the type it is drawn with, up to
-#	a limit, and scrolls within itself beyond that; a new theme re-measures it,
+#	The item editor's one pane: one row per definition, the tag and the default
+#	name, with Edit, Add and Remove beside the heading. The rows are the file as it
+#	stands in memory, so a removal shows up here before it is written, and the
+#	same list is what Save writes.
+#	A row is a way into the item, not the item: Edit opens the selected record in
+#	its own window, and a double-click on a row does the same - that window is the
+#	one place a record is typed (item_description.gd). The buttons stand and fall
+#	with the selection, since both of them work on the row that is picked.
+#	The list takes the room the window gives it and scrolls within itself; a new
+#	theme re-measures the rows it is drawn with,
 #	since a larger type draws a taller row. Its tag column is a ruler rather than
 #	a share of the width: drawn at the longest tag on show, at that same type,
 #	with the room a cell leaves the text, so a longer tag or a larger type widens
@@ -19,6 +23,8 @@ extends Tree
 const FittingTree = preload("res://user_interface/fitting_tree.gd")
 
 signal row_selected(id)
+signal row_activated(id)
+signal edit_requested
 signal add_requested
 signal remove_requested
 
@@ -43,6 +49,7 @@ var fitting = FittingTree.new()
 # itself as a pick and commit the form that is still showing the last item.
 var filling = false
 
+onready var edit_button = get_node("../ItemsHeader/EditItemButton")
 onready var add_button = get_node("../ItemsHeader/AddItemButton")
 onready var remove_button = get_node("../ItemsHeader/RemoveItemButton")
 onready var empty_label = get_node("../EmptyLabel")
@@ -61,6 +68,10 @@ func _ready() -> void:
 	connect("resized", self, "_fit_tag_column")
 	_fit_tag_column()
 	connect("item_selected", self, "_on_item_selected")
+	# A double-click is the item's door as much as the Edit button is: one is the
+	# mouse's way, the other the keyboard's.
+	connect("item_activated", self, "_on_item_activated")
+	edit_button.connect("pressed", self, "_on_edit_pressed")
 	add_button.connect("pressed", self, "_on_add_pressed")
 	remove_button.connect("pressed", self, "_on_remove_pressed")
 
@@ -84,7 +95,7 @@ func show_definitions(definitions: Array, select_id := "") -> void:
 			chosen = row
 	_size(definitions.size())
 	_fit_tag_column()
-	remove_button.disabled = definitions.empty()
+	actions_enabled(not definitions.empty())
 	empty_label.text = EMPTY_HINT
 	empty_label.visible = definitions.empty()
 	if not definitions.empty():
@@ -99,7 +110,7 @@ func show_unreadable() -> void:
 	clear()
 	_size(0)
 	_fit_tag_column()
-	remove_button.disabled = true
+	actions_enabled(false)
 	empty_label.text = UNREADABLE_HINT
 	empty_label.visible = true
 	filling = false
@@ -111,6 +122,7 @@ func select_none() -> void:
 	if row != null:
 		row.deselect(0)
 	filling = false
+	actions_enabled(false)
 
 
 func selected_id() -> String:
@@ -120,7 +132,12 @@ func selected_id() -> String:
 	return str(row.get_metadata(0))
 
 
-func remove_enabled(enabled: bool) -> void:
+#FUNCTION: The buttons that work on the picked row
+#Notes: Edit and Remove are about one row, so they stand and fall together: a
+#	pick enables both, and a list with nothing picked leaves both out of reach. A
+#	list with no rows has nothing to pick, so a fill that found none disables them.
+func actions_enabled(enabled: bool) -> void:
+	edit_button.disabled = not enabled
 	remove_button.disabled = not enabled
 
 
@@ -204,6 +221,18 @@ func _on_item_selected() -> void:
 	if filling:
 		return
 	emit_signal("row_selected", selected_id())
+
+
+func _on_item_activated() -> void:
+	if filling:
+		return
+	var id = selected_id()
+	if id != "":
+		emit_signal("row_activated", id)
+
+
+func _on_edit_pressed() -> void:
+	emit_signal("edit_requested")
 
 
 func _on_add_pressed() -> void:

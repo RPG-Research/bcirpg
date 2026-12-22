@@ -1,0 +1,695 @@
+#CREATURE EDITORS TEST:
+#	The two windows the creature side is edited in: the list of a module's
+#	creatures (screens/creatures_editor) and the window opened on one of them
+#	(screens/creature_editor). Checks that a row is a door into the record rather
+#	than a form, that add, edit and remove go through that door, that a creature's
+#	own fields - tag, default name, genre overrides, conversation - are kept into
+#	the tree rather than written by the node window when a section window holds it,
+#	that the node window opened alone reads and writes the file itself, that one
+#	Save writes the file the items window and this one share - and writes it even
+#	when another section has faults, which are reported rather than refused - and
+#	that an occupant placed from a creature keeps it from being removed or renamed
+#	out from under itself.
+#	Run: godot3 --no-window --path Main res://test_scripts/creature_editor_test.tscn
+
+extends Node
+
+const WIZARD = preload("res://screens/wizards/item_creation/item_creation_wizard.tscn")
+const LIST = preload("res://screens/creatures_editor/creatures_editor.tscn")
+const WINDOW = preload("res://screens/creature_editor/creature_editor.tscn")
+const PANEL = preload("res://user_interface/PersistentWindow.tscn")
+const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
+const ItemSession = preload("res://middleware/items/ItemSession.gd")
+const WindowOpener = preload("res://user_interface/window_opener.gd")
+
+const CREATURE_SCENE := "res://screens/creature_editor/creature_editor.tscn"
+const PLACE_SCENE := "res://screens/regions_editor/place_editor.tscn"
+const ROWS := "Scroll/VBox/Form/Rows/"
+const ID_EDIT := ROWS + "IdRow/IdEdit"
+const NAME_EDIT := ROWS + "NameRow/NameEdit"
+const CONVERSATION_PICKER := ROWS + "ConversationRow/ConversationPicker"
+const CONVERSATION_MARK := ROWS + "ConversationRow/ConversationMark"
+const CONVERSATION_OPEN := ROWS + "ConversationRow/ConversationOpenButton"
+const OVERRIDES := ROWS + "OverridesContainer"
+const STATUS := "StatusBar/CommitRow/StatusLabel"
+const MODIFIED := "StatusBar/CommitRow/ModifiedLabel"
+const QUESTION := "CloseDialog"
+const LIST_ITEMS := "Master/CreaturesList"
+const LIST_STATUS := "StatusBar/CommitRow/StatusLabel"
+const LIST_MODIFIED := "StatusBar/CommitRow/ModifiedLabel"
+
+var failures = 0
+var api = ItemDocument.new()
+var folder := ""
+var path := ""
+
+
+func _ready() -> void:
+	print("--- creature editors test ---")
+	var dir = Directory.new()
+	dir.make_dir_recursive("user://creature_editor_test")
+	folder = ProjectSettings.globalize_path("user://creature_editor_test").rstrip("/")
+	# A run keeps its own remembered module, scale and settings.
+	CurrentModule.settings_path = "user://creature_editor_test/toolset.cfg"
+	dir.remove(CurrentModule.settings_path)
+	CurrentModule.start([])
+	UiScale.settings_path = "user://creature_editor_test/ui_scale.cfg"
+	dir.remove(UiScale.settings_path)
+	UiScale.start()
+	Settings.path = "user://creature_editor_test/settings.cfg"
+	dir.remove(Settings.path)
+	path = folder + "/Module_A.json"
+	dir.remove(path)
+	_write_json(path, _module())
+	CurrentModule.open(path)
+
+	# The list, in a panel the way the frame puts it.
+	var host = Control.new()
+	host.rect_size = Vector2(1600, 1300)
+	add_child(host)
+	var panel = PANEL.instance()
+	host.add_child(panel)
+	var editor = LIST.instance()
+	panel.add_child(editor)
+	var session = editor.session
+	_check(session.path == path and session.creatures().size() == 3,
+		"the creatures window reads the module's creature section")
+	_check(_row_count(editor) == 3, "and lists one row per creature")
+	var tree = editor.get_node(LIST_ITEMS)
+	_check(tree.get_column_title(0) == "Creature tag" and tree.get_column_title(1) == "Default name",
+		"by tag and default name")
+	_check(tree.selected_id() == "guard001", "the first row is the one the list opens on")
+	_check(editor.get_node_or_null("Master/Form") == null
+		and editor.get_node_or_null("Scroll") == null,
+		"the list draws no form: a creature is typed in its own window")
+	_check(editor.get_node_or_null("Master/PathRow") == null
+		and editor.get_node_or_null("FileDialog") == null,
+		"and the window carries no path field and no picker of its own")
+	_check(not editor.get_node("Master/CreaturesHeader/EditCreatureButton").disabled,
+		"Edit is there for the picked row")
+	tree.select_none()
+	_check(editor.get_node("Master/CreaturesHeader/EditCreatureButton").disabled
+		and editor.get_node("Master/CreaturesHeader/RemoveCreatureButton").disabled,
+		"with nothing picked, neither button is in reach")
+	_select_row(tree, "crab")
+	_check(not editor.get_node("Master/CreaturesHeader/EditCreatureButton").disabled,
+		"and a pick puts them back")
+	_check(editor.get_node(LIST_STATUS).text.find("press Edit") >= 0,
+		"the line says where the record is edited: " + editor.get_node(LIST_STATUS).text)
+
+	# The panel asks for the room the list wants, not the half its anchors span.
+	_check(panel.rect_size == Vector2(700, 580),
+		"the window opens at the size it asks for: " + str(panel.rect_size))
+	_check(panel.rect_min_size == Vector2(430, 320),
+		"with a floor it can be dragged down to")
+	UiScale.set_scale(1.5)
+	editor._size_window()
+	_check(panel.rect_size == Vector2(1050, 870), "and asks for more room at a larger type")
+	UiScale.set_scale(1.0)
+	editor._fit_theme()
+
+	# Edit and a double-click are the two ways into the record, and a second press
+	# raises the window rather than stacking one.
+	editor.get_node("Master/CreaturesHeader/EditCreatureButton").emit_signal("pressed")
+	var crab_window = _creature_window(host, "crab")
+	_check(crab_window != null and crab_window.get_parent().window_title() == "Creature - crab",
+		"Edit opens the picked creature's own window")
+	editor._on_edit_creature()
+	_check(_creature_window(host, "crab") == crab_window,
+		"and asking again raises that window rather than opening another")
+	_select_row(tree, "guard001")
+	tree.emit_signal("item_activated")
+	_check(_creature_window(host, "guard001") != null
+		and _creature_window(host, "guard001").get_parent().window_title() == "Creature - guard001",
+		"a double-click on a row opens that creature's window")
+
+	# Add makes the record and opens its window, since that window is the one place
+	# a creature is typed.
+	editor._on_add_creature()
+	_check(session.creature_index_of("new_creature") >= 0, "Add makes a record the file can hold")
+	_check(session.creature_for("new_creature")["name"]["default"] == "New creature",
+		"with the default name a new creature starts with")
+	var new_window = _creature_window(host, "new_creature")
+	_check(new_window != null and new_window.get_parent().window_title() == "Creature - new_creature",
+		"Add opens the window on what it made")
+	editor._on_add_creature()
+	_check(session.creature_index_of("new_creature_2") >= 0, "a second Add takes the next tag")
+	_check(_row_count(editor) == 5, "both records are in the list")
+	_check(editor.get_node(LIST_MODIFIED).visible, "and the file is marked unwritten")
+
+	# Save is the one writer: what a creature window holds is kept into the tree
+	# first, so a record typed in its own window is in the file.
+	_type(new_window, NAME_EDIT, "A Creature of the Deep")
+	_check(editor._on_save(), "the creatures window saves with its creature windows open")
+	var written = api.load_path(path)
+	_check(written.ok, "and the file it writes can be read back")
+	_check(_creature_name(written.doc, "new_creature") == "A Creature of the Deep",
+		"with what the creature window held")
+	_check(api.creatures_of(written.doc).size() == 5,
+		"the file holds every creature the list showed")
+	_check(not editor.get_node(LIST_MODIFIED).visible, "saving clears the modified mark")
+	_check(editor.get_node(LIST_STATUS).text.find("Saved") >= 0,
+		"and says so: " + editor.get_node(LIST_STATUS).text)
+
+	# The windows go with the list that opened them.
+	var followed = _creature_window(host, "guard001")
+	editor._free_window()
+	yield(get_tree(), "idle_frame")
+	_check(not is_instance_valid(followed), "the creature windows go with the creatures window")
+
+	# A second list window, on the file as it was just written: what the window on
+	# one creature shows, and what keeping changes.
+	var second_panel = PANEL.instance()
+	host.add_child(second_panel)
+	var second = LIST.instance()
+	second_panel.add_child(second)
+	_check(second.session.path == path and second.session.creatures().size() == 5,
+		"a window opened later reads the file the save wrote")
+	var window = _open_window(host, second.session, "guard001")
+	_check(window.get_node(ID_EDIT).text == "guard001", "the window shows the creature's tag")
+	_check(window.get_node(NAME_EDIT).text == "Sebastian", "and its default name")
+	_check(window.get_node(CONVERSATION_PICKER).text == "seb_dialog",
+		"and the conversation it starts, chosen from the document's conversations")
+	_check(not window.get_node(CONVERSATION_MARK).visible,
+		"which the document holds, so nothing is marked")
+	var picks = window.get_node(CONVERSATION_PICKER).get_popup()
+	_check(picks.get_item_count() == 2 and picks.get_item_text(0) == "(none)",
+		"the picker offers the empty answer and the document's one conversation")
+	var rows = window.get_node(OVERRIDES).get_children()
+	_check(rows.size() == 1, "one row per genre the record overrides")
+	_check(_row_genre(rows[0]) == "FANTASY" and _row_name(rows[0]) == "Sebastian the Bold",
+		"a name override is a row for its genre")
+	_check(window.has_draft() == false, "a window just opened holds no change")
+	_check(not window.get_node(MODIFIED).visible, "and marks nothing")
+
+	# The conversation is a reference: Open follows it to its first entry's window,
+	# joined to the same session, and does not touch what the form holds.
+	var key = "space:Realm/Island/Shore_001__seb_dialog_e00"
+	window.get_node(CONVERSATION_OPEN).emit_signal("pressed")
+	var place_window = WindowOpener.find_scene(host, PLACE_SCENE, key)
+	_check(place_window != null, "Open goes to the conversation's first entry")
+	_check(place_window != null
+		and place_window.window_title() == "Space - Shore_001__seb_dialog_e00",
+		"in its own place window")
+	_check(not window.has_draft(), "and following it is not an edit")
+	if place_window != null:
+		place_window.free()
+
+	# The fields write the record, and what the form does not draw rides through.
+	_type(window, NAME_EDIT, "Sebastian the Bold")
+	_pick_conversation(window, "")
+	_check(window.get_node(CONVERSATION_PICKER).text == "(none)",
+		"a conversation answered with nothing reads as none")
+	_check(window.has_draft(), "typing in the form leaves the window holding a change")
+	_check(second.session.modified, "which is unwritten work in the file as well")
+	_check(window.keep_draft().empty(), "the window keeps what it holds")
+	var guard = second.session.creature_for("guard001")
+	_check(guard["name"]["default"] == "Sebastian the Bold", "the name is in the tree")
+	_check(not guard.has("conversation"), "a conversation cleared in the form comes out of the record")
+	_check(guard.get("level") == 3, "a key the form does not draw is left as the file had it")
+	_check(guard["name"].has("overrides"), "and the genre override is still there")
+
+	# A record the list has not shown yet: the genre it names is offered again
+	# rather than renamed, which is how a file written by hand keeps its own genres.
+	second.session.merge_creature("seer", {"id": "seer", "name": {"default": "Seer",
+		"overrides": [{"genre": "HOMEBREW", "value": "The Seer of Ash"}]}})
+	var unknown = _open_window(host, second.session, "seer")
+	var unknown_rows = unknown.get_node(OVERRIDES).get_children()
+	_check(unknown_rows.size() == 1 and _row_genre(unknown_rows[0]) == "HOMEBREW",
+		"a genre the toolset does not know is offered again: " + _row_genre(unknown_rows[0]))
+	unknown.get_parent().free()
+
+	# A conversation the document does not hold is kept and marked: the name the
+	# file was written with is not rewritten behind the author's back, and Open has
+	# nowhere to go until the spaces it names are there.
+	second.session.merge_creature("ghost", {"id": "ghost", "name": {"default": "Ghost"},
+		"conversation": "gone_talk"})
+	var ghost = _open_window(host, second.session, "ghost")
+	_check(ghost.get_node(CONVERSATION_PICKER).text == "gone_talk",
+		"a conversation the document does not hold is shown as the file names it")
+	_check(ghost.get_node(CONVERSATION_MARK).visible, "and marked beside the picker")
+	_check(ghost.get_node(CONVERSATION_OPEN).disabled,
+		"with Open disabled, since there is nowhere to go")
+	ghost.get_parent().free()
+	_check(second.session.remove_creature("ghost"),
+		"and the record goes again once the window has shown it")
+
+	# Problems are refused by the form's own rules, and a refused keep says so
+	# without taking the window away.
+	var bad = _open_window(host, second.session, "crab")
+	_type(bad, ID_EDIT, "")
+	var problems = bad.keep_draft()
+	_check(problems.size() == 1 and problems[0] == "creature tag is required",
+		"a creature with no tag keeps nothing: " + str(problems))
+	_type(bad, ID_EDIT, "crab")
+	_type(bad, NAME_EDIT, "")
+	problems = bad.keep_draft()
+	_check(problems.has("name is required"), "nor one with no name: " + str(problems))
+	bad.confirm_close()
+	bad._on_close_action("keep")
+	_check(bad.get_node(STATUS).text.find("Not kept: name is required") >= 0,
+		"a refused keep is on the bar: " + bad.get_node(STATUS).text)
+	_check(not bad.get_parent().is_queued_for_deletion() and not bad.get_node(QUESTION).visible,
+		"and the window stays with the question out of the way")
+	_type(bad, NAME_EDIT, "Crab")
+	bad._on_add_override()
+	problems = bad.keep_draft()
+	_check(problems.has("every genre override needs a genre"),
+		"a genre row with no genre is refused: " + str(problems))
+	var bad_rows = bad.get_node(OVERRIDES).get_children()
+	_select_genre(bad_rows[0].get_node("GenreOption"), "FANTASY")
+	problems = bad.keep_draft()
+	_check(problems.has("the FANTASY override needs a name"),
+		"a genre row with no name is refused: " + str(problems))
+	bad._on_remove_override(bad_rows[0])
+	bad.get_parent().free()
+
+	# Two overrides of one genre are two answers to one question.
+	var twice = _open_window(host, second.session, "seer")
+	twice._on_add_override()
+	twice._on_add_override()
+	var twice_rows = twice.get_node(OVERRIDES).get_children()
+	for row in twice_rows:
+		_select_genre(row.get_node("GenreOption"), "FANTASY")
+		var field = row.get_node("NameEdit")
+		field.text = "A Name"
+		field.emit_signal("text_changed", "A Name")
+	problems = twice.keep_draft()
+	_check(problems.has("two genre overrides use FANTASY"),
+		"two overrides of one genre are refused: " + str(problems))
+	twice.get_parent().free()
+
+	# A creature an occupant was placed from cannot be renamed away: the document
+	# would not load, so the refusal is the session's own.
+	var placed = _open_window(host, second.session, "guard001")
+	_type(placed, ID_EDIT, "sebastian")
+	var refused = placed.keep_draft()
+	_check(refused.size() == 1 and str(refused[0]).find("still place it") >= 0,
+		"renaming a creature an occupant names is refused: " + str(refused))
+	_check(second.session.creature_index_of("guard001") >= 0
+		and second.session.creature_index_of("sebastian") < 0,
+		"and the record stays under the tag the document still defines")
+	_check(placed.has_draft(), "with the window still holding what the author typed")
+	placed.get_parent().free()
+
+	# A creature nothing places may be renamed, and the window holds it under the
+	# tag that was kept. A tag is read in lower case, so typing it back in capitals
+	# is the same record.
+	var renamed = _open_window(host, second.session, "crab")
+	_type(renamed, ID_EDIT, "hermit_crab")
+	_check(renamed.keep_draft().empty(), "a creature nothing places may be renamed")
+	_check(second.session.creature_index_of("hermit_crab") >= 0
+		and second.session.creature_index_of("crab") < 0,
+		"the tag it was renamed to is the one the tree holds")
+	_check(renamed.loaded_id == "hermit_crab"
+		and renamed.get_parent().window_title() == "Creature - hermit_crab",
+		"and the window and its title follow the new tag")
+	_type(renamed, ID_EDIT, "Hermit_Crab")
+	_check(renamed.keep_draft().empty()
+		and second.session.creature_index_of("hermit_crab") >= 0,
+		"a tag typed back in capitals is the same record")
+	_check(renamed.keep_draft().empty() and second.session.creature_index_of("hermit_crab") >= 0,
+		"keeping again with nothing typed keeps the same record")
+
+	# The list refuses to remove a creature an occupant still places.
+	_select_row(second.get_node(LIST_ITEMS), "guard001")
+	second._on_remove_creature()
+	_check(second.session.creature_index_of("guard001") >= 0,
+		"the list refuses to remove a creature an occupant places")
+	_check(second.get_node(LIST_STATUS).text.find("still place it") >= 0,
+		"and says why: " + second.get_node(LIST_STATUS).text)
+	_select_row(second.get_node(LIST_ITEMS), "hermit_crab")
+	second._on_remove_creature()
+	_check(second.session.creature_index_of("hermit_crab") < 0, "one nothing places is removed")
+	_check(second.get_node(LIST_STATUS).text.find("Removed") >= 0,
+		"and the line says it is waiting for Save: " + second.get_node(LIST_STATUS).text)
+	_check(_window_queued(renamed), "the window that was open on it goes with the record")
+
+	# A node gone from the tree while the window holds typing is put back by
+	# keeping; one gone with nothing typed simply goes.
+	var held = _open_window(host, second.session, "seer")
+	_type(held, NAME_EDIT, "The Seer of Ash")
+	second.session.remove_creature("seer")
+	_check(not held.get_parent().is_queued_for_deletion(), "a window holding a change stays")
+	_check(held.get_node(STATUS).text.find("another window") >= 0,
+		"and says the creature was changed elsewhere")
+	_check(not held.confirm_close(), "it still refuses to close")
+	_check(held.keep_button.text == "Put it back", "and the question offers to put it back")
+	_check(held.get_node(QUESTION).dialog_text.find("not in the creatures any more") >= 0,
+		"saying what it is being asked about")
+	held._on_close_action("keep")
+	_check(second.session.creature_index_of("seer") >= 0, "keeping puts the removed creature back")
+	_check(second.session.creature_for("seer")["name"]["default"] == "The Seer of Ash",
+		"with the change the window was holding")
+	yield(get_tree(), "idle_frame")
+	_check(not is_instance_valid(held), "and the window goes once the record is back")
+
+	var vacant = _open_window(host, second.session, "seer")
+	second.session.remove_creature("seer")
+	_check(vacant.get_parent().is_queued_for_deletion(),
+		"a window whose record is removed with nothing typed in it goes")
+	yield(get_tree(), "idle_frame")
+
+	# A window opened on a creature with no section window holding the file reads
+	# the file itself and can write it: the module tree opens a creature's window
+	# alone, so this window is the one that holds the file's work then.
+	var lone_path = folder + "/Lone.json"
+	var lone_doc = api.empty_document()
+	lone_doc["creatures"] = {"creature_definitions": [
+		{"id": "loner", "name": {"default": "Loner"}}]}
+	_write_json(lone_path, lone_doc)
+	CurrentModule.open(lone_path)
+	var lone_panel = PANEL.instance()
+	host.add_child(lone_panel)
+	var alone = WINDOW.instance()
+	lone_panel.add_child(alone)
+	_check(ItemSession.find(host, lone_path) == null, "no window holds the lone file yet")
+	alone.show_node("loner")
+	_check(alone.session != null and alone.session.path == lone_path,
+		"a window with no session held for the file reads it itself")
+	_check(ItemSession.find(host, lone_path) == alone.session,
+		"and is the session a window opened later joins")
+	_check(alone.get_node(ID_EDIT).text == "loner", "showing the record it was opened on")
+	_check(alone.get_node(STATUS).text == "Editing loner",
+		"the line says what is being edited: " + alone.get_node(STATUS).text)
+	_check(alone.get_node("StatusBar/CommitRow/SaveButton") == null,
+		"and the window carries no Save of its own: writing the module is the File menu's")
+	_type(alone, NAME_EDIT, "The Lonely One")
+	_check(alone._on_save(), "Save writes the section with no section window open")
+	_check(_creature_name(api.load_path(lone_path).doc, "loner") == "The Lonely One",
+		"with what its form held in the file")
+	_check(not alone.get_node(MODIFIED).visible, "clearing the modified mark")
+	_check(alone.get_node(STATUS).text.find("Saved") >= 0,
+		"and saying so: " + alone.get_node(STATUS).text)
+	# A close merges into the tree and never writes the file: the frame keeps the
+	# session for the run, so the closed window's change is still there, and only
+	# Save, a module change or quitting turns it into a file.
+	_type(alone, NAME_EDIT, "The Lonely Two")
+	_check(not alone.confirm_close(), "closing with a change asks")
+	_check(alone.keep_button.text == "Keep changes",
+		"and offers to merge it, not to save it: " + alone.keep_button.text)
+	var lone_session = alone.session
+	alone._on_close_action("keep")
+	_check(alone.get_parent().is_queued_for_deletion(), "keeping closes the window")
+	yield(get_tree(), "idle_frame")
+	_check(_creature_name(api.load_path(lone_path).doc, "loner") == "The Lonely One",
+		"without writing what was typed after the last Save")
+	_check(ItemSession.find(host, lone_path) == lone_session,
+		"the frame keeps the session the window merged into")
+	var reopened = _open_window(host, null, "loner")
+	_check(reopened.get_node(NAME_EDIT).text == "The Lonely Two",
+		"a window opened later joins the merged tree")
+	_check(reopened._on_save(), "and its Save writes what the closed window merged")
+	_check(_creature_name(api.load_path(lone_path).doc, "loner") == "The Lonely Two",
+		"into the file")
+	reopened.get_parent().free()
+	CurrentModule.open(path)
+	yield(get_tree(), "idle_frame")
+
+	# The close guard is the file's work, not the widget's.
+	var closer = LIST.instance()
+	add_child(closer)
+	closer._open_current()
+	_check(closer.confirm_close(), "a clean creatures window may close")
+	closer._on_add_creature()
+	_check(not closer.confirm_close(), "an edited one refuses")
+	_check(closer.get_node(QUESTION).visible, "and puts the question up")
+	_check(closer.get_node(QUESTION).get_ok().text == "Discard"
+		and closer.get_node(QUESTION).get_cancel().text == "Stay",
+		"offering to discard and to stay")
+	closer.queue_free()
+
+	# Clean up the windows this list opened before the file is read again. The
+	# renamed creature's window went when the list removed the record.
+	if is_instance_valid(window):
+		window.get_parent().free()
+	if is_instance_valid(renamed):
+		renamed.get_parent().free()
+	second_panel.free()
+	yield(get_tree(), "idle_frame")
+
+	# The creatures and items windows are two windows on one file: whichever
+	# opened first owns the session, and either Save writes both sections.
+	var pair_panel = PANEL.instance()
+	host.add_child(pair_panel)
+	var items = WIZARD.instance()
+	pair_panel.add_child(items)
+	var animal_panel = PANEL.instance()
+	host.add_child(animal_panel)
+	var creatures = LIST.instance()
+	animal_panel.add_child(creatures)
+	_check(creatures.session == items.session, "the two editors share the file's session")
+	creatures.session.merge_creature("extra_person", {"id": "extra_person", "name": {"default": "Extra"}})
+	_check(items.session.creature_index_of("extra_person") >= 0,
+		"a creature written in one window is in the other's tree")
+	# A Save is a save of the module in memory: typing still held in another open
+	# window is merged into the tree before this window's write.
+	var typing = _open_window(host, creatures.session, "new_creature")
+	_type(typing, NAME_EDIT, "Newcomer")
+	_check(creatures._on_save(), "either editor saves the file")
+	var both = api.load_path(path).doc
+	_check(_creature_name(both, "new_creature") == "Newcomer",
+		"including what a window still held, merged by this window's Save")
+	var held_ids = []
+	for record in api.creatures_of(both):
+		held_ids.append(str(record.get("id", "")))
+	_check(held_ids == ["guard001", "new_creature", "new_creature_2", "extra_person"],
+		"with the creatures the session held, in its order: " + str(held_ids))
+	_check(api.definitions_of(both).size() == 1 and both["items"].has("item_definitions"),
+		"and the items section beside them")
+	creatures.session.merge_creature("extra_person_2", {"id": "extra_person_2", "name": {"default": "Other"}})
+	_check(items._on_save(), "the items window saves the creature records too")
+	var again = api.load_path(path).doc
+	_check(_has_creature(again, "extra_person_2"), "with the creature written in this window's tree")
+	animal_panel.free()
+	pair_panel.free()
+	yield(get_tree(), "idle_frame")
+
+	# A module whose items already have a fault still has its creatures written:
+	# the window owns the creatures section, gates on that section's rules, and
+	# reports the rest rather than refusing the write (ModuleEditor.md §8 q12).
+	var faulty_path = folder + "/Faulty.json"
+	var faulty = api.empty_document()
+	faulty["items"] = {"item_definitions": [
+		{"id": "gem", "name": {"default": "Gem"},
+			"aspects": {"container": {"slots": "four"}}}]}
+	faulty["creatures"] = {"creature_definitions": [
+		{"id": "guard", "name": {"default": "Guard"}}]}
+	_write_json(faulty_path, faulty)
+	CurrentModule.open(faulty_path)
+	var fault_panel = PANEL.instance()
+	host.add_child(fault_panel)
+	var fault_editor = LIST.instance()
+	fault_panel.add_child(fault_editor)
+	_check(not api.validate(fault_editor.session.doc, true).empty(),
+		"the fault in the items section is a problem the whole document has")
+	_check(api.creature_errors(fault_editor.session.doc, true).empty(),
+		"while the creatures section it owns is sound")
+	fault_editor.session.merge_creature("scout", {"id": "scout", "name": {"default": "Scout"}})
+	fault_editor._mark_modified()
+	_check(fault_editor._on_save(), "Save writes the creatures beside the fault")
+	_check(_has_creature(api.load_path(faulty_path).doc, "scout"),
+		"and the creature is in the file")
+	_check(fault_editor.get_node("StatusBar/CommitRow/ProblemsButton").visible,
+		"while the rest of the document's problems are reported")
+	_check(fault_editor.get_node(LIST_STATUS).text.find("elsewhere in the document") >= 0,
+		"on the line that says what the save did: " + fault_editor.get_node(LIST_STATUS).text)
+	fault_panel.free()
+	yield(get_tree(), "idle_frame")
+
+	# An empty module says there are no creatures; the first one defined makes the
+	# section, and Save writes it.
+	var empty_path = folder + "/Empty.json"
+	_write_json(empty_path, api.empty_document())
+	CurrentModule.open(empty_path)
+	var empty_panel = PANEL.instance()
+	host.add_child(empty_panel)
+	var empty_editor = LIST.instance()
+	empty_panel.add_child(empty_editor)
+	_check(empty_editor.get_node("Master/EmptyLabel").visible,
+		"a module with no creatures says so")
+	_check(_row_count(empty_editor) == 0, "and has no rows")
+	empty_editor._on_add_creature()
+	_check(empty_editor.session.creature_index_of("new_creature") >= 0,
+		"the first Add makes the section")
+	_check(empty_editor._on_save(), "and Save writes a file that had no creatures section")
+	var made = api.load_path(empty_path)
+	_check(made.ok and made.doc.has("creatures") and api.creatures_of(made.doc).size() == 1,
+		"the section is in the file after the save")
+
+	# A corrupt file is reported as a load failure and Save refuses rather than
+	# overwriting what it could not parse.
+	var broken_path = folder + "/Broken.json"
+	var broken_file = File.new()
+	broken_file.open(broken_path, File.WRITE)
+	broken_file.store_string("{ \"creatures\": ")
+	broken_file.close()
+	CurrentModule.open(broken_path)
+	var broken_panel = PANEL.instance()
+	host.add_child(broken_panel)
+	var broken = LIST.instance()
+	broken_panel.add_child(broken)
+	_check(broken.get_node(LIST_STATUS).text.find("Not loaded") >= 0,
+		"a corrupt file is reported as a load failure")
+	_check(broken.get_node("Master/EmptyLabel").text.find("could not be read") >= 0,
+		"and the list says it could not be read")
+	_check(not broken._on_save(), "Save refuses over a corrupt file")
+
+	# With no module there is nothing to edit.
+	Directory.new().remove(CurrentModule.settings_path)
+	CurrentModule.start([])
+	var none_panel = PANEL.instance()
+	host.add_child(none_panel)
+	var none = LIST.instance()
+	none_panel.add_child(none)
+	_check(none.session.path == "" and none.get_node(LIST_STATUS).text.find("No module open") == 0,
+		"with no module the window says to open one")
+	_check(not none._on_save(), "and Save refuses")
+
+	print("--- %d failure(s) ---" % failures)
+	if failures > 0:
+		OS.exit_code = 1
+	get_tree().quit()
+
+
+func _open_window(host: Node, session, id: String):
+	var panel = PANEL.instance()
+	host.add_child(panel)
+	var window = WINDOW.instance()
+	panel.add_child(window)
+	window.show_node(id, session)
+	return window
+
+
+func _creature_window(host: Node, id: String):
+	for content in WindowOpener.all_scenes(host, CREATURE_SCENE):
+		if str(content.get_meta(WindowOpener.KEY_META, "")) == id:
+			return content
+	return null
+
+
+func _row_genre(row: Node) -> String:
+	var option = row.get_node("GenreOption")
+	var at = option.get_selected()
+	return "" if at <= 0 else option.get_item_text(at)
+
+
+func _window_queued(window) -> bool:
+	return is_instance_valid(window) and window.get_parent().is_queued_for_deletion()
+
+
+func _row_name(row: Node) -> String:
+	return row.get_node("NameEdit").text
+
+
+func _select_genre(option: OptionButton, genre: String) -> void:
+	for i in range(option.get_item_count()):
+		if option.get_item_text(i) == genre:
+			option.select(i)
+			return
+
+
+# Types into a field: the value, and the signal a hand on it would send.
+func _type(window, node_path: String, text: String) -> void:
+	var field = window.get_node(node_path)
+	field.text = text
+	field.emit_signal("text_changed", text)
+
+
+# Picks a conversation the way the popup does: the item's press carries the id the
+# item was added with, and the metadata beside it is the resref.
+func _pick_conversation(window, resref: String) -> void:
+	var popup = window.get_node(CONVERSATION_PICKER).get_popup()
+	for index in range(popup.get_item_count()):
+		if str(popup.get_item_metadata(index)) == resref:
+			popup.emit_signal("id_pressed", index)
+			return
+
+
+# Picks a row the way a hand does: selecting it in the tree is what the list
+# reads as a pick, and the signal is what a tree says when one is picked.
+func _select_row(tree: Tree, id: String) -> void:
+	var row = tree.get_root().get_children()
+	while row != null:
+		if str(row.get_metadata(0)) == id:
+			row.select(0)
+			tree.emit_signal("item_selected")
+			return
+		row = row.get_next()
+
+
+func _row_count(window) -> int:
+	var tree = window.get_node(LIST_ITEMS)
+	var root = tree.get_root()
+	if root == null:
+		return 0
+	var count = 0
+	var row = root.get_children()
+	while row != null:
+		count += 1
+		row = row.get_next()
+	return count
+
+
+func _creature_name(doc: Dictionary, id: String) -> String:
+	for definition in api.creatures_of(doc):
+		if typeof(definition) == TYPE_DICTIONARY and str(definition.get("id", "")) == id:
+			return str(definition.get("name", {}).get("default", ""))
+	return ""
+
+
+func _has_creature(doc: Dictionary, id: String) -> bool:
+	for definition in api.creatures_of(doc):
+		if typeof(definition) == TYPE_DICTIONARY and str(definition.get("id", "")) == id:
+			return true
+	return false
+
+
+func _module() -> Dictionary:
+	var doc = api.empty_document()
+	doc["items"] = {"item_definitions": [{"id": "potion", "name": {"default": "Potion"}}]}
+	doc["creatures"] = {"creature_definitions": [
+		{"id": "guard001", "name": {"default": "Sebastian",
+			"overrides": [{"genre": "FANTASY", "value": "Sebastian the Bold"}]},
+			"conversation": "seb_dialog", "level": 3},
+		{"id": "crab", "name": {"default": "Crab"}},
+		{"id": "seer", "name": {"default": "Seer"}},
+	]}
+	doc["regions"] = [{
+		"name": "Realm",
+		"description": "",
+		"locations": [{
+			"name": "Island",
+			"description": "",
+			"spaces": [{
+				"id": "Shore_001",
+				"action": "ShowText",
+				"action_params": [],
+				"text": "",
+				"options": [],
+				"occupants": [{"id": "guard_place", "creature": "guard001"}],
+			}, {
+				"id": "Shore_001__seb_dialog_e00",
+				"action": "ShowText",
+				"action_params": [],
+				"text": "",
+				"options": [],
+			}],
+		}],
+	}]
+	return doc
+
+
+func _write_json(p: String, doc: Dictionary) -> void:
+	var file = File.new()
+	file.open(p, File.WRITE)
+	file.store_string(JSON.print(doc, "  "))
+	file.close()
+
+
+func _check(condition: bool, label: String) -> void:
+	if condition:
+		print("PASS  " + label)
+	else:
+		failures += 1
+		print("FAIL  " + label)

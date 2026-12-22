@@ -1,7 +1,6 @@
 [gd_scene load_steps=4 format=2]
 
 [ext_resource path="res://screens/main_menu.gd" type="Script" id=1]
-[ext_resource path="res://user_interface/button_opene_scene_in_window.gd" type="Script" id=2]
 
 [sub_resource type="StyleBoxFlat" id=1]
 bg_color = Color( 0.85, 0.85, 0.85, 1 )
@@ -39,56 +38,23 @@ margin_right = 83.0
 margin_bottom = 24.0
 text = "View"
 
-[node name="Help" type="MenuButton" parent="MenuBar/MenuRow"]
+[node name="Tools" type="MenuButton" parent="MenuBar/MenuRow"]
 custom_colors/font_color = Color( 0, 0, 0, 1 )
 custom_colors/font_color_hover = Color( 0, 0, 0, 1 )
 custom_colors/font_color_pressed = Color( 0, 0, 0, 1 )
 margin_left = 83.0
 margin_right = 125.0
 margin_bottom = 24.0
+text = "Tools"
+
+[node name="Help" type="MenuButton" parent="MenuBar/MenuRow"]
+custom_colors/font_color = Color( 0, 0, 0, 1 )
+custom_colors/font_color_hover = Color( 0, 0, 0, 1 )
+custom_colors/font_color_pressed = Color( 0, 0, 0, 1 )
+margin_left = 125.0
+margin_right = 167.0
+margin_bottom = 24.0
 text = "Help"
-
-[node name="VBoxContainer" type="VBoxContainer" parent="."]
-anchor_left = 0.333
-anchor_top = 0.125
-anchor_right = 0.666
-anchor_bottom = 0.875
-
-[node name="ButtonGenreSubstitution" type="Button" parent="VBoxContainer"]
-margin_top = 24.0
-margin_right = 340.0
-margin_bottom = 44.0
-text = "Genre Substitution"
-script = ExtResource( 2 )
-scene_path = "res://screens/wizards/genre_substitution/genre_substitution_wizard.tscn"
-window_title = "Genre Substitution"
-
-[node name="ButtonItemCreation" type="Button" parent="VBoxContainer"]
-margin_top = 48.0
-margin_right = 340.0
-margin_bottom = 68.0
-text = "Item Creation"
-script = ExtResource( 2 )
-scene_path = "res://screens/wizards/item_creation/item_creation_wizard.tscn"
-window_title = "Items"
-
-[node name="ButtonModuleCreation" type="Button" parent="VBoxContainer"]
-margin_top = 72.0
-margin_right = 340.0
-margin_bottom = 92.0
-text = "Module Creation"
-script = ExtResource( 2 )
-scene_path = "res://screens/wizards/module_creation/module_creation_wizard.tscn"
-window_title = "Module Editor"
-
-[node name="ButtonRegions" type="Button" parent="VBoxContainer"]
-margin_top = 96.0
-margin_right = 340.0
-margin_bottom = 116.0
-text = "Regions"
-script = ExtResource( 2 )
-scene_path = "res://screens/regions_editor/regions_editor.tscn"
-window_title = "Regions"
 
 [node name="ModuleDialog" type="FileDialog" parent="."]
 margin_right = 1024.0

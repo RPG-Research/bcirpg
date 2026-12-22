@@ -1,9 +1,10 @@
 #PLACE FORM:
 #	The rows that show one place of the module document - a region, a location or a
 #	space - and take what the author types about it. A region and a location are
-#	named here and nothing else; a space is here in full: the id every reference
+#	named and described here; a space is here in full: the id every reference
 #	names it by, the action it runs, what the action is given, whether the module
-#	starts in it, the prose a player reads, and the choices it offers.
+#	starts in it, the prose a player reads, the choices it offers, the people
+#	standing in it and the things placed in it (ModuleSchemas.md §4).
 #	The form knows nothing of the document. It is filled from a record and asked
 #	for what was made of it, so the window decides what an edit means - which
 #	mutation a changed field is, and in what order they have to run - and this file
@@ -15,16 +16,42 @@
 #	lost: an action the module names that the toolset's list does not carry is
 #	appended to the list rather than being rewritten to something the list happens to
 #	hold, and a choice whose destination names no space in the module keeps what it
-#	says the same way. A row the author has not filled in at all - a choice with
-#	neither a label nor a destination - is left out rather than refused, the way the
-#	items wizard leaves out a new definition with no tag yet.
-#	The rows the form cannot write are shown as values, the way the read-only form
-#	showed all of them: a description, the counts, and the choices that lead here.
+#	says the same way. A placement naming an item or a creature the module does not
+#	define is kept the same way and marked beside its id, since an author may place
+#	a thing ahead of its definition. A row the author has not filled in at all - a
+#	choice with neither a label nor a destination, a person with no tag - is left
+#	out rather than refused, the way the items wizard leaves out a new definition
+#	with no tag yet.
+#	Every picker that names another record is a reference, and each one carries an
+#	Open button beside it that follows the reference to that record's own window:
+#	a choice's destination to the space it leads to, a placement's item or creature
+#	to the definition's window, and a person's conversation to its first entry. A
+#	name no record answers is marked and its Open disabled, since it has nowhere to
+#	go; the form says which reference was asked for and the window, which holds the
+#	document, opens it.
+#	A region and a location are named and described here; the rows the form cannot
+#	write are shown as values, the way the read-only form showed all of them: the
+#	counts, the choices that lead here, and the region a location sits in.
+#	A region's window lists the locations it holds and a location's the spaces in
+#	it: each row carries what the document calls that place, the button that opens
+#	its own window and the button that takes it away, and the heading carries the
+#	button that makes a new one. The form does not add or remove anything itself -
+#	it says what the author asked for on a signal, and the window (which holds the
+#	document) decides.
 #	The builders are static, so a card of the canvas draws its fields the same way.
 
 extends VBoxContainer
 
 signal changed
+# A place under this one was asked for: open its window, add one, or remove it.
+# The address is the one the row stands for in the document's arrays.
+signal child_opened(child_kind, at)
+signal child_added(child_kind)
+signal child_removed(child_kind, at)
+# A picker's Open was asked for: the id is a reference to something else in the
+# module - a choice's destination space, an item or a creature definition, or a
+# conversation - and the window that holds the document opens it.
+signal reference_opened(source, id)
 
 # What the form says with nothing selected. The tree is there to be read, so it
 # asks for a row rather than showing a place that was never picked.
@@ -42,6 +69,13 @@ const INDENT := 12.0
 # What a field says in the place of a value the record does not carry.
 const NO_ACTION_TEXT := "(no action)"
 const NO_DESTINATION_TEXT := "(no destination)"
+const NO_DEFINITION_TEXT := "(none)"
+# What a placement says beside an id the module defines nothing for.
+const NOT_IN_MODULE_TEXT := "not in the module"
+# The label columns of a person's own rows, and the width of a quantity box.
+const NAME_WIDTH := 60.0
+const CONVERSATION_WIDTH := 100.0
+const QUANTITY_WIDTH := 70.0
 
 # What is being shown: the kind of place, the address the window mutates, and the
 # id a space is addressed by. An empty kind means nothing is selected, and the form
@@ -53,6 +87,8 @@ var id := ""
 # The fields the author can change, kept so edited() can read them back. They are
 # null for a kind of place, or a row, that does not have one.
 var name_edit = null
+# A region's and a location's prose. A space's prose is its `text` field.
+var description_edit = null
 var id_edit = null
 var action_option = null
 var params_edit = null
@@ -66,6 +102,27 @@ var choice_count = null
 # The ids a choice's destination is picked from, as they were when the form was
 # filled.
 var destinations = []
+# One per person standing here: {record, tag: LineEdit, creature: picker data,
+# name: LineEdit, conversation: LineEdit, things: Array (thing rows), lines: Array
+# (the widgets to take away with them)}.
+var occupant_rows = []
+# Every thing placed in the space or inside another thing, at any depth:
+# {record, item: picker data, quantity: LineEdit, contents: Array, siblings: Array,
+# line: HBoxContainer}.
+var thing_rows = []
+# The things placed in the space itself, which edited() reads as the space's
+# provisions. A person's kit is each person row's `things` array.
+var space_things = []
+# The count beside the People heading.
+var occupant_count = null
+# The ids a definition is picked from, as they were when the form was filled: what
+# the module defines under items and under creatures.
+var definition_ids = {"items": [], "creatures": []}
+# One per place under this one - a region's locations or a location's spaces:
+# {kind: String, at: Dictionary, line: HBoxContainer, open: Button, remove: Button}.
+var child_rows = []
+# The count beside the Locations or Spaces heading.
+var child_count = null
 # While the form is being filled. A fill is not an edit, and the widgets that
 # report every keystroke would otherwise say one had been made - 3.5's CheckBox
 # says so even when its state is set from code.
@@ -80,6 +137,7 @@ func clear() -> void:
 	at = {}
 	id = ""
 	name_edit = null
+	description_edit = null
 	id_edit = null
 	action_option = null
 	params_edit = null
@@ -88,6 +146,13 @@ func clear() -> void:
 	choice_rows = []
 	choice_count = null
 	destinations = []
+	occupant_rows = []
+	thing_rows = []
+	space_things = []
+	occupant_count = null
+	definition_ids = {"items": [], "creatures": [], "conversations": []}
+	child_rows = []
+	child_count = null
 	populating = true
 	for child in get_children():
 		remove_child(child)
@@ -106,27 +171,31 @@ func show_placeholder() -> void:
 
 
 #FUNCTION: A region's rows
-#Params: the region, its address, and how much is under it
-#Notes: The name is what the form writes; a region is named by its name and by
-#	nothing else, and the description the schema allows is shown as the value it is
-#	until the document has a field for it.
-func fill_region(region: Dictionary, address: Dictionary, counts: Dictionary) -> void:
+#Params: the region, its address, how much is under it, and the locations it holds
+#Notes: The name and the description are the region's own fields: the name is what
+#	the places under it are grouped by, and the description is its prose. The
+#	locations it is divided into are rows of their own, each a door to that
+#	location's window, with the button that carries the author to a new one.
+func fill_region(region: Dictionary, address: Dictionary, counts: Dictionary,
+		locations := []) -> void:
 	clear()
 	kind = "region"
 	at = address
 	populating = true
 	name_edit = _name_row("Region", "The name the places under it are grouped by",
 		str(region.get("name", "")))
-	_value_row("Description", "The region's own note, which the game does not read",
-		_text_or(region, "description", "(none)"))
-	_value_row("Locations", "How many places this region is divided into", str(counts["locations"]))
+	description_edit = _description_row(str(region.get("description", "")),
+		"The region's own prose, which the game does not read")
+	_children_rows("Locations", "location", locations,
+		"What this region is divided into; a row opens that location's window")
 	_value_row("Spaces", "How many spaces those locations hold between them", str(counts["spaces"]))
 	populating = false
 
 
 #FUNCTION: A location's rows
-#Params: the location, the region it sits in, its address, and its space count
-func fill_location(region: Dictionary, location: Dictionary, address: Dictionary, spaces: int) -> void:
+#Params: the location, the region it sits in, its address, and the spaces it holds
+func fill_location(region: Dictionary, location: Dictionary, address: Dictionary,
+		spaces: Array) -> void:
 	clear()
 	kind = "location"
 	at = address
@@ -135,9 +204,10 @@ func fill_location(region: Dictionary, location: Dictionary, address: Dictionary
 		"The name a ChangeLocation names this place by, with its region",
 		str(location.get("name", "")))
 	_value_row("Region", "The region this location sits in", _named(region, "(unnamed)"))
-	_value_row("Description", "The location's own note, which the game does not read",
-		_text_or(location, "description", "(none)"))
-	_value_row("Spaces", "How many spaces are in it", str(spaces))
+	description_edit = _description_row(str(location.get("description", "")),
+		"The location's own prose, which the game does not read")
+	_children_rows("Spaces", "space", spaces,
+		"What is in this location; a row opens that space's window")
 	populating = false
 
 
@@ -146,16 +216,24 @@ func fill_location(region: Dictionary, location: Dictionary, address: Dictionary
 #Returns: nothing
 #Notes: The context is what the form cannot work out from the record: whether the
 #	module starts here, whether a walk from that start arrives, the choices that
-#	lead here and the ones this space offers, the ids a destination may name, and
-#	the actions the toolset's list carries. Everything the regions section holds for
-#	a space is here; what the schema holds elsewhere - the people standing in it and
-#	the things placed in it - belongs to those sections.
+#	lead here and the ones this space offers, the ids a destination may name, the
+#	actions the toolset's list carries, the item and creature definitions a
+#	placement may name, the conversations a person may carry, and the kit and
+#	holdings a space or a person carries. Everything the regions section holds for a
+#	space is here, including the two lists §4 keeps on the space: the people
+#	standing in it, each with their own kit, and the things placed in it, nested as
+#	deep as the contents go.
 func fill_space(space: Dictionary, address: Dictionary, context: Dictionary) -> void:
 	clear()
 	kind = "space"
 	at = address
 	id = str(space.get("id", ""))
 	populating = true
+	definition_ids = {
+		"items": context.get("items", []),
+		"creatures": context.get("creatures", []),
+		"conversations": context.get("conversations", []),
+	}
 	id_edit = _name_row("Space",
 		"The id every choice, every ChangeLocation and every script names this space by", id)
 	action_option = _action_row(str(space.get("action", "")), context["actions"])
@@ -164,21 +242,27 @@ func fill_space(space: Dictionary, address: Dictionary, context: Dictionary) -> 
 	text_edit = _text_row(str(space.get("text", "")))
 	destinations = context["ids"]
 	_choices_row(space, context)
+	_people_rows(space)
+	_things_rows(space)
 	_incoming_rows(context["links"]["incoming"])
 	_reachableness_row(bool(context["unreachable"]))
 	populating = false
 
 
 #FUNCTION: What the author has made of the record
-#Returns: {name, fields, options}: the name or id as it stands typed, the fields
-#	set_space takes, and the choices. A kind of place that has no such field hands
-#	back nothing for it.
+#Returns: {name, description, fields, options, occupants, provisions}: the name
+#	or id as it stands typed, a named place's prose, the fields set_space takes,
+#	the choices, and the two lists set_placed takes. A kind of place that has no
+#	such field hands back nothing for it.
 #Notes: A choice row with neither half filled in is left out - the button was
 #	pressed and the row not used - so pressing Add choice and moving on is not a
-#	refusal. A row with one half written is handed over as it stands, and the
-#	document refuses it in its own words.
+#	refusal. A person row with no tag and no creature, and a thing row with no
+#	definition, no quantity and nothing inside it, are left out the same way. A row
+#	with one half written is handed over as it stands, and the document refuses it
+#	in its own words. Each row keeps the record it was built from, so a key the
+#	form does not draw rides through the edit.
 func edited() -> Dictionary:
-	var out = {"name": "", "fields": {}, "options": []}
+	var out = {"name": "", "fields": {}, "options": [], "occupants": [], "provisions": []}
 	if kind == "":
 		return out
 	if kind == "space":
@@ -195,8 +279,11 @@ func edited() -> Dictionary:
 			if label == "" and goto == "":
 				continue
 			out["options"].append({"label": label, "goto": goto})
+		out["occupants"] = _occupants_edited()
+		out["provisions"] = _provisions_edited(space_things)
 		return out
 	out["name"] = _typed(name_edit)
+	out["description"] = "" if description_edit == null else description_edit.text
 	return out
 
 
@@ -255,6 +342,19 @@ func _name_row(name: String, hint: String, text: String) -> LineEdit:
 
 func _value_row(name: String, hint: String, text: String, value_hint := "") -> void:
 	value(row(self, name, hint), text, value_hint)
+
+
+# A region's or a location's description: prose, so it wraps and scrolls in a box
+# the way a space's text does rather than running off one line.
+func _description_row(text: String, hint: String) -> TextEdit:
+	var edit = TextEdit.new()
+	edit.text = text
+	edit.wrap_enabled = true
+	edit.rect_min_size = Vector2(0, TEXT_HEIGHT)
+	edit.size_flags_horizontal = SIZE_EXPAND_FILL
+	edit.connect("text_changed", self, "_on_changed")
+	row(self, "Description", hint).add_child(edit)
+	return edit
 
 
 # A passage rather than a value: a space's prose is paragraphs, so it is a box that
@@ -360,14 +460,21 @@ func _add_choice(label: String, goto: String, context: Dictionary) -> Dictionary
 	mark.hint_tooltip = "No space in this module has this id, so the choice goes nowhere"
 	mark.mouse_filter = Control.MOUSE_FILTER_STOP
 	line_row.add_child(mark)
+	# The destination is a reference to a space, so the row carries the door to it:
+	# the window on the space the player is taken to.
+	var open = Button.new()
+	open.text = "Open"
+	open.hint_tooltip = "Opens the space this choice leads to in its own window"
+	line_row.add_child(open)
 	var remove = Button.new()
 	remove.text = "Remove"
 	remove.hint_tooltip = "Takes this choice out"
 	line_row.add_child(remove)
 	var choice = {"label": label_edit, "destination": destination, "goto": goto, "mark": mark,
-		"line": line_row}
+		"open": open, "line": line_row}
 	choice_rows.append(choice)
 	_fill_destinations(choice, context["ids"])
+	open.connect("pressed", self, "_on_destination_open", [choice])
 	remove.connect("pressed", self, "_on_remove_choice", [choice])
 	_refresh_choice_count()
 	return choice
@@ -399,10 +506,13 @@ func _fill_destinations(choice: Dictionary, ids: Array) -> void:
 # A choice whose destination names no space says so beside the id it names rather
 # than reading as one that is there. The document keeps it - an author may work a
 # space ahead of the space it leads to - and the rules refuse the save until it
-# names a space that exists.
+# names a space that exists. Open has nowhere to go for the same reason, so it is
+# disabled while the mark is up.
 func _mark_destination(choice: Dictionary, ids: Array) -> void:
 	var goto = str(choice["goto"])
-	choice["mark"].visible = goto != "" and not ids.has(goto)
+	var known = goto != "" and ids.has(goto)
+	choice["mark"].visible = goto != "" and not known
+	choice["open"].disabled = not known
 
 
 func _on_destination_picked(index: int, choice: Dictionary) -> void:
@@ -411,6 +521,16 @@ func _on_destination_picked(index: int, choice: Dictionary) -> void:
 	choice["destination"].text = str(popup.get_item_text(index))
 	_mark_destination(choice, destinations)
 	_on_changed()
+
+
+# The Open beside a destination: the window on the space the choice leads to.
+# The form holds no document, so it says which space was asked for and nothing
+# else; the window the form is in finds it and opens it.
+func _on_destination_open(choice: Dictionary) -> void:
+	var goto = str(choice["goto"])
+	if goto == "" or not destinations.has(goto):
+		return
+	emit_signal("reference_opened", "destinations", goto)
 
 
 func _on_add_choice() -> void:
@@ -430,6 +550,434 @@ func _refresh_choice_count() -> void:
 	if choice_count == null:
 		return
 	choice_count.text = "none" if choice_rows.empty() else str(choice_rows.size())
+
+
+# ============================================================
+# What a place holds below it
+# ============================================================
+
+# The places under this one - a region's locations or a location's spaces - a
+# heading with their count and the button that makes another, then a row each
+# saying what the document calls it, with the door to its own window and the
+# button that takes it away. Nothing is added or removed here: the row says what
+# was asked for and the window, which holds the document, does it.
+func _children_rows(heading_text: String, child_kind: String, records: Array,
+		hint: String) -> void:
+	var heading = row(self, heading_text, hint)
+	child_count = Label.new()
+	child_count.mouse_filter = Control.MOUSE_FILTER_STOP
+	heading.add_child(child_count)
+	var add = Button.new()
+	add.text = "Add " + child_kind
+	add.hint_tooltip = "Makes a new " + child_kind + " here and opens its window"
+	add.connect("pressed", self, "_on_child_add_pressed", [child_kind])
+	heading.add_child(add)
+	for index in range(records.size()):
+		var record = records[index]
+		if typeof(record) == TYPE_DICTIONARY:
+			_add_child_row(child_kind, index, record)
+	_refresh_child_count()
+
+
+func _add_child_row(child_kind: String, index: int, record: Dictionary) -> void:
+	var line_row = HBoxContainer.new()
+	line_row.size_flags_horizontal = SIZE_EXPAND_FILL
+	add_child(line_row)
+	_indent(line_row, INDENT)
+	var label = _label(line_row, _child_text(child_kind, record), 0.0)
+	label.size_flags_horizontal = SIZE_EXPAND_FILL
+	var open = Button.new()
+	open.text = "Open"
+	open.hint_tooltip = "Opens this " + child_kind + " in its own window"
+	line_row.add_child(open)
+	var remove = Button.new()
+	remove.text = "Remove"
+	remove.hint_tooltip = "Takes this " + child_kind + " out of the document"
+	line_row.add_child(remove)
+	var child_at = _child_at(child_kind, index)
+	child_rows.append({"kind": child_kind, "at": child_at, "line": line_row,
+		"open": open, "remove": remove})
+	open.connect("pressed", self, "_on_child_open_pressed", [child_kind, child_at])
+	remove.connect("pressed", self, "_on_child_remove_pressed", [child_kind, child_at])
+
+
+# The address of the nth record under the place the form shows: the index is the
+# record's own in the document's array, which is what the row stands for.
+func _child_at(child_kind: String, index: int) -> Dictionary:
+	var address = at.duplicate()
+	address["location" if child_kind == "location" else "space"] = index
+	return address
+
+
+# What a child row reads as: a location by its name, a space by its id, and a
+# record the document gives neither as what it is missing rather than as blank.
+func _child_text(child_kind: String, record: Dictionary) -> String:
+	if child_kind == "space":
+		return _text_or(record, "id", "(no id)")
+	return _text_or(record, "name", "(unnamed location)")
+
+
+func _on_child_open_pressed(child_kind: String, child_at: Dictionary) -> void:
+	emit_signal("child_opened", child_kind, child_at)
+
+
+func _on_child_add_pressed(child_kind: String) -> void:
+	emit_signal("child_added", child_kind)
+
+
+func _on_child_remove_pressed(child_kind: String, child_at: Dictionary) -> void:
+	emit_signal("child_removed", child_kind, child_at)
+
+
+func _refresh_child_count() -> void:
+	if child_count == null:
+		return
+	child_count.text = "none" if child_rows.empty() else str(child_rows.size())
+
+
+# ============================================================
+# People and things (ModuleSchemas.md §4)
+# ============================================================
+
+# The people standing here, a heading with their count and the button that adds
+# one, then a block each: the tag and the creature they were placed from, the
+# words the placement carries over the definition, and their kit.
+func _people_rows(space: Dictionary) -> void:
+	var heading = row(self, "People", "Who is standing here; the tag is what the module's own scripts look them up by")
+	occupant_count = Label.new()
+	occupant_count.mouse_filter = Control.MOUSE_FILTER_STOP
+	heading.add_child(occupant_count)
+	var add = Button.new()
+	add.text = "Add person"
+	add.hint_tooltip = "Adds a person standing here"
+	add.connect("pressed", self, "_on_add_person")
+	heading.add_child(add)
+	for person in _objects_of(space, "occupants"):
+		_add_occupant(person)
+	_refresh_occupant_count()
+
+
+# One person: three lines, kept together so Remove takes the whole block away.
+func _add_occupant(person: Dictionary) -> Dictionary:
+	var top = HBoxContainer.new()
+	top.size_flags_horizontal = SIZE_EXPAND_FILL
+	add_child(top)
+	_indent(top, INDENT)
+	var tag = LineEdit.new()
+	tag.text = str(person.get("id", ""))
+	tag.placeholder_text = "tag"
+	tag.size_flags_horizontal = SIZE_EXPAND_FILL
+	tag.hint_tooltip = "The tag the module places this person under"
+	tag.connect("text_changed", self, "_on_changed")
+	top.add_child(tag)
+	var creature = _picker(top, "creatures", str(person.get("creature", "")))
+	var remove = Button.new()
+	remove.text = "Remove"
+	remove.hint_tooltip = "Takes this person out"
+	top.add_child(remove)
+	var named = HBoxContainer.new()
+	named.size_flags_horizontal = SIZE_EXPAND_FILL
+	add_child(named)
+	_indent(named, INDENT)
+	_label(named, "Name", NAME_WIDTH)
+	var name_edit = LineEdit.new()
+	name_edit.text = _string_or(person, "name", "")
+	name_edit.placeholder_text = "as the placement names them"
+	name_edit.size_flags_horizontal = SIZE_EXPAND_FILL
+	name_edit.connect("text_changed", self, "_on_changed")
+	named.add_child(name_edit)
+	_label(named, "Conversation", CONVERSATION_WIDTH)
+	var conversation = _picker(named, "conversations",
+		_string_or(person, "conversation", ""))
+	var kit = HBoxContainer.new()
+	kit.size_flags_horizontal = SIZE_EXPAND_FILL
+	add_child(kit)
+	_indent(kit, INDENT)
+	_label(kit, "Kit", NAME_WIDTH)
+	var add = Button.new()
+	add.text = "Add thing"
+	add.hint_tooltip = "Adds something this person starts holding"
+	kit.add_child(add)
+	var data = {"record": person, "tag": tag, "creature": creature, "name": name_edit,
+		"conversation": conversation, "conversation_open": conversation["open"],
+		"things": [], "lines": [top, named, kit]}
+	occupant_rows.append(data)
+	add.connect("pressed", self, "_on_add_thing", [data["things"], 2])
+	for thing in _objects_of(person, "provisions"):
+		_add_thing(thing, data["things"], 2)
+	remove.connect("pressed", self, "_on_remove_person", [data])
+	return data
+
+
+# What is placed in the space itself: a heading and the button that adds one, then
+# a row each, nested by what a container holds.
+func _things_rows(space: Dictionary) -> void:
+	var heading = row(self, "Things", "What is placed here; a container holds its own, nested")
+	var add = Button.new()
+	add.text = "Add thing"
+	add.hint_tooltip = "Adds a thing placed in this space"
+	add.connect("pressed", self, "_on_add_thing", [space_things, 1])
+	heading.add_child(add)
+	for thing in _objects_of(space, "provisions"):
+		_add_thing(thing, space_things, 1)
+
+
+# One thing at a depth: the definition it names, how many, and the two buttons that
+# nest and remove. `siblings` is the list this row belongs to - the space's things,
+# a person's kit, or a container's contents.
+func _add_thing(provision: Dictionary, siblings: Array, depth: int) -> Dictionary:
+	var line_row = HBoxContainer.new()
+	line_row.size_flags_horizontal = SIZE_EXPAND_FILL
+	add_child(line_row)
+	_indent(line_row, INDENT * depth)
+	var item = _picker(line_row, "items", str(provision.get("id", "")))
+	var quantity = LineEdit.new()
+	quantity.text = _quantity_text(provision.get("quantity"))
+	quantity.placeholder_text = "quantity"
+	quantity.rect_min_size = Vector2(QUANTITY_WIDTH, 0)
+	quantity.hint_tooltip = "How many; blank for as the definition says"
+	quantity.connect("text_changed", self, "_on_changed")
+	line_row.add_child(quantity)
+	var add = Button.new()
+	add.text = "Add inside"
+	add.hint_tooltip = "Adds something this one holds"
+	line_row.add_child(add)
+	var remove = Button.new()
+	remove.text = "Remove"
+	remove.hint_tooltip = "Takes this thing out"
+	line_row.add_child(remove)
+	var data = {"record": provision, "item": item, "quantity": quantity,
+		"contents": [], "siblings": siblings, "line": line_row}
+	thing_rows.append(data)
+	siblings.append(data)
+	add.connect("pressed", self, "_on_add_thing", [data["contents"], depth + 1])
+	remove.connect("pressed", self, "_on_remove_thing", [data])
+	for child in _objects_of(provision, "contents"):
+		_add_thing(child, data["contents"], depth + 1)
+	return data
+
+
+# A definition picked rather than typed: an item or a creature, by the ids the
+# module defines, with what the record says beyond them kept and marked. A
+# conversation is picked the same way, by the resrefs the document's entry spaces
+# name: the field is a reference to a group of spaces elsewhere, so it is chosen
+# from what is there rather than typed. Each of the three is a reference to a
+# record with a window of its own, so each picker carries an Open button beside
+# it: the item's or the creature's own window, or the conversation's first entry.
+func _picker(line_row: HBoxContainer, source: String, id: String) -> Dictionary:
+	var picker = MenuButton.new()
+	picker.clip_text = true
+	picker.rect_min_size = Vector2(DESTINATION_WIDTH, 0)
+	var hints = {
+		"items": "The item definition this placement names",
+		"creatures": "The creature definition this person was placed from",
+		"conversations": "The conversation this person carries, by the resref its spaces are named by",
+	}
+	picker.hint_tooltip = str(hints.get(source, ""))
+	var mark = Label.new()
+	mark.text = NOT_IN_MODULE_TEXT
+	mark.hint_tooltip = "This module defines nothing with this id"
+	mark.mouse_filter = Control.MOUSE_FILTER_STOP
+	var open = Button.new()
+	open.text = "Open"
+	open.hint_tooltip = _open_hint(source)
+	var data = {"picker": picker, "source": source, "id": id, "mark": mark, "open": open}
+	line_row.add_child(picker)
+	line_row.add_child(mark)
+	line_row.add_child(open)
+	_fill_picker(data)
+	picker.get_popup().connect("id_pressed", self, "_on_picker_picked", [data])
+	open.connect("pressed", self, "_on_reference_open", [data])
+	return data
+
+
+# What Open does for a source: the words a reader of the tooltip is given.
+func _open_hint(source: String) -> String:
+	if source == "items":
+		return "Opens this item definition in its own window"
+	if source == "creatures":
+		return "Opens this creature definition in its own window"
+	if source == "conversations":
+		return "Opens this conversation's first entry in its own window"
+	return ""
+
+
+func _fill_picker(data: Dictionary) -> void:
+	var ids = definition_ids.get(data["source"], [])
+	var popup = data["picker"].get_popup()
+	popup.clear()
+	var at = -1
+	# A conversation may be cleared - a person with nothing to say carries none -
+	# so its picker always offers the empty answer first. An item or a creature is
+	# what the placement was made from, so there is no empty answer to offer it.
+	var offset = 0
+	if data["source"] == "conversations":
+		popup.add_item(NO_DEFINITION_TEXT, 0)
+		popup.set_item_metadata(0, "")
+		offset = 1
+		if str(data["id"]) == "":
+			at = 0
+	for index in range(ids.size()):
+		popup.add_item(str(ids[index]), index + offset)
+		popup.set_item_metadata(index + offset, str(ids[index]))
+		if str(ids[index]) == str(data["id"]):
+			at = index + offset
+	if at < 0:
+		at = popup.get_item_count()
+		popup.add_item(NO_DEFINITION_TEXT if str(data["id"]) == "" else str(data["id"]), at)
+		popup.set_item_metadata(at, str(data["id"]))
+	data["picker"].text = str(popup.get_item_text(at))
+	_mark_picker(data)
+
+
+# An id this module defines nothing for is marked beside the id it names rather
+# than rewritten: an author may place a thing ahead of its definition, and the
+# save reports it while the placement is being worked on. Open has no window to
+# raise for it, so it waits until the definition is there.
+func _mark_picker(data: Dictionary) -> void:
+	var id = str(data["id"])
+	var ids = definition_ids.get(data["source"], [])
+	var known = id != "" and ids.has(id)
+	data["mark"].visible = id != "" and not known
+	data["open"].disabled = not known
+
+
+func _on_picker_picked(index: int, data: Dictionary) -> void:
+	var popup = data["picker"].get_popup()
+	data["id"] = str(popup.get_item_metadata(index))
+	data["picker"].text = str(popup.get_item_text(index))
+	_mark_picker(data)
+	_on_changed()
+
+
+# The Open beside a picker: the id is a reference to a record with a window of
+# its own, and the form says which one was asked for. A dangling id - the empty
+# answer, or a name the appended item kept rather than rewriting - has no window
+# to open and its button is disabled, so nothing is said for one.
+func _on_reference_open(data: Dictionary) -> void:
+	var id = str(data["id"])
+	if id == "" or not definition_ids.get(data["source"], []).has(id):
+		return
+	emit_signal("reference_opened", str(data["source"]), id)
+
+
+func _on_add_person() -> void:
+	_add_occupant({})
+	_refresh_occupant_count()
+	_on_changed()
+
+
+func _on_remove_person(data: Dictionary) -> void:
+	for line in data["lines"]:
+		remove_child(line)
+		line.queue_free()
+	for thing in data["things"]:
+		_forget_thing(thing)
+	occupant_rows.erase(data)
+	_refresh_occupant_count()
+	_on_changed()
+
+
+func _on_add_thing(siblings: Array, depth: int) -> void:
+	_add_thing({}, siblings, depth)
+	_on_changed()
+
+
+func _on_remove_thing(data: Dictionary) -> void:
+	data["siblings"].erase(data)
+	_forget_thing(data)
+	_on_changed()
+
+
+# Everything under a thing row goes with it, widgets and all.
+func _forget_thing(data: Dictionary) -> void:
+	for child in data["contents"]:
+		_forget_thing(child)
+	thing_rows.erase(data)
+	remove_child(data["line"])
+	data["line"].queue_free()
+
+
+func _refresh_occupant_count() -> void:
+	if occupant_count == null:
+		return
+	occupant_count.text = "none" if occupant_rows.empty() else str(occupant_rows.size())
+
+
+func _indent(line_row: HBoxContainer, width: float) -> void:
+	var spacer = Control.new()
+	spacer.rect_min_size = Vector2(width, 0)
+	line_row.add_child(spacer)
+
+
+func _label(line_row: HBoxContainer, text: String, width: float) -> Label:
+	var label = Label.new()
+	label.text = text
+	label.rect_min_size = Vector2(width, 0)
+	label.mouse_filter = Control.MOUSE_FILTER_STOP
+	line_row.add_child(label)
+	return label
+
+
+# ============================================================
+# The placements read back
+# ============================================================
+
+func _occupants_edited() -> Array:
+	var out = []
+	for row in occupant_rows:
+		var name = _typed(row["name"])
+		var conversation = str(row["conversation"]["id"])
+		var kit = _provisions_edited(row["things"])
+		if _typed(row["tag"]) == "" and str(row["creature"]["id"]) == "" \
+				and name == "" and conversation == "" and kit.empty():
+			continue
+		var record = _record_of(row)
+		record["id"] = _typed(row["tag"])
+		record["creature"] = str(row["creature"]["id"])
+		if name == "":
+			record.erase("name")
+		else:
+			record["name"] = name
+		if conversation == "":
+			record.erase("conversation")
+		else:
+			record["conversation"] = conversation
+		if kit.empty():
+			record.erase("provisions")
+		else:
+			record["provisions"] = kit
+		out.append(record)
+	return out
+
+
+func _provisions_edited(rows: Array) -> Array:
+	var out = []
+	for row in rows:
+		var id = str(row["item"]["id"])
+		var quantity = _typed(row["quantity"])
+		var contents = _provisions_edited(row["contents"])
+		if id == "" and quantity == "" and contents.empty():
+			continue
+		var record = _record_of(row)
+		record["id"] = id
+		if quantity == "":
+			record.erase("quantity")
+		elif quantity.is_valid_integer():
+			record["quantity"] = int(quantity)
+		else:
+			record["quantity"] = quantity
+		if contents.empty():
+			record.erase("contents")
+		else:
+			record["contents"] = contents
+		out.append(record)
+	return out
+
+
+func _record_of(row: Dictionary) -> Dictionary:
+	var record = row["record"]
+	return record.duplicate(true) if typeof(record) == TYPE_DICTIONARY else {}
 
 
 # The choices that lead here, indented under their own heading: they belong to
@@ -504,14 +1052,38 @@ func _texts(params) -> Array:
 
 
 func _options_of(space: Dictionary) -> Array:
-	var options = space.get("options")
-	if typeof(options) != TYPE_ARRAY:
+	return _objects_of(space, "options")
+
+
+# The objects of a list a record holds, in order: a malformed entry is passed over
+# rather than drawn as a row of nothing.
+func _objects_of(record: Dictionary, key: String) -> Array:
+	var value = record.get(key)
+	if typeof(value) != TYPE_ARRAY:
 		return []
 	var rows = []
-	for option in options:
-		if typeof(option) == TYPE_DICTIONARY:
-			rows.append(option)
+	for entry in value:
+		if typeof(entry) == TYPE_DICTIONARY:
+			rows.append(entry)
 	return rows
+
+
+# A string a record holds, or "" where it says nothing: the box a placement's name
+# or conversation is typed in reads its own emptiness, not the form's fallback.
+func _string_or(record: Dictionary, key: String, fallback: String) -> String:
+	var held = record.get(key)
+	return held if typeof(held) == TYPE_STRING else fallback
+
+
+# A quantity as typed: the number a placement holds, or "" where it says nothing.
+# A file's count reads back as a float (JSON numbers parse as floats in 3.5), so a
+# whole one is shown as an int rather than as "2.0".
+func _quantity_text(value) -> String:
+	if typeof(value) == TYPE_INT:
+		return str(value)
+	if typeof(value) == TYPE_REAL:
+		return str(int(value)) if value == int(value) else str(value)
+	return ""
 
 
 func _named(record: Dictionary, fallback: String) -> String:

@@ -1,0 +1,508 @@
+#ITEM DESCRIPTION WINDOW TEST:
+#	Checks the window opened on one item of a module's items section: that it shows
+#	the node it was opened on, that what it holds is kept in the tree the session
+#	owns rather than written on a close, that closing asks about it - in other
+#	words when the node is gone by then - that the window that owns the file asks
+#	it to keep before it writes and puts it away when it goes, and that a window
+#	opened with no items window beside it reads the file itself and its Save
+#	writes the section.
+#	Run: godot3 --no-window --path Main res://test_scripts/item_description_test.tscn
+
+extends Node
+
+const WIZARD = preload("res://screens/wizards/item_creation/item_creation_wizard.tscn")
+const WINDOW = preload("res://screens/wizards/item_creation/item_description.tscn")
+const FORM = preload("res://screens/wizards/item_creation/item_form.tscn")
+const PANEL = preload("res://user_interface/PersistentWindow.tscn")
+const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
+const ItemSession = preload("res://middleware/items/ItemSession.gd")
+
+const ID_EDIT := "Scroll/VBox/Form/Rows/IdRow/IdEdit"
+const NAME_EDIT := "Scroll/VBox/Form/Rows/NameRow/NameEdit"
+const DESC_EDIT := "Scroll/VBox/Form/Rows/DescRow/DescEdit"
+const STATUS := "StatusBar/CommitRow/StatusLabel"
+const MODIFIED := "StatusBar/CommitRow/ModifiedLabel"
+const QUESTION := "CloseDialog"
+
+var failures = 0
+var api = ItemDocument.new()
+var path := ""
+# How many times the form has said a field changed.
+var changes = 0
+
+
+func _ready() -> void:
+	print("--- item description window test ---")
+	var dir = Directory.new()
+	dir.make_dir_recursive("user://item_description_test")
+	path = ProjectSettings.globalize_path("user://item_description_test").rstrip("/") + "/Module_A.json"
+	# A run keeps its own remembered module and settings, so it never reads or
+	# writes the author's.
+	CurrentModule.settings_path = "user://item_description_test/toolset.cfg"
+	dir.remove(CurrentModule.settings_path)
+	CurrentModule.start([])
+	UiScale.settings_path = "user://item_description_test/ui_scale.cfg"
+	dir.remove(UiScale.settings_path)
+	UiScale.start()
+	Settings.path = "user://item_description_test/settings.cfg"
+	dir.remove(Settings.path)
+	dir.remove(path)
+	_write_json(path, _module())
+	CurrentModule.open(path)
+
+	# The window that owns the file, in a panel the way the frame puts it: the
+	# window opened on one item joins the session it holds.
+	var host = Control.new()
+	host.rect_size = Vector2(1600, 1000)
+	add_child(host)
+	var owner_panel = PANEL.instance()
+	host.add_child(owner_panel)
+	var owner = WIZARD.instance()
+	owner_panel.add_child(owner)
+	var session = ItemSession.find(host, path)
+	_check(session != null, "the items window holds the file's work")
+	_check(session.path == path and session.doc.has("items"), "and holds the module it read")
+
+	# What the window shows: the node it was opened on, and nothing else of the
+	# file - the module's own fields belong to the window that owns the file.
+	var first = _open_window(host, session, "sword")
+	_check(first.get_node(ID_EDIT).text == "sword", "the window shows the item's tag")
+	_check(first.get_node(NAME_EDIT).text == "Iron Sword", "and its default name")
+	_check(first.get_node(DESC_EDIT).text == "A blade of the old realm",
+		"and its description")
+	_check(first.get_node_or_null("Scroll/VBox/Master") == null,
+		"it carries none of the file's own fields")
+	_check(first.get_node_or_null("StatusBar/CommitRow/SaveButton") == null,
+		"and carries no Save of its own: writing the module is the File menu's")
+	_check(first.get_parent().window_title() == "Item - sword",
+		"and says which item it is in the window's title")
+	_check(not first.has_draft(), "a window just opened holds no change")
+	_check(not first.get_node(MODIFIED).visible, "and marks nothing")
+
+	# The window opens down the right side, where the list its row is on stays
+	# readable beside it, and no further than the app window reaches: a panel past
+	# the edge would put its own resize borders out of reach. The floor is what it
+	# can be dragged down to.
+	var room = Control.new()
+	room.rect_size = Vector2(1200, 900)
+	add_child(room)
+	var sized_panel = PANEL.instance()
+	room.add_child(sized_panel)
+	var sized = WINDOW.instance()
+	sized_panel.add_child(sized)
+	var across = sized_panel.rect_position.x + sized_panel.rect_size.x
+	_check(sized_panel.rect_position.x > room.rect_size.x * 0.3 and across <= room.rect_size.x,
+		"a window opens down the right side of the app window, and no further than it reaches")
+	_check(sized_panel.rect_position.y > 0 and
+		sized_panel.rect_position.y + sized_panel.rect_size.y <= room.rect_size.y,
+		"clear of the frame's menu row and its own title bar, inside the bottom edge")
+	_check(sized_panel.rect_min_size == Vector2(430, 320),
+		"with a floor it can be dragged down to: " + str(sized_panel.rect_min_size))
+	room.queue_free()
+
+	# A change is held in the form and not in the tree: the window that owns the
+	# file is the one that writes, and this one hands its node back when it closes.
+	_type(first, NAME_EDIT, "Bright Sword")
+	_check(first.has_draft(), "typing in the form leaves the window holding a change")
+	_check(first.get_node(MODIFIED).visible, "which the bar marks")
+	_check(session.modified, "and is unwritten work in the file as well")
+	_check(str(session.definition_for("sword")["name"]["default"]) == "Iron Sword",
+		"while the tree still holds what the file did")
+
+	# Closing asks. The question is up while the window is holding a change, and the
+	# window stays until it is answered.
+	_check(not first.confirm_close(), "a window holding a change refuses to close")
+	var question = first.get_node(QUESTION)
+	_check(question.visible, "and puts the question up")
+	_check(question.get_ok().text == "Discard", "offering to drop the change")
+	_check(question.get_cancel().text == "Stay", "to stay instead")
+	_check(first.keep_button.text == "Keep changes", "and to keep it")
+	_check(not first.get_parent().is_queued_for_deletion(), "the window stays while it is asked")
+
+	first._on_close_action("keep")
+	_check(str(session.definition_for("sword")["name"]["default"]) == "Bright Sword",
+		"keeping puts the change in the tree the items window owns")
+	_check(not first.has_draft(), "and the window holds nothing more")
+	_check(first.get_parent().is_queued_for_deletion(), "so the window goes")
+	yield(get_tree(), "idle_frame")
+	_check(not is_instance_valid(first), "the window and its panel are gone")
+
+	# A changed tag is a rename: the old record goes with it, under the rule the
+	# session states once for every window that keeps a record. The window goes on
+	# holding the record under the tag that was kept, so a second keep is the same
+	# record rather than a second one.
+	var renamed = _open_window(host, session, "torch")
+	_type(renamed, ID_EDIT, "lantern")
+	_check(renamed.keep_draft().empty(), "a window keeps a renamed item")
+	_check(session.index_of("lantern") >= 0 and session.index_of("torch") < 0,
+		"the tag it was renamed to is the one the tree holds")
+	_check(renamed.loaded_id == "lantern", "and the window holds it under its new tag")
+	_check(renamed.get_parent().window_title() == "Item - lantern", "which the title follows")
+	_check(not renamed.has_draft() and session.modified,
+		"a window that has just kept its item holds nothing, while the file is marked unwritten")
+	_check(renamed.get_node(MODIFIED).visible, "and the bar's mark is the file's, not the window's")
+	_check(renamed.keep_draft().empty() and session.index_of("lantern") >= 0,
+		"keeping again with nothing typed keeps the same record")
+
+	# An item a placement names cannot be renamed: the document would not load, so
+	# the refusal is the session's own, in the words a removal is refused in.
+	var placed = _open_window(host, session, "sword")
+	_type(placed, ID_EDIT, "bright_sword")
+	var refused = placed.keep_draft()
+	_check(refused.size() == 1 and str(refused[0]).find("still place it") >= 0,
+		"renaming an item a placement names is refused: " + str(refused))
+	_check(session.index_of("sword") >= 0 and session.index_of("bright_sword") < 0,
+		"and the record stays under the tag the document still defines")
+	_check(placed.has_draft(), "with the window still holding what the author typed")
+	placed.get_parent().free()
+
+	# A form that is not ready keeps nothing: the window stays with the problems on
+	# the bar, and the question comes down rather than covering the form to be fixed.
+	var half = _open_window(host, session, "gem")
+	_type(half, ID_EDIT, "")
+	var problems = half.keep_draft()
+	_check(problems.size() == 1 and problems[0] == "item tag is required",
+		"a form with no tag keeps nothing: " + str(problems))
+	half.confirm_close()
+	half._on_close_action("keep")
+	_check(half.get_node(STATUS).text.find("Not kept: item tag is required") >= 0,
+		"a refused keep is on the bar: " + half.get_node(STATUS).text)
+	_check(not half.get_parent().is_queued_for_deletion(), "and the window stays to be fixed")
+	_check(not half.get_node(QUESTION).visible, "with the question out of the way")
+	half.get_parent().free()
+
+	# A node the tree no longer holds is a window with nothing left to be: with
+	# nothing typed in it there is nothing to keep and nothing to lose, so it goes.
+	var vacant = _open_window(host, session, "gem")
+	session.remove("gem")
+	_check(vacant.get_parent().is_queued_for_deletion(),
+		"a window whose item is removed with nothing typed in it goes")
+	yield(get_tree(), "idle_frame")
+
+	# With a change held it stays, says what happened, and asks in the words of the
+	# case: keeping puts the node back, which is the one way a removed node returns.
+	var held = _open_window(host, session, "lantern")
+	_type(held, NAME_EDIT, "Lantern of Ash")
+	session.remove("lantern")
+	_check(not held.get_parent().is_queued_for_deletion(), "a window holding a change stays")
+	_check(held.get_node(STATUS).text.find("another window") >= 0,
+		"and says the item was changed elsewhere: " + held.get_node(STATUS).text)
+	_check(not held.confirm_close(), "it still refuses to close")
+	_check(held.keep_button.text == "Put it back", "and the question offers to put the item back")
+	_check(held.get_node(QUESTION).dialog_text.find("not in the items any more") >= 0,
+		"saying what it is being asked about")
+	held._on_close_action("keep")
+	_check(session.index_of("lantern") >= 0, "keeping puts the removed item back")
+	_check(str(session.definition_for("lantern")["name"]["default"]) == "Lantern of Ash",
+		"with the change the window was holding")
+	yield(get_tree(), "idle_frame")
+	_check(not is_instance_valid(held), "and the window goes once the node is back")
+
+	# The form follows the tree when it is not holding typing of its own, and a node
+	# that was reloaded under it is filled from the file rather than kept.
+	var following = _open_window(host, session, "sword")
+	session.merge("sword", {"id": "sword", "name": {"default": "Bitter Sword"}})
+	_check(following.get_node(NAME_EDIT).text == "Bitter Sword",
+		"a window holding nothing is filled from the tree when its node moves")
+	_type(following, NAME_EDIT, "Keen Sword")
+	session.merge("sword", {"id": "sword", "name": {"default": "Blunt Sword"}})
+	_check(following.get_node(NAME_EDIT).text == "Keen Sword",
+		"while a window holding typing keeps it, and says so")
+	_check(following.get_node(STATUS).text.find("another window") >= 0,
+		"in the line that says a close will ask: " + following.get_node(STATUS).text)
+
+	# The window that owns the file writes what every window holds: Save asks each
+	# item window to keep first, so nothing typed in one is left out of the file.
+	_check(owner._on_save(), "the items window saves with an item window open")
+	var written = api.load_path(path)
+	_check(written.ok, "and the file it writes can be read back")
+	_check(_name_of(written.doc, "sword") == "Keen Sword",
+		"with the change held in the item window in it")
+	_check(_name_of(written.doc, "iron") == "Iron Shield",
+		"and the rest of the section as the items window holds it")
+	_check(following.get_node(NAME_EDIT).text == "Keen Sword",
+		"the item window's form left as the author had it")
+
+	# A window that cannot keep is a problem like any other, and the file is not
+	# written: the message names the window the form to fix is in.
+	_type(following, ID_EDIT, "")
+	_check(not owner._on_save(), "Save is refused while an item window's form is not ready")
+	_check(owner.get_node("StatusBar/CommitRow/StatusLabel").text.find("Item - sword") >= 0,
+		"and the refusal names the window it is about: " +
+			owner.get_node("StatusBar/CommitRow/StatusLabel").text)
+	_check(owner.get_node("StatusBar/CommitRow/StatusLabel").text.find("item tag is required") >= 0,
+		"with the form's own problem")
+	following.get_parent().free()
+
+	# The window is that tag's window: coming back to the item it already holds does
+	# not fill the form again over what is typed in it.
+	var again = _open_window(host, session, "sword")
+	_type(again, DESC_EDIT, "A blade the author is still writing")
+	again.show_node("sword", session)
+	_check(again.get_node(DESC_EDIT).text == "A blade the author is still writing",
+		"asking for the item a window already holds leaves what is typed in it")
+	again.get_parent().free()
+
+	# The form is the one place a record is typed, so the fields it draws are
+	# checked here: the switches that grey a row rather than take it away, what a
+	# cleared or switched-off field does to the record, the two kinds of card, and
+	# the record the form hands back - the fields it draws written, and everything
+	# it does not draw left as the file had it.
+	var form_host = Control.new()
+	add_child(form_host)
+	var form = FORM.instance()
+	form_host.add_child(form)
+	form.connect("changed", self, "_count_change")
+	changes = 0
+	form.populate(_wand())
+	_check(changes == 0, "filling the form is not an edit")
+	_check(form.weapon_check.pressed and form.damage_edit.text == "1d4",
+		"the form shows the record's weapon and its damage")
+	_check(form.ranged_check.pressed and form.max_range_spin.value == 30
+		and form.max_range_spin.editable,
+		"and the range it was written with, the switch holding the field open")
+	form.ranged_check.pressed = false
+	_check(not form.max_range_spin.editable and form.max_range_spin.value == 30,
+		"turning Ranged? off keeps the range and takes the field out of reach")
+	_check(form.max_range_spin.modulate.a < 1.0 and form.weapon_fields.modulate.a == 1.0,
+		"the range dims on its own while the rest of the weapon row stays lit")
+	var ranged_off_errors = []
+	var ranged_off = form.record(ranged_off_errors)
+	_check(ranged_off_errors.empty(), "a record the form can build has no problems")
+	_check(not ranged_off["aspects"]["weapon"].has("range"),
+		"and the range is out of the record while the switch is off")
+	_check(ranged_off["aspects"]["weapon"]["damage"]["backend"] == "legacy"
+		and ranged_off["aspects"]["weapon"]["damage_modifier"] == 2,
+		"while the parts of the weapon the form does not draw are left as they were")
+
+	form.weapon_check.pressed = false
+	_check(form.weapon_fields.visible and form.weapon_fields.modulate.a < 1.0
+		and not form.damage_edit.editable,
+		"turning Weapon? off greys its row rather than taking it away")
+	var without_weapon = form.record([])
+	_check(not without_weapon["aspects"].has("weapon"),
+		"and the aspect comes out of the record")
+	_check(without_weapon["aspects"].has("plot")
+		and without_weapon["aspects"]["equip"]["defence"] == 1,
+		"while the aspects the form does not draw stay")
+	form.weapon_check.pressed = true
+	form.damage_edit.text = ""
+	var no_damage = []
+	form.record(no_damage)
+	_check(no_damage.has("a weapon needs damage dice"),
+		"a weapon with no damage is refused: " + str(no_damage))
+	form.damage_edit.text = "1d4"
+
+	_check(form.equip_check.pressed
+		and form.slot_option.get_item_text(form.slot_option.get_selected()) == "hand",
+		"the form shows the slot the item is worn in")
+	var tail = _wand()
+	tail["aspects"]["equip"]["slot"] = "tail"
+	form.populate(tail)
+	var last_slot = form.slot_option.get_item_count() - 1
+	_check(form.slot_option.get_item_text(last_slot) == "tail"
+		and form.slot_option.get_selected() == last_slot,
+		"a slot the list does not name is offered as written and picked")
+	_check(form.record([])["aspects"]["equip"]["slot"] == "tail",
+		"and saved back unchanged")
+	_check(form.container_check.pressed and form.slots_spin.value == 4,
+		"the form shows how many things a container holds")
+	_check(form.charges_check.pressed and form.charges_spin.value == 3,
+		"and how many charges it carries")
+
+	var cards = form.override_cards.cards()
+	_check(cards.size() == 2, "one card per genre the record overrides: " + str(cards.size()))
+	_check(cards[0].genre() == "FANTASY" and cards[0].name_edit.text == "Wand of Ash",
+		"a name override is a card for its genre")
+	_check(cards[1].genre() == "WEIRD" and cards[1].desc_edit.text == "A weird wand.",
+		"and so is a description for a genre the toolset does not list")
+	_check(form.extra_genres.has("WEIRD"), "the genre the file uses is offered again")
+	form._on_add_override()
+	var no_genre = []
+	form.record(no_genre)
+	_check(no_genre.has("every genre override needs a genre"),
+		"a card with no genre is refused: " + str(no_genre))
+	cards = form.override_cards.cards()
+	cards[2].select_genre("FANTASY")
+	var twice = []
+	form.record(twice)
+	_check(twice.has("two genre overrides use FANTASY"),
+		"and two cards on one genre are refused: " + str(twice))
+	cards[2].select_genre("SCIENCE_FICTION")
+	cards[2].name_edit.text = "Wand of Embers"
+	var with_override = form.record([])
+	var written_override = ""
+	for entry in with_override["name"]["overrides"]:
+		if str(entry.get("genre", "")) == "SCIENCE_FICTION":
+			written_override = str(entry.get("value", ""))
+	_check(written_override == "Wand of Embers", "a card is written as an override of its genre")
+	cards[2].name_edit.text = ""
+	cards[2].desc_edit.text = ""
+	var empty_override = []
+	form.record(empty_override)
+	_check(empty_override.has("the SCIENCE_FICTION override needs a name or a description"),
+		"and a card with nothing on it is refused: " + str(empty_override))
+
+	var uses = form.use_cards.cards()
+	_check(uses.size() == 1 and uses[0].verb_edit.text == "wave"
+		and uses[0].success_edit.text == "Sparkles.",
+		"a use is a card for its verb and its message")
+	form._on_add_use()
+	uses = form.use_cards.cards()
+	var no_verb = []
+	form.record(no_verb)
+	_check(no_verb.has("every use needs a verb"), "a use with no verb is refused: " + str(no_verb))
+	uses[1].verb_edit.text = "wave"
+	var same_verb = []
+	form.record(same_verb)
+	_check(same_verb.has("two uses share the verb wave"),
+		"and two uses on one verb are refused: " + str(same_verb))
+	uses[1].verb_edit.text = "spark"
+	var written_uses = form.record([])["uses"]
+	_check(written_uses.size() == 2 and written_uses[1]["id"] == "spark",
+		"a card is written as a use of its verb")
+	_check(written_uses[0]["description"]["success"]["default"] == "Sparkles.",
+		"with the message it shows kept")
+
+	form.desc_edit.text = ""
+	_check(str(form.record([])["description"]["default"]) == "",
+		"clearing the description clears its default")
+	var rich = form.record([])
+	_check(str(rich.get("system", "")) == "OPEND6" and rich.has("gates"),
+		"keys the form does not draw are left as the file had them")
+	changes = 0
+	form.name_edit.text = "Wand of the Deep"
+	form.name_edit.emit_signal("text_changed", "Wand of the Deep")
+	_check(changes == 1, "a field typed in says the form changed")
+	form_host.queue_free()
+
+	# A window opened with nothing in hand reads the file itself: the module tree
+	# opens an item's window with no items window beside it, so this window is the
+	# one that holds the session for the run, and the save it drives (the File
+	# menu's, when the app is running) writes the section.
+	var alone = WINDOW.instance()
+	add_child(alone)
+	alone.show_node("sword")
+	_check(alone.session != null and alone.session.path == path,
+		"a window opened with no session in hand reads the file itself")
+	_check(alone.get_node(ID_EDIT).text == "sword" and
+		alone.get_node(NAME_EDIT).text == "Keen Sword",
+		"and shows the record it was opened on")
+	_check(alone.get_node(STATUS).text == "Editing sword",
+		"saying it is editing it, and nothing more: " + alone.get_node(STATUS).text)
+
+	alone.show_node("iron")
+	_type(alone, NAME_EDIT, "Iron Wall")
+	_check(alone.has_draft(), "typing here is a change the window holds")
+	_check(alone._on_save(), "its Save writes the file with no items window open")
+	var written_alone = api.load_path(path)
+	_check(written_alone.ok and _name_of(written_alone.doc, "iron") == "Iron Wall",
+		"with the change in it: " + _name_of(written_alone.doc, "iron"))
+	_check(not alone.has_draft(), "and the window holds nothing more")
+	_check(not alone.get_node(MODIFIED).visible, "with the bar's mark cleared")
+	_check(alone.confirm_close(), "with nothing held, it lets the panel close")
+	alone.queue_free()
+
+	# The item windows are the file's windows: they go when the window that owns the
+	# file goes, since one left behind would be editing a tree nothing writes.
+	var following_owner = _open_window(host, session, "sword")
+	owner._free_window()
+	yield(get_tree(), "idle_frame")
+	_check(not is_instance_valid(following_owner), "an item window goes with the items window")
+	_check(not is_instance_valid(owner), "and the items window goes itself")
+
+	print("--- %d failure(s) ---" % failures)
+	if failures > 0:
+		OS.exit_code = 1
+	get_tree().quit()
+
+
+# Opens a window on one item the way the module tree does: the panel first, then
+# the window in it, then the node it is to hold.
+func _open_window(host: Node, session, id: String):
+	var panel = PANEL.instance()
+	host.add_child(panel)
+	var window = WINDOW.instance()
+	panel.add_child(window)
+	window.show_node(id, session)
+	return window
+
+
+# Types into a field: the value, and the signal a hand on it would send, since
+# setting the text of a line edit says nothing.
+func _type(window, node_path: String, text: String) -> void:
+	var field = window.get_node(node_path)
+	field.text = text
+	field.emit_signal("text_changed", text)
+
+
+# A record with more in it than the form draws: aspects it only partly shows, a
+# genre the toolset's list does not name, a use with a message, and keys no field
+# of the form is about.
+func _wand() -> Dictionary:
+	return {
+		"id": "wand",
+		"name": {"default": "Wand", "overrides": [{"genre": "FANTASY", "value": "Wand of Ash"}]},
+		"description": {"default": "A wand.", "overrides": [{"genre": "WEIRD", "value": "A weird wand."}]},
+		"aspects": {
+			"weapon": {
+				"damage": {"raw": "1d4", "backend": "legacy"},
+				"damage_modifier": 2,
+				"range": {"type": "ranged", "max_range": 30},
+			},
+			"equip": {"slot": "hand", "defence": 1},
+			"container": {"slots": 4},
+			"charges": {"max": 3, "recharge": "dawn"},
+			"plot": true,
+		},
+		"uses": [{"id": "wave", "description": {"success": {"default": "Sparkles."}}}],
+		"system": "OPEND6",
+		"gates": {"plot": ["wand_found"]},
+	}
+
+
+func _count_change() -> void:
+	changes += 1
+
+
+func _name_of(doc: Dictionary, id: String) -> String:
+	for definition in api.definitions_of(doc):
+		if typeof(definition) == TYPE_DICTIONARY and str(definition.get("id", "")) == id:
+			return str(definition.get("name", {}).get("default", ""))
+	return ""
+
+
+func _module() -> Dictionary:
+	var doc = api.empty_document()
+	doc["items"]["item_definitions"] = [
+		{"id": "sword", "name": {"default": "Iron Sword"},
+			"description": {"default": "A blade of the old realm"}},
+		{"id": "torch", "name": {"default": "Torch"}},
+		{"id": "gem", "name": {"default": "Gem"}},
+		{"id": "iron", "name": {"default": "Iron Shield"}},
+		_wand(),
+	]
+	# A provision places the sword, so a rename of it is refused the way a removal
+	# is: the document would not load with a placement naming nothing.
+	doc["regions"] = [{"name": "Realm", "description": "", "locations": [
+		{"name": "Island", "description": "", "spaces": [
+			{"id": "Shore_001", "action": "ShowText", "action_params": [], "text": "",
+				"options": [], "provisions": [{"id": "sword", "quantity": 1}]},
+		]},
+	]}]
+	return doc
+
+
+func _write_json(path: String, doc: Dictionary) -> void:
+	var file = File.new()
+	file.open(path, File.WRITE)
+	file.store_string(JSON.print(doc, "  "))
+	file.close()
+
+
+func _check(condition: bool, label: String) -> void:
+	if condition:
+		print("PASS  " + label)
+	else:
+		failures += 1
+		print("FAIL  " + label)

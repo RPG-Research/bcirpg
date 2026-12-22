@@ -1,9 +1,13 @@
 #MAIN MENU TEST:
 #	Checks the app's entry screen: it asks for a module when it has none,
 #	remembers the one that is opened, refuses a module that is not there, and
-#	does not ask at all when it is a menu held inside another scene. The form
-#	carries the app's actions and the launcher, and no module row. The View menu
-#	opens the module tree and the two editors, raising the window that is there.
+#	does not ask at all when it is a menu held inside another scene. The row
+#	carries the app's actions, and no button of its own: the wizards the app
+#	opens are items of the row, under View and Tools. The View menu opens the
+#	module tree, the module window, the items editor, the creatures editor and
+#	the regions list, raising the window that is there; Tools opens genre
+#	substitution and the older module editor. A module the app remembers at
+#	startup puts the module tree up once the frame turns, below the menu row.
 #	Run: godot3 --no-window --path Main res://test_scripts/main_menu_test.tscn
 
 extends Node
@@ -12,11 +16,15 @@ const MENU = preload("res://screens/main_menu.tscn")
 const PANEL = preload("res://user_interface/PersistentWindow.tscn")
 const RefusingContent = preload("res://test_scripts/close_refusing_content.gd")
 const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
+const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
 
 const MODULE_TREE_SCENE := "res://screens/module_tree/module_tree.tscn"
 const ITEMS_SCENE := "res://screens/wizards/item_creation/item_creation_wizard.tscn"
-const REGIONS_SCENE := "res://screens/wizards/module_creation/module_creation_wizard.tscn"
+const REGIONS_SCENE := "res://screens/regions_editor/regions_editor.tscn"
+const MODULE_SCENE := "res://screens/module_editor/module_editor.tscn"
+const GENRE_SCENE := "res://screens/wizards/genre_substitution/genre_substitution_wizard.tscn"
+const MODULE_CREATION_SCENE := "res://screens/wizards/module_creation/module_creation_wizard.tscn"
 
 var failures = 0
 var home = ""
@@ -46,8 +54,8 @@ func _ready() -> void:
 	var menu = MENU.instance()
 	add_child(menu)
 	yield(get_tree(), "idle_frame")
-	_check(menu.get_node_or_null("VBoxContainer/ModuleRow") == null,
-		"the menu does not carry the module on its form")
+	_check(menu.get_node_or_null("VBoxContainer") == null,
+		"the menu carries no column of buttons on its form")
 	_check(menu.get_node_or_null("ModuleDialog") != null, "the menu holds the module picker")
 	_check(menu.module_dialog.mode == FileDialog.MODE_OPEN_FILE, "and the picker chooses a file")
 	_check(not menu.wants_module(), "a menu held inside another scene does not ask for one")
@@ -132,28 +140,46 @@ func _ready() -> void:
 	# what a test presses.
 	var file_menu = menu.get_node_or_null("MenuBar/MenuRow/File")
 	var view_menu = menu.get_node_or_null("MenuBar/MenuRow/View")
+	var tools_menu = menu.get_node_or_null("MenuBar/MenuRow/Tools")
 	var help_menu = menu.get_node_or_null("MenuBar/MenuRow/Help")
-	_check(file_menu is MenuButton and view_menu is MenuButton and help_menu is MenuButton,
-		"the app has a menu row")
-	_check(file_menu.text == "File" and view_menu.text == "View" and help_menu.text == "Help",
-		"with the app's own menus on it, File, View and Help in that order")
+	_check(file_menu is MenuButton and view_menu is MenuButton and tools_menu is MenuButton
+		and help_menu is MenuButton, "the app has a menu row")
+	_check(file_menu.text == "File" and view_menu.text == "View" and tools_menu.text == "Tools"
+		and help_menu.text == "Help", "with the app's own menus on it, File, View, Tools and Help in that order")
 	var file_items = file_menu.get_popup()
-	_check(file_items.get_item_count() == 3, "the File menu holds the actions declared for it")
+	_check(file_items.get_item_count() == 5, "the File menu holds the actions declared for it")
 	_check(file_items.get_item_text(0) == "New module..." and
 		file_items.get_item_text(1) == "Open module..." and
-		file_items.get_item_text(2) == "Quit", "and says what they are")
+		file_items.get_item_text(2) == "Save" and
+		file_items.get_item_text(3) == "Reload" and
+		file_items.get_item_text(4) == "Quit", "and says what they are")
 	_check(file_items.get_item_id(0) == menu.ACTION_NEW_MODULE and
 		file_items.get_item_id(1) == menu.ACTION_OPEN_MODULE and
-		file_items.get_item_id(2) == menu.ACTION_QUIT, "and answers with the ids they were given")
-	_check(file_items.get_item_accelerator(2) == (KEY_MASK_CTRL | KEY_Q), "Quit shows the key that answers for it")
+		file_items.get_item_id(2) == menu.ACTION_SAVE and
+		file_items.get_item_id(3) == menu.ACTION_RELOAD and
+		file_items.get_item_id(4) == menu.ACTION_QUIT, "and answers with the ids they were given")
+	_check(file_items.get_item_accelerator(2) == (KEY_MASK_CTRL | KEY_S),
+		"Save shows the key that answers for it")
+	_check(file_items.get_item_accelerator(4) == (KEY_MASK_CTRL | KEY_Q), "Quit shows the key that answers for it")
 	var view_items = view_menu.get_popup()
-	_check(view_items.get_item_count() == 3, "the View menu holds the windows it opens")
+	_check(view_items.get_item_count() == 5, "the View menu holds the windows it opens")
 	_check(view_items.get_item_text(0) == "Module Tree" and
-		view_items.get_item_text(1) == "Items" and
-		view_items.get_item_text(2) == "Regions", "with their names and no question mark")
+		view_items.get_item_text(1) == "Module" and
+		view_items.get_item_text(2) == "Items" and
+		view_items.get_item_text(3) == "Creatures" and
+		view_items.get_item_text(4) == "Regions", "with their names and no question mark")
 	_check(view_items.get_item_id(0) == menu.ACTION_VIEW_MODULE_TREE and
-		view_items.get_item_id(1) == menu.ACTION_VIEW_ITEMS and
-		view_items.get_item_id(2) == menu.ACTION_VIEW_REGIONS,
+		view_items.get_item_id(1) == menu.ACTION_VIEW_MODULE and
+		view_items.get_item_id(2) == menu.ACTION_VIEW_ITEMS and
+		view_items.get_item_id(3) == menu.ACTION_VIEW_CREATURES and
+		view_items.get_item_id(4) == menu.ACTION_VIEW_REGIONS,
+		"and answers with the ids they were given")
+	var tools_items = tools_menu.get_popup()
+	_check(tools_items.get_item_count() == 2, "the Tools menu holds the two tools the buttons used to be")
+	_check(tools_items.get_item_text(0) == "Genre Substitution" and
+		tools_items.get_item_text(1) == "Module Creation", "and says what they are")
+	_check(tools_items.get_item_id(0) == menu.ACTION_GENRE_SUBSTITUTION and
+		tools_items.get_item_id(1) == menu.ACTION_MODULE_CREATION,
 		"and answers with the ids they were given")
 	var help_items = help_menu.get_popup()
 	_check(help_items.get_item_count() == 1 and help_items.get_item_text(0) == "About", "the Help menu holds About")
@@ -176,14 +202,29 @@ func _ready() -> void:
 	var items_panel = WindowOpener.find_scene(menu, ITEMS_SCENE)
 	_check(items_panel != null and items_panel.window_title() == "Items",
 		"View > Items brings up the items editor")
+	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_MODULE)
+	var module_panel = WindowOpener.find_scene(menu, MODULE_SCENE)
+	_check(module_panel != null and module_panel.window_title().begins_with("Module"),
+		"View > Module brings up the module window: " +
+			(module_panel.window_title() if module_panel != null else "none"))
 	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_REGIONS)
 	var regions_panel = WindowOpener.find_scene(menu, REGIONS_SCENE)
-	_check(regions_panel != null and regions_panel.window_title() == "Module Editor",
-		"View > Regions brings up the module editor")
+	_check(regions_panel != null and regions_panel.window_title() == "Regions",
+		"View > Regions brings up the regions list")
+	_check(WindowOpener.find_scene(menu, MODULE_CREATION_SCENE) == null,
+		"and not the older module editor")
 	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_MODULE_TREE)
 	var tree_panel = WindowOpener.find_scene(menu, MODULE_TREE_SCENE)
 	_check(tree_panel != null and tree_panel.window_title() == "Module Tree",
 		"View > Module Tree brings up the module tree")
+	tools_items.emit_signal("id_pressed", menu.ACTION_GENRE_SUBSTITUTION)
+	var genre_panel = WindowOpener.find_scene(menu, GENRE_SCENE)
+	_check(genre_panel != null and genre_panel.window_title() == "Genre Substitution",
+		"Tools > Genre Substitution brings up the genre wizard")
+	tools_items.emit_signal("id_pressed", menu.ACTION_MODULE_CREATION)
+	var creation_panel = WindowOpener.find_scene(menu, MODULE_CREATION_SCENE)
+	_check(creation_panel != null and creation_panel.window_title() == "Module Editor",
+		"Tools > Module Creation brings up the older module editor")
 	var marker = Control.new()
 	menu.add_child(marker)
 	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_ITEMS)
@@ -194,7 +235,74 @@ func _ready() -> void:
 	tree_panel.queue_free()
 	items_panel.queue_free()
 	regions_panel.queue_free()
+	genre_panel.queue_free()
+	creation_panel.queue_free()
 	yield(get_tree(), "idle_frame")
+
+	# Choosing another module writes what the frame holds for the one it leaves:
+	# a window's work is merged when it closes and kept by the frame, so this is
+	# where the kept tree reaches the file.
+	var leaving = ItemSession.new()
+	_check(leaving.open(new_path), "the current module opens into a session the frame holds")
+	leaving.doc["_notes"] = ["Kept for the next module."]
+	ItemSession.hold(menu, leaving)
+	menu._on_module_file_selected(module)
+	_check(ItemDocument.new().load_path(new_path).doc["_notes"] ==
+		["Kept for the next module."],
+		"choosing another module writes the work the frame held for this one")
+	_check(CurrentModule.path == module, "and the chosen module is current")
+
+	# Save and Reload are the app's, not a button on each editor: both work on the
+	# session the current module's windows share. Save writes that one file - a
+	# session the run read earlier and left is not rewritten by a Save aimed at
+	# the module the author is in - and Reload reads this file again, dropping
+	# what was only in memory.
+	var elsewhere = home + "/Elsewhere.json"
+	_write(elsewhere, JSON.print(ItemDocument.new().empty_document(), "  "))
+	# The module opened above was only a file that exists: reading it into a
+	# session asks for a module document, so it is written as one here.
+	_write(module, JSON.print(ItemDocument.new().empty_document(), "  "))
+	var left = ItemSession.new()
+	_check(left.open(elsewhere), "a second module is read and kept by the run")
+	left.doc["_notes"] = ["Not the module being saved."]
+	ItemSession.hold(menu, left)
+	var current = ItemSession.new()
+	_check(current.open(module), "the current module is read into the session its windows share")
+	current.doc["_notes"] = ["Written by the File menu."]
+	ItemSession.hold(menu, current)
+	file_items.emit_signal("id_pressed", menu.ACTION_SAVE)
+	_check(ItemDocument.new().load_path(module).doc["_notes"] ==
+		["Written by the File menu."], "File > Save writes the current module's session")
+	_check(ItemDocument.new().load_path(elsewhere).doc["_notes"].empty(),
+		"and only that module: a session the run left is not rewritten")
+	_check(not menu.notice_dialog.visible, "and a save that worked puts up no notice")
+	current.doc["_notes"] = ["Only in memory."]
+	file_items.emit_signal("id_pressed", menu.ACTION_RELOAD)
+	_check(current.doc["_notes"] == ["Written by the File menu."],
+		"File > Reload reads the file again, dropping what was only in memory")
+	_check(InputMap.has_action(menu.SAVE_ACTION), "and Ctrl+S is an input action like Ctrl+Q")
+	current.doc["_notes"] = ["Typed with Ctrl+S."]
+	var save_key = InputEventKey.new()
+	save_key.scancode = KEY_S
+	save_key.control = true
+	save_key.pressed = true
+	Input.parse_input_event(save_key)
+	yield(get_tree(), "idle_frame")
+	_check(ItemDocument.new().load_path(module).doc["_notes"] == ["Typed with Ctrl+S."],
+		"so Ctrl+S saves with no menu open")
+
+	# Choosing another module closes the windows open on the one it leaves: what
+	# they held was written above, and they are windows on a file that is no
+	# longer current. The module tree is the frame's own window and follows.
+	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_ITEMS)
+	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_MODULE)
+	_check(_count_scene(menu, ITEMS_SCENE) == 1 and _count_scene(menu, MODULE_SCENE) == 1,
+		"two windows are open on the current module")
+	menu._on_module_file_selected(new_path)
+	yield(get_tree(), "idle_frame")
+	_check(_count_scene(menu, ITEMS_SCENE) == 0 and _count_scene(menu, MODULE_SCENE) == 0,
+		"choosing another module closes the windows open on the one it leaves")
+	_check(CurrentModule.path == new_path, "and the chosen module is current")
 
 	# Quit is the app's, not the tree's: with a window holding work, the app
 	# stays and the window is asked. Quitting straight through get_tree().quit()
@@ -333,7 +441,11 @@ func _ready() -> void:
 
 	menu._unhandled_input(_key_event(KEY_RIGHT))
 	yield(get_tree(), "idle_frame")
-	_check(not view_items.visible and help_items.visible, "and the one after that")
+	_check(not view_items.visible and tools_items.visible, "and the one after that")
+
+	menu._unhandled_input(_key_event(KEY_RIGHT))
+	yield(get_tree(), "idle_frame")
+	_check(not tools_items.visible and help_items.visible, "and the next one along")
 
 	menu._unhandled_input(_key_event(KEY_RIGHT))
 	yield(get_tree(), "idle_frame")
@@ -398,6 +510,25 @@ func _ready() -> void:
 		"and the band its frame draws is as tall as the title")
 	_check(theme_font != null and app_menu.about_dialog.get_label().margin_top == 12,
 		"and the dialog's text keeps the frame's padding below the band")
+	# The dialog a module is opened with is the one an author meets first, and its
+	# band stands against the menu bar, which is made of the same light the band
+	# is: with nothing between them the two run together into one grey.
+	var module_edge = app_menu.module_dialog.get_node_or_null("Edge")
+	var module_line = module_edge.get_stylebox("panel") if module_edge != null else null
+	_check(module_line != null and not module_line.draw_center and module_line.border_width_top == 1
+		and module_line.border_color == UiScale.WINDOW_EDGE,
+		"and the dialog a module is opened with wears the app's line, in the windows' own colour")
+	if module_line != null:
+		var module_band = float(app_menu.module_dialog.get_constant("title_height", "WindowDialog"))
+		var module_drawn = Rect2(
+			module_edge.rect_position - Vector2(module_line.expand_margin_left, module_line.expand_margin_top),
+			module_edge.rect_size + Vector2(module_line.expand_margin_left + module_line.expand_margin_right,
+				module_line.expand_margin_top + module_line.expand_margin_bottom))
+		_check(module_drawn == Rect2(Vector2(-1.0, -module_band - 1.0),
+			app_menu.module_dialog.rect_size + Vector2(2.0, module_band + 2.0)),
+			"the line covering the whole of it, the band against the menu bar included")
+	_check(app_menu.notice_dialog.has_node("Edge") and app_menu.about_dialog.has_node("Edge"),
+		"as does every other dialog the screen holds")
 	UiScale.set_scale(1.0)
 
 	# Chosen before the frame turns, which is what keeps the deferred ask from
@@ -408,6 +539,27 @@ func _ready() -> void:
 	_check(WindowOpener.find_scene(app_menu, MODULE_TREE_SCENE) != null,
 		"and opens the module tree with the module")
 	app_menu.queue_free()
+	yield(get_tree(), "idle_frame")
+
+	# A module the app already has when the screen is built - the app's own
+	# start, with a remembered module - puts the module tree up once the frame
+	# turns: the autoload opened the module before this screen existed, so the
+	# screen asks after it. The tree opens below the menu row, where its title
+	# bar can be read and the menus reached.
+	var quiet_menu = MENU.instance()
+	get_tree().root.add_child(quiet_menu)
+	yield(get_tree(), "idle_frame")
+	yield(get_tree(), "idle_frame")
+	var quiet_tree = WindowOpener.find_scene(quiet_menu, MODULE_TREE_SCENE)
+	_check(quiet_tree != null and quiet_tree.window_title() == "Module Tree",
+		"a module remembered at startup puts the module tree up")
+	var quiet_bar = quiet_menu.get_node("MenuBar")
+	_check(quiet_tree != null and
+		quiet_tree.get_node("move").get_global_rect().position.y >=
+			quiet_bar.get_global_rect().position.y + quiet_bar.rect_size.y,
+		"below the menu row rather than over it")
+	quiet_menu.queue_free()
+	yield(get_tree(), "idle_frame")
 
 
 	print("--- %d failure(s) ---" % failures)

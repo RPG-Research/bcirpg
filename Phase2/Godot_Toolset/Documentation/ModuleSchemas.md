@@ -63,7 +63,10 @@ One JSON file per module. Its keys are the module's own, once, at the top:
 
 The frame's Module Tree window browses the subschemas read-only — the items by tag and
 default name, the creatures the same way, the regions down to their spaces — and opens with the
-module. It never writes; the editors are the scenes that edit the document's sections.
+module. §4's placements are browsed where they are held: a space carries the people standing in it
+and the things placed in it as rows of its own, a person's kit under the person and a container's
+contents under the container. It never writes; the editors are the scenes that edit the document's
+sections.
 
 Each subschema is one section for a save, so the module toolset and the items toolset are two
 writers on one document, and a save names only the section it changed — the section ownership
@@ -155,9 +158,10 @@ it rather than pointed at — under the source's own resref, which is the only h
 blueprint has — carrying the source's words where the source has any and nothing but the id
 where it does not. This is the rule the converted module forced: it names NWN's stock blueprints
 for fourteen of its fifteen occupants and sixteen of its twenty-seven placement records, and now
-defines every one of them itself. `ItemDocument` enforces the rule on the item side, refusing a
-document whose placements name an unknown definition, which is what the converted file used to
-be; nothing checks the creature side yet.
+defines every one of them itself. `ItemDocument` enforces the rule on both sides: it refuses a
+document whose placements name an unknown item definition and one whose occupants name an unknown
+creature definition, the same walk answering the editors' refusal to remove or rename a definition
+something still places.
 
 ### The items subschema
 
@@ -174,6 +178,19 @@ and its field registry is `item_schema.json`.
 exist unplaced. `CharacterSchema.md` is not this — its characters are the ones a player plays,
 and a module defines the ones it places. Nothing reads these records at play yet; they are
 piece 1 of `ScriptsAndState.md`.
+
+It is edited the items section's way too: the creatures editor (`screens/creatures_editor`) is
+the section's list and its one Save, and a person's own fields — the tag, the default name, the
+genre overrides, the conversation — are set only in the window opened on that person
+(`screens/creature_editor`). That window is the one window that can also write: opened from the
+module tree with no section window beside it, it reads the file itself, holds the session, and its
+Save writes the creatures section — the section save the list uses, faults elsewhere reported
+rather than refusing (`ModuleEditor.md` §8 q12). Opened from the list, it joins the list's session
+and either Save is the same write; every Save merges the typing still held in every open window
+before it writes (`ItemSession.merge_open_windows`). Closing a window never writes: it merges into
+the session's tree, which the frame keeps for the run, and choosing another module or leaving the
+app writes every held file (`ItemSession.flush`) and then closes the windows open on the module it
+leaves.
 
 The section exists because `items` alone made a person unable to be defined. An item
 definition may exist without a placement — the module's castle key is shipped for a script to
@@ -250,7 +267,14 @@ What else travels with the occupant, each present only when the module supplied 
   placed without a name and whose stock blueprint this module has no name for either, so there
   the space's prose is what a player has to go on.
 - `conversation` — the dialogue the placement carries, by its resref. A space can hold two people
-  carrying different conversations, so this is per person and not per space.
+  carrying different conversations, so this is per person and not per space. The dialogue itself is
+  not stored apart from the places it runs in: the module holds it as the spaces its entries are,
+  named `<branch>__<resref>_eNN`, and `middleware/module/Conversations.gd` reads that convention
+  (the resrefs a document holds, one conversation's entries, where its first entry sits). The
+  creature editor and the place form pick the resref from what the document holds and offer to
+  open the first entry's space window; the place form treats its item, creature and destination
+  pickers the same way, each carrying Open to the record it names. `ModuleEditor.md` has the
+  foreign-key treatment and which gate refuses a name no space answers.
 - `provisions` — what the person starts holding, in the same shape and by the same rule as a
   space's: held by the holder, so a person's kit is written on the person. The opening
   paragraph's "in time, a character's starting kit" is this holder; a placed person's holdings

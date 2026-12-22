@@ -1,155 +1,181 @@
 #ITEM CREATION WIZARD:
 #	Authoring screen for the items of a module. The file it works on is the module
-#	document (ModuleSchemas.md): its "items" subschema is what this wizard reads and
-#	writes through ItemDocument, and its regions are carried through untouched. A
-#	file begun before the module document held the items - the old companion file -
-#	is read as one, so nothing the author was working on is lost. The record is
-#	validated and a stale revision cannot clobber another writer's section. This
-#	file holds the document, the file, the status line and the window; the list and
-#	the form are nodes with scripts of their own (item_list.gd, item_form.gd).
-#	An item has no genre field. It has a default name and description, plus any
-#	number of genre overrides, each drawn in its own group.
-#	Uses are a list too: one group per use, each with a verb and its success text.
-#	An item and its uses keep the keys the form does not show - a gate, a plot or
-#	scripts aspect, a use's effect - so editing one never loses them.
-#	The file carries what belongs to the module rather than to an item, edited
-#	above the list and written with the items: which module it is, which game
-#	system its numbers are written in, and the author's own notes. The module is
-#	the file's name, without the extension (and, for an old companion file, the
-#	suffix that says it holds items), so the name a file claims and the name it
-#	is written under cannot drift apart. The system
-#	is chosen from the toolset's list of the systems it knows, and a file that
-#	names one the list does not carry keeps it in the picker rather than being
-#	rewritten behind the author's back.
-#	The commit row and the status line sit outside the scrolling form, so Save is
-#	always reachable. The row is one line tall: the buttons keep the height the
-#	theme gives them and the status is a single line that clips rather than
-#	wrapping, with the whole message kept as its tooltip. A refusal with more than
-#	one problem says how many beside the line, and that button opens the list:
-#	a file with twelve problems is read there, not squeezed into the line.
-#	Aspect rows stay in place and grey out rather than vanish,
-#	and the numeric fields are spin boxes of one fixed width, room for six
-#	digits, so a bad number cannot be typed and the row does not stretch.
-#	Max range is gated the same way one level down: it stays uneditable and
-#	dimmed until Ranged? is on, because the value is ignored until then.
-#	Above the form, every definition in the file is listed by tag and default
-#	name, with Add and Remove beside the heading. Selecting a row fills the form
-#	with that item; switching away keeps what was typed, in memory, so a session
-#	can work through the whole file and Save writes all of it at once. The file is
-#	read on open and when Reload is pressed. A file that cannot be read is not
-#	shown as an empty one: the list says so, the form is cleared, and Save refuses
-#	rather than overwriting what it could not parse. The list is as tall as the
-#	rows it holds, up to five, and scrolls within itself beyond that; an empty one
-#	says so. A line divides the list from the form and runs to the panel's edges,
-#	and the status bar carries a "* Modified" mark while the edits held in memory
-#	have not been written; Save and Reload clear it. Closing the wizard with
-#	edits held in memory asks whether to save them, discard them or stay, and so
-#	does closing the app. A Show JSON button opens a read-only window printed
-#	the way Save writes the file, and refreshes it in place if pressed again.
+#	document (ModuleSchemas.md): its "items" subschema is what this window reads
+#	and writes through ItemDocument, and its regions are carried through untouched.
+#	A file begun before the module document held the items - the old companion file
+#	- is read as one, so nothing the author was working on is lost. The record is
+#	validated and a stale revision cannot clobber another writer's section.
+#	This window is the list: every definition the file holds, by tag and default
+#	name, with Edit, Add and Remove beside the heading, and the commit row below
+#	it. An item's own fields are not drawn here - they are the item's window
+#	(item_description.gd), which is the one place a record is typed: a row opens it
+#	by double-click or by Edit, and Add makes a record with a tag and a default
+#	name and opens it at once. The document, the file it was read from and whether
+#	it has been written are the session's (middleware/items/ItemSession.gd), so a
+#	window opened on one node of the tree works on the same tree rather than on a
+#	copy of the same file: it joins the session another window already holds, the
+#	frame keeps that session for the run, and it reads and merges records through
+#	it rather than holding the document itself.
+#	The fields that belong to the module rather than to an item - which module the
+#	file is, which game system its numbers are written in, and the author's notes -
+#	are the module editor's (screens/module_editor). They live in the same tree,
+#	and this window writes them as the tree holds them: saving the items never
+#	rewrites the header another window edits.
+#	The commit row and the status line sit outside the list, so the mark and the
+#	problems are always in sight. The row is one line tall: the buttons keep the
+#	height the theme gives them and the status is a single line that clips rather
+#	than wrapping, with the whole message kept as its tooltip. A refusal with more
+#	than one problem says how many beside the line, and that button opens the
+#	list: a file with twelve problems is read there, not squeezed into the line.
+#	The list fills the window it is given and scrolls within itself, and its tag
+#	column is drawn at the longest tag on show; an empty file says so, and a file
+#	that could not be read says that instead, because it may well hold items and
+#	Add is not the way to fix it.
+#	The file is read on open. A file that cannot be read is not shown as an empty
+#	one: the list says so and File > Save refuses rather than overwriting what it
+#	could not parse. The status bar carries a "* Modified" mark while the edits
+#	held in the tree have not been written; File > Save and File > Reload clear
+#	it. Closing the wizard with edits held in the tree asks whether to save
+#	them, discard them or stay; closing the app writes what the run holds first
+#	(ItemSession.flush), so a window left with nothing unsaved closes without the
+#	question. A Show JSON button opens a read-only window printed the way Save
+#	writes the items section - this window's subtree, not the whole file - and
+#	refreshes it in place if pressed again. The window carries no Save and no
+#	Reload button: one module is open, so writing it and reading it again are
+#	the app's File menu's, and every window on the module follows.
 #	The wizard edits the current module (CurrentModule), the module document the
 #	app is working on: its items section. Opening a module is the frame's job -
 #	File > Open module... on the app's menu - so the wizard carries no path field
 #	and no picker of its own. It opens on the module that is current when it is
-#	opened and Reload reads the current one again; a wizard already open goes on
-#	working on the file it holds, so an edit is never written over a module
-#	opened after it. With no module open it says so and Save refuses.
+#	opened, and File > Reload reads the current one again; a wizard already open
+#	goes on working on the file it holds, so an edit is never written over a
+#	module opened after it. With no module open it says so and Save refuses.
+#	The module tree's item row opens the window that edits that item alone
+#	(item_description.gd): it joins this window's session - so this window comes up
+#	with it, as the file's owner - and merges its item back into the tree when it
+#	closes. Those windows are this file's windows as much as the list is: this one
+#	asks them to keep what they hold before it writes, and puts them away when it
+#	goes, and none of them ever writes a file.
 #	Deliberately absent in v1: per-use gates, resolution beyond auto, failure and
 #	empty texts, skill gates, economy, and placement.
 
 extends Control
 
-const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
-const GameSystems = preload("res://middleware/systems/GameSystems.gd")
-const OverrideCard = preload("res://screens/wizards/item_creation/genre_override_card.tscn")
-const UseCard = preload("res://screens/wizards/item_creation/use_card.tscn")
+const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const JsonPreview = preload("res://screens/wizards/item_creation/json_preview.tscn")
 const UserPath = preload("res://user_interface/user_path.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
-# What a file named for a module's items ends in. The module's name is what is
-# left of it, so the wizard can say which module a file belongs to without the
-# author typing it twice.
-const ITEMS_SUFFIX := "_items.json"
+# The scene of the window opened on one item of this file. This window owns the
+# file, so it is the one that has to handle those windows: it asks them what they
+# hold before it writes, and puts them away when it goes.
+const ITEM_SCENE := "res://screens/wizards/item_creation/item_description.tscn"
+const ITEM_TITLE := "Item - %s"
 
 # What the panel would like to open at, the smallest it can be dragged to before
-# the form starts scrolling instead, and the room the panel's own chrome (the
+# the list starts scrolling instead, and the room the panel's own chrome (the
 # title bar above its rect and the status bar over its bottom edge) takes up.
 const OPEN_SIZE := Vector2(760, 620)
 const MIN_SIZE := Vector2(430, 320)
 const FRAME_ALLOWANCE := Vector2(30, 40)
-# The status bar keeps 3px above and below its row, and the form above it stops
+# The status bar keeps 3px above and below its row, and the list above it stops
 # 6px before the bar. The row is as tall as the theme's buttons.
 const STATUS_BAR_MARGIN := 3.0
 const STATUS_BAR_GAP := 6.0
-var api = ItemDocument.new()
-var base = {}
-var revision = ""
-var loaded_path = ""
-# Why the last load failed, if it did. The list and the JSON view say so, and
-# Save is left to refuse the file rather than overwrite what it could not read.
-var load_errors = []
-# The tag the form was filled from, so a changed tag can be treated as a rename.
-var loaded_id = ""
+# The document this window edits: the tree held in memory, the file it was read
+# from, why the last read failed if it did, and whether it has been written. It
+# belongs to the session rather than to this file, so a window opened on one node
+# of the tree, or the module editor, can be handed the same one and work on it.
+var session = ItemSession.new()
 # What the last refusal was about, so the list the button opens can be shown
 # again without the status line being read to find out.
 var problems = []
-var problems_title = "Problems"
-# Edits live in memory until Save, so the bar says so.
-var modified = false
+var problems_title := "Problems"
+# Set while this window is the one writing the tree. A change it made itself is
+# not news to it: the list it draws next is what it writes anyway, and the status
+# line is about to be set by the caller that wrote.
+var writing = false
 # The preview window this wizard opened, and the view inside it, so a second
 # press refreshes that window instead of stacking another. The window is the
 # wizard's own and closes with it.
 var json_window = null
 var json_preview = null
 
-onready var list = get_node("Scroll/VBox/Master/Rows/ItemsList")
-onready var reload_button = get_node("Scroll/VBox/Master/Rows/ModuleRow/ReloadButton")
-onready var view_json_button = get_node("Scroll/VBox/Master/Rows/ModuleRow/ViewJSONButton")
-onready var module_value = get_node("Scroll/VBox/Master/Rows/ModuleRow/ModuleValue")
-onready var system_option = get_node("Scroll/VBox/Master/Rows/SystemRow/SystemOption")
-onready var notes_edit = get_node("Scroll/VBox/Master/Rows/NotesRow/NotesEdit")
+onready var list = get_node("Master/ItemsList")
+onready var view_json_button = get_node("Master/ItemsHeader/ViewJSONButton")
 onready var close_dialog = get_node("CloseDialog")
-onready var form = get_node("Scroll/VBox/Form")
 onready var status_label = get_node("StatusBar/CommitRow/StatusLabel")
 onready var problems_button = get_node("StatusBar/CommitRow/ProblemsButton")
 onready var modified_label = get_node("StatusBar/CommitRow/ModifiedLabel")
-onready var save_button = get_node("StatusBar/CommitRow/SaveButton")
 onready var close_button = get_node("StatusBar/CommitRow/CloseButton")
 onready var problems_dialog = get_node("ProblemsDialog")
 onready var problems_list = get_node("ProblemsDialog/List")
 
 
 func _ready() -> void:
-	form.connect("changed", self, "_on_field_changed")
-	save_button.connect("pressed", self, "_on_save")
+	# The session is marked on this window's content, and so is the one a window
+	# opened later for the same file joins: one document, one tree, one writer at
+	# a time (ItemSession.find).
+	_join_session()
 	close_button.connect("pressed", self, "_on_close")
-	reload_button.connect("pressed", self, "_reload_items")
 	view_json_button.connect("pressed", self, "_on_view_json")
 	problems_button.connect("pressed", self, "_on_problems_pressed")
 	problems_dialog.get_ok().text = "Close"
 	close_dialog.get_ok().text = "Discard"
+	close_dialog.get_cancel().text = "Stay"
 	close_dialog.add_button("Save and close", true, "save")
+	# The list picks a row; the row's own window is where it is edited.
 	list.connect("row_selected", self, "_on_row_selected")
+	list.connect("row_activated", self, "_on_row_activated")
+	list.connect("edit_requested", self, "_on_edit_item")
 	list.connect("add_requested", self, "_on_add_item")
 	list.connect("remove_requested", self, "_on_remove_item")
-	system_option.connect("item_selected", self, "_on_field_changed")
-	notes_edit.connect("text_changed", self, "_on_field_changed")
-	_fill_systems("")
 	fit_dialogs()
 	fit_status_bar()
 	_size_window()
 	_set_window_title("Items")
-	_reload_items()
+	_open_current()
+
+
+#FUNCTION: The file this window works on
+#Notes: A window for this file may already be holding its tree - the module
+#	editor, or a second items window the frame raised - and reading the file over
+#	it would drop what that window has not written. So the window joins the
+#	session it finds and keeps its own; only a file no window holds is read here.
+func _open_current() -> void:
+	if CurrentModule.path == "":
+		_show_no_module()
+		return
+	var held = ItemSession.find(_host(), CurrentModule.path)
+	if held != null:
+		session = held
+		_join_session()
+		_show_document()
+		_set_status("Loaded %d item(s) from %s" % [session.definitions().size(), _spelling(session.path)])
+		return
+	_load_module(CurrentModule.path)
+
+
+func _join_session() -> void:
+	if not session.is_connected("modified_changed", self, "_on_modified_changed"):
+		session.connect("modified_changed", self, "_on_modified_changed")
+	if not session.is_connected("changed", self, "_on_session_changed"):
+		session.connect("changed", self, "_on_session_changed")
+	set_meta(ItemSession.SESSION_META, session)
+	ItemSession.hold(_host(), session)
+	# The mark is the tree's, so a window joining a file that has already been
+	# edited shows it: the signal only says when the flag moves.
+	modified_label.visible = session.modified
 
 
 func _size_window() -> void:
 	# The persistent window panel opens at half the app window, which leaves most
-	# of this form below the fold. Ask for as much room as the form wants at the
+	# of this list below the fold. Ask for as much room as the list wants at the
 	# size the type is drawn - a bigger type wants a bigger panel - but no more
 	# than the app window has to give: a panel wider than the window puts its own
 	# resize borders off the edge, where they cannot be grabbed to shrink it
 	# back. Whatever it opens at, the floor stays low, so the panel can be
-	# dragged down until the form scrolls rather than the panel refusing to
+	# dragged down until the list scrolls rather than the panel refusing to
 	# shrink.
 	var window = get_parent()
 	if not (window is Control):
@@ -170,22 +196,23 @@ func _size_window() -> void:
 #Params: nothing
 #Returns: nothing
 #Notes: The bar is a band as tall as its row plus the 3px it keeps above and
-#	below, and the form stops 6px before the band - the panel's title bar
+#	below, and the list stops 6px before the band - the panel's title bar
 #	follows its buttons the same way. A fixed band would let a bigger type's
 #	buttons overflow it. A wizard standing alone - a test's - draws with the
 #	default theme's 20px buttons and keeps the layout it had.
 func fit_status_bar() -> void:
-	var height = save_button.get_combined_minimum_size().y
+	var height = close_button.get_combined_minimum_size().y
 	var bar = get_node("StatusBar")
 	bar.margin_top = bar.margin_bottom - (height + STATUS_BAR_MARGIN * 2.0)
-	get_node("Scroll").margin_bottom = bar.margin_top - STATUS_BAR_GAP
+	get_node("Master").margin_bottom = bar.margin_top - STATUS_BAR_GAP
 
 
 # The dialogs in this scene take their text's place from the theme, since the
-# engine places it only when a dialog is built - before it has one.
+# engine places it only when a dialog is built - before it has one - and the line
+# around them is fitted from the same theme. Every dialog the scene holds, so one
+# added to it later needs nothing said here.
 func fit_dialogs() -> void:
-	DialogLayout.fit(close_dialog)
-	DialogLayout.fit(problems_dialog)
+	DialogLayout.fit_all(self)
 
 
 func _set_window_title(text: String) -> void:
@@ -208,12 +235,60 @@ func _on_close() -> void:
 #Notes: The panel asks this before it goes, by either window button. With edits
 #	held in memory, closing would throw them away unseen, so the wizard refuses
 #	and puts up the question instead; the panel stays until the question is
-#	answered. A clean wizard simply lets the panel close.
+#	answered. A clean wizard simply lets the panel close - and one is not clean
+#	while a window opened on one of its items is holding a change the tree has not
+#	been given, since that change is the author's too.
 func confirm_close() -> bool:
-	if not modified:
+	if not _has_unsaved():
 		return true
 	close_dialog.popup_centered()
 	return false
+
+
+func _has_unsaved() -> bool:
+	if session.modified:
+		return true
+	for window in _node_windows():
+		if window.has_method("has_draft") and window.has_draft():
+			return true
+	return false
+
+
+#FUNCTION: The windows opened on this file's items
+#Returns: their content, in the order they were opened
+#Notes: One window per item, opened by the module tree, each of them working on
+#	this window's session rather than on a file of its own. Naming them from the
+#	session would be the wrong way round - the session is the file's work, not its
+#	windows - so they are read from where the app keeps them, which is the host
+#	beside this window's panel. A wizard standing alone has none, which is the
+#	answer a test wants.
+func _node_windows() -> Array:
+	return WindowOpener.all_scenes(_host(), ITEM_SCENE)
+
+
+#FUNCTION: What the item windows are holding
+#Returns: the problems that stopped them, as a list; empty when every one of them
+#	has put its record in the tree
+#Notes: What each of them says on the way in is which window it was in, since the
+#	author is looking at this one and the form the problem is about is somewhere
+#	else on the screen. A window holding nothing of its own says nothing, which is
+#	most of them most of the time.
+# Every open window's typing is in the tree before the save writes it: a save is
+# a save of the module in memory, so it merges all of them, not only the item
+# windows this list opened (ItemSession.merge_open_windows).
+func _keep_node_windows() -> Array:
+	return ItemSession.merge_open_windows(_host())
+
+
+# The host the app's windows live in: this window's panel is a child of it, and a
+# window opened from here lands beside that panel. A wizard standing alone - a
+# test's, added to a node rather than put in a panel - has no such host, and says
+# so instead of reading some other structure as one.
+func _host() -> Node:
+	var window = get_parent()
+	if not (window is Control):
+		return null
+	return window.get_parent()
 
 
 func _on_close_discard() -> void:
@@ -223,8 +298,8 @@ func _on_close_discard() -> void:
 func _on_close_action(action: String) -> void:
 	if action != "save":
 		return
-	# A save that fails (bad form, or the path was retyped) keeps the window: the
-	# errors are on the status bar, and the question is withdrawn.
+	# A save that fails keeps the window: the errors are on the status bar, and
+	# the question is withdrawn.
 	if _on_save():
 		_free_window()
 	else:
@@ -232,6 +307,13 @@ func _on_close_action(action: String) -> void:
 
 
 func _free_window() -> void:
+	# The windows opened on this file's items go with it: they hold no file of
+	# their own and what they have typed is the tree being put away, so one left
+	# behind would be editing work nothing writes. Nothing is asked of them - the
+	# question they are part of has just been answered.
+	for window in _node_windows():
+		if window.has_method("close_now"):
+			window.close_now()
 	var window = get_parent()
 	if window != null:
 		window.queue_free()
@@ -256,28 +338,43 @@ func _notification(what: int) -> void:
 func _fit_theme() -> void:
 	fit_dialogs()
 	fit_status_bar()
-	# The list is as tall as its rows at the type it is drawn with, so a new theme
-	# gives it a new height along with the rest of the chrome: left at the old
-	# one, its rows are drawn past the box or behind a scrollbar.
+	# The rows are drawn taller at a larger type, so the list measures them again
+	# along with the rest of the chrome.
 	list.refit()
 
 
 #FUNCTION: Modified mark
-#Notes: The form says when a field is touched, and keeps its own fills from
-#	reading as edits. The mark stays up once an edit has been made, even if it is
-#	typed back, which is what editors do.
-func _on_field_changed(_value = null) -> void:
-	_mark_modified()
-
-
+#Notes: The list says when a row is added or removed, and the session says when
+#	anything else in the tree moved - including a field typed in another window.
+#	The mark stays up once an edit has been made, even if it is typed back, which
+#	is what editors do.
 func _mark_modified() -> void:
-	modified = true
-	modified_label.visible = true
+	session.set_modified(true)
 
 
 func _clear_modified() -> void:
-	modified = false
-	modified_label.visible = false
+	session.set_modified(false)
+
+
+# The bar's mark follows the session's flag rather than being set beside it, so a
+# window that writes the tree without this one knowing still moves the mark.
+func _on_modified_changed(mark: bool) -> void:
+	modified_label.visible = mark
+
+
+#FUNCTION: The tree moved under the list
+#Params: the tag of the record that changed, "" when the whole tree was replaced
+#Returns: nothing
+#Notes: One document, one tree: a window opened on one node merges into the same
+#	tree this list draws, the module editor writes the file's own fields in it,
+#	and a Reload replaces all of it. The list is drawn again either way, and the
+#	row that was picked stays picked.
+func _on_session_changed(id: String) -> void:
+	if writing:
+		return
+	_show_document(list.selected_id())
+	if id != "":
+		_set_status("%s was changed in another window" % id)
 
 
 #FUNCTION: How a path reads in the status bar
@@ -292,43 +389,31 @@ func _spelling(path: String) -> String:
 	return UserPath.display(Workspace.display(path))
 
 
-#FUNCTION: The form's record
-#Notes: The form shows one definition at a time. The wizard keeps the tag it was
-#	filled from, because a tag that changes is a rename; the form keeps the
-#	record itself, because an edit is merged onto it.
-func _show_record(id: String) -> void:
-	loaded_id = id
-	if id == "":
-		form.clear()
-		list.remove_enabled(false)
-		return
-	form.populate(_definition_for(id))
-	list.remove_enabled(true)
-
-
 #FUNCTION: JSON view
-#Notes: Commit the form first, so the text is the whole file as Save would write
-#	it, then show it read-only in a window of its own. The view is the text and
-#	nothing else - no band under it saying what it is - so when the text is not
-#	what Save would write, the window's own title carries the reason. Pressing the
-#	button again refreshes that window, title and all, instead of stacking another.
+#Notes: The windows holding an item are asked to keep first, so the text is the
+#	items section as Save would write it - the subtree this window owns rather than
+#	the whole file, which is the module window's business - and a window that
+#	cannot is named in the title. The view is the text and nothing else - no band
+#	under it saying what it is - so when the text is not what Save would write, the
+#	window's own title carries the reason. Pressing the button again refreshes that
+#	window instead of stacking another.
 func _on_view_json() -> void:
-	var refusal = _commit_form(form.record([]))
-	var text = JSON.print(base, "  ")
-	var title = "Module - current JSON"
-	if loaded_path == "":
+	var kept = _keep_node_windows()
+	var text = JSON.print(session.doc.get("items", {}), "  ")
+	var title := "Items - current JSON"
+	if session.path == "":
 		title += " - no module is open; there is nothing to save"
-	elif not load_errors.empty():
+	elif not session.errors.empty():
 		title += " - the file did not load; Save will refuse it"
-	elif refusal != "":
-		title += " - " + refusal
+	elif not kept.empty():
+		title += " - " + str(kept[0])
 	if is_instance_valid(json_preview):
 		json_preview.show_json(text)
 		json_window.set_window_title(title)
 		return
 	json_preview = JsonPreview.instance()
 	json_window = WindowOpener.open(get_tree().current_scene, json_preview, title)
-	# Sit off the wizard's own panel, so the form and its JSON can be read side
+	# Sit off the wizard's own panel, so the list and its JSON can be read side
 	# by side.
 	json_window.anchor_left = 0.45
 	json_window.anchor_top = 0.3
@@ -356,295 +441,182 @@ func _reload_items() -> void:
 #Returns: nothing
 #Notes: The reading itself, so Reload reads what is current while Save rereads
 #	the file it just wrote rather than a module opened under it. A file that
-#	cannot be read is not shown as an empty one: the list says so, the form is
-#	cleared, and Save refuses rather than overwriting what it could not parse.
+#	cannot be read is not shown as an empty one: the list says so and Save
+#	refuses rather than overwriting what it could not parse.
 func _load_module(path: String, select_id = "") -> void:
 	var shown = _spelling(path)
-	var loaded = api.load_path(path)
-	base = loaded.doc
-	revision = loaded.revision
-	loaded_path = path
-	if not loaded.ok:
-		load_errors = loaded.errors
-		_show_file_fields(path)
+	# The reading is the session's, and so is the mark: a file just read is not an
+	# edit. This window is the one reading, so what the session says is not news
+	# to it.
+	writing = true
+	var read = session.open(path)
+	writing = false
+	if not read:
 		_clear_modified()
 		list.show_unreadable()
-		form.clear()
-		_show_errors(loaded.errors, "Not loaded: ", "Problems - not loaded")
+		_show_errors(session.errors, "Not loaded: ", "Problems - not loaded")
 		return
-	load_errors = []
-	_show_file_fields(path)
-	# The file's own fields are set the way a hand on them sets them - the notes
-	# by a text edit that reports every change - so the flag is cleared after
-	# them, not before: a file just read is not an edit.
 	_clear_modified()
+	ItemSession.hold(_host(), session)
+	modified_label.visible = session.modified
 	_show_document(select_id)
-	_set_status("Loaded %d item(s) from %s" % [api.definitions_of(base).size(), shown])
+	_set_status("Loaded %d item(s) from %s" % [session.definitions().size(), shown])
 
 
 #FUNCTION: No module
 #Notes: The app works on one module at a time, opened from the frame's File menu.
 #	Until one is open the wizard has nothing to edit, so it says what to do
-#	rather than showing an empty file that Save would refuse, and the form is
-#	cleared so no other module's record can be typed into this state.
+#	rather than showing an empty file that Save would refuse.
 func _show_no_module() -> void:
-	base = api.empty_document()
-	revision = ""
-	loaded_path = ""
-	load_errors = []
-	_clear_modified()
-	_show_file_fields("")
+	writing = true
+	session.clear()
+	writing = false
+	ItemSession.hold(_host(), session)
 	list.show_definitions([], "")
-	form.clear()
 	_set_status("No module open - open one from File > Open module...")
+	modified_label.visible = session.modified
 
 
 #FUNCTION: List
 #Notes: One row per definition, the tag and the default name, no detail, drawn
 #	by the list. The rows are the file as it stands in memory, so a removal shows
 #	up here before it is written, and the same list is what Save writes. Filling
-#	is not a pick: the row the fill lands on is shown by the caller, so the form
-#	that is still showing the last item is never committed into the file just
-#	loaded.
+#	is not a pick, and the buttons that work on a pick follow whatever the fill
+#	left selected.
 func _show_document(select_id := "") -> void:
-	list.show_definitions(api.definitions_of(base), select_id)
-	_show_record(list.selected_id())
+	list.show_definitions(session.definitions(), select_id)
+	list.actions_enabled(list.selected_id() != "")
 
 
-#FUNCTION: The module's own fields
-#Params: the module document's path, as the wizard holds it
-#Returns: nothing
-#Notes: What the document says about the module rather than about one of its
-#	items. The module is read off the file's name rather than typed, so the name
-#	it claims and the name it is written under cannot drift apart. The system is
-#	the module's - or, for a file written before the system belonged to the
-#	module, the one its items agree on - falling back to the list's default when
-#	the file says nothing. Notes are one per line, since the file keeps them as a
-#	list the JSON parser cannot comment.
-func _show_file_fields(written: String) -> void:
-	module_value.text = _module_name_for(written)
-	_fill_systems(api.system_of(base))
-	var lines = []
-	for note in base.get("_notes", []):
-		lines.append(str(note))
-	notes_edit.text = PoolStringArray(lines).join("\n")
-
-
-#FUNCTION: The system picker
-#Params: the id the file carries, if any
-#Returns: nothing
-#Notes: The toolset's own list, and then the file's own id when the list does not
-#	carry it: a file naming a system this list has never heard of - one written
-#	before a rename, or by hand - shows what it says rather than being quietly
-#	rewritten to something the picker happens to hold.
-func _fill_systems(file_system: String) -> void:
-	system_option.clear()
-	for id in GameSystems.ids():
-		system_option.add_item(id)
-	var selected = GameSystems.index_of(file_system)
-	if selected < 0 and file_system != "":
-		system_option.add_item(file_system)
-		selected = system_option.get_item_count() - 1
-	if selected < 0:
-		selected = GameSystems.index_of(GameSystems.DEFAULT)
-	system_option.select(selected)
-
-
-#FUNCTION: The module a file names
-#Params: the module document's path
-#Returns: the module's name: the file's, without the extension
-#Notes: Derived rather than typed. An old companion file still carries the
-#	suffix that said it holds items, which is taken off too; any other name
-#	keeps its own with the extension off.
-func _module_name_for(written: String) -> String:
-	var name = written.get_file()
-	if name.ends_with(ITEMS_SUFFIX):
-		return name.substr(0, name.length() - ITEMS_SUFFIX.length())
-	return name.get_basename()
-
-
-func _selected_system() -> String:
-	var at = system_option.get_selected()
-	if at < 0:
-		return ""
-	return system_option.get_item_text(at)
-
-
-# The notes the author wrote, one per line. Blank lines are dropped rather than
-# kept as empty notes: a note is something the author meant to say.
-func _notes_lines() -> Array:
-	var lines = []
-	for line in notes_edit.text.split("\n"):
-		var note = line.strip_edges()
-		if note != "":
-			lines.append(note)
-	return lines
-
-
-func _definition_for(id: String) -> Dictionary:
-	for definition in api.definitions_of(base):
-		if str(definition.get("id", "")) == id:
-			return definition
-	return {}
-
-
+#FUNCTION: A row picked
+#Notes: The row is a pick for Edit and Remove, not an edit: the record itself is
+#	typed in its own window, and the line says where that is.
 func _on_row_selected(id: String) -> void:
-	var refusal = _commit_form(form.record([]))
-	_show_record(id)
-	if refusal != "":
-		_set_status(refusal)
-		return
+	list.actions_enabled(id != "")
 	if id != "":
-		_set_status("Editing " + id)
+		_set_status("%s - double-click it, or press Edit, to edit it" % id)
+
+
+#FUNCTION: The item's own window
+#Params: the record's tag
+#Returns: nothing
+#Notes: One window per item, keyed by the tag, so a second press raises the one
+#	already open rather than stacking another. It is handed this window's session
+#	- a window opened on one node is a door onto the same tree, not a second copy
+#	of the file.
+func _open_item(id: String) -> void:
+	var host = _host()
+	if host == null:
+		return
+	var window = WindowOpener.open_or_raise(host, ITEM_SCENE, ITEM_TITLE % id, id)
+	if window == null:
+		return
+	for content in window.get_children():
+		if content.has_method("show_node"):
+			content.show_node(id, session)
+			return
+
+
+func _on_row_activated(id: String) -> void:
+	_open_item(id)
+
+
+func _on_edit_item() -> void:
+	var id = list.selected_id()
+	if id == "":
+		_set_status("Select an item to open it")
+		return
+	_open_item(id)
 
 
 #FUNCTION: Add and remove
 #Notes: Both work on the file held in memory; Save is what writes it, so an
-#	item removed by mistake is still there until the commit row is used.
+#	item removed by mistake is still there until the commit row is used. Add makes
+#	the record the item's window can be opened on - a tag the file does not hold
+#	and the default name a new record starts with - and opens that window at once,
+#	since it is the one place the record is typed.
 func _on_add_item() -> void:
 	# Nothing can be authored before a module is open: the record would have no
-	# document to go into, and Save would refuse it. Say so rather than let the
-	# author type into a form that cannot be written.
-	if loaded_path == "":
+	# document to go into, and Save would refuse it.
+	if session.path == "":
 		_set_status("No module open - open one from File > Open module...")
 		return
-	var refusal = _commit_form(form.record([]))
-	form.clear()
-	list.select_none()
-	list.remove_enabled(false)
-	loaded_id = ""
-	form.focus_tag()
-	# A refused rename is worth more to the author than the hint it replaces: it
-	# says why the tag they typed is not the one the file now holds.
-	_set_status(refusal if refusal != "" else "New item - give it a tag and a name, then Save")
+	var id = _fresh_tag()
+	writing = true
+	session.merge(id, {"id": id, "name": {"default": "New item"}})
+	writing = false
+	_mark_modified()
+	_show_document(id)
+	_set_status("Added %s - it opens in its own window" % id)
+	_open_item(id)
+
+
+# The first tag of its kind the file does not hold: new_item, and the count
+# beside it when that one is taken.
+func _fresh_tag() -> String:
+	var base := "new_item"
+	if session.index_of(base) < 0:
+		return base
+	var n = 2
+	while session.index_of("%s_%d" % [base, n]) >= 0:
+		n += 1
+	return "%s_%d" % [base, n]
 
 
 func _on_remove_item() -> void:
 	var id = list.selected_id()
 	if id == "":
 		return
-	var refusal = _refusal_for(id, "remove")
+	var refusal = session.place_refusal(id, "remove")
 	if refusal != "":
 		_set_status(refusal)
 		return
-	var definitions = api.definitions_of(base)
-	var at = _index_of(definitions, id)
-	if at >= 0:
-		definitions.remove(at)
-	loaded_id = ""
+	writing = true
+	session.remove(id)
+	writing = false
 	_show_document()
 	_mark_modified()
-	_set_status("Removed %s - press Save to write it" % id)
-
-
-#FUNCTION: Placement guard
-#Params: the tag a change is about, and the word for the change
-#Returns: the sentence refusing the change, or "" when the change is allowed
-#Notes: A provision places an item by tag, so removing the definition - or
-#	renaming it, which drops the old tag just as surely - would leave the file
-#	unable to load. Both are refused here, in the same words, and both ask the
-#	document rather than walking the provisions themselves: the walk behind the
-#	answer is the validator's, so the refusal and the validator's complaint
-#	about the same tag cannot end up disagreeing.
-func _refusal_for(id: String, verb: String) -> String:
-	if id == "":
-		return ""
-	var placed = api.placements_of(base, id).size()
-	if placed == 0:
-		return ""
-	return "Cannot %s %s: %d placement(s) still place it" % [verb, id, placed]
-
-
-func _index_of(definitions: Array, id: String) -> int:
-	for i in range(definitions.size()):
-		if typeof(definitions[i]) == TYPE_DICTIONARY and str(definitions[i].get("id", "")) == id:
-			return i
-	return -1
-
-
-func _store_record(definitions: Array, id: String, definition: Dictionary) -> void:
-	var at = _index_of(definitions, id)
-	if at >= 0:
-		definitions[at] = definition
-	else:
-		definitions.append(definition)
+	_set_status("Removed %s - File > Save writes it" % id)
 
 
 #FUNCTION: Save
-#Notes: Writes the module the wizard loaded. The form's own errors are collected
-#	first, so a form that is not ready is refused rather than half written. The
-#	module's own fields are written with the items, and what this run changed is
-#	worked out from the document as it was loaded: naming a section this run left
-#	alone would turn another writer's edit to it into a conflict. Save writes the
-#	file the wizard holds, not whichever module is current now: a module opened
-#	after this one was not read by this editor and must not be written over.
+#Notes: What "Save and close" runs, and what a test drives: it writes the module
+#	the wizard loaded. The app's File > Save writes the same session through the
+#	frame's own path, so the two cannot write different things. The windows opened on its items are
+#	asked to keep first, so nothing typed in one is left out of the file, and a
+#	window that cannot keep is a problem like any other. The tree is the session's,
+#	so the file's own fields are written as they stand in it - the module editor's
+#	work, if it has done any - and the file half (what this run changed, and the
+#	stale revision it must not clobber) is the session's too. Save writes the file
+#	the session holds, not whichever module is current now: a module opened after
+#	this one was not read by this editor and must not be written over.
 func _on_save() -> bool:
-	var errors = []
-
-	var shown = _spelling(loaded_path)
-	if loaded_path == "":
-		errors.append("no module is open - open one from File > Open module...")
-
-	var definition = form.record(errors)
-	var id = str(definition.get("id", ""))
-
-	if not errors.empty():
-		_show_errors(errors)
+	var shown = _spelling(session.path)
+	if session.path == "":
+		_show_errors(["no module is open - open one from File > Open module..."])
 		return false
 
-	var refusal = _commit_form(definition)
-	if refusal != "":
-		_show_errors([refusal])
+	# A window opened on one item holds its change until it closes, and this Save
+	# is the moment its change has to be in the tree: what the author has typed is
+	# theirs whoever typed it, so each of those windows keeps what it holds before
+	# the file is written.
+	var kept = _keep_node_windows()
+	if not kept.empty():
+		_show_errors(kept)
 		return false
 
-	var doc = base.duplicate(true)
-	doc["module"] = module_value.text.strip_edges()
-	doc["system"] = _selected_system()
-	doc["_notes"] = _notes_lines()
-	var changed = api.changed_sections(base, doc)
-	var saved = api.save_path(loaded_path, base, revision, doc, changed)
+	var id = list.selected_id()
+	var saved = session.save()
 	if not saved.ok:
 		_show_errors(saved.errors)
 		return false
 
-	_load_module(loaded_path, id)
+	# Read the file back, so the tree and the revision in hand are the written
+	# file's rather than what this window remembers having written.
+	_load_module(session.path, id)
 	var note = " (merged with another writer)" if saved.merged else ""
-	_set_status("Saved %s - %d definition(s)%s" % [shown, api.definitions_of(base).size(), note])
+	_set_status("Saved %s - %d definition(s)%s" % [shown, session.definitions().size(), note])
 	return true
-
-
-#FUNCTION: Commit
-#Returns: the sentence refusing the change, or "" when the record was kept
-#Notes: Keeps the form's record in the document held in memory, replacing by
-#	tag. A tag that was changed on a loaded item is a rename: the old record
-#	goes with it. A rename the file still places is refused the way a removal
-#	is - it would leave the file unable to load - and the record is kept under
-#	the tag the file still defines, so the rest of the edit survives and the
-#	tag the author sees is the tag that was kept. Nothing here touches the
-#	file; that is Save's job.
-func _commit_form(definition: Dictionary) -> String:
-	var id = str(definition.get("id", ""))
-	if id == "" or str(definition.get("name", {}).get("default", "")) == "":
-		return ""
-	var definitions = api.definitions_of(base)
-	if typeof(definitions) != TYPE_ARRAY:
-		return ""
-	if _index_of(definitions, id) >= 0:
-		_store_record(definitions, id, definition)
-		loaded_id = id
-		return ""
-	if loaded_id != "" and loaded_id != id:
-		var refusal = _refusal_for(loaded_id, "rename")
-		if refusal != "":
-			definition["id"] = loaded_id
-			_store_record(definitions, loaded_id, definition)
-			return refusal
-		var at = _index_of(definitions, loaded_id)
-		if at >= 0:
-			definitions.remove(at)
-	definitions.append(definition)
-	loaded_id = id
-	return ""
 
 
 #FUNCTION: Problems
@@ -655,6 +627,8 @@ func _commit_form(definition: Dictionary) -> String:
 #	has to be readable without hovering a tooltip. One problem needs no button -
 #	the line already says it.
 func _show_errors(errors: Array, prefix := "Not saved: ", title := "Problems - not saved") -> void:
+	if session != null:
+		errors = session.api.named_problems(errors, session.doc)
 	var parts = []
 	for line in errors:
 		parts.append(str(line))

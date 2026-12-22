@@ -14,6 +14,12 @@
 #	    and so does this one.
 #	  - a ChangeLocation action's parameters, which are [region name, location
 #	    name, space id], matched by the engine case-insensitively.
+#	A space also carries what is in it (§4): the people standing there, each naming
+#	a creature definition and keeping its own kit, and the things placed there, each
+#	naming an item definition and holding nested contents. They are held by the
+#	space rather than by their definitions, so set_placed writes the two lists onto
+#	the space; whether the ids they name are defined is the items side's rule, and
+#	the space window marks an id the module does not hold rather than erasing it.
 #	A place is addressed with `at`, the shape a tree row and a canvas card both
 #	have in hand: {"region": i}, or that plus "location": j, or that plus "space":
 #	k. A level that is absent means that level, so one dictionary names a region,
@@ -37,6 +43,7 @@
 extends Reference
 
 const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
+const Conversations = preload("res://middleware/module/Conversations.gd")
 
 # The one section this class owns, as ItemDocument.save_path wants it named.
 const SECTION := "regions"
@@ -127,11 +134,12 @@ func read_path(path: String) -> Dictionary:
 #	A document whose regions would not load is refused before the file is touched.
 #	What the rest of the document is missing does not refuse it: the items section
 #	and the header belong to the items side, and a gap in one of them is not this
-#	editor's to fix - module 004's items carry eight container slots the items
-#	schema wants and the file does not, and refusing on those would leave the
-#	regions of the module the conversion produced unwritable. So this goes to
-#	ItemDocument.write_path, the file half without that other section's gate, and
-#	what that gate would have said comes back in problems for a screen to show.
+#	editor's to fix - the module the conversion produced once left eight container
+#	counts to the items schema (they are given defaults now), and a document the
+#	items side still refuses, such as one with a count that is not a number, must
+#	not leave its regions unwritable. So this goes to ItemDocument.write_path,
+#	the file half without that other section's gate, and what that gate would have
+#	said comes back in problems for a screen to show.
 func save_path(path: String, base: Dictionary, expected_revision: String, doc: Dictionary) -> Dictionary:
 	var errors = _errors(doc)
 	if not errors.empty():
@@ -149,6 +157,13 @@ func save_path(path: String, base: Dictionary, expected_revision: String, doc: D
 func regions_of(doc: Dictionary) -> Array:
 	var regions = doc.get("regions")
 	return regions if typeof(regions) == TYPE_ARRAY else []
+
+
+#FUNCTION: Problems with the records they name made readable
+#Returns: ItemDocument.named_problems over this class's own reader, so a screen
+#	holding a Regions needs no second reader to reach through.
+func named_problems(errors: Array, doc: Dictionary) -> Array:
+	return api.named_problems(errors, doc)
 
 
 # The locations of one region, by index, or an empty array when there is no such
@@ -378,8 +393,9 @@ func remove_place(doc: Dictionary, at: Dictionary) -> Dictionary:
 	return {"ok": true, "errors": []}
 
 
-#FUNCTION: Give a place a new name
-#Params: the document, an `at`, and the new name
+#FUNCTION: Give a place its name, and a region or location its description
+#Params: the document, an `at`, the name, and a description when this is a
+#	region's or a location's window writing one (null leaves the note as it is)
 #Returns: {ok, errors}
 #Notes: A region or location is named by its name and a space by its id, and both
 #	kinds of name are written elsewhere in the document: renaming a space rewrites
@@ -387,21 +403,31 @@ func remove_place(doc: Dictionary, at: Dictionary) -> Dictionary:
 #	renaming a region or a location rewrites the ChangeLocation parameters that
 #	name it. That is the whole of what the XML editor needed three walks and a
 #	rewrite of the widgets for.
+#	A name and a description are the two fields a region or a location owns; a
+#	space's prose is its `text`, which set_space writes. A description passed for
+#	a space is refused rather than quietly dropped, and so is one that is not a
+#	string, so a caller's mistake is visible where it was made.
 #	Names are matched exactly here, and matched case-insensitively by the engine:
 #	a destination written in another case than the name it means is left as it is.
-func rename_place(doc: Dictionary, at: Dictionary, name: String) -> Dictionary:
+func rename_place(doc: Dictionary, at: Dictionary, name: String, description = null) -> Dictionary:
 	var resolved = _place_at(doc, at)
 	if resolved.empty():
 		return _refusal("no such place in this document")
 	if name.strip_edges() == "":
 		return _refusal("name: missing or empty")
+	if description != null and typeof(description) != TYPE_STRING:
+		return _refusal("description: not a string")
 	if resolved.has("space"):
+		if description != null:
+			return _refusal("description: not a space field")
 		return _rename_space(doc, resolved, name)
 	var key = "location" if resolved.has("location") else "region"
 	var index = DESTINATION_LOCATION if resolved.has("location") else DESTINATION_REGION
 	var record = resolved[key]
 	var old = str(record.get("name", ""))
 	record["name"] = name
+	if description != null:
+		record["description"] = description
 	_rewrite_destinations(doc, index, old, name)
 	return {"ok": true, "errors": []}
 
@@ -470,6 +496,107 @@ func set_options(doc: Dictionary, id: String, options: Array) -> Dictionary:
 		return {"ok": false, "errors": errors}
 	found["space"]["options"] = options.duplicate(true)
 	return {"ok": true, "errors": []}
+
+
+#FUNCTION: Set what a space holds
+#Params: the document, a space id, and {occupants, provisions} lists
+#Returns: {ok, errors}
+#Notes: The people standing in a space and the things placed in it, which are held
+#	by the space rather than by the definitions they name (ModuleSchemas.md §4). The
+#	two are written together because they are what a space window edits under the
+#	space. The shape is checked the way the game checks it - a provision's id a
+#	non-empty string, its quantity a number when present, its contents a list of
+#	the same; an occupant's id and creature non-empty strings, its name and
+#	conversation strings when present, its provisions the same list - and an empty
+#	list erases the key, because a space states what it holds only when it holds
+#	something. A reference to a definition this module does not hold is not refused
+#	here: the form marks it beside the id, and the save reports it in the items
+#	side's own words, so an author may place a thing ahead of its definition.
+func set_placed(doc: Dictionary, id: String, fields: Dictionary) -> Dictionary:
+	var found = find_space(doc, id)
+	if found.empty():
+		return _refusal("no space '" + id + "'")
+	var occupants = fields.get("occupants")
+	var provisions = fields.get("provisions")
+	var errors = []
+	if occupants != null:
+		errors.append_array(_occupant_errors(occupants, "occupants"))
+	if provisions != null:
+		errors.append_array(_provision_errors(provisions, "provisions"))
+	if not errors.empty():
+		return {"ok": false, "errors": errors}
+	var space = found["space"]
+	_write_placements(space, "occupants", occupants)
+	_write_placements(space, "provisions", provisions)
+	return {"ok": true, "errors": []}
+
+
+# One list of things placed in something: recursive, since a container's contents
+# are placements of their own.
+func _provision_errors(items, path: String) -> Array:
+	var errors = []
+	if typeof(items) != TYPE_ARRAY:
+		return [path + ": not an array"]
+	for i in range(items.size()):
+		var item = items[i]
+		var ipath = path + ("[%d]" % i)
+		if typeof(item) != TYPE_DICTIONARY:
+			errors.append(ipath + ": not an object")
+			continue
+		var id = item.get("id")
+		if typeof(id) != TYPE_STRING or id == "":
+			errors.append(ipath + ".id: missing or not a non-empty string")
+		if item.has("quantity") and not _is_number(item["quantity"]):
+			errors.append(ipath + ".quantity: not a number")
+		if item.has("contents") and typeof(item["contents"]) != TYPE_ARRAY:
+			errors.append(ipath + ".contents: not an array")
+		elif item.has("contents"):
+			errors.append_array(_provision_errors(item["contents"], ipath + ".contents"))
+	return errors
+
+
+# One list of people standing somewhere: the tag the module placed them under, the
+# creature definition they were placed from, and the words and kit their placement
+# carries over it.
+func _occupant_errors(people, path: String) -> Array:
+	var errors = []
+	if typeof(people) != TYPE_ARRAY:
+		return [path + ": not an array"]
+	for i in range(people.size()):
+		var person = people[i]
+		var ipath = path + ("[%d]" % i)
+		if typeof(person) != TYPE_DICTIONARY:
+			errors.append(ipath + ": not an object")
+			continue
+		var id = person.get("id")
+		if typeof(id) != TYPE_STRING or id == "":
+			errors.append(ipath + ".id: missing or not a non-empty string")
+		var creature = person.get("creature")
+		if typeof(creature) != TYPE_STRING or creature == "":
+			errors.append(ipath + ".creature: missing or not a non-empty string")
+		if person.has("name") and typeof(person["name"]) != TYPE_STRING:
+			errors.append(ipath + ".name: not a string")
+		if person.has("conversation") and typeof(person["conversation"]) != TYPE_STRING:
+			errors.append(ipath + ".conversation: not a string")
+		if person.has("provisions"):
+			errors.append_array(_provision_errors(person["provisions"], ipath + ".provisions"))
+	return errors
+
+
+# A list onto a holder, by the schema's rule: an empty one erases the key rather
+# than leaving a holder saying it holds nothing, and a list not given at all
+# leaves the key as the file wrote it.
+func _write_placements(holder: Dictionary, key: String, value) -> void:
+	if value == null:
+		return
+	if typeof(value) == TYPE_ARRAY and value.empty():
+		holder.erase(key)
+	else:
+		holder[key] = value.duplicate(true)
+
+
+func _is_number(value) -> bool:
+	return typeof(value) == TYPE_INT or typeof(value) == TYPE_REAL
 
 
 #FUNCTION: The validator
@@ -615,6 +742,7 @@ func _warnings(doc: Dictionary) -> Array:
 	var warnings = []
 	warnings.append_array(_name_warnings(doc))
 	warnings.append_array(_space_warnings(doc))
+	warnings.append_array(_conversation_warnings(doc))
 	warnings.append_array(_goto_warnings(doc))
 	warnings.append_array(_destination_warnings(doc))
 	return warnings
@@ -672,6 +800,30 @@ func _die_warnings(space: Dictionary, path: String) -> Array:
 	for i in range(params.size()):
 		if not _names_a_die(str(params[i])):
 			warnings.append("%s.action_params[%d]: '%s' names no die type" % [path, i, str(params[i])])
+	return warnings
+
+
+# A person carrying a conversation the document holds no space for. The field is
+# the dialogue's resref and the dialogue lives in the document as its entry
+# spaces, so a name nothing answers is a door onto nothing. A warning rather than
+# an error: the game's validator reads the field only as a string and asks it for
+# prose, and this side mirrors the game rule for rule; the items side's save gate
+# (ItemDocument._validate_creatures) is what refuses a name that dangles.
+func _conversation_warnings(doc: Dictionary) -> Array:
+	var warnings = []
+	for placed in _placed(doc):
+		var people = placed["space"].get("occupants")
+		if typeof(people) != TYPE_ARRAY:
+			continue
+		for i in range(people.size()):
+			if typeof(people[i]) != TYPE_DICTIONARY:
+				continue
+			var conversation = people[i].get("conversation")
+			if typeof(conversation) != TYPE_STRING or conversation == "":
+				continue
+			if not Conversations.holds(doc, conversation):
+				warnings.append("%s.occupants[%d].conversation: names no conversation in this document"
+					% [_path_of(placed["at"]), i])
 	return warnings
 
 

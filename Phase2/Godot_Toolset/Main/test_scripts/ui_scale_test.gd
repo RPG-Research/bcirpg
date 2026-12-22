@@ -66,6 +66,13 @@ func _ready() -> void:
 		"and the dialog's content keeps the frame's padding, the band being above its rect")
 	_check(built.get_constant("scaleborder_size", "WindowDialog") == 8,
 		"and the border a dialog is dragged out by is one worth aiming at, not the engine's four")
+	# One line, drawn by windows and dialogs alike: the stylebox that draws it is
+	# the app's, so a window and a dialog are outlined with the same pixel.
+	var line = UiScale.window_edge_style()
+	_check(not line.draw_center and line.border_width_left == 1 and line.border_width_top == 1
+		and line.border_width_right == 1 and line.border_width_bottom == 1
+		and line.border_color == UiScale.WINDOW_EDGE,
+		"and the line a window or a dialog is outlined with is one pixel of the app's edge colour")
 
 	# The scale moves in the declared steps and stays at the ends.
 	UiScale.step_up()

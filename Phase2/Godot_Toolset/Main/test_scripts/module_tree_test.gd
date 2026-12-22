@@ -1,10 +1,19 @@
 #MODULE TREE TEST:
-#	Checks the window that shows the current module: its items and its regions,
-#	read-only; the no-module and unreadable states; and the one action, a section
-#	opened by double-click, which opens the right editor and raises it instead of
-#	stacking another. The frame half - the window opening with the module and
-#	following a change - is checked here on the app's own screen, and the View
-#	menu itself in main_menu_test.
+#	Checks the window that shows the current module: its two sections of
+#	definitions, its regions, and what the spaces in them hold - the people
+#	standing in a space and the things placed in one, with a container's contents
+#	under the container - read-only; the no-module and unreadable states; and the
+#	one action, double-clicking a row: the module's own row opens the window on the
+#	file's fields, a section's row opens that section's editor - raised instead of
+#	stacked - and an item's row opens the window on that item alone, which reads the
+#	file itself when no items window is open to hold it. The
+#	creatures section is a door one noun over: its row opens the creatures editor,
+#	and a creature's row opens the window on that creature. A place's row - a
+#	region, a location or a space - opens that place's own window, the one the
+#	Regions list opens, so both doors raise one window; a row for what a space
+#	holds opens nothing. The frame half - the window opening with the module and
+#	following a change - is checked here on the app's own screen, and the View menu
+#	itself in main_menu_test.
 #	Run: godot3 --no-window --path Main res://test_scripts/module_tree_test.tscn
 
 extends Node
@@ -12,11 +21,18 @@ extends Node
 const TREE = preload("res://screens/module_tree/module_tree.tscn")
 const PANEL = preload("res://user_interface/PersistentWindow.tscn")
 const MENU = preload("res://screens/main_menu.tscn")
+const EDITOR = preload("res://screens/regions_editor/regions_editor.tscn")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
+const ItemSession = preload("res://middleware/items/ItemSession.gd")
 
 const ITEMS_SCENE := "res://screens/wizards/item_creation/item_creation_wizard.tscn"
-const REGIONS_SCENE := "res://screens/wizards/module_creation/module_creation_wizard.tscn"
+const ITEM_SCENE := "res://screens/wizards/item_creation/item_description.tscn"
+const CREATURES_SCENE := "res://screens/creatures_editor/creatures_editor.tscn"
+const CREATURE_SCENE := "res://screens/creature_editor/creature_editor.tscn"
+const REGIONS_SCENE := "res://screens/regions_editor/regions_editor.tscn"
+const MODULE_SCENE := "res://screens/module_editor/module_editor.tscn"
 const MODULE_TREE_SCENE := "res://screens/module_tree/module_tree.tscn"
+const PLACE_SCENE := "res://screens/regions_editor/place_editor.tscn"
 
 var failures = 0
 var home = ""
@@ -60,23 +76,34 @@ func _ready() -> void:
 	panel.add_child(tree)
 	yield(get_tree(), "idle_frame")
 
-	# Contents: the module at the root, then the two sections and what they hold.
+	# Contents: the module at the root, then the three sections and what they hold.
 	var contents = tree.get_node("Contents")
 	var root = contents.get_root()
 	_check(root != null and root.get_text(0) == "Module_A", "the root is the module's name")
 	_check(not contents.hide_root, "the root is shown")
 	var sections = _rows(root)
-	_check(sections.size() == 2, "the module has two sections")
-	_check(sections[0].get_text(0) == "Items (2)", "Items counts the definitions")
+	_check(sections.size() == 3, "the module has three sections")
+	_check(sections[0].get_text(0) == "Items (4)", "Items counts the definitions")
 	_check(sections[0].get_metadata(0) == "items", "and says what section it is")
 	var items = _rows(sections[0])
-	_check(items.size() == 2, "with one row per definition")
+	_check(items.size() == 4, "with one row per definition")
 	_check(items[0].get_text(0) == "sword - Iron Sword",
 		"an item reads as its tag and its default name")
 	_check(items[1].get_text(0) == "torch - Torch", "and so does the next")
-	_check(sections[1].get_text(0) == "Regions (2)", "Regions counts the regions")
-	_check(sections[1].get_metadata(0) == "regions", "and says what section it is")
-	var regions = _rows(sections[1])
+	_check(items[3].get_text(0) == "gem", "and one the module never named reads as its tag alone")
+
+	# The creatures are the items section one noun over: a person is a definition
+	# like a thing is, and reads the same way.
+	_check(sections[1].get_text(0) == "Creatures (2)", "Creatures counts the definitions")
+	_check(sections[1].get_metadata(0) == "creatures", "and says what section it is")
+	var creatures = _rows(sections[1])
+	_check(creatures.size() == 2, "with one row per definition")
+	_check(creatures[0].get_text(0) == "guard - Town Guard", "a creature reads as its tag and its name")
+	_check(creatures[1].get_text(0) == "crab", "and one the module never named reads as its tag alone")
+
+	_check(sections[2].get_text(0) == "Regions (2)", "Regions counts the regions")
+	_check(sections[2].get_metadata(0) == "regions", "and says what section it is")
+	var regions = _rows(sections[2])
 	_check(regions.size() == 2, "with one row per region")
 	_check(regions[0].get_text(0) == "Realm", "a region is named by its name")
 	_check(regions[1].get_text(0) == "Faerun", "and the next one too")
@@ -84,13 +111,42 @@ func _ready() -> void:
 	_check(locations.size() == 1 and locations[0].get_text(0) == "Island",
 		"a location hangs under its region")
 	var spaces = _rows(locations[0])
-	_check(spaces.size() == 2 and spaces[0].get_text(0) == "Boat_000" and
-		spaces[1].get_text(0) == "Boat_001", "a space hangs under its location, by id")
+	_check(spaces.size() == 2 and spaces[1].get_text(0) == "Boat_001 (2 people)",
+		"a space hangs under its location, and says what it holds in the plural")
+	_check(spaces[0].get_text(0) == "Boat_000 (1 person, 1 thing)",
+		"a space holding both counts both, each in its own number")
+
+	# What a space holds: the people first and then the things, each a row of its
+	# own, and a holder's own holdings under the holder.
+	var boat = _rows(spaces[0])
+	_check(boat.size() == 2, "the people and the things in a space are rows under it")
+	_check(boat[0].get_text(0) == "Boat_000_GUARD - Town Guard",
+		"a person reads as their tag and the name of the creature they were placed from")
+	_check(boat[1].get_text(0) == "torch - Torch", "and a placed thing as its tag and its name")
+	var stowaways = _rows(spaces[1])
+	_check(stowaways[0].get_text(0) == "BOAT001_CRAB - Crab",
+		"a person the placement itself names is shown by that name")
+	_check(stowaways[1].get_text(0) == "STOWAWAY - crab",
+		"and a person nothing names reads as the creature they were placed from")
+	_check(_rows(stowaways[0]).size() == 1 and _rows(stowaways[0])[0].get_text(0) == "gem",
+		"and what a person is holding hangs under the person")
+
 	var faerun_locations = _rows(regions[1])
 	_check(faerun_locations.size() == 1 and faerun_locations[0].get_text(0) == "Gate",
 		"the second region has its own location")
-	_check(_rows(faerun_locations[0]).size() == 1 and
-		_rows(faerun_locations[0])[0].get_text(0) == "Dock_000", "and its own space")
+	var dock = _rows(faerun_locations[0])
+	_check(dock.size() == 1 and dock[0].get_text(0) == "Dock_000 (1 thing)",
+		"and its own space, holding a thing")
+	var chest = _rows(dock[0])
+	_check(chest.size() == 1 and chest[0].get_text(0) == "chest - Sea Chest",
+		"the thing reads as its tag and the name of the definition it is an instance of")
+	var chest_rows = _rows(chest[0])
+	_check(chest_rows.size() == 3, "and what is inside it hangs under it")
+	_check(chest_rows[0].get_text(0) == "gem", "a thing the module never named")
+	_check(chest_rows[1].get_text(0) == "torch - Torch (x3)",
+		"and a stack, by how many of it the placement holds")
+	_check(_rows(chest_rows[2]).size() == 1 and _rows(chest_rows[2])[0].get_text(0) == "gem",
+		"and a thing inside a thing hangs under the thing it is inside")
 
 	# The window opens at the size the content asks for, with its own floor.
 	_check(panel.rect_min_size == tree.MIN_SIZE, "the window keeps a minimum size")
@@ -131,6 +187,20 @@ func _ready() -> void:
 	# from before the no-module and unreadable checks above.
 	root = contents.get_root()
 	sections = _rows(root)
+
+	# The module's own row is the door to the window on the file's fields, which is
+	# the way on to the section editors from there - the tree opens no section
+	# editor beside it.
+	root.select(0)
+	tree._on_item_activated()
+	var module_panel = WindowOpener.find_scene(host, MODULE_SCENE)
+	_check(module_panel != null and module_panel.window_title().begins_with("Module"),
+		"the module's row opens the window on the file's fields")
+	_check(_count_scene(host, ITEMS_SCENE) == 0 and
+		_count_scene(host, CREATURES_SCENE) == 0 and _count_scene(host, REGIONS_SCENE) == 0,
+		"and opens no section editor beside it")
+	module_panel.queue_free()
+	yield(get_tree(), "idle_frame")
 	sections[0].select(0)
 	tree._on_item_activated()
 	var items_panel = WindowOpener.find_scene(host, ITEMS_SCENE)
@@ -144,15 +214,227 @@ func _ready() -> void:
 	_check(items_panel.get_index() == host.get_child_count() - 1,
 		"and raises the one already open")
 	_check(not tree.has_method("confirm_close"), "the tree holds no work to ask about on close")
+
+	# An item's row is the door to that item's window alone: it holds the one record
+	# the row stands for and merges it back into the file's tree when it closes. The
+	# items window is not raised beside it.
+	var item_rows = _rows(sections[0])
+	item_rows[0].select(0)
+	tree._on_item_activated()
+	_check(item_rows[0].get_metadata(0)["item"] == "sword",
+		"an item's row names the record it stands for")
+	var item_panel = WindowOpener.find_scene(host, ITEM_SCENE, "sword")
+	_check(item_panel != null and item_panel.window_title() == "Item - sword",
+		"opening an item brings up the window on that item")
+	_check(_count_scene(host, ITEMS_SCENE) == 1,
+		"and opens no items window of its own")
+	_check(_count_scene(host, ITEM_SCENE) == 1, "one window of it at a time")
+	tree._on_item_activated()
+	_check(_count_scene(host, ITEM_SCENE) == 1 and
+		item_panel.get_index() == host.get_child_count() - 1,
+		"and opening it again raises the one already open")
+	item_rows[1].select(0)
+	tree._on_item_activated()
+	_check(_count_scene(host, ITEM_SCENE) == 2, "another item is another window")
+	var other_panel = WindowOpener.find_scene(host, ITEM_SCENE, "torch")
+	_check(other_panel != null and other_panel.window_title() == "Item - torch",
+		"holding the item its row named")
+
+	# A place's row - a region, a location or a space - opens that place's own
+	# window, the one the Regions list opens for the same place. It is checked in a
+	# host of its own, since the checks below are about the item and creature rows
+	# of the first one: a place opened here reads the file itself and holds that
+	# host's session.
+	var place_host = Control.new()
+	place_host.rect_size = Vector2(1400, 900)
+	add_child(place_host)
+	var place_panel = PANEL.instance()
+	place_host.add_child(place_panel)
+	var place_tree = TREE.instance()
+	place_panel.add_child(place_tree)
+	yield(get_tree(), "idle_frame")
+	var realm_row = _rows(_rows(place_tree.get_node("Contents").get_root())[2])[0]
+	var realm_meta = realm_row.get_metadata(0)
+	_check(realm_meta["place"] == "region" and realm_meta["at"]["region"] == 0,
+		"a region's row says it is a place and where it sits")
+	realm_row.select(0)
+	place_tree._on_item_activated()
+	var realm_window = WindowOpener.find_scene(place_host, PLACE_SCENE, "region:Realm")
+	_check(realm_window != null and realm_window.window_title() == "Region - Realm",
+		"a region's row opens the window on that region")
+	_check(_count_scene(place_host, PLACE_SCENE) == 1, "one window of it at a time")
+	place_tree._on_item_activated()
+	_check(_count_scene(place_host, PLACE_SCENE) == 1 and
+		realm_window.get_index() == place_host.get_child_count() - 1,
+		"and opening it again raises the one already open")
+	var island_row = _rows(realm_row)[0]
+	island_row.select(0)
+	place_tree._on_item_activated()
+	var island_window = WindowOpener.find_scene(place_host, PLACE_SCENE, "location:Realm/Island")
+	_check(island_window != null and
+		island_window.window_title() == "Location - Realm / Island",
+		"a location's row opens the window on that location")
+	var boat_row = _rows(island_row)[0]
+	boat_row.select(0)
+	place_tree._on_item_activated()
+	var boat_window = WindowOpener.find_scene(place_host, PLACE_SCENE,
+		"space:Realm/Island/Boat_000")
+	_check(boat_window != null and boat_window.window_title() == "Space - Boat_000",
+		"a space's row opens the window on that space")
+	_check(_count_scene(place_host, PLACE_SCENE) == 3, "each place is a window of its own")
+	# What a space holds is drawn under it, but a person or a thing placed in a
+	# space is not a place: those are edited in the space's own window.
+	var open_windows = place_host.get_child_count()
+	_rows(boat_row)[0].select(0)
+	place_tree._on_item_activated()
+	_check(place_host.get_child_count() == open_windows,
+		"a row for what a space holds opens nothing")
+
+	# The Regions list is the other door, and it asks for the same window: its row
+	# comes up on the window the tree opened rather than stacking a second.
+	var list_panel = PANEL.instance()
+	place_host.add_child(list_panel)
+	var list = EDITOR.instance()
+	list_panel.add_child(list)
+	yield(get_tree(), "idle_frame")
+	var list_realm = _rows(list.list.get_root())[0]
+	list_realm.select(0)
+	list.list.emit_signal("item_activated")
+	yield(get_tree(), "idle_frame")
+	_check(_count_scene(place_host, PLACE_SCENE) == 3,
+		"the list opens no second window on a place the tree already opened")
+	_check(realm_window.get_index() == place_host.get_child_count() - 1,
+		"and raises the window the tree opened")
+	list_panel.queue_free()
+	yield(get_tree(), "idle_frame")
+
+	# A place committed in its window is the tree's news: the session says the
+	# regions side changed, and the row is drawn again where it stands.
+	var boat_session = _session_of(boat_window)
+	_check(boat_session != null and boat_session.path == module_a,
+		"a place window opened from the tree reads the file itself and holds its session")
+	boat_session.places_api.set_placed(boat_session.doc, "Boat_000",
+		{"occupants": [], "provisions": []})
+	boat_session.emit_signal("regions_changed", "Boat_000")
+	var boat_row_again = _rows(_rows(_rows(_rows(
+		place_tree.get_node("Contents").get_root())[2])[0])[0])[0]
+	_check(boat_row_again.get_text(0) == "Boat_000",
+		"a place committed in a window redraws its row here")
+	_check(boat_window.get_node("place_editor").form.occupant_rows.empty() and
+		boat_window.get_node("place_editor").form.thing_rows.empty(),
+		"and the window on it reads the place the session now holds")
+	place_host.queue_free()
+	yield(get_tree(), "idle_frame")
+	for window in WindowOpener.all_scenes(host, ITEM_SCENE):
+		window.get_parent().free()
 	marker.queue_free()
 	items_panel.queue_free()
+	yield(get_tree(), "idle_frame")
 
-	# The regions editor is the module editor the app already has, untouched.
+	# The item window is enough on its own: with the items window closed, the row
+	# still opens the window it names, and that window reads the file itself and
+	# holds the session for the run - a window opened later joins it rather than
+	# reading the file over it.
+	var alone_rows = _rows(_rows(contents.get_root())[0])
+	alone_rows[0].select(0)
+	tree._on_item_activated()
+	var alone_panel = WindowOpener.find_scene(host, ITEM_SCENE, "sword")
+	_check(alone_panel != null, "with no items window open, the row still opens the item's window")
+	_check(_count_scene(host, ITEMS_SCENE) == 0, "and raises no items window beside it")
+	var alone_session = _session_of(alone_panel)
+	_check(alone_session != null and alone_session.path == module_a,
+		"and the item window holds the file's session when nothing else does")
+	_check(alone_session == ItemSession.find(host, module_a),
+		"so a window opened later joins it rather than reading the file again")
+	alone_panel.queue_free()
+	yield(get_tree(), "idle_frame")
+
+	# A module change closes the windows on the old module, and the new module's
+	# item row opens a window on its own file: a session held for another module is
+	# not this module's, so the window reads this file and holds that session.
+	CurrentModule.open(module_b)
+	tree.refresh()
+	var b_items = _rows(_rows(contents.get_root())[0])
+	b_items[0].select(0)
+	tree._on_item_activated()
+	var b_panel = WindowOpener.find_scene(host, ITEM_SCENE, "sword")
+	var b_session = _session_of(b_panel)
+	_check(b_panel != null and b_session != null and b_session.path == module_b,
+		"an item of another module opens a window on that module's file")
+	_check(_count_scene(host, ITEMS_SCENE) == 0,
+		"and still raises no items window beside it")
+	b_panel.queue_free()
+	CurrentModule.open(module_a)
+	tree.refresh()
+	# A refresh clears the tree, so the rows the checks below select are taken again
+	# rather than kept from before it.
+	root = contents.get_root()
+	sections = _rows(root)
+
+	# The creatures section is a door one noun over: its row opens the creatures
+	# editor, and a creature's row opens the window on that creature - that window
+	# alone, since a creature is edited in its own window and the list of them is
+	# the section's row's business.
+	var creature_rows = _rows(sections[1])
+	_check(creature_rows[0].get_metadata(0)["creature"] == "guard",
+		"a creature's row names the record it stands for")
+	creature_rows[0].select(0)
+	tree._on_item_activated()
+	_check(_count_scene(host, CREATURES_SCENE) == 0,
+		"a creature's row opens no creatures window of its own")
+	var guard_panel = WindowOpener.find_scene(host, CREATURE_SCENE, "guard")
+	_check(guard_panel != null and guard_panel.window_title() == "Creature - guard",
+		"opening a creature brings up the window on that creature")
+	_check(guard_panel != null and
+		guard_panel.get_node("creature_editor/Scroll/VBox/Form/Rows/IdRow/IdEdit").text == "guard",
+		"holding the record its row named")
+	_check(_count_scene(host, CREATURE_SCENE) == 1, "one window per creature")
+	tree._on_item_activated()
+	_check(_count_scene(host, CREATURE_SCENE) == 1 and
+		guard_panel.get_index() == host.get_child_count() - 1,
+		"and opening it again raises the one already open")
+	creature_rows[1].select(0)
+	tree._on_item_activated()
+	_check(_count_scene(host, CREATURE_SCENE) == 2, "another creature is another window")
+	_check(WindowOpener.find_scene(host, CREATURE_SCENE, "crab") != null,
+		"holding the creature its row named")
+	# The section's row is the door to the list of them, and the list opens on the
+	# session the creature windows are holding rather than reading the file over it.
 	sections[1].select(0)
 	tree._on_item_activated()
+	var creatures_panel = WindowOpener.find_scene(host, CREATURES_SCENE)
+	_check(creatures_panel != null and creatures_panel.window_title() == "Creatures",
+		"opening Creatures brings up the creatures editor, titled for it")
+	_check(_count_scene(host, CREATURES_SCENE) == 1, "one window of it at a time")
+	_check(creatures_panel.get_node("creatures_editor").session ==
+		guard_panel.get_node("creature_editor").session,
+		"and it joins the session the creature window holds")
+	# One instance of the module: the tree draws the session the open windows hold,
+	# so a change committed there redraws the tree where it stands - no reader of
+	# the file, and no refresh of ours, in between.
+	var held = creatures_panel.get_node("creatures_editor").session
+	held.merge_creature("guard", {"id": "guard", "name": {"default": "Gate Warden"}})
+	var live_creatures = _rows(_rows(contents.get_root())[1])
+	_check(live_creatures.size() == 2 and
+		live_creatures[0].get_text(0) == "guard - Gate Warden",
+		"a creature committed in a window redraws its row in the tree")
+	held.remove_creature("crab")
+	live_creatures = _rows(_rows(contents.get_root())[1])
+	_check(live_creatures.size() == 1,
+		"and a creature removed there leaves the tree's row gone")
+
+	# A redraw clears the tree, so the rows are taken again after it.
+	sections = _rows(contents.get_root())
+	# The Regions section row is the door to the regions list - the window the
+	# launcher's Regions button opens - not the XML editor.
+	sections[2].select(0)
+	tree._on_item_activated()
 	var regions_panel = WindowOpener.find_scene(host, REGIONS_SCENE)
-	_check(regions_panel != null and regions_panel.window_title() == "Module Editor",
-		"opening Regions brings up the module editor")
+	_check(regions_panel != null and regions_panel.window_title() == "Regions",
+		"opening Regions brings up the regions list")
+	_check(regions_panel != null and
+		regions_panel.get_node("regions_editor").list != null,
+		"which draws the current module's regions")
 	tree._on_item_activated()
 	_check(_count_scene(host, REGIONS_SCENE) == 1, "and opening it again raises it")
 	regions_panel.queue_free()
@@ -161,18 +443,31 @@ func _ready() -> void:
 	host.queue_free()
 	yield(get_tree(), "idle_frame")
 
-	# The frame opens the tree with the module. Only the app's own screen does
-	# this, so it is the menu at the root that is asked, not one held in a scene.
-	CurrentModule.open(module_a)
+	# The app's own screen puts the tree up for the module it was started with.
+	# Only the menu at the root does this, so it is the menu at the root that is
+	# asked, not one held in a scene. The autoload opened the module before the
+	# screen existed, so the screen asks once the frame has turned - and by then
+	# the menu row is laid out, which is what the tree's title bar has to stay
+	# below. The type is drawn at a larger step here because the title bar and the
+	# menu row are both made taller by it, and a bar sized from the built-in
+	# height would start over the row at this size.
+	UiScale.set_scale(1.5)
 	var app_menu = MENU.instance()
 	get_tree().root.add_child(app_menu)
 	yield(get_tree(), "idle_frame")
+	yield(get_tree(), "idle_frame")
 	var tree_panel = WindowOpener.find_scene(app_menu, MODULE_TREE_SCENE)
 	_check(tree_panel != null and tree_panel.window_title() == "Module Tree",
-		"the app's own screen opens the module tree with the module")
+		"a module the app already has puts the tree up when the screen opens")
 	_check(tree_panel != null and
 		tree_panel.get_node("module_tree/Contents").get_root().get_text(0) == "Module_A",
 		"showing the module that is open")
+	var app_bar = app_menu.get_node("MenuBar")
+	_check(tree_panel != null and
+		tree_panel.get_node("move").get_global_rect().position.y >=
+			app_bar.get_global_rect().position.y + app_bar.rect_size.y,
+		"and the title bar sits below the menu row rather than over it")
+	UiScale.set_scale(1.0)
 
 	# A change of module refreshes the tree where it stands.
 	CurrentModule.open(module_b)
@@ -181,6 +476,12 @@ func _ready() -> void:
 	_check(tree_panel.get_node("module_tree/Contents").get_root().get_text(0) == "Module_B" and
 		_rows(tree_panel.get_node("module_tree/Contents").get_root())[0].get_text(0) == "Items (3)",
 		"with the new module's contents")
+	var b_sections = _rows(tree_panel.get_node("module_tree/Contents").get_root())
+	_check(b_sections.size() == 3 and b_sections[1].get_text(0) == "Creatures (0)",
+		"a module written before the creatures section says it defines none")
+	var b_space = _rows(_rows(_rows(b_sections[2])[0])[0])[0]
+	_check(b_space.get_text(0) == "Tent_000" and _rows(b_space).empty(),
+		"and a space holding nothing reads as its bare id, with no rows under it")
 
 	# A tree the author closed comes back when a module is opened.
 	tree_panel.queue_free()
@@ -219,6 +520,18 @@ func _rows(parent: TreeItem) -> Array:
 	return rows
 
 
+# The session a window's content holds, as the content sets it when it reads or
+# joins a file: the panel's own children come first, so the content is found by
+# the meta it carries rather than by its place.
+func _session_of(panel: Control) -> Reference:
+	if panel == null:
+		return null
+	for child in panel.get_children():
+		if child.has_meta(ItemSession.SESSION_META):
+			return child.get_meta(ItemSession.SESSION_META)
+	return null
+
+
 func _count_scene(host: Node, scene_path: String) -> int:
 	var count = 0
 	for child in host.get_children():
@@ -233,6 +546,12 @@ func _count_scene(host: Node, scene_path: String) -> int:
 	return count
 
 
+# A module with everything the tree draws: two definition sections, regions down
+# to their spaces, and spaces holding people and things - including a person the
+# placement names itself, a person nothing names, a container whose contents hold
+# another container, and a stack. The item references resolve, because the items
+# side of the document refuses a placement that names a definition the module does
+# not hold.
 func _module_a() -> Dictionary:
 	return {
 		"version": "module-schema-draft-1",
@@ -242,13 +561,28 @@ func _module_a() -> Dictionary:
 		"regions": [
 			{"name": "Realm", "description": "", "locations": [
 				{"name": "Island", "description": "", "spaces": [
-					_space("Boat_000"), _space("Boat_001")]}]},
+					_held_space("Boat_000", [_person("Boat_000_GUARD", "guard")], [{"id": "torch"}]),
+					_held_space("Boat_001", [
+						_person("BOAT001_CRAB", "crab", "Crab", [{"id": "gem"}]),
+						_person("STOWAWAY", "crab"),
+					], [])]}]},
 			{"name": "Faerun", "description": "", "locations": [
-				{"name": "Gate", "description": "", "spaces": [_space("Dock_000")]}]},
+				{"name": "Gate", "description": "", "spaces": [
+					_held_space("Dock_000", [], [{"id": "chest", "contents": [
+						{"id": "gem"},
+						{"id": "torch", "quantity": 3},
+						{"id": "chest", "contents": [{"id": "gem"}]},
+					]}])]}]},
 		],
 		"items": {"item_definitions": [
 			{"id": "sword", "name": {"default": "Iron Sword"}},
 			{"id": "torch", "name": {"default": "Torch"}},
+			{"id": "chest", "name": {"default": "Sea Chest"}},
+			{"id": "gem"},
+		]},
+		"creatures": {"creature_definitions": [
+			{"id": "guard", "name": {"default": "Town Guard"}},
+			{"id": "crab"},
 		]},
 	}
 
@@ -273,6 +607,29 @@ func _module_b() -> Dictionary:
 
 func _space(id: String) -> Dictionary:
 	return {"id": id, "action": "ShowText", "action_params": [], "text": "", "options": []}
+
+
+# A space with what it holds: the people standing in it and the things placed in
+# it, each key written only when there is something to write.
+func _held_space(id: String, occupants: Array, provisions: Array) -> Dictionary:
+	var space = _space(id)
+	if not occupants.empty():
+		space["occupants"] = occupants
+	if not provisions.empty():
+		space["provisions"] = provisions
+	return space
+
+
+# A person placed in a space: the tag the module placed them under, the creature
+# definition they were placed from, and what the placement itself says - a name
+# typed over the definition, and what the person is holding.
+func _person(tag: String, creature: String, shown := "", holding := []) -> Dictionary:
+	var person = {"id": tag, "creature": creature}
+	if shown != "":
+		person["name"] = shown
+	if not holding.empty():
+		person["provisions"] = holding
+	return person
 
 
 func _write_json(path: String, doc: Dictionary) -> void:

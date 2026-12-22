@@ -178,12 +178,14 @@ func _ready() -> void:
 		"the space past the buttons matches the space between them")
 
 	# The window is outlined: a window standing over a band of the same grey its
-	# own title bar is made of is otherwise a form with no edge to it, which is
-	# what the app's dialogs avoid with the one-pixel edge their frame draws
-	# (UiScale.make_dialog_frame). The outline covers the rect the body does,
-	# because that rect is the window's own silhouette - the chrome is drawn
-	# outside this panel's rect - and it is the same edge the title bar draws
-	# along its bottom, closed round the rest of the window.
+	# own title bar is made of is otherwise a form with no edge to it. The app's
+	# dialogs are outlined with the same line, from the same place -
+	# UiScale.window_edge_style, which the edge panel takes wherever one is drawn
+	# (user_interface/window_edge.gd) - so a window set down over one reads as the
+	# same kind of thing. The outline
+	# covers the rect the body does, because that rect is the window's own
+	# silhouette - the chrome is drawn outside this panel's rect - and it is the
+	# same edge the title bar draws along its bottom, closed round the rest.
 	var edge = panel.get_node("Edge")
 	var edge_style = edge.get_stylebox("panel")
 	_check(edge is Panel, "the window's edge is a stylebox panel")
@@ -208,6 +210,18 @@ func _ready() -> void:
 	_check(outlined_window.get_node("Edge").get_index() > held_scene.get_index(),
 		"a window the opener builds draws its outline over the content")
 	outlined_window.free()
+
+	# The dialogs the content holds are outlined with it. What a window holds is a
+	# screen's scene, and the window lays out the dialogs in that scene from the
+	# theme as well, so a wizard whose own scene was written before there was
+	# anything to fit is drawn the app's way regardless.
+	var held_content = Control.new()
+	var held_dialog = AcceptDialog.new()
+	held_dialog.name = "HeldDialog"
+	held_content.add_child(held_dialog)
+	var dialog_window = OPENER.open(self, held_content, "Held")
+	_check(held_dialog.has_node("Edge"), "and the dialogs the content holds are outlined with it")
+	dialog_window.free()
 
 	# The button's face is an arrow, drawn by the script because the built-in font
 	# carries no arrow glyphs, and it turns over with the panel's state.
@@ -342,24 +356,21 @@ func _ready() -> void:
 	var menu = MENU.instance()
 	add_child(menu)
 	# The menu reaches the module editor through the same panel opener as the
-	# other wizards. The editor itself is still a fixed-size full-window scene;
-	# this checks the wiring, not that it is laid out for a panel.
-	var module_button = menu.get_node("VBoxContainer/ButtonModuleCreation")
-	_check(module_button.text == "Module Creation", "the menu offers the module editor")
-	_check(module_button.scene_path == "res://screens/wizards/module_creation/module_creation_wizard.tscn",
-		"the module button opens the module editor")
-	_check(module_button.has_method("_on_button_up"), "the module button opens in a panel")
-	# And it opens through the app's one window opener: a panel in the app's scene,
-	# holding the scene the button names, with the title the button gives it.
-	var opener_host = get_tree().current_scene
-	var windows_before = opener_host.get_child_count()
-	module_button.emit_signal("button_up")
-	_check(opener_host.get_child_count() == windows_before + 1, "pressing the button opens a window")
-	var opened = opener_host.get_child(opener_host.get_child_count() - 1)
+	# other wizards, and the row is where it is asked for: no button on the form.
+	# The editor itself is still a fixed-size full-window scene; this checks the
+	# wiring, not that it is laid out for a panel.
+	var tools_items = menu.get_node("MenuBar/MenuRow/Tools").get_popup()
+	_check(tools_items.get_item_text(1) == "Module Creation", "the Tools menu offers the module editor")
+	_check(tools_items.get_item_id(1) == menu.ACTION_MODULE_CREATION,
+		"and its item is the module editor's action")
+	var windows_before = menu.get_child_count()
+	tools_items.emit_signal("id_pressed", menu.ACTION_MODULE_CREATION)
+	_check(menu.get_child_count() == windows_before + 1, "pressing the item opens a window")
+	var opened = menu.get_child(menu.get_child_count() - 1)
 	_check(opened.has_method("window_title") and opened.window_title() == "Module Editor",
 		"the window carries the title the menu gives it")
 	_check(opened.get_node_or_null("module_creation_wizard") != null,
-		"the window holds the scene the button opens, past the panel's own chrome")
+		"the window holds the scene the item opens, past the panel's own chrome")
 	opened.queue_free()
 	var quit_panel = PANEL.instance()
 	menu.add_child(quit_panel)
@@ -367,6 +378,79 @@ func _ready() -> void:
 	quit_panel.add_child(quit_content)
 	menu.quit_if_clear()
 	_check(menu.is_inside_tree() and quit_panel.is_inside_tree(), "a window holding work keeps the app open")
+
+	# A press brings the window it lands on to the front, wherever on it the
+	# press lands: the windows are the host's children and draw in that order,
+	# and a window behind another heard nothing of the press that was meant for
+	# it. The window to the left opens first, so the one to the right draws over
+	# it and stays over it until the left window's own room is pressed.
+	var left_panel = OPENER.open(menu, Control.new(), "Left")
+	left_panel.anchor_left = 0.0
+	left_panel.anchor_top = 0.0
+	left_panel.anchor_right = 0.5
+	left_panel.anchor_bottom = 1.0
+	left_panel.margin_left = 20.0
+	left_panel.margin_top = 80.0
+	left_panel.margin_right = -20.0
+	left_panel.margin_bottom = -80.0
+	var right_panel = OPENER.open(menu, Control.new(), "Right")
+	right_panel.anchor_left = 0.5
+	right_panel.anchor_top = 0.0
+	right_panel.anchor_right = 1.0
+	right_panel.anchor_bottom = 1.0
+	right_panel.margin_left = 20.0
+	right_panel.margin_top = 80.0
+	right_panel.margin_right = -20.0
+	right_panel.margin_bottom = -80.0
+	yield(get_tree(), "idle_frame")
+	_check(left_panel.get_index() < right_panel.get_index(), "the window opened later draws in front")
+	var left_rect = left_panel.get_global_rect()
+	var left_body = left_rect.position + left_rect.size / 2
+	var right_rect = right_panel.get_global_rect()
+	var right_body = right_rect.position + right_rect.size / 2
+	yield(_move_to(left_body), "completed")
+	yield(_press_at(left_body), "completed")
+	_check(left_panel.get_index() > right_panel.get_index(),
+		"a press on a window brings it in front of the ones over it")
+	yield(_release_at(left_body), "completed")
+	yield(_move_to(left_body), "completed")
+	yield(_press_at(left_body), "completed")
+	_check(left_panel.get_index() > right_panel.get_index(), "and a press already on the front window leaves it there")
+	yield(_release_at(left_body), "completed")
+
+	# The chrome is the window too: the title bar above the rect is where a
+	# window is usually taken hold of, and a press there brings it forward.
+	var left_bar = left_rect.position + Vector2(left_rect.size.x / 2, -5)
+	yield(_move_to(right_body), "completed")
+	yield(_press_at(right_body), "completed")
+	yield(_release_at(right_body), "completed")
+	_check(right_panel.get_index() > left_panel.get_index(), "a press on the other window puts it back in front")
+	yield(_move_to(left_bar), "completed")
+	yield(_press_at(left_bar), "completed")
+	_check(left_panel.get_index() > right_panel.get_index(), "a press on a window's title bar brings it forward")
+	yield(_release_at(left_bar), "completed")
+
+	# A dialog keeps the front: the question the author is answering is drawn
+	# over the windows, and a press beside it must not put a window over it.
+	yield(_move_to(right_body), "completed")
+	yield(_press_at(right_body), "completed")
+	yield(_release_at(right_body), "completed")
+	var asking = AcceptDialog.new()
+	menu.add_child(asking)
+	asking.show()
+	var front_before = right_panel.get_index()
+	yield(_move_to(left_body), "completed")
+	yield(_press_at(left_body), "completed")
+	_check(right_panel.get_index() == front_before and left_panel.get_index() < right_panel.get_index(),
+		"a press while a dialog is up leaves the windows as they were")
+	yield(_release_at(left_body), "completed")
+	asking.hide()
+	asking.queue_free()
+	# With the dialog gone the same press reaches the window again.
+	yield(_move_to(left_body), "completed")
+	yield(_press_at(left_body), "completed")
+	_check(left_panel.get_index() > right_panel.get_index(), "and the press reaches the window again once it is gone")
+	yield(_release_at(left_body), "completed")
 
 	print("--- %d failure(s) ---" % failures)
 	if failures > 0:

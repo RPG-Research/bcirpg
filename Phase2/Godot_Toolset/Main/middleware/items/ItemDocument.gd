@@ -20,10 +20,11 @@
 extends Reference
 
 const GameSystems = preload("res://middleware/systems/GameSystems.gd")
+const Conversations = preload("res://middleware/module/Conversations.gd")
 
 const VERSION = "module-schema-draft-1"
 
-const SECTIONS = ["version", "module", "system", "_notes", "regions", "items"]
+const SECTIONS = ["version", "module", "system", "_notes", "regions", "items", "creatures"]
 
 const ASPECTS = ["weapon", "equip", "container", "charges", "plot", "scripts"]
 
@@ -81,6 +82,65 @@ func _normalize(doc: Dictionary) -> Dictionary:
 	return out
 
 
+#FUNCTION: A slot count for every container that states none
+#Params: a document
+#Returns: the same document, every container that had no count given one
+#Notes: NWN says only that a thing is a container - `HasInventory` - and the
+#	module carries no capacity, so the conversion writes `container: {}` for the
+#	chests and bags it defines. Rather than leaving those as a fault the author
+#	cannot fix from the form, the toolset gives each one a floor: the most things
+#	any one placement of it holds (a chest with five things in it has at least
+#	five slots), and 1 when nothing is placed in it. A count the file states is
+#	kept as it is, and one that is there but not a number is left for the
+#	validator to refuse rather than silently replaced. Called on the way in and on
+#	the way out, so the editor reads the number and a save writes it.
+func _with_container_slots(doc: Dictionary) -> Dictionary:
+	var definitions = definitions_of(doc)
+	if definitions.empty():
+		return doc
+	var holds = {}
+	for entry in _space_provisions(doc):
+		if typeof(entry["value"]) == TYPE_ARRAY:
+			_count_contents(entry["value"], holds)
+	for entry in _space_occupants(doc):
+		if typeof(entry["value"]) != TYPE_ARRAY:
+			continue
+		for person in entry["value"]:
+			if typeof(person) != TYPE_DICTIONARY:
+				continue
+			if typeof(person.get("provisions")) == TYPE_ARRAY:
+				_count_contents(person["provisions"], holds)
+	for definition in definitions:
+		if typeof(definition) != TYPE_DICTIONARY:
+			continue
+		var aspects = definition.get("aspects")
+		if typeof(aspects) != TYPE_DICTIONARY:
+			continue
+		var container = aspects.get("container")
+		if typeof(container) != TYPE_DICTIONARY or container.has("slots"):
+			continue
+		var tag = str(definition.get("id", ""))
+		container["slots"] = max(1, int(holds.get(tag, 0)))
+	return doc
+
+
+# The most a placement of each tag holds, counted beside the placements: an
+# item's own contents are counted for the container that holds it, and a
+# container inside that one is counted on its own, so a chest holding a bag asks
+# for the bag's slot, not the bag's contents.
+func _count_contents(items: Array, holds: Dictionary) -> void:
+	for item in items:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var tag = str(item.get("id", ""))
+		var contents = item.get("contents")
+		var held = contents.size() if typeof(contents) == TYPE_ARRAY else 0
+		if tag != "" and int(holds.get(tag, 0)) < held:
+			holds[tag] = held
+		if typeof(contents) == TYPE_ARRAY:
+			_count_contents(contents, holds)
+
+
 #FUNCTION: The definitions
 #Params: a document
 #Returns: its item definitions, as the array the document holds
@@ -95,6 +155,74 @@ func definitions_of(doc: Dictionary) -> Array:
 			return definitions
 	var legacy = doc.get("item_definitions")
 	return legacy if typeof(legacy) == TYPE_ARRAY else []
+
+
+#FUNCTION: The validator's messages with the records they name made readable
+#Params: the messages, and the document they were found in
+#Returns: the same messages, each definition named by its tag as well as its place
+#Notes: The validator addresses a definition by its index in the array, which is
+#	how it walks the document; an author reading the list thinks in tags. A
+#	message about `items.item_definitions[6]` is answered as being about that
+#	place and `p1d10seb_loot`. Display only - what is refused or written is the
+#	validator's own words - and a message naming a place no definition holds is
+#	left as it was.
+func named_problems(errors: Array, doc: Dictionary) -> Array:
+	var definitions = definitions_of(doc)
+	var out = []
+	for line in errors:
+		out.append(_named_problem(str(line), definitions))
+	return out
+
+
+func _named_problem(line: String, definitions: Array) -> String:
+	var prefix = "items.item_definitions["
+	var start = line.find(prefix)
+	if start < 0:
+		return line
+	var open = start + prefix.length()
+	var close = line.find("]", open)
+	if close < 0:
+		return line
+	var index = int(line.substr(open, close - open))
+	if index < 0 or index >= definitions.size():
+		return line
+	var definition = definitions[index]
+	if typeof(definition) != TYPE_DICTIONARY:
+		return line
+	var tag = str(definition.get("id", ""))
+	if tag == "":
+		return line
+	return line.substr(0, close + 1) + " (" + tag + ")" + line.substr(close + 1)
+
+
+#FUNCTION: The creatures
+#Params: a document
+#Returns: its creature definitions, as the array the document holds
+#Notes: The items section one noun over (ModuleSchemas.md §3). A document
+#	written before the section existed has none, and one that has never had a
+#	creature edited has no section at all: the empty array says so either way.
+func creatures_of(doc: Dictionary) -> Array:
+	if typeof(doc) != TYPE_DICTIONARY:
+		return []
+	var creatures = doc.get("creatures")
+	if typeof(creatures) != TYPE_DICTIONARY:
+		return []
+	var definitions = creatures.get("creature_definitions")
+	return definitions if typeof(definitions) == TYPE_ARRAY else []
+
+
+#FUNCTION: The creatures' own rules
+#Params: a document, and whether the save's stricter rules apply
+#Returns: what is wrong with the creatures section, and with the people placed in
+#	spaces from it
+#Notes: What the creatures window gates its save on. `validate` is the whole
+#	document and refuses a save on any section's faults, which would leave the
+#	creatures unwritable in a module whose items or regions already have them
+#	(Module_Demo_004_Tempestia.json is one); a screen that owns a section checks
+#	that section and reports the rest, the way the regions editor does
+#	(ModuleEditor.md §8 q12).
+func creature_errors(doc: Dictionary, strict := false) -> Array:
+	return _validate_creatures(doc, strict)
 
 
 #FUNCTION: Load
@@ -127,7 +255,7 @@ func load_path(path: String) -> Dictionary:
 		out.errors.append("top level is not an object: " + path)
 		out.doc = empty_document()
 		return out
-	out.doc = _normalize(parsed.result)
+	out.doc = _with_container_slots(_normalize(parsed.result))
 	out.errors = validate(out.doc, false)
 	if not out.errors.empty():
 		out.ok = false
@@ -184,6 +312,7 @@ func validate(doc: Dictionary, strict: bool) -> Array:
 			errors.append_array(_validate_definition(definition, path))
 
 	errors.append_array(_validate_placements_in(doc, ids))
+	errors.append_array(_validate_creatures(doc, strict))
 	return errors
 
 
@@ -216,6 +345,26 @@ func system_of(doc: Dictionary) -> String:
 	return agreed
 
 
+# What a file named for a module's items ends in. The module's name is what is
+# left of it, so a file says which module it belongs to without the author typing
+# it twice.
+const ITEMS_SUFFIX := "_items.json"
+
+
+#FUNCTION: The module a file names
+#Params: the document's path
+#Returns: the module's name: the file's, without the extension
+#Notes: Derived rather than stored, so the name a file claims and the name it is
+#	written under cannot drift apart. An old companion file still carries the
+#	suffix that said it holds items, which is taken off too; any other name keeps
+#	its own with the extension off.
+func module_name_for(path: String) -> String:
+	var name = path.get_file()
+	if name.ends_with(ITEMS_SUFFIX):
+		return name.substr(0, name.length() - ITEMS_SUFFIX.length())
+	return name.get_basename()
+
+
 #FUNCTION: Changed sections
 #Params: the document as it was loaded, and the document about to be written
 #Returns: the sections whose value differs between the two
@@ -238,6 +387,145 @@ func _is_int(value) -> bool:
 	if typeof(value) == TYPE_REAL:
 		return value == floor(value)
 	return false
+
+
+#FUNCTION: The creatures section
+#Params: a document, and whether the save's stricter rules apply
+#Returns: messages for every fault in the section and every occupant that names
+#	nothing in it
+#Notes: The section is optional - a module that defines no creature has none, and
+#	a file written before it existed reads the same way - but one that is there has
+#	the shape the schema gives: `creature_definitions`, records with the item
+#	side's id alphabet and a name. A save also wants a conversation a definition
+#	names to be one the document holds, which is what the picker offers and what
+#	keeps the two halves of the module from drifting apart. The occupants are
+#	checked last, in the spaces that hold them, because a person may not be placed
+#	from a creature its own module does not define, nor carry a conversation its
+#	own module does not hold (ModuleSchemas.md §3). The walk is the placement walk
+#	one noun over, so the two sides refuse the same fault in the same words.
+func _validate_creatures(doc: Dictionary, strict: bool) -> Array:
+	var errors = []
+	var creatures = doc.get("creatures")
+	if creatures == null:
+		return errors
+	if typeof(creatures) != TYPE_DICTIONARY:
+		errors.append("creatures: not an object")
+		return errors
+	if not creatures.has("creature_definitions") or typeof(creatures["creature_definitions"]) != TYPE_ARRAY:
+		errors.append("creatures.creature_definitions: missing or not an array")
+		return errors
+	var definitions = creatures["creature_definitions"]
+	var ids = {}
+	for i in range(definitions.size()):
+		var definition = definitions[i]
+		var path = "creatures.creature_definitions[%d]" % i
+		if typeof(definition) != TYPE_DICTIONARY:
+			errors.append(path + ": not an object")
+			continue
+		if not definition.has("id") or typeof(definition["id"]) != TYPE_STRING or definition["id"] == "":
+			errors.append(path + ".id: missing or empty")
+		elif ids.has(definition["id"]):
+			errors.append(path + ".id: duplicate " + str(definition["id"]))
+		else:
+			ids[definition["id"]] = true
+		if strict:
+			if not definition.has("name") or typeof(definition["name"]) != TYPE_DICTIONARY:
+				errors.append(path + ".name: missing or not an object")
+			else:
+				errors.append_array(_validate_text(definition["name"], path + ".name"))
+			if definition.has("conversation"):
+				if typeof(definition["conversation"]) != TYPE_STRING or definition["conversation"] == "":
+					errors.append(path + ".conversation: missing or empty")
+				elif not Conversations.holds(doc, definition["conversation"]):
+					errors.append(path + ".conversation: names no conversation in this document")
+	errors.append_array(_validate_occupants_in(doc, ids, strict))
+	return errors
+
+
+#FUNCTION: Occupant validation
+#Params: a document, the creature definitions' ids, and whether the save's stricter
+#	rules apply
+#Returns: messages for every occupant that names nothing an id defines
+#Notes: An occupant is held by its space (§4), and its `creature` is the
+#	definition a player is shown - the reference the items side already refuses to
+#	let dangle. Only the reference and the placement's own tag are checked here:
+#	the rest of a person's placement is the regions side's (q14 there). A save also
+#	wants the conversation a placement carries to be one the document holds, the
+#	same rule as a definition's; a load tolerates it, so a file whose spaces have
+#	not caught up can still be opened and fixed.
+func _validate_occupants_in(doc: Dictionary, ids: Dictionary, strict: bool) -> Array:
+	var errors = []
+	for entry in _space_occupants(doc):
+		if typeof(entry["value"]) != TYPE_ARRAY:
+			errors.append(entry["path"] + ": not an array")
+			continue
+		for i in range(entry["value"].size()):
+			var person = entry["value"][i]
+			var path = entry["path"] + ("[%d]" % i)
+			if typeof(person) != TYPE_DICTIONARY:
+				errors.append(path + ": not an object")
+				continue
+			if not person.has("id") or typeof(person["id"]) != TYPE_STRING or person["id"] == "":
+				errors.append(path + ".id: missing or empty")
+			if not person.has("creature") or typeof(person["creature"]) != TYPE_STRING:
+				errors.append(path + ".creature: missing or not a string")
+			elif not ids.has(person["creature"]):
+				errors.append(path + ".creature: references unknown creature definition "
+					+ str(person["creature"]))
+			if strict and typeof(person.get("conversation")) == TYPE_STRING \
+					and person["conversation"] != "" \
+					and not Conversations.holds(doc, person["conversation"]):
+				errors.append(path + ".conversation: names no conversation in this document")
+	return errors
+
+
+# The spaces' occupant lists, the way `_space_provisions` reaches the provision
+# lists: a {path, value} entry for every space that holds an occupants key.
+func _space_occupants(doc: Dictionary) -> Array:
+	var found = []
+	var regions = doc.get("regions")
+	if typeof(regions) != TYPE_ARRAY:
+		return found
+	for r in range(regions.size()):
+		var region = regions[r]
+		if typeof(region) != TYPE_DICTIONARY:
+			continue
+		var locations = region.get("locations")
+		if typeof(locations) != TYPE_ARRAY:
+			continue
+		for l in range(locations.size()):
+			var location = locations[l]
+			if typeof(location) != TYPE_DICTIONARY:
+				continue
+			var spaces = location.get("spaces")
+			if typeof(spaces) != TYPE_ARRAY:
+				continue
+			for s in range(spaces.size()):
+				var space = spaces[s]
+				if typeof(space) != TYPE_DICTIONARY or not space.has("occupants"):
+					continue
+				found.append({
+					"path": "regions[%d].locations[%d].spaces[%d].occupants" % [r, l, s],
+					"value": space["occupants"],
+				})
+	return found
+
+
+#FUNCTION: The people placed from a creature
+#Params: a document, and a creature definition's id
+#Returns: the occupant objects that name it, in the order they are written
+#Notes: What the creatures editor asks before it removes or renames a definition:
+#	an occupant naming a creature the module no longer defines would not load, so
+#	the refusal and the validator's complaint are one and the same walk.
+func occupants_of(doc: Dictionary, id: String) -> Array:
+	var found = []
+	for entry in _space_occupants(doc):
+		if typeof(entry["value"]) != TYPE_ARRAY:
+			continue
+		for person in entry["value"]:
+			if typeof(person) == TYPE_DICTIONARY and str(person.get("creature", "")) == id:
+				found.append(person)
+	return found
 
 
 func _validate_definition(definition: Dictionary, path: String) -> Array:
@@ -346,8 +634,10 @@ func _validate_aspects(aspects, path: String) -> Array:
 		var container = aspects["container"]
 		if typeof(container) != TYPE_DICTIONARY:
 			errors.append(path + ".container: not an object")
-		elif not container.has("slots") or not _is_int(container["slots"]):
-			errors.append(path + ".container.slots: missing or not an int")
+		elif container.has("slots") and not _is_int(container["slots"]):
+			# A container with no count is given one on the way in and out
+			# (_with_container_slots), so only a stated non-number is a fault.
+			errors.append(path + ".container.slots: not an int")
 	if aspects.has("charges"):
 		var charges = aspects["charges"]
 		if typeof(charges) != TYPE_DICTIONARY:
@@ -602,7 +892,7 @@ func save_path(path: String, base: Dictionary, expected_revision: String, doc: D
 func write_path(path: String, base: Dictionary, expected_revision: String, doc: Dictionary,
 		changed_sections: Array) -> Dictionary:
 	var out = {"ok": true, "revision": "", "merged": false, "errors": []}
-	doc = _normalize(doc)
+	doc = _with_container_slots(_normalize(doc))
 	base = _normalize(base)
 
 	var current = empty_document()

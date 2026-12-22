@@ -1,0 +1,156 @@
+[gd_scene load_steps=3 format=2]
+
+[ext_resource path="res://screens/creature_editor/creature_editor.gd" type="Script" id=1]
+
+[sub_resource type="StyleBoxFlat" id=1]
+bg_color = Color( 0.85, 0.85, 0.85, 1 )
+border_width_top = 1
+border_color = Color( 0.13, 0.13, 0.15, 1 )
+
+[node name="creature_editor" type="Control"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource( 1 )
+
+[node name="Scroll" type="ScrollContainer" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+margin_left = -10.0
+margin_top = 16.0
+margin_right = 10.0
+margin_bottom = -22.0
+
+[node name="VBox" type="VBoxContainer" parent="Scroll"]
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Form" type="MarginContainer" parent="Scroll/VBox"]
+size_flags_horizontal = 3
+custom_constants/margin_left = 6
+custom_constants/margin_top = 6
+custom_constants/margin_right = 6
+
+[node name="Rows" type="VBoxContainer" parent="Scroll/VBox/Form"]
+size_flags_horizontal = 3
+
+[node name="IdRow" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
+
+[node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/IdRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Creature tag"
+valign = 1
+
+[node name="IdEdit" type="LineEdit" parent="Scroll/VBox/Form/Rows/IdRow"]
+size_flags_horizontal = 3
+hint_tooltip = "The tag the placement and the tree address this creature by"
+
+[node name="NameRow" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
+
+[node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/NameRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Name (default)"
+valign = 1
+
+[node name="NameEdit" type="LineEdit" parent="Scroll/VBox/Form/Rows/NameRow"]
+size_flags_horizontal = 3
+
+[node name="ConversationRow" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
+
+[node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/ConversationRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Conversation"
+valign = 1
+
+[node name="ConversationPicker" type="MenuButton" parent="Scroll/VBox/Form/Rows/ConversationRow"]
+size_flags_horizontal = 3
+clip_text = true
+hint_tooltip = "The conversation this creature starts when it has one, by the resref its spaces are named by\nLeave it at (none) for a person with nothing to say"
+
+[node name="ConversationMark" type="Label" parent="Scroll/VBox/Form/Rows/ConversationRow"]
+visible = false
+text = "not in the module"
+hint_tooltip = "No conversation in this module has this name"
+
+[node name="ConversationOpenButton" type="Button" parent="Scroll/VBox/Form/Rows/ConversationRow"]
+text = "Open"
+hint_tooltip = "Opens this conversation's first entry in its own window"
+
+[node name="OverridesHeader" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
+
+[node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/OverridesHeader"]
+size_flags_horizontal = 3
+text = "Genre overrides"
+valign = 1
+
+[node name="AddOverrideButton" type="Button" parent="Scroll/VBox/Form/Rows/OverridesHeader"]
+text = "Add override"
+
+[node name="OverridesContainer" type="VBoxContainer" parent="Scroll/VBox/Form/Rows"]
+size_flags_horizontal = 3
+
+[node name="StatusBar" type="Panel" parent="."]
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+margin_left = -10.0
+margin_top = -16.0
+margin_right = 10.0
+margin_bottom = 10.0
+mouse_filter = 2
+custom_styles/panel = SubResource( 1 )
+
+[node name="CommitRow" type="HBoxContainer" parent="StatusBar"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+margin_left = 8.0
+margin_top = 3.0
+margin_right = -4.0
+margin_bottom = -3.0
+mouse_filter = 2
+
+[node name="StatusLabel" type="Label" parent="StatusBar/CommitRow"]
+size_flags_horizontal = 3
+size_flags_vertical = 1
+clip_text = true
+custom_colors/font_color = Color( 0, 0, 0, 1 )
+valign = 1
+
+[node name="ProblemsButton" type="Button" parent="StatusBar/CommitRow"]
+visible = false
+size_flags_vertical = 4
+text = "Problems"
+
+[node name="ModifiedLabel" type="Label" parent="StatusBar/CommitRow"]
+visible = false
+size_flags_vertical = 4
+custom_colors/font_color = Color( 0.45, 0.29, 0.02, 1 )
+text = "* Modified"
+
+[node name="CloseButton" type="Button" parent="StatusBar/CommitRow"]
+size_flags_vertical = 4
+text = "Close"
+
+[node name="CloseDialog" type="ConfirmationDialog" parent="."]
+margin_right = 420.0
+margin_bottom = 200.0
+popup_exclusive = true
+window_title = "Close the creature window"
+dialog_text = "This creature has changes the file has not been given."
+
+[node name="ProblemsDialog" type="AcceptDialog" parent="."]
+margin_right = 560.0
+margin_bottom = 260.0
+popup_exclusive = true
+window_title = "Problems"
+
+[node name="List" type="TextEdit" parent="ProblemsDialog"]
+margin_left = 8.0
+margin_top = 8.0
+margin_right = 552.0
+margin_bottom = 200.0
+rect_min_size = Vector2( 520, 200 )
+readonly = true
+
+[connection signal="confirmed" from="CloseDialog" to="." method="_on_close_discard"]
+[connection signal="custom_action" from="CloseDialog" to="." method="_on_close_action"]
