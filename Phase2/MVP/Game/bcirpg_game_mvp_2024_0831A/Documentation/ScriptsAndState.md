@@ -172,6 +172,13 @@ The rules, and where each comes from:
   ring) and 23 are not; all six of the module's own creature definitions are, because a `.utc`
   carries a first name and the author filled it in, and none of the eleven stock ones is. The run
   says which, either way.
+- **A description is written from the same three places, and is the definition's.** The author
+  described six things, and the four the document holds are the two items he put in containers (the
+  key, the wax seal) and the two containers themselves (the sack, the bag) — the last two only since
+  a placeable's `Description` was read: it was carried by nothing before, so nothing a room offered
+  could show it, and the screen those words open is §5. The remaining two — the stone door out of
+  Caliban's area, and the fruit tree — are words about things this format does not place, and the
+  run prints them rather than dropping them in silence.
 - **What the source could not name, the converter names from a table of its own.** A stock
   blueprint's name is a StrRef into NWN's `dialog.tlk`, and a placeable is often placed under a
   tag and nothing else, so those 23 are unnamed because the words are not in the module rather
@@ -282,60 +289,93 @@ way — what is left of 5 is a thing leaving the room, and what it is when it do
 | 6 | Does a use live on the item (`ItemSchemas.md`'s `uses[]`) or on the space's options? The key opens a chest by the chest's own rule, which is neither. | #126 |
 | 7 | How does the document say a space fills after the game has begun — a person who arrives, or a thing that appears — when the source's only way of saying it is an encounter (§1)? The document holds no polygon and no trigger, so the granularity it does have is "the player comes into this space", and an arrival that has happened is state, the same kind as a chest that stays unlocked (q1). Whatever the shape is, it has to carry **a thing as well as a person**: an occupant and a provision are both a placement of a definition (§2), so a thing that arrives must not be a second mechanism. The source cannot help here — no script in the module creates, gives, takes or destroys an item, and the one script that creates anything at all is the unwired `p1d10_trigger` (§1) — so a thing's only state in the original is a chest's lock. Nor does the source show a second arrival: the crab's encounter is single-shot (`Reset` 0, `Respawns` 0), so nothing here says whether a space may fill more than once, or whether what arrives can leave again. | #125 |
 | 8 | Does a play-through remember where it has been? **Answered for the record; the reading is still open.** A save now carries `places` — one `{region, location, space, ...}` record per place the play-through has state for, `visited` today, beside `place` and keyed the same way (`SaveSchema.md`) — the flag is set in `Game.show_space()`, the one place a space reaches the screen, collected by `Game.place_states()` and put back by `Game._restore_place_states()`. `Locale.visited`, declared and un-used until now, **is** the record rather than a flag beside one (`UserInterface/Locale.gd`). A place's own record is the shape the rest of a place's state will take, a field rather than a list beside it. Nothing reads any of it to decide anything yet, and that half is not a save's: "if it has not been visited, then on entering…" is an arrival condition, which is q7's question, and the word for it belongs to the module document. What settled the record: nothing in the source remembers a place either — every flag the author set is on the speaker (§1) and none is a place — and the `History` singleton, the only thing a play-through accumulates, is memory only. A set of places reached is **the world's state rather than the character's** — the same call q1 asks for — so it belongs beside `place` and not in the character document, which is a sheet and an inventory. It is the one shape here that asks nothing of the module: every move already goes through `change_node()` or `_relocate_to()`/`_set_place()`, and the document already states the map — 22 locations in Ilmatar, 46 distinct ways between them, every one of them reachable, each portal space's `ChangeLocation` naming region, location and space — so a map can be drawn from what is already here. Two things it would leave off or do without: the converter's bucket `Unplaced conversations` (17 conversation spaces, itself a destination once), which is not a place on an island, and any x or y, which §6 rules out — so a map here is a graph of places and ways rather than a picture. No issue names a map; #127 is where the set persists. The same question asked of a creature — has this person been met — is what a place's record is shaped for, and asked of an item — is this chest open, is this thing broken — it is a field on the instance, which is already the world's per-object record (q1, q6). | #127 |
-| 9 | **Where does an object's verb answer? Answered: a screen of its own, with the way back made by the engine** (§5) — offered only for a thing whose definition carries words the room's own text does not say. The words were never in doubt: an item definition already carried `description` (`ItemSchemas.md` §4, §7), `ModuleDocument._validate_definition_words` already checked its shape for items and creatures, and §13's list of what the runtime reads (`name`, `score`, `modifier`, `defend`) showed nothing read it. What decided it: the room's own text is the module's answer for the place and looking at a thing is a second answer to it, so it takes the pane and `Back` puts the room back, which is one `show_space(current_space)` call because the room's options are rebuilt by the render that shows any space. What is left of the question: a verb whose whole answer is one sentence and whose right outcome is to stay put — a chest refusing to open — can still say it in the room's own pane, which is what `_relocate_to`'s missing-place error already does with a line, and a container's contents are a list a player must act on rather than read, which is this screen one noun over, with open as the verb in front of it (#126). A **person** is not offered: a creature definition carries a description too, and the original's radial menu shows Examine on a creature as well, but whether looking at a person is the same verb as looking at a thing is not decided here (§5). Prior thought, neither half of it a decision: the archived `_toArchive/CommandProcessor.gd` answered it by not having a screen at all — `process_command` returned a string that *became* the room's text, so an examine was a line and there was nothing to go back to — while `talk()`, the one verb of its five that was ever implemented (`Go`, `Wait`, `Talk`, `Examine`, `Scream`, `ItemSchemas.md` §12), was implemented the other way, as conversation spaces the module states with the way back stated too ("Ok. I will be going now."). The conversion document settles only how a verb is *offered*, not where its answer goes: `Phase2/Documentation/BCIRPG_Character_Conversion_2025_0427A.pdf` ("presented to player on list of actions. Use Pistol? Selected", quoted in #128). | #125, #126, #128 |
+| 9 | **Where does an object's verb answer? Answered: a screen of its own, with the way back made by the engine** (§5) — offered only for a thing whose definition carries an answer the room's own text does not say, whether that is the description a player looks at it with or a use of its own. The words were never in doubt: an item definition already carried `description` (`ItemSchemas.md` §4, §7), `ModuleDocument._validate_definition_words` already checked its shape for items and creatures, and §13's list of what the runtime reads (`name`, `score`, `modifier`, `defend`) showed nothing read it. What decided it: the room's own text is the module's answer for the place and looking at a thing is a second answer to it, so it takes the pane and `Back` puts the room back, which is one `show_space(current_space)` call because the room's options are rebuilt by the render that shows any space. The same answer covers a thing with **several** verbs, which was the open half of it: a thing with one is offered as that verb and the thing, a thing with more is offered as itself and opens a page carrying its description with its other verbs listed under it, so the page is what the thing *is* and looking at it is never one of their buttons — one level, where two would be a page whose only content is that it has a page (§5). What is left of the question: a verb whose whole answer is one sentence and whose right outcome is to stay put — a chest refusing to open — can still say it in the room's own pane, which is what `_relocate_to`'s missing-place error already does with a line, and a container's contents are a list a player must act on rather than read, which is this screen one noun over, with open as the verb in front of it (#126). A **person** is not offered: a creature definition carries a description too, and the original's radial menu shows Examine on a creature as well, but whether looking at a person is the same verb as looking at a thing is not decided here (§5). Prior thought, neither half of it a decision: the archived `_toArchive/CommandProcessor.gd` answered it by not having a screen at all — `process_command` returned a string that *became* the room's text, so an examine was a line and there was nothing to go back to — while `talk()`, the one verb of its five that was ever implemented (`Go`, `Wait`, `Talk`, `Examine`, `Scream`, `ItemSchemas.md` §12), was implemented the other way, as conversation spaces the module states with the way back stated too ("Ok. I will be going now."). The conversion document settles only how a verb is *offered*, not where its answer goes: `Phase2/Documentation/BCIRPG_Character_Conversion_2025_0427A.pdf` ("presented to player on list of actions. Use Pistol? Selected", quoted in #128). | #125, #126, #128 |
 | 10 | **Can two alike things be told apart?** A room's things are named by their definitions and definitions repeat: the Great Hall's three chests are three definitions the converter's table (`Phase2/Tools/nwn_to_module.py`, `NAMES`) names "a chest", and two more of its six containers are "a barrel" and "some jars". As prose that is what the source reads like now — "You can see: a chest, a barrel, a chest, a heap of gold, a chest and some jars." — and as a list of options it is not: three buttons reading `Open a chest` cannot be chosen with Tab and Enter, and cannot be told apart read aloud. The source never had the problem because identity was the object the player clicked rather than the word on it (a radial menu keyed by the object: *The Aurora Toolset Manual* v1.06 §8.3.6), which a flat option list has nothing of. The format's answer where the problem has been met — people — is `ModuleSchemas.md` §4's "a definition carries what the blueprint says, a placement carries what the author typed over it": an occupant carries `name`, and it wins over the definition's. A provision carries `id`, `quantity` and `contents` and no name (`ModuleDocument._validate_provision`), so a `name` on the provision is the shape; what is open is the other half — whether the converter reaches for the source's own distinguishing word where it has one (these three instances' `LocName`s are `dinnerChest`, `bathChest` and `JailChest`, and the converter's rule is to claim only what the source's handle says) or leaves the generic word and leaves naming to the author in the toolset. | #120, #125 |
 
 ## 5. Looking at a thing
 
 The first verb an object has of its own is **look at it**, and it settles the open half of §4 q9:
 the answer is a screen of its own with a way back, offered only for a thing the module wrote words
-about that the room's own text does not say.
+about that the room's own text does not say. It is also the first of the things a thing can be asked
+to do, so the same work says how any of the rest is offered and where each of their answers goes.
 
 - **The words are the definition's `description`**, which the format already carries and the reader
   already checks the shape of (`ModuleDocument._validate_definition_words`), and which the original
   read out for the same verb: the area manual's *Description*, shown by the radial menu's Examine on
   a placeable whose `Useable` box is ticked (*The Aurora Toolset Manual* v1.06 §8.3.6). A converted
-  module already holds them — the only two of its 28 item definitions that carry one are NWN's own
-  words, `sebastianskey`'s "This is a large bronze key, oddly flat, as if it fits together with
-  something else." and `it_mring035`'s "A strange object" — so the screen a player reads shows what
-  the original's Examine would have shown. It is `{default, overrides}` like `name`, and the game
-  reads the default for the same reason: the overrides are the toolset's.
+  module holds them: the author described six things and four of them are in the document — the
+  sack in Sebastian's camp, "The little sack is made of fine-spun cotton, tightly stitched. You think
+  you may have seen Sebastian carrying this as he left the boat.", the bag in the long grass,
+  "Wonder what this is doing here?", and the two NWN wrote, `sebastianskey`'s "This is a large bronze
+  key, oddly flat, as if it fits together with something else." and `it_mring035`'s "A strange
+  object". The screen a player reads therefore shows what the original's Examine would have shown,
+  and the converter reports the two it has nowhere to put (below). It is `{default, overrides}` like
+  `name`, and the game reads the default for the same reason: the overrides are the toolset's.
 - **Which things are offered is the module's own answer.** What a space holds is read out as one
   line ("You can see: a chest"), and for a thing with nothing behind it that line is the whole of
-  it, so the thing stays prose and gets no option: `ModuleText.examinable` offers one only where its
-  definition carries a description with something in it. Two things placed from one definition are
-  offered **once**, the words being the definition's and so the same words twice — which is the form
-  q10's question takes here: the Great Hall's three chests would be one option, `Examine a chest`.
-  A container's contents are the container's business, here as in the line about what is here, so
-  nothing inside a chest is offered with it — and that is why the converted module offers nothing at
-  all today: both of its two described things (`sebastianskey`, `it_mring035`) are inside containers,
-  the sack in Sebastian's camp and the bag in the long grass. What would reach them is opening the
-  container (#126), with this as the verb on what comes out.
-- **The screen is a screen.** `Game.show_examine` puts the module's words where the room's text was,
-  because the pane holds one block at a time (`Game.add_response_to_game`) and a description is a
+  it, so the thing stays prose and gets no option: `ModuleText.doable` offers one only where its
+  definition carries a reply with something in it — a description to look at, or a use to ask for.
+  Two things placed from one definition are offered **once**, the replies being the definition's and
+  so the same replies twice — which is the form q10's question takes here: the Great Hall's three
+  chests would be one option, `Examine a chest`. A container's contents are the container's business,
+  here as in the line about what is here, so nothing inside a chest is offered with it: what the
+  author wrote about the key in the sack and the seal in the bag is reached by opening the container
+  (#126), with this as the verb on what comes out. The containers are things of the source's own that
+  he wrote about too, so the converted module offers exactly two things to look at today — the sack
+  and the bag, each read out as prose where it stands and offered as `Examine` beside it.
+- **One verb is a whole button; several are a page.** A thing with one reply is offered as that verb
+  and the thing — `Examine a chest` — because a button that said only `a chest` would make a player
+  open a page to find out it holds one line. A thing with several is offered as itself, and its own
+  page lists them (`Game._add_thing_options`, `Game.show_thing`): a row of buttons reading `Examine a
+  chest` and `Search a chest` says the thing's name twice, while one button reading `a chest` says it
+  once and opens the rest.
+- **A thing's own page.** The page is what the thing *is* — its description, and its name where the
+  module wrote none, a page having to say something — so looking at the thing is what the page is
+  rather than one of the verbs on it, and `Examine` is not repeated among the buttons underneath.
+  Those buttons are the definition's own uses, by the verb alone (`Search`), and the way back is
+  last. One level, where the naive shape would be two: `a chest` → `Examine` → the description.
+- **A use is a verb of the thing's own.** `uses[]` is already in the item format (`ItemSchemas.md`
+  §8), its id **is** the verb — `search`, `drink`, `play` — and its label is that id as the module
+  spelled it, capitalized. Its words are `description.success`, with `{Name}` where the module left
+  a place for the thing's own name (`ModuleText.use_text`) — the first reader the placeholder has
+  ever had: the hand-written demo module writes it, and nothing read it before. The other two
+  messages are unreachable here, and deliberately not shown: nothing rolls, so `failure` has no way
+  to arrive, and nothing counts a pool yet, so neither has `empty` (#128). A use the module wrote no
+  words for is not offered at all rather than shown as a button that opens a blank screen: what it
+  would do is its effect, which nothing here resolves.
+- **The screen is a screen.** `Game.show_verb` puts the module's words where the room's text was,
+  because the pane holds one block at a time (`Game.add_response_to_game`) and an answer is a
   paragraph a player has to be walked back out of. The option that reached the screen already named
   the thing, so nothing names it again, and a module whose prose is meant to read as an answer —
   "You examine the chest and notice that it is locked with a golden lock that looks like a heart." —
   writes it that way. The way back is one option, `Back`, and it renders the room again through
   `show_space`, the one place a space reaches the screen, so the room comes back as it was: its own
-  text, its own options, and the thing offered once more.
+  text, its own options, and the thing offered once more. `Back` leaves the thing **altogether**,
+  from however deep the play went inside it: the page was how the player got in, and the room is
+  what a verb of a thing returns to, so there is one way back per screen and no stack of them.
 - **It is not a place.** Nothing is marked (`Locale.visited`), no entry is added to a save's
-  `places`, and no autosave is written for it (`SaveSchema.md` is unchanged by this). The way back
-  is an arrival at the room the player was already standing in, so it marks and saves as arriving
-  anywhere does — both already true of that room, so what is on screen changes and the file does
-  not. A save written while a player is looking at something records the room.
-- **Two destinations the game makes for itself.** An option's destination is normally the id of a
+  `places`, and no autosave is written for any of these screens (`SaveSchema.md` is unchanged by
+  this). The way back is an arrival at the room the player was already standing in, so it marks and
+  saves as arriving anywhere does — both already true of that room, so what is on screen changes and
+  the file does not. A save written while a player is looking at something records the room.
+- **Three destinations the game makes for itself.** An option's destination is normally the id of a
   space the module wrote, and a module's gotos are checked against the spaces its own document holds,
-  so the game's own destinations are prefixed with words no space id begins with — `EXAMINE:<item
-  id>`, and `BACK:`, a token with nothing after the colon for the way back — the way the conflict
-  system's `CONFLICT:` tokens are. `Game._on_option_pressed` is the one place the three answers are
-  told apart.
+  so the game's own destinations are prefixed with words no space id begins with — `VERB:<item
+  id>:<verb id>`, the answer to one thing; `THING:<item id>`, the thing's own page; and `BACK:`, a
+  token with nothing after the colon for the way back — the way the conflict system's `CONFLICT:`
+  tokens are. `Game._on_option_pressed` is the one place the answers are told apart, and
+  `Game._do_verb` the one place a token is taken apart, so the ids cannot be read back out of step
+  with the way the option wrote them.
 - **What is not offered, and why.** A **person**: a creature definition carries a description too,
   and the original's radial menu shows Examine on a creature as well, but a person is reached by the
-  conversation they carry and whether looking at one is the same verb is not decided here. Any other
-  verb: open, take and use are #125, #126 and #128. And the **other branch of q9** is still there
-  for a verb whose whole answer is one sentence and whose right outcome is to stay put — "The chest
-  is locked." — which is what `_relocate_to`'s missing-place error already does with a line.
+  conversation they carry and whether looking at one is the same verb is not decided here. Nor is
+  anything that would have to *do* rather than *say*: `uses[]` is read for its words and nothing
+  else — no use is rolled, no pool counted, no container opened, no thing moved — so `failure`,
+  `empty`, `resolution` and `aspects` are all still #128's, and the verbs here are the module's words
+  for a use, not the game's own vocabulary (open, take and use are #125, #126 and #128). And the
+  **other branch of q9** is still there for a verb whose whole answer is one sentence and whose right
+  outcome is to stay put — "The chest is locked." — which is what `_relocate_to`'s missing-place
+  error already does with a line.
 
 ## 6. What is not needed
 
@@ -395,19 +435,26 @@ about that the room's own text does not say.
   kind is called and how the sentence that opens with one begins, and the same for the things: a
   name where the module has one, the definition's id where it has none, one line for them all,
   after the people, and the prose untouched where the space holds nothing. Then which of those
-  things can be looked at: the words shown for one are the definition's own `description`, a
-  definition without one says nothing, a description with nothing in it is not words, two things
-  placed from one definition are offered once, and a thing with nothing said about it is read out
-  and offered nothing.
+  things can be asked to do something: the words shown when one is looked at are the definition's own
+  `description`, a definition without one says nothing, a description with nothing in it is not
+  words, two things placed from one definition are offered once, and a thing with nothing said about
+  it is read out and offered nothing. Then the verbs themselves: looking comes first and the
+  definition's own uses after it, a use's words are its `success` message with `{Name}` filled from
+  the definition and nothing read from `failure` or `empty`, the label is the id as the module
+  spelled it, a use with no words is not a verb at all, and a thing with no verbs has no page.
   `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . -s res://test_scripts/module_text_test.gd`
-- `test_scripts/examine_test.gd` — 15 checks on looking at a thing in a room, played rather than
-  read: a module written for the test holds a room with a thing the module describes and a thing it
-  does not, and the test walks it — the option is offered after the space's own, named the way the
-  room names the thing and carrying the definition it was placed from rather than a space; pressing
-  it shows exactly the module's description with the room's text replaced and `Back` as the only
-  option, leaves the play in that room, marks no place and writes no save; `Back` puts the room's
-  own text and options back, which is the arrival it always was, so that is where the save is
-  written; and a room whose one thing the module wrote nothing about offers nothing to look at.
+- `test_scripts/examine_test.gd` — 26 checks on asking a thing in a room to do something, played
+  rather than read: a module written for the test holds three rooms — one with a thing the module
+  describes, one with a thing it says nothing about, and one with a thing it describes *and* gives a
+  use — and the test walks all three. The option is offered after the space's own, named the way the
+  room names the thing and carrying the definition it was placed from and the verb rather than a
+  space; pressing it shows exactly the module's description with the room's text replaced and `Back`
+  as the only option, leaves the play in that room, marks no place and writes no save; `Back` puts
+  the room's own text and options back, which is the arrival it always was, so that is where the save
+  is written. The thing with two verbs is offered as itself instead, and its page says what the
+  module wrote about it, lists the other verb by name with `Back` last, is no place either, and its
+  use answers with the module's own words with `{Name}` filled in; `Back` from there leaves the thing
+  altogether. A room whose one thing the module wrote nothing about offers nothing to look at.
   `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . res://test_scripts/examine_test.tscn`
 - `test_scripts/module_document_test.gd` — the reader's own checks, which now include the
   creatures section, the items section and a space's occupants and provisions: the records are
@@ -420,10 +467,13 @@ about that the room's own text does not say.
   says nothing about who is here) reaches the screen as it was written, with no line added to it.
   `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . res://test_scripts/game_start_test.tscn`
 - The converter's own run, which reports what it read and refuses a document the game would.
-  It reports no caveat now: the file it writes holds no reference its own two sections cannot
-  resolve, in items or in creatures. It says how many definitions it named from its `NAMES`
-  table, and would list anything it could not name at all, so the author knows where the table
-  wants a word — nothing, today.
+  It reports no unresolvable reference now: the file it writes holds no reference its own two
+  sections cannot resolve, in items or in creatures. It says how many definitions it named from its
+  `NAMES` table, and would list anything it could not name at all, so the author knows where the
+  table wants a word — nothing, today. It also says how many definitions carry words a room will
+  offer to look at, and lists the author's own descriptions it has nowhere to put: two, today — the
+  words the author wrote on the stone door out of Caliban's area, which is a way on here rather than
+  a thing, and on the fruit tree, which holds nothing and so is not among the records a space states.
   `python3 Phase2/Tools/nwn_to_module.py Phase1/P1_Ilmatar_Masterv5c_DKM_updates.mod Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/modules/Module_Demo_004_Tempestia.json --system BFRPG --check`
 - `test_scripts/shipped_modules_test.gd` — the converted module still opens, every goto
   resolves, and every `ChangeLocation` names a place that exists.

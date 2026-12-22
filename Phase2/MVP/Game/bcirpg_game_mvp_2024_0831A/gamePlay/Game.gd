@@ -78,25 +78,28 @@ const Extended_Conflict_Source := preload("res://gamePlay/conflict/ExtendedConfl
 #Use: the running ConflictSession, or null when no conflict is in progress.
 var active_conflict = null
 
-#Name: EXAMINE_TOKEN, BACK_TOKEN
-#Use: the two destinations the game makes for itself, for the screen on which a
-#	thing is looked at: "EXAMINE:<item id>" shows what a thing says, and "BACK:"
-#	- a token with nothing after the colon - is the way to the room behind that
-#	screen.
+#Name: THING_TOKEN, VERB_TOKEN, BACK_TOKEN
+#Use: the destinations the game makes for itself, off a room, for the things
+#	standing in it: "THING:<item id>" is that thing's own page, "VERB:<item id>:
+#	<verb id>" is that verb done to that thing, and "BACK:" - a token with
+#	nothing after the colon - is the way back to the room behind either of them.
 #	An option's destination is normally the id of a space the module wrote, so a
 #	token the game makes is prefixed with a word no space id would begin with;
 #	the conflict system's "CONFLICT:" is the same convention (and a module's own
 #	gotos are checked against the spaces the document holds, so none of them can
 #	be read as one of these).
-#	The option offering to look at a thing is added to a space's own options
-#	only where the module wrote words about the thing that the room's text does
-#	not say (ModuleText.examinable, ScriptsAndState.md §4 q9).
-const EXAMINE_TOKEN := "EXAMINE:"
+#	Which things earn an option at all, and whether the room offers the thing
+#	itself or one of its verbs, is the module's own answer: it is written by
+#	what the thing's definition replies with (ModuleText.doable,
+#	ScriptsAndState.md §5).
+const THING_TOKEN := "THING:"
+const VERB_TOKEN := "VERB:"
 const BACK_TOKEN := "BACK:"
-#The words on those two buttons. A thing's option carries the thing's name -
-#	"Examine a chest" - because the button is the only place that says which
-#	thing the player is about to look at.
-const EXAMINE_LABEL := "Examine"
+#The word on the way back. It leaves the thing and renders the room, whatever
+#	depth the player reached inside it: the room is the module's answer for the
+#	place, and a thing's pages are answers off it. A thing's option carries the
+#	thing's name - "Examine a chest" - because that button is the only place
+#	saying which thing it is about.
 const BACK_LABEL := "Back"
 
 #Name: nodeArray
@@ -582,9 +585,9 @@ func runJSON_NodeBuilder(module_file_path:String)->Array:
 #	play-through's record of where it has been is kept (Locale.visited). The
 #	mark is unconditional: the space a save records was arrived at too, and it
 #	is set before the save below, so the arrival is in the file that records it.
-#	A thing the module says more about than the room's own text does is offered
-#	after the space's own options (_add_examine_options), which is the one other
-#	way a screen is reached from here.
+#	A thing the module has replies for is offered after the space's own options
+#	(_add_thing_options), which is the one other way a screen is reached from
+#	here.
 func show_space(space: Locale) -> void:
 	current_space = space
 	space.visited = true
@@ -593,7 +596,7 @@ func show_space(space: Locale) -> void:
 	for i in range(space.options_array.size()):
 		if i < space.destinations_array.size():
 			create_option(space.options_array[i], space.destinations_array[i])
-	_add_examine_options(space)
+	_add_thing_options(space)
 	focus_first_option()
 	#A space is where the game writes its own save; the flag keeps the opening
 	#	render out of it (see autosave_armed).
@@ -601,43 +604,79 @@ func show_space(space: Locale) -> void:
 		_autosave()
 
 
-#FUNCTION: Offer to look at the things in a space that have words of their own
+#FUNCTION: Offer what the things in a space can be asked to do
 #Params: the space's Locale
-#Returns: Nothing; one option per thing is added, after the space's own
+#Returns: Nothing; the options are added after the space's own
 #Notes: After them, because the ways on and the people are what the space is
-#	for and a thing's screen is a side room off it - and the keyboard still
-#	lands on the first option, so what a space is for is unmoved.
-#	A space states the things in it, and which of them carry words the room does
-#	not say is the module's own answer (ModuleText.examinable): a room holding
-#	nothing worth looking at - which is every space of a module that writes no
-#	descriptions - grows no options here at all.
-func _add_examine_options(space: Locale) -> void:
-	for thing in ModuleText.examinable(space.provisions, loaded_items):
-		create_option("%s %s" % [EXAMINE_LABEL, thing["name"]],
-			EXAMINE_TOKEN + str(thing["id"]))
+#	for and a thing's pages are side rooms off it - and the keyboard still lands
+#	on the first option, so what a space is for is unmoved.
+#	One button is enough for a thing with one verb: "Examine a chest", and the
+#	button says which thing. A thing with several is offered as itself, and its
+#	own page lists them (show_thing) - the rule being that a list of buttons
+#	reading "Examine a chest" and "Search a chest" says the thing's name twice,
+#	while one button reading "a chest" says it once and opens the rest.
+#	A space states the things in it, and which of them reply at all is the
+#	module's own answer (ModuleText.doable): a room holding nothing worth asking
+#	about - which is every space of a module that writes neither descriptions
+#	nor uses - grows no options here at all.
+func _add_thing_options(space: Locale) -> void:
+	for thing in ModuleText.doable(space.provisions, loaded_items):
+		var verbs = thing["verbs"]
+		if verbs.size() == 1:
+			create_option("%s %s" % [verbs[0]["label"], thing["name"]],
+				VERB_TOKEN + str(thing["id"]) + ":" + str(verbs[0]["id"]))
+		else:
+			create_option(str(thing["name"]), THING_TOKEN + str(thing["id"]))
 
 
-#FUNCTION: Show what a thing says when it is looked at
+#FUNCTION: Show a thing's own page
 #Params: item_id - the id of the definition the thing was placed from
-#Returns: Nothing; the words take the place of the room's text
-#Notes: A screen of its own rather than a line added to the room's: the room's
-#	text is the module's answer for the place, and looking at a thing is a
-#	second answer to it, which the player leaves by the way back
-#	(ScriptsAndState.md §4 q9). The words are the module's own, with nothing
-#	composed around them; the option that reached here named the thing, so the
-#	screen does not name it again.
-#	It is not a place: nothing is marked and no save is written for it. The way
-#	back renders the room again through show_space, the one place a space
-#	reaches the screen, which marks and saves as it always does - both already
-#	true of the room the player is standing in, so nothing in the file changes.
-func show_examine(item_id: String) -> void:
+#Returns: Nothing; the page takes the place of the room's text
+#Notes: For a thing with more than one verb, which is when one button cannot be
+#	the whole of it. The page says what the thing is - its description where the
+#	module wrote one, its name where it did not, a page having to say something -
+#	and lists the rest of its verbs below, looking at the thing being what the
+#	page *is* rather than one of the verbs on it. So the verbs listed here are
+#	the definition's own uses, each a button showing what that use says
+#	(show_verb).
+#	It is not a place: nothing is marked and no save is written for it, and the
+#	way back renders the room again through show_space, the one place a space
+#	reaches the screen (ScriptsAndState.md §5).
+func show_thing(item_id: String) -> void:
 	var words = ModuleText.examine_text(item_id, loaded_items)
 	if words == "":
-		#The option was built from a description that was there when the room was
-		#	shown, so this is a module that changed underneath the play, or a token
-		#	no option of this game made. Say so rather than show a blank screen.
-		var msg = "Examine: nothing is defined for '%s'." % item_id
-		push_error(msg)
+		words = ModuleText.thing_name(item_id, loaded_items)
+	create_response(words)
+	clear_prior_options()
+	for verb in ModuleText.uses_of(item_id, loaded_items):
+		create_option(str(verb["label"]), VERB_TOKEN + item_id + ":" + str(verb["id"]))
+	create_option(BACK_LABEL, BACK_TOKEN)
+	focus_first_option()
+
+
+#FUNCTION: Do one of the things a thing can be asked to do
+#Params: item_id - the id of the definition the thing was placed from
+#	verb_id - which verb, the id ModuleText listed for it
+#Returns: Nothing; the answer takes the place of the room's text
+#Notes: A screen of its own rather than a line added to the room's: the room's
+#	text is the module's answer for the place, and what a thing says when it is
+#	asked is a second answer to it, which the player leaves by the way back
+#	(ScriptsAndState.md §4 q9). The words are the module's own, with nothing
+#	composed around them; the button that reached here named the thing.
+#	Looking at a thing answers with its description and every other verb with
+#	the use's own words (ModuleText.examine_text, ModuleText.use_text).
+func show_verb(item_id: String, verb_id: String) -> void:
+	var words = ""
+	if verb_id == ModuleText.EXAMINE_VERB:
+		words = ModuleText.examine_text(item_id, loaded_items)
+	else:
+		words = ModuleText.use_text(item_id, verb_id, loaded_items)
+	if words == "":
+		#The option was built from words that were there when the room was shown,
+		#	so this is a module that changed underneath the play, or a token no
+		#	option of this game made. Say so rather than show a blank screen.
+		var msg = "'%s' says nothing in '%s'." % [verb_id, item_id]
+		push_error("Verb: " + msg)
 		words = "[Module error] " + msg
 	create_response(words)
 	clear_prior_options()
@@ -823,18 +862,22 @@ func add_option_to_game(optionNew: Control) -> void:
 
 #FUNCTION: An option was pressed
 #Params: the pressed option's destination: the id of a space the module wrote,
-#	or one of the two tokens the game makes for itself
+#	or one of the tokens the game makes for itself
 #Returns: Nothing
-#Notes: The three answers are told apart here and nowhere else: a token for
-#	looking at a thing opens that screen, the way back from it renders the room
-#	the player is standing in, and anything else names a space in the module.
+#Notes: The answers are told apart here and nowhere else: a token for a thing
+#	opens that thing's own page, a token for a verb does that verb to that
+#	thing, the way back renders the room the player is standing in, and anything
+#	else names a space in the module.
 func _on_option_pressed(destinationSelected: String) -> void:
 	#print("Destination node for pressed option is: " + destinationSelected)
 	if destinationSelected.begins_with(Conflict_Session_Source.TOKEN_PREFIX):
 		_forward_conflict_choice(destinationSelected)
 		return
-	if destinationSelected.begins_with(EXAMINE_TOKEN):
-		show_examine(destinationSelected.substr(EXAMINE_TOKEN.length()))
+	if destinationSelected.begins_with(THING_TOKEN):
+		show_thing(destinationSelected.substr(THING_TOKEN.length()))
+		return
+	if destinationSelected.begins_with(VERB_TOKEN):
+		_do_verb(destinationSelected.substr(VERB_TOKEN.length()))
 		return
 	if destinationSelected == BACK_TOKEN:
 		_return_to_room()
@@ -842,7 +885,21 @@ func _on_option_pressed(destinationSelected: String) -> void:
 	change_node(destinationSelected)
 
 
-#FUNCTION: Put the room back after looking at something in it
+#FUNCTION: Take a verb token apart and do what it says
+#Params: the text after the token: "<item id>:<verb id>"
+#Returns: Nothing
+#Notes: The one place the token is taken apart, so the ids cannot be read back
+#	out of step with the way the room wrote them. A token without both ids was
+#	made by nothing in this game, so it is reported rather than guessed at.
+func _do_verb(said: String) -> void:
+	var parts = said.split(":")
+	if parts.size() < 2:
+		push_error("Verb: '%s' names no thing and no verb." % said)
+		return
+	show_verb(parts[0], parts[1])
+
+
+#FUNCTION: Put the room back after asking something in it to do something
 #Params: None
 #Returns: Nothing; the room's text and options are on screen again
 #Notes: The room is the one the player was standing in, so it is rendered by

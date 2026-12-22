@@ -17,10 +17,11 @@
 #	Who stands in a space is the other half of the same work: a module records
 #	the people it placed rather than writing them into its prose, so the lines
 #	about them are built from those records when the space is shown.
-#	What a thing says when it is looked at is that work again, one question on: a
-#	module writes a description for a thing it means a player to be able to look
-#	at, and which of the things in a space carry one is what decides whether the
-#	space offers to look at them at all (examinable, ScriptsAndState.md §4 q9).
+#	What a thing answers when it is asked to do something is that work again, one
+#	question on: a module writes a thing's replies - the description it is looked
+#	at with, and a use for each other thing it can be asked to do - so which of
+#	the things in a space carry any of them is what decides whether the space
+#	offers the thing at all (doable, ScriptsAndState.md §5).
 #	Nothing here touches the scene tree, the autoloads or a window, so the
 #	filling can be exercised by a headless MainLoop (test_scripts/).
 
@@ -30,6 +31,18 @@ extends Reference
 # the converter (`Phase2/Tools/nwn_to_module.py`). The people in a space are
 # named before it, which is where the module's own text used to name them.
 const WAYS_ON := "Ways on: "
+
+# The id of the verb that reads a thing's description, as opposed to the verb of
+# a use the module states. Named here rather than in Game.gd because this is
+# where a thing's verbs are listed, and the game's option tokens carry the id
+# this names.
+const EXAMINE_VERB := "examine"
+
+# What a use's words call the thing being used, put to the thing's name where
+# they are read: the format writes a use's messages with the thing's name left
+# in them - "You heave the lid of your {Name} open" (ItemSchemas.md §8, "the
+# text names the thing being used").
+const NAME_TOKEN := "{Name}"
 
 
 #FUNCTION: Fill in the tokens a module names the character with
@@ -109,7 +122,7 @@ static func what_lines(provisions, items) -> Array:
 	for thing in provisions:
 		if typeof(thing) != TYPE_DICTIONARY:
 			continue
-		var shown = thing_name(thing, items)
+		var shown = thing_name(str(thing.get("id", "")).strip_edges(), items)
 		if shown != "":
 			held.append(shown)
 	if held.empty():
@@ -117,29 +130,30 @@ static func what_lines(provisions, items) -> Array:
 	return ["You can see: %s." % _and_list(held)]
 
 
-#FUNCTION: What in a space can be looked at more closely
+#FUNCTION: What in a space can be asked to do something
 #Params: provisions - the things the space states, or anything where it states
 #	none
 #	items - {item id: definition}
-#Returns: one {id, name, description} per thing the module wrote about, in the
-#	order the space states them, or [] where the module wrote about none
-#Notes: A thing earns an option of its own only when the module wrote words
-#	about it that the room's own text does not say. What a space holds is read
-#	out as one line - "You can see: a chest" - and for a thing with nothing
-#	behind it that line is the whole of it, so the object stays prose and no
-#	more; the words are the definition's own description, which is the field a
-#	module writes for a thing a player is meant to be able to look at
-#	(ItemSchemas.md §4: the wireframe's Base Desc, and the original's radial
-#	menu before it, whose Examine read out the area manual's Description).
-#	Two things placed from one definition are offered once, because the words
-#	are the definition's and would be the same words twice: the three chests a
+#Returns: one {id, name, verbs} per thing the module wrote replies for, in the
+#	order the space states them, or [] where it wrote none
+#Notes: A thing earns an option of its own only when the module wrote it
+#	something to answer with that the room's own text does not already say. What
+#	a space holds is read out as one line - "You can see: a chest" - and for a
+#	thing with nothing behind it that line is the whole of it, so the object
+#	stays prose and no more. What is behind it is the definition's own replies:
+#	the description a player looks at it with, and a use for each other thing it
+#	can be asked to do (ItemSchemas.md §4 and §8 - the wireframe's Base Desc and
+#	its Use(s), and the original's radial menu before them, which is where both
+#	came from).
+#	Two things placed from one definition are offered once, because the replies
+#	are the definition's and would be the same replies twice: the three chests a
 #	converted area named alike are one option here, which is the half of
 #	ScriptsAndState.md §4 q10 that is still open - what tells two alike things
 #	apart.
 #	A container's contents are the container's business, here as in the line
 #	about what is here: only what the space itself states is offered, so looking
 #	at a chest is not also looking at what is inside it.
-static func examinable(provisions, items) -> Array:
+static func doable(provisions, items) -> Array:
 	if typeof(provisions) != TYPE_ARRAY:
 		return []
 	var offered = []
@@ -150,12 +164,56 @@ static func examinable(provisions, items) -> Array:
 		var id = str(thing.get("id", "")).strip_edges()
 		if id == "" or seen.has(id):
 			continue
-		var words = examine_text(id, items)
-		if words == "":
+		var verbs = verbs_of(id, items)
+		if verbs.empty():
 			continue
 		seen[id] = true
-		offered.append({"id": id, "name": thing_name(thing, items), "description": words})
+		offered.append({"id": id, "name": thing_name(id, items), "verbs": verbs})
 	return offered
+
+
+#FUNCTION: The verbs a thing has
+#Params: item_id - the id of the definition the thing was placed from
+#	items - {item id: definition}
+#Returns: one {id, label} per thing it can be asked to do, in the order a player
+#	meets them - looking first, then the definition's own uses as it states them
+#	- or [] where it answers nothing
+#Notes: One list, whether the thing has one verb or several: the room's own list
+#	reads the single case and the thing's own page reads the rest, and neither
+#	has an order of its own to keep (Game._add_thing_options, Game.show_thing).
+#	The label is the module's own word for the verb, so a module that says
+#	"search" is offered as Search and not translated into the game's vocabulary.
+static func verbs_of(item_id: String, items) -> Array:
+	var verbs = []
+	if examine_text(item_id, items) != "":
+		verbs.append({"id": EXAMINE_VERB, "label": EXAMINE_VERB.capitalize()})
+	verbs.append_array(uses_of(item_id, items))
+	return verbs
+
+
+#FUNCTION: The uses a thing has, as verbs
+#Params: item_id - the id of the definition the thing was placed from
+#	items - {item id: definition}
+#Returns: one {id, label} per use of the definition that has words to answer
+#	with, in the order it states them
+#Notes: A use is a verb of the thing's own, so its id is the verb - "search",
+#	"drink", "play" - and the format states each one with the words it answers
+#	with (ItemSchemas.md §8). A use the module wrote no words for is left out
+#	rather than offered as a button that would show a blank screen; what it
+#	would have done is its effect, which nothing here resolves yet (#128).
+static func uses_of(item_id: String, items) -> Array:
+	var uses = _item_definition(item_id, items).get("uses")
+	if typeof(uses) != TYPE_ARRAY:
+		return []
+	var verbs = []
+	for use in uses:
+		if typeof(use) != TYPE_DICTIONARY:
+			continue
+		var id = str(use.get("id", "")).strip_edges()
+		if id == "" or use_text(item_id, id, items) == "":
+			continue
+		verbs.append({"id": id, "label": id.capitalize()})
+	return verbs
 
 
 #FUNCTION: What a thing says when it is looked at
@@ -172,36 +230,83 @@ static func examinable(provisions, items) -> Array:
 #	The genre overrides a description may carry beside its default are the
 #	toolset's, as they are for a name: the default is what this game reads.
 static func examine_text(item_id: String, items) -> String:
-	if typeof(items) != TYPE_DICTIONARY or not items.has(item_id):
+	return _default_text(_item_definition(item_id, items).get("description"))
+
+
+#FUNCTION: What a use says when the thing is asked to do it
+#Params: item_id - the id of the definition the thing was placed from
+#	use_id - the verb, which is the id of one of the definition's uses
+#	items - {item id: definition}
+#Returns: the words the module wrote for that use, or "" where it wrote none,
+#	or where the definition has no such use
+#Notes: A use carries up to three messages - success, failure, empty - each
+#	genre-mapped on its own (ItemSchemas.md §8). This reads the one the game can
+#	reach: nothing here rolls, so failure has no way to arrive, and nothing
+#	counts a pool yet, so neither has empty (#128). A use with no success
+#	message is answered with nothing, which is why it is not offered as a verb
+#	at all (uses_of).
+#	{Name} is written where the module wants the thing's name said, since the
+#	words are the definition's and the name is too, so it is put to the name
+#	here - the one place a use's words are read.
+static func use_text(item_id: String, use_id: String, items) -> String:
+	var uses = _item_definition(item_id, items).get("uses")
+	if typeof(uses) != TYPE_ARRAY:
 		return ""
+	for use in uses:
+		if typeof(use) != TYPE_DICTIONARY:
+			continue
+		if str(use.get("id", "")).strip_edges() != use_id:
+			continue
+		var described = use.get("description")
+		if typeof(described) != TYPE_DICTIONARY:
+			return ""
+		var said = _default_text(described.get("success"))
+		if said == "":
+			return ""
+		return said.replace(NAME_TOKEN, thing_name(item_id, items))
+	return ""
+
+
+#FUNCTION: The words a module wrote in one field
+#Params: written - a name, a description, or one of a use's messages, as the
+#	definition states it
+#Returns: its default text, or "" where there is no such field, or where what it
+#	holds is empty
+#Notes: Everything a module writes about a thing is {default, overrides[]} -
+#	the name, the description, and each of a use's three messages alike - and the
+#	genre overrides beside the default are the toolset's, as they are for a name:
+#	the default is what this game reads.
+static func _default_text(written) -> String:
+	if typeof(written) != TYPE_DICTIONARY:
+		return ""
+	return str(written.get("default", "")).strip_edges()
+
+
+#FUNCTION: An item definition, by the id its placements name
+#Params: item_id - the id a provision states
+#	items - {item id: definition}
+#Returns: the definition, or {} where the document holds none by that id
+static func _item_definition(item_id: String, items) -> Dictionary:
+	if typeof(items) != TYPE_DICTIONARY or not items.has(item_id):
+		return {}
 	var definition = items[item_id]
 	if typeof(definition) != TYPE_DICTIONARY:
-		return ""
-	var described = definition.get("description")
-	if typeof(described) != TYPE_DICTIONARY:
-		return ""
-	return str(described.get("default", "")).strip_edges()
+		return {}
+	return definition
 
 
 #FUNCTION: What a player is shown for a thing
-#Params: thing - one provision the space states
+#Params: thing_id - the id of the definition it was placed from
 #	items - {item id: definition}
-#Returns: what the module calls it, or the id of the definition it was placed
-#	from where the module has no name for it
-#Notes: Public because the option offering to look at a thing names it the same
-#	way the line about what is here does: one naming, two places that reach for
-#	it.
-static func thing_name(thing: Dictionary, items) -> String:
-	var id = str(thing.get("id", "")).strip_edges()
-	if typeof(items) == TYPE_DICTIONARY and items.has(id):
-		var definition = items[id]
-		if typeof(definition) == TYPE_DICTIONARY:
-			var named = definition.get("name")
-			if typeof(named) == TYPE_DICTIONARY:
-				var shown = str(named.get("default", "")).strip_edges()
-				if shown != "":
-					return shown
-	return id
+#Returns: what the module calls it, or the id of the definition where the module
+#	has no name for it
+#Notes: Public because three places reach for one naming: the line about what is
+#	here, the option offering to do something with a thing, and the name left in
+#	a use's own words ({Name}).
+static func thing_name(thing_id: String, items) -> String:
+	var named = _item_definition(thing_id, items).get("name")
+	var shown = _default_text(named)
+	return shown if shown != "" else thing_id
 
 
 #FUNCTION: Who is here, as a space's own records say

@@ -345,7 +345,13 @@ def read_area_contents(data):
         return out
 
     def placeable(p):
-        entry = pick(p, ("Tag", "LocName", "TemplateResRef", "Conversation") + STARTER_EVENTS)
+        # A placeable's Description is read like an item's: it is the author's own
+        # word for the thing, and the only word a player can be shown where the
+        # module ships no blueprint for it - which is every container here, the
+        # loot bags and the fruit tree alike. Where it goes is _catalogue's
+        # business, and it is the definition's: a description is a property of
+        # the kind, as the item side has always treated it.
+        entry = pick(p, ("Tag", "LocName", "TemplateResRef", "Description") + STARTER_EVENTS)
         entry["contents"] = contents(p)
         #HasInventory is the source's own word for a container, kept whether or
         #not the module put anything in it: an empty chest is still a chest.
@@ -1113,6 +1119,11 @@ def _catalogue(blueprints, contents, report):
 
     report["definitions_without_a_name"] = sum(
         1 for record in definitions.values() if "name" not in record)
+    # What the game can offer a player to look at: a definition with words of its
+    # own is a thing a room will offer an Examine for, and one with nothing
+    # behind it stays prose (ScriptsAndState.md §5).
+    report["definitions_with_a_description"] = sum(
+        1 for record in definitions.values() if record.get("description"))
     _name_from_the_table(definitions, report, "named_from_the_table")
     report["definitions_still_unnamed"] = sorted(
         record["id"] for record in definitions.values() if "name" not in record)
@@ -1339,7 +1350,11 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "named_from_the_table": 0, "definitions_still_unnamed": [],
         "creatures_named_from_the_table": 0,
         "shipped_blueprints": 0, "stock_blueprints": 0,
+        "definitions_with_a_description": 0,
         "blueprints_named_two_ways": set(),
+        # An author's own words about a door: a door is a way on rather than a
+        # thing here, so there is no definition to keep them in.
+        "descriptions_without_a_place": [],
         "people_placed": 0, "people_without_a_tag": 0,
         "placements": 0, "placements_without_a_definition": 0,
         "undefined_blueprints": set(),
@@ -1378,6 +1393,28 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             report.setdefault("failed_resources", []).append("%s (%s): %s" % (resref, magic, ex))
 
     creatures.sort(key=lambda c: c["resref"])
+
+    # An author's own description of a thing this format does not keep, and why.
+    # A door here is a way on rather than a thing: the option that offers it is
+    # built from what the module calls it and where it leads, and the space it
+    # opens onto from the way and the place (see the portal text below), so there
+    # is no definition to hang words on. And a placeable that holds nothing is
+    # scenery: a space's records are what it holds, and a thing holding nothing is
+    # not among them, so a tree the author wrote about is not in the document for
+    # its words to be in either. Counted rather than dropped silently, since it is
+    # the author's prose either way: each would need the document to place the
+    # thing as something a space holds, which is a decision about what a space
+    # holds rather than a conversion of what the source says.
+    report["descriptions_without_a_place"] = sorted(
+        ["a door: %s in %s: %s" % (door.get("Tag"), resref, door["Description"].strip())
+         for resref, c in contents.items()
+         for door in c.get("doors", [])
+         if str(door.get("Description") or "").strip()]
+        + ["scenery: %s in %s: %s" % (p.get("Tag"), resref, p["Description"].strip())
+           for resref, c in contents.items()
+           for p in c.get("placeables", [])
+           if str(p.get("Description") or "").strip()
+           and not (p.get("container") or p.get("contents"))])
 
     # A door or trigger names the waypoint or door it leads to, so index those
     # tags before resolving a link: the target names an object, not an area.
@@ -2226,6 +2263,13 @@ def main(argv=None):
     if report["definitions_still_unnamed"]:
         print("  things with no name to show, so the game says their id: %s"
               % ", ".join(report["definitions_still_unnamed"]))
+    print("  things a room offers to look at, their definition carrying words the "
+          "room's own text does not say: %d" % report["definitions_with_a_description"])
+    if report["descriptions_without_a_place"]:
+        print("  an author's words about a thing this format does not place, so nothing "
+              "reads them: %d" % len(report["descriptions_without_a_place"]))
+        for said in report["descriptions_without_a_place"]:
+            print("      %s" % said)
     print("  the source's own numbers on a placed thing (cost, stack size, charges) are not "
           "carried: the items subschema's units are undefined (#122)")
     if report["blueprints_named_two_ways"]:

@@ -1,8 +1,8 @@
 #EXAMINE TEST:
-#	Headless test for looking at a thing in a space (#128's verbs, the first of
-#	them): a thing the module wrote words about that the room's own text does not
-#	say is offered as an option, and pressing it shows those words on a screen of
-#	their own with a way back to the room.
+#	Headless test for asking a thing in a space to do something (#128's verbs):
+#	a thing the module wrote an answer for that the room's own text does not say
+#	is offered as an option, and pressing it shows that answer on a screen of its
+#	own with a way back to the room.
 #	Driven by playing the game against a module written for the test, because the
 #	option is built from what a space states and the module is what states it.
 #	What it checks:
@@ -10,12 +10,18 @@
 #	    words of its own, after the space's own options, named the way the room
 #	    names them, and offering nothing for a thing the module wrote nothing
 #	    about - or for two things placed from one definition
-#	  * pressing it shows exactly the module's description, with the room's own
+#	  * a thing with one verb is offered as that verb and the thing - "Examine a
+#	    chest" - which shows exactly the module's description, with the room's own
 #	    text replaced rather than added to, and Back as the only option
-#	  * the screen is not a place: no space is marked by it and no save is
+#	  * a thing with several verbs is offered as itself, and the page that opens
+#	    says what the module wrote about it and lists the rest by verb alone -
+#	    looking at the thing being what that page *is*, not one of the verbs on it
+#	  * asking it to do one of them answers with the words the module wrote for
+#	    that use, the name it left in them filled from the definition
+#	  * none of those screens is a place: no space is marked by one and no save is
 #	    written for it
-#	  * Back puts the room's text and the room's own options back, which is the
-#	    arrival it always was
+#	  * Back leaves the thing altogether and puts the room back, however deep
+#	    inside the thing the play went, which is the arrival it always was
 #	  * a space whose things have nothing to say grows no such option at all
 #	Documentation/ScriptsAndState.md §4 q9 is the decision this implements.
 #	Run from this project:
@@ -40,6 +46,13 @@ const CHEST_WORDS = "You examine the chest and notice that it is locked with a g
 const HALL_TEXT = "You are in a hall with a chest in it."
 const HALL_SAID = HALL_TEXT + "\nYou can see: a chest, a plain box and a chest."
 const SIDE_TEXT = "A side room, with nothing worth a second look."
+const STORE_TEXT = "A store room, mostly empty."
+const STORE_SAID = STORE_TEXT + "\nYou can see: a sea chest."
+# A thing with two verbs: what the module wrote about it, and what it answers
+# when it is asked to do the other one. The use's words name the thing through
+# {Name}, which is the definition's own name put in where the module left it.
+const SEA_CHEST_WORDS = "The lid is heavier than it looks, and the lock has been broken off."
+const SEA_CHEST_SEARCHED = "You rummage through a sea chest, past the rigging and the salt-crusted rope."
 
 var failures = 0
 
@@ -74,8 +87,8 @@ func _run() -> void:
 	_check(_text_of(game) == HALL_SAID, "the room says what the module wrote and what it holds")
 	_check(str(_labels(game)) == str(["Go into the side room", "Examine a chest"]),
 		"with the thing the module wrote about offered after the space's own options")
-	_check(str(_destinations(game)) == str(["side", "EXAMINE:chest"]),
-		"and the option carrying the definition it was placed from, not a space")
+	_check(str(_destinations(game)) == str(["side", "VERB:chest:examine"]),
+		"and the option carrying the definition it was placed from and the verb, not a space")
 
 	#Looking at it: the words take the place of the room's text, and the way back
 	#	is the only thing left to press.
@@ -116,8 +129,50 @@ func _run() -> void:
 	yield(get_tree(), "idle_frame")
 	_check(_text_of(game) == SIDE_TEXT + "\nYou can see: a plain box.",
 		"a room whose thing the module wrote nothing about says what it holds")
-	_check(game.options_container.get_child_count() == 0,
+	_check(str(_labels(game)) == str(["Go into the store"]),
 		"and offers nothing to look at, having no words to show")
+
+	#A thing with more than one verb: the room cannot offer it as either of them,
+	#	so it is offered as itself and its own page lists the rest.
+	_press(game, 0)
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == STORE_SAID, "a room holding such a thing says what it holds")
+	_check(str(_labels(game)) == str(["a sea chest"]),
+		"and offers the thing itself rather than one of the things it can be asked to do")
+	_check(str(_destinations(game)) == str(["THING:seachest"]),
+		"the option carrying the definition the page is about")
+
+	#Its own page: what the module wrote about it, then what else it can be asked
+	#	to do by the verb alone. Looking at the thing is what the page *is*, so
+	#	Examine is not one of them, and the way back is last.
+	places_before = game.place_states().size()
+	_remove(autosave)
+	_press(game, 0)
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == SEA_CHEST_WORDS, "the thing's page says what the module wrote about it")
+	_check(str(_labels(game)) == str(["Search", "Back"]),
+		"and lists its other verbs by their own name, with the way back at the end")
+	_check(game.current_space != null and str(game.current_space.locale_name) == "store" and
+		game.place_states().size() == places_before,
+		"and marks no place, a thing's page not being somewhere the play has been")
+	_check(not File.new().file_exists(autosave), "and writes no save of its own either")
+
+	#Asking it to search: the words the module wrote for that use, with the name
+	#	it left in them filled from the definition.
+	_press(game, 0)
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == SEA_CHEST_SEARCHED,
+		"asking the thing to do one of them answers with the words the module wrote for it")
+	_check(str(_labels(game)) == str(["Back"]), "and the answer is left by the way back, as a description is")
+
+	#The way back leaves the thing altogether: the page was how the play got into
+	#	it, and the room is what a player returns to from anywhere inside it.
+	_press(game, 0)
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == STORE_SAID and str(_labels(game)) == str(["a sea chest"]),
+		"and the way back from inside the thing is the room, however deep the play went")
+	_check(File.new().file_exists(autosave),
+		"that being an arrival at the room, which is where the game saves")
 
 	session.end_session()
 	_remove(autosave)
@@ -170,7 +225,8 @@ func _screen_is_history(game, words: String) -> bool:
 
 
 # A module written for the test: a room holding a thing the module wrote about,
-#	and a second room holding one it did not.
+#	a second room holding one it did not, and a third holding one it wrote two
+#	answers about - the description looked at, and one use beside it.
 func _write_module() -> String:
 	Directory.new().make_dir_recursive(DIR)
 	var doc = {
@@ -189,8 +245,12 @@ func _write_module() -> String:
 						"provisions": [{"id": "chest"}, {"id": "plainbox"}, {"id": "chest"}]},
 					{"id": "side", "action": "ShowText", "action_params": [],
 						"text": SIDE_TEXT,
-						"options": [],
+						"options": [{"label": "Go into the store", "goto": "store"}],
 						"provisions": [{"id": "plainbox"}]},
+					{"id": "store", "action": "ShowText", "action_params": [],
+						"text": STORE_TEXT,
+						"options": [],
+						"provisions": [{"id": "seachest"}]},
 				],
 			}],
 		}],
@@ -198,6 +258,10 @@ func _write_module() -> String:
 			{"id": "chest", "name": {"default": "a chest"},
 				"description": {"default": CHEST_WORDS}},
 			{"id": "plainbox", "name": {"default": "a plain box"}},
+			{"id": "seachest", "name": {"default": "a sea chest"},
+				"description": {"default": SEA_CHEST_WORDS},
+				"uses": [{"id": "search", "description": {"success": {"default":
+					"You rummage through {Name}, past the rigging and the salt-crusted rope."}}}]},
 		]},
 	}
 	var file = File.new()

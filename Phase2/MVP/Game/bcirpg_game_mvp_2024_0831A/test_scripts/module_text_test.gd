@@ -26,10 +26,14 @@
 #	  * what is here the same way: every thing the space holds is listed by the
 #	    module's name for it, and by the id of the definition it was placed from
 #	    where the module has no name for it
-#	  * and which of those things can be looked at more closely: one that the
-#	    module wrote a description for is offered, one it wrote nothing about is
-#	    prose and nothing more, two placed from one definition are offered once,
-#	    and the words shown are the definition's own
+#	  * and which of those things can be asked to do something: one the module
+#	    wrote replies for is offered - with the verbs it has, looking first and
+#	    then its own uses in the order it states them - one it wrote nothing
+#	    about is prose and nothing more, two placed from one definition are
+#	    offered once, and the words shown are the definition's own, a use's with
+#	    the thing's name put where the module left it
+#	  * a use the module wrote no words for is not a verb, since a button that
+#	    answers with a blank screen is worse than no button
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    -s res://test_scripts/module_text_test.gd
@@ -169,10 +173,10 @@ func _run() -> void:
 	_check(ModuleText.what_lines([chest], things) == ["You can see: jailchest."],
 		"a thing the module has no name for is shown by its id, and what it holds is its own business")
 
-	#A thing earns an option of its own only when the module wrote words about it
-	#	that the room's own text does not say: what a space holds is one line, and
-	#	for a thing with nothing behind it that line is the whole of it
-	#	(ScriptsAndState.md §4 q9).
+	#A thing earns an option of its own only when the module wrote it something
+	#	to answer with that the room's own text does not say: what a space holds is
+	#	one line, and for a thing with nothing behind it that line is the whole of
+	#	it (ScriptsAndState.md §5).
 	var described = {
 		"dinnerchest": {"id": "dinnerchest", "name": {"default": "a chest"},
 			"description": {"default": "You examine the chest and notice that it is locked with a golden lock that looks like a heart."}},
@@ -186,21 +190,61 @@ func _run() -> void:
 			ModuleText.examine_text("dinnerchest", {}).empty(),
 		"as does one this module does not hold, and every one of a module that holds none")
 
-	var lookable = ModuleText.examinable([{"id": "dinnerchest"}, {"id": "jailchest"}], described)
-	_check(lookable.size() == 1 and lookable[0]["id"] == "dinnerchest",
-		"only the things with words behind them are offered")
-	_check(lookable[0]["name"] == "a chest",
+	var listed = ModuleText.doable([{"id": "dinnerchest"}, {"id": "jailchest"}], described)
+	_check(listed.size() == 1 and listed[0]["id"] == "dinnerchest",
+		"only the things with replies behind them are offered")
+	_check(listed[0]["name"] == "a chest",
 		"offered by the name the room's own line uses for them")
-	_check(ModuleText.examinable([{"id": "dinnerchest"}, chest, {"id": "dinnerchest"}],
+	_check(ModuleText.doable([{"id": "dinnerchest"}, chest, {"id": "dinnerchest"}],
 			described).size() == 1,
-		"and two things placed from one definition are offered once, the words being its own")
-	_check(ModuleText.examinable([{"id": "jailchest"}, key], things).empty(),
+		"and two things placed from one definition are offered once, the replies being its own")
+	_check(ModuleText.doable([{"id": "jailchest"}, key], things).empty(),
 		"a thing with nothing said about it is prose in the room's text and no more")
-	_check(ModuleText.examinable([{"id": "blank"}],
+	_check(ModuleText.doable([{"id": "blank"}],
 			{"blank": {"id": "blank", "description": {"default": "   "}}}).empty(),
 		"a description with nothing in it is not words to show")
-	_check(ModuleText.examinable(null, things).empty(),
+	_check(ModuleText.doable(null, things).empty(),
 		"and a space that states nothing has nothing to offer")
+
+	#A thing's verbs are what its definition answers with: looking at it where the
+	#	module wrote a description, and a use for each other thing it can be asked
+	#	to do, each use carrying the words it answers with and the thing's name
+	#	written into them as {Name} (ItemSchemas.md §8, ScriptsAndState.md §5).
+	var replying = {
+		"dinnerchest": described["dinnerchest"],
+		"barrel": {"id": "barrel", "name": {"default": "barrel"},
+			"uses": [
+				{"id": "search", "description": {"success": {"default": "You rummage in the {Name}."}}},
+				{"id": "break", "description": {"success": {"default": "You break the {Name} open."}}}]},
+		"lantern": {"id": "lantern", "name": {"default": "a lantern"},
+			"uses": [{"id": "light", "description": {"failure": {"default": "It will not catch."}}}]},
+		"keyed": {"id": "keyed",
+			"uses": [{"id": "turn", "description": {"success": {"default": "The {Name} turns."}}}]}}
+
+	_check(ModuleText.use_text("barrel", "search", replying) == "You rummage in the barrel.",
+		"a use answers with the module's own words, the thing's name put where it wrote {Name}")
+	_check(ModuleText.use_text("keyed", "turn", replying) == "The keyed turns.",
+		"and a thing the module never named is called by the id of the definition it was placed from")
+	_check(ModuleText.use_text("lantern", "light", replying).empty(),
+		"a use with no success message answers with nothing")
+	_check(ModuleText.use_text("barrel", "drink", replying).empty() and
+			ModuleText.use_text("jailchest", "search", replying).empty(),
+		"as does a use the definition does not state, and every use of a thing that states none")
+
+	#A list of records is compared as text: in Godot 3 two Dictionaries are equal
+	#	only by reference, so == would be false for two that read the same.
+	_check(_same(ModuleText.uses_of("barrel", replying),
+			[{"id": "search", "label": "Search"}, {"id": "break", "label": "Break"}]),
+		"a thing's uses are its verbs, in the order it states them, each named by its own word")
+	_check(ModuleText.uses_of("lantern", replying).empty(),
+		"a use with nothing to answer with is not offered as a verb, so no button shows a blank screen")
+	_check(_same(ModuleText.verbs_of("barrel", replying), ModuleText.uses_of("barrel", replying)),
+		"a thing the module wrote no description for is looked at no way at all, having no words to be looked at with")
+	_check(_same(ModuleText.verbs_of("dinnerchest", described),
+			[{"id": "examine", "label": "Examine"}]),
+		"and a thing it wrote a description for can be looked at, which is its one verb")
+	_check(ModuleText.verbs_of("nw_it_gem012", described).empty(),
+		"a thing the module wrote nothing about has no verbs, so the room offers nothing for it")
 
 	_check(ModuleText.space_text("You are in the hall.", null, [chest, key], people, things) ==
 		"You are in the hall.\nYou can see: jailchest and Sebastian's Key.",
@@ -239,3 +283,11 @@ func _check(condition: bool, what: String) -> void:
 	else:
 		failures = failures + 1
 		print("FAIL  " + what)
+
+
+# Two lists of records, as the same words: in Godot 3 two Dictionaries are equal
+# only when they are the same object, so comparing a list of them with == is
+# false for two that read alike. Sorted, so the order the keys were written in
+# is not what is being compared.
+func _same(a, b) -> bool:
+	return JSON.print(a, "", true) == JSON.print(b, "", true)

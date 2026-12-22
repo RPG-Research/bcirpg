@@ -2868,6 +2868,9 @@
         "name": {
           "default": "Sebastian's Items"
         },
+        "description": {
+          "default": "The little sack is made of fine-spun cotton, tightly stitched. You think you may have seen Sebastian carrying this as he left the boat."
+        },
         "aspects": {
           "container": {}
         }
@@ -2928,6 +2931,9 @@
       },
       {
         "id": "p1h5lootbag",
+        "description": {
+          "default": "Wonder what this is doing here?"
+        },
         "aspects": {
           "container": {}
         },

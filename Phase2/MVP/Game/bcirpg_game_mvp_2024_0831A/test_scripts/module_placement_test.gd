@@ -36,6 +36,11 @@
 #	    reduced to saying that something is here
 #	  * and the same for what is here: every thing the original placed is named
 #	    in the line built for its space, by the name the module carries for it
+#	  * the author's own descriptions survive the conversion where the format has
+#	    a place for them - a description is the definition's, and a room offers a
+#	    player the things whose definitions carry one - and the two the format
+#	    does not place (a door's, a tree's) are in the document nowhere, which is
+#	    what the converter's own run reports
 #	The records are read at play: this is pieces 1 and 2 of
 #	Documentation/ScriptsAndState.md, and the first half of piece 5 - the module
 #	records what the original placed, and the words about it are built when a
@@ -52,6 +57,14 @@ const ModuleLocations = preload("res://gamePlay/ModuleLocations.gd")
 const ModuleText = preload("res://gamePlay/ModuleText.gd")
 
 const MODULE = "Module_Demo_004_Tempestia"
+
+# The words the author wrote, and the two he wrote that the document has no place
+# for: a description is the definition's, and what a room offers, so these are
+# where the converter's reading of a placement shows up in the game.
+const SACK_WORDS = "The little sack is made of fine-spun cotton, tightly stitched. You think you may have seen Sebastian carrying this as he left the boat."
+const BAG_WORDS = "Wonder what this is doing here?"
+const DOOR_WORDS = "Bound in iron strips"
+const TREE_WORDS = "Birds play in the branches above you"
 
 # The alphabet the item schema gives a definition's id: it is a machine key, and
 # module text refers to items by it (**/id** flags).
@@ -457,6 +470,35 @@ func _run() -> void:
 	_check(sebastian != null and not sebastian.has("name") and not sebastian.has("conversation"),
 		"so the placement of him adds no words of its own")
 
+	# The words the author wrote about the things he placed, which are what a room
+	# offers a player to look at (ScriptsAndState.md §5). Six descriptions are in
+	# the source: two on items inside containers, two on the containers
+	# themselves - read only once a placeable's Description was claimed the way an
+	# item's is - and two on things this format does not place at all.
+	var sack_words = _definition(definitions, "p1d10seb_loot")
+	var bag_words = _definition(definitions, "p1h5lootbag")
+	_check(_description_of(sack_words) == SACK_WORDS,
+		"the sack the author described carries his own words")
+	_check(_description_of(bag_words) == BAG_WORDS, "and so does the bag in the long grass")
+
+	# And a room holding one offers it: a description is the one reply such a
+	# thing has, so the converted module offers exactly these two to look at -
+	# the things inside them are inside them, which is #126's question.
+	var offered = []
+	for whose in holdings:
+		for thing in ModuleText.doable(whose["space"].get("provisions"), _item_index(definitions)):
+			if not offered.has(thing["id"]):
+				offered.append(thing["id"])
+	_check(offered.size() == 2 and offered.has("p1d10seb_loot") and offered.has("p1h5lootbag"),
+		"so the rooms holding them are the two things the converted module offers to look at")
+
+	# The two the document does not place are in it nowhere, and the converter's
+	# own run prints them rather than dropping them in silence: a door is a way on
+	# here rather than a thing, and a thing holding nothing is not among the
+	# records a space states.
+	_check(not _document_says(doc, DOOR_WORDS) and not _document_says(doc, TREE_WORDS),
+		"the words the author wrote on a stone door and on a fruit tree are nowhere in the document")
+
 	_finish()
 
 
@@ -588,6 +630,32 @@ func _creature(creatures, id: String):
 		if typeof(creature) == TYPE_DICTIONARY and str(creature.get("id", "")) == id:
 			return creature
 	return null
+
+
+#FUNCTION: The definitions the module's items section holds, by id, which is the
+#	shape ModuleText reads them in
+func _item_index(definitions) -> Dictionary:
+	var index = {}
+	for definition in definitions:
+		if typeof(definition) == TYPE_DICTIONARY:
+			index[str(definition.get("id", ""))] = definition
+	return index
+
+
+#FUNCTION: What the module wrote about a thing, or "" where it wrote nothing
+func _description_of(definition) -> String:
+	if definition == null or not definition.has("description"):
+		return ""
+	var written = definition["description"]
+	if typeof(written) != TYPE_DICTIONARY:
+		return ""
+	return str(written.get("default", "")).strip_edges()
+
+
+#FUNCTION: Whether the document says these words anywhere at all, in a definition
+#	or in a space's own prose
+func _document_says(doc, words: String) -> bool:
+	return JSON.print(doc).find(words) >= 0
 
 
 #FUNCTION: Whether some space's option reaches a conversation, by its resref
