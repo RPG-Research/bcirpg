@@ -283,9 +283,11 @@ leave it. Add still appends to the tree that holds the place, and Add opens the 
 it made, which is where the author was going to type anyway.
 
 Each kind is typed as far as its own fields go: a region and a location are their name and their
-description, the description in a box that wraps like a space's prose, and a space is the fields
-the game reads, its choices and the two lists it holds. `rename_place` writes a named place's
-name and description together, so the one call is the whole of a region's or a location's edit.
+description, the description in a box that wraps like a space's prose — which is three lines of the
+type it is drawn with tall, measured from the type rather than fixed at 72 pixels — and a space is
+the fields the game reads, its choices and the two lists it holds. `rename_place` writes a named
+place's name and description together, so the one call is the whole of a region's or a location's
+edit.
 The window is named by what names the place rather than by where it sits: a region by its name, a
 location by its region's name and its own, a space by its region's, its location's and its id,
 with the address in the arrays only as a fallback for a record the document gives no name. The
@@ -295,7 +297,13 @@ without it — closes the window; a node that is gone while it holds a draft sta
 because the one thing another window's edit must not do is throw the author's typing away. The
 window is keyed by what names it (`place_editor.window_key`), kept up to date on a rename, so the
 same place asked for twice — from the list, or from the Module Tree's place row — raises one window
-rather than stacking a second. Keeping the draft runs the mutations in the order the third pass
+rather than stacking a second. A window of a kind already on screen — a second space, a second
+location — opens at the size of the one it steps out from, one title bar lower and to the right, so
+the window behind keeps its title and its edges in view; it steps out from the window furthest
+right and down, not the one opened last, so the staircase continues from its far end however the
+author has raised or dragged them. The step is in `WindowOpener.open_or_raise`, so the item and
+creature windows step out alike. Keeping the draft
+runs the mutations in the order the third pass
 fixed: a space's name first, since a rename is what rewrites the choices and `ChangeLocation`
 parameters that name it, then its fields, its choices and its placements.
 
@@ -420,8 +428,11 @@ with a tree under it: its rows were regions, the locations in them and the space
 the items window and the creatures window have always been a list of one kind with its counts beside
 it. The rows are now regions and nothing under them, for the reason the creature window shows its
 overrides as buttons rather than as rows: what a region holds is that region's own window's
-business, and its window already lists its locations with Add, Open and Remove — a location's window
-its spaces. Nothing is lost, and the list stops reading as three kinds of row at once. The list says
+business, and its window lists its locations — a location's window its spaces — in the same table
+the list is: a heading with the count and Edit, Add and Remove, then a row each saying the
+location's name and how many spaces it holds (a space's id and what is in it), picked as in the
+list, opened by a doubled click or Enter, and added, opened and removed from those buttons.
+Nothing is lost, and the list stops reading as three kinds of row at once. The list says
 what each region holds in a second column ("2 locations, 4 spaces"), keeps the counts, the start and
 what the rules have to say on the status bar, and wears the header the other two wear: the name of
 what is listed, then Show JSON, Edit, Add and Remove together above the rows, with the empty and
@@ -429,9 +440,11 @@ unreadable hints under them and the picked row's hint on the bar. The first regi
 the list is drawn, as in the creatures window, so Edit and Remove have something to stand on.
 Adding a region still makes one and opens its window; removing one takes it and the windows on it;
 a region's locations and spaces are added, opened and removed in the window above them.
-`regions_editor_test` was rewritten for the flat list — 168 checks, the same reading and editing
-driven through the new doors, with the places under a region opened from its window's child rows
-rather than from list rows.
+One table script (`user_interface/place_table.gd`) draws all three: the Regions list derives from
+it (`region_list.gd`), and a place window's child list is it, so a later drag-and-drop reorder is
+added there once and every list of places moves a row the same way. `regions_editor_test` drives
+the places under a region through that child table rather than through list rows — 173 checks with
+the table's second form.
 
 **The canvas is carried over rather than dropped** (§7 q6, decided). Containment is a strict tree
 — a region holds locations, a location holds spaces, one parent each — so a tree of rows can

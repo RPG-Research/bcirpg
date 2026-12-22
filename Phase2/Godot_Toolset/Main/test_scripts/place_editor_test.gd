@@ -98,6 +98,12 @@ func _ready() -> void:
 		target_window.free()
 	_check(_indents(form) == ["Boat_001: Back"], "and what leads here, indented")
 	_check(_widget(form, "Text").text == "The game begins.", "and the prose in full")
+	# The prose box is three lines of the type it is drawn with tall, measured from
+	# that type rather than fixed at 72 pixels.
+	var prose = _widget(form, "Text")
+	var prose_line = prose.get_font("font").get_height() + prose.get_constant("line_spacing")
+	_check(prose.rect_min_size.y == float(prose_line * 3),
+		"in a box three lines of the current type tall")
 	_check(window.get_meta(ItemSession.SESSION_META) == session,
 		"the window holds the session it was handed")
 	_check(ItemSession.find(host, path) == session, "which is the file's one session")
@@ -115,6 +121,33 @@ func _ready() -> void:
 	var location_window = _place(host, "location", {"region": 0, "location": 0}, session)
 	_check(location_window.get_parent().window_title() == "Location - Realm / Island",
 		"a location's window says where it sits")
+	# A second window of a kind already on screen - every place is the same scene -
+	# opens at the size of the one it steps out from, one title bar lower and to
+	# the right, rather than exactly over it. The panels above are made by hand, as
+	# the window is tested without its door; this pair goes through the door.
+	var stepped_host = Control.new()
+	stepped_host.rect_size = Vector2(1400, 900)
+	add_child(stepped_host)
+	var first_panel = WindowOpener.open_or_raise(stepped_host, PLACE_SCENE, "First place", "a")
+	var second_panel = WindowOpener.open_or_raise(stepped_host, PLACE_SCENE, "Second place", "b")
+	var step = float(first_panel.get("chrome_bezel_top"))
+	_check(second_panel.rect_size == first_panel.rect_size,
+		"a second place window opens at the size of the one already up")
+	_check(second_panel.margin_left == first_panel.margin_left + step
+		and second_panel.margin_top == first_panel.margin_top + step,
+		"and starts a title bar lower and to the right, not exactly over it")
+	# The step is taken from the window furthest right and down, not from the one
+	# opened last: dragging the first past the second moves where the third opens.
+	first_panel.margin_left += 300.0
+	first_panel.margin_top += 300.0
+	var third_panel = WindowOpener.open_or_raise(stepped_host, PLACE_SCENE, "Third place", "c")
+	_check(third_panel.margin_left == first_panel.margin_left + step
+		and third_panel.margin_top == first_panel.margin_top + step,
+		"and a third steps out from the window furthest right and down, wherever it was dragged")
+	third_panel.free()
+	first_panel.free()
+	second_panel.free()
+	stepped_host.free()
 	_check(_typed(location_window.form, "Location") == "Island", "showing its name")
 	_check(_fields(location_window.form)["Region"] == "Realm", "and the region it sits in")
 	_check(_typed(location_window.form, "Description") == "",
@@ -122,8 +155,23 @@ func _ready() -> void:
 	_check(location_window.form.child_count.text == "3", "counting the spaces in it")
 	_check(_child_texts(region_form) == ["Island", "Sea"],
 		"a region's window lists its locations by name")
+	_check(region_form.child_table != null and region_form.child_table.columns == 2
+		and region_form.child_table.get_column_title(0) == "Location"
+		and region_form.child_table.get_column_title(1) == "Spaces"
+		and region_form.child_table.column_titles_visible,
+		"in the same two-column table the Regions list is, column titles and all")
+	_check(_child_texts(region_form, 1) == ["3 spaces", "1 space"],
+		"a row saying how many spaces the location holds, in the singular for one")
+	_check(region_form.child_table.get_selected() != null,
+		"with its first location picked when the table is filled")
 	_check(_child_texts(location_window.form) == ["Boat_000", "Boat_001", "Boat_orphan"],
 		"and a location's lists its spaces by the id references name them by")
+	_check(location_window.form.child_table.get_column_title(0) == "Space"
+		and location_window.form.child_table.get_column_title(1) == "Contents",
+		"in a table of the same shape, naming the space and what is in it")
+	_check(_child_texts(location_window.form, 1) ==
+		["0 people, 0 things", "0 people, 0 things", "0 people, 0 things"],
+		"with a row's second column counting the people and things in it")
 
 	# The lists are also how a place's window makes and removes what is under it:
 	# a row says what was asked for and the window, which holds the document, does
@@ -135,15 +183,15 @@ func _ready() -> void:
 	_check(child_session.open(child_path), "a copy of the fixture reads")
 	var child_window = _place(host, "region", {"region": 0}, child_session)
 	var child_form = child_window.form
-	child_form.child_rows[0]["open"].emit_signal("pressed")
+	_open_child(child_form, 0)
 	yield(get_tree(), "idle_frame")
 	_check(WindowOpener.find_scene(host, PLACE_SCENE, "location:Realm/Island") != null,
 		"a location's row opens that location's window, keyed the way the list keys it")
-	child_form.child_rows[1]["remove"].emit_signal("pressed")
+	_remove_child(child_form, 1)
 	yield(get_tree(), "idle_frame")
 	_check(_child_texts(child_form) == ["Island"], "removing a location takes its row out")
 	_check(child_session.modified, "and marks the file's tree modified")
-	child_form.child_rows[0]["remove"].emit_signal("pressed")
+	_remove_child(child_form, 0)
 	yield(get_tree(), "idle_frame")
 	_check(child_window.status_label.text.begins_with("Not kept:"),
 		"a location holding the space the module starts in is refused by name")
@@ -156,6 +204,12 @@ func _ready() -> void:
 	_check(made_panel != null and
 		_typed(made_panel.get_node("place_editor").form, "Location") == "New location",
 		"and opens the window on it, where its name is given")
+	var made_form = made_panel.get_node("place_editor").form if made_panel != null else null
+	_check(made_form != null and made_form.child_table.row_count() == 0
+		and made_form.child_edit_button.disabled and made_form.child_remove_button.disabled,
+		"a place holding nothing says so, with Edit and Remove standing down")
+	_check(made_form != null and made_form.child_table.get_column_title(0) == "Space",
+		"and keeps the table its own places will be listed in")
 	var child_location = _place(host, "location", {"region": 0, "location": 0}, child_session)
 	_check(_child_texts(child_location.form) == ["Boat_000", "Boat_001", "Boat_orphan"],
 		"a location's window lists the spaces in it")
@@ -166,10 +220,10 @@ func _ready() -> void:
 		"Add space makes one the same way")
 	_check(WindowOpener.find_scene(host, PLACE_SCENE, "space:Realm/Island/New_space") != null,
 		"and opens the window where its id is given")
-	child_location.form.child_rows[3]["remove"].emit_signal("pressed")
+	_remove_child(child_location.form, 3)
 	yield(get_tree(), "idle_frame")
 	_check(_child_texts(child_location.form) == ["Boat_000", "Boat_001", "Boat_orphan"],
-		"and a space nothing names is removed when its row's button is pressed")
+		"and a space nothing names is removed when its row is picked and Remove is pressed")
 	_close_all(host)
 	yield(get_tree(), "idle_frame")
 
@@ -641,12 +695,48 @@ func _pick(picker_data, id: String) -> void:
 
 
 # The names on the rows of what a place holds below it, in order.
-func _child_texts(form: Node) -> Array:
+func _child_texts(form: Node, column := 0) -> Array:
 	var texts = []
-	for row in form.child_rows:
-		var children = row["line"].get_children()
-		texts.append(children[1].text if children.size() > 1 else "")
+	var table = form.get("child_table")
+	if table == null or table.get_root() == null:
+		return texts
+	var row = table.get_root().get_children()
+	while row != null:
+		texts.append(row.get_text(column))
+		row = row.get_next()
 	return texts
+
+
+# One row of a place's table, picked and opened the way a doubled click or Enter
+# opens it.
+func _open_child(form: Node, index: int) -> void:
+	var row = _child_row(form, index)
+	if row != null:
+		row.select(0)
+		form.child_table.emit_signal("item_activated")
+
+
+# One row picked and taken away by the table's Remove, which works on the picked
+# row the way the Regions window's Remove works on the picked region.
+func _remove_child(form: Node, index: int) -> void:
+	var row = _child_row(form, index)
+	if row != null:
+		row.select(0)
+		form.child_remove_button.emit_signal("pressed")
+
+
+func _child_row(form: Node, index: int):
+	var table = form.get("child_table")
+	if table == null or table.get_root() == null:
+		return null
+	var row = table.get_root().get_children()
+	var at = 0
+	while row != null:
+		if at == index:
+			return row
+		at += 1
+		row = row.get_next()
+	return null
 
 
 # The form rows whose first child is the field's own label: the ones that hold a

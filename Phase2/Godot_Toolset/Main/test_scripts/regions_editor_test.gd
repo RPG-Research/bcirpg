@@ -142,6 +142,20 @@ func _ready() -> void:
 		"and how much is under it")
 	_check(_button(form, "Add location") != null,
 		"with the button that makes a location under it, since the list adds only regions")
+	_check(form.child_table != null and form.child_table.columns == 2
+		and form.child_table.get_column_title(0) == "Location"
+		and form.child_table.get_column_title(1) == "Spaces"
+		and form.child_table.column_titles_visible,
+		"listing them in the same table the Regions list is, column titles and all")
+	_check(_child_texts(form) == ["Island", "Sea"]
+		and _child_texts(form, 1) == ["3 spaces", "1 space"],
+		"a row saying the location's name and how many spaces it holds")
+	_check(form.child_table.get_selected() != null,
+		"with the first location picked when the table is filled")
+	_check(places.get_script().get_base_script() != null
+		and places.get_script().get_base_script().resource_path
+		== "res://user_interface/place_table.gd",
+		"and the Regions list and a place's child list derived from one script")
 	# The same row asked for again is the same window, not a second one.
 	places.emit_signal("item_activated")
 	yield(get_tree(), "idle_frame")
@@ -149,7 +163,7 @@ func _ready() -> void:
 
 	# A region's window is the door to its locations, and a location's to its
 	# spaces: the list has no row under a region to click.
-	form.child_rows[0]["open"].emit_signal("pressed")
+	_open_child(form, 0)
 	yield(get_tree(), "idle_frame")
 	_check(_count_scene(host, PLACE_SCENE) == 2, "a location's row opens the location's own window")
 	window = _place_window(editor)
@@ -160,12 +174,16 @@ func _ready() -> void:
 	_check(_typed(form, "Location") == "Island" and _fields(form)["Region"] == "Realm",
 		"showing its name and the region it is in")
 	_check(form.child_count.text == "3", "and how many spaces are in it")
+	_check(form.child_table.get_column_title(0) == "Space"
+		and form.child_table.get_column_title(1) == "Contents"
+		and _child_texts(form) == ["Boat_000", "Boat_001", "Boat_orphan"],
+		"with its spaces in a table of the same shape, named by the ids references use")
 	_check(_typed(form, "Description") == "", "and shows it empty where the document says nothing")
 	_check(_button(form, "Add space") != null, "with the button that makes a space in it")
 	# The location's window is the door to its spaces, and it is kept: the list
 	# under it is where the next rows are pressed.
 	var island_window = _place_window(editor)
-	form.child_rows[0]["open"].emit_signal("pressed")
+	_open_child(form, 0)
 	yield(get_tree(), "idle_frame")
 	_check(_count_scene(host, PLACE_SCENE) == 3, "a space's row opens the space's own window")
 	window = _place_window(editor)
@@ -190,7 +208,7 @@ func _ready() -> void:
 
 	# Another place under the same location is another window, and the first one
 	# stays as it stands.
-	island_window.form.child_rows[1]["open"].emit_signal("pressed")
+	_open_child(island_window.form, 1)
 	yield(get_tree(), "idle_frame")
 	_check(_count_scene(host, PLACE_SCENE) == 4, "another place is another window")
 	window = _window_titled(editor, "Space - Boat_001")
@@ -202,7 +220,7 @@ func _ready() -> void:
 	_check(_choices(form) == ["Back -> Boat_000", "Cross the sea -> Sea_000"],
 		"and its choices are rows saying what they say and where they go")
 	_check(_indents(form) == ["Boat_000: Look around"], "with what leads here under its own heading")
-	island_window.form.child_rows[2]["open"].emit_signal("pressed")
+	_open_child(island_window.form, 2)
 	yield(get_tree(), "idle_frame")
 	window = _window_titled(editor, "Space - Boat_orphan")
 	form = window.form if window != null else null
@@ -214,12 +232,13 @@ func _ready() -> void:
 
 	# The other location in the region, and the space it holds that moves the
 	# player: a choice's destination picks it out by name, so the row is checked.
-	realm_window.form.child_rows[1]["open"].emit_signal("pressed")
+	_open_child(realm_window.form, 1)
 	yield(get_tree(), "idle_frame")
 	window = _window_titled(editor, "Location - Realm / Sea")
 	form = window.form if window != null else null
-	_check(form != null and form.child_rows.size() == 1, "the region's other location holds one space")
-	form.child_rows[0]["open"].emit_signal("pressed")
+	_check(form != null and form.child_table.row_count() == 1,
+		"the region's other location holds one space")
+	_open_child(form, 0)
 	yield(get_tree(), "idle_frame")
 	window = _window_titled(editor, "Space - Sea_000")
 	form = window.form if window != null else null
@@ -260,10 +279,10 @@ func _ready() -> void:
 	yield(get_tree(), "idle_frame")
 	window = _place_window(editor)
 	form = window.form
-	form.child_rows[0]["open"].emit_signal("pressed")
+	_open_child(form, 0)
 	yield(get_tree(), "idle_frame")
 	window = _place_window(editor)
-	window.form.child_rows[0]["open"].emit_signal("pressed")
+	_open_child(window.form, 0)
 	yield(get_tree(), "idle_frame")
 	window = _place_window(editor)
 	form = window.form
@@ -424,7 +443,7 @@ func _ready() -> void:
 	# with the reference named - the one thing a list row cannot show. A window open
 	# on the place goes with it.
 	var location_window = _window_titled(editor, "Location - Deep / New location")
-	location_window.form.child_rows[0]["remove"].emit_signal("pressed")
+	_remove_child(location_window.form, 0)
 	yield(get_tree(), "idle_frame")
 	_check(editor.doc["regions"][2]["locations"][0]["spaces"].empty(),
 		"a place's Remove in its parent's window takes it out")
@@ -449,10 +468,10 @@ func _ready() -> void:
 	places.emit_signal("item_activated")
 	yield(get_tree(), "idle_frame")
 	var harbour_window = _place_window(editor)
-	harbour_window.form.child_rows[0]["open"].emit_signal("pressed")
+	_open_child(harbour_window.form, 0)
 	yield(get_tree(), "idle_frame")
 	var dock_window = _place_window(editor)
-	dock_window.form.child_rows[0]["remove"].emit_signal("pressed")
+	_remove_child(dock_window.form, 0)
 	_check(not editor.doc["regions"][1]["locations"][0]["spaces"].empty(),
 		"a space a ChangeLocation lands on is not removed")
 	_check(dock_window.status_label.text.find("names the space 'Dock_000'") >= 0,
@@ -817,6 +836,52 @@ func _close_places(editor: Node) -> void:
 	for content in editor._place_windows():
 		if content.has_method("close_now"):
 			content.close_now()
+
+
+# The rows of a place window's child table, in order, in the column asked for:
+# the first by default, the place's name; the second what it holds.
+func _child_texts(form: Node, column := 0) -> Array:
+	var texts = []
+	var table = form.get("child_table")
+	if table == null or table.get_root() == null:
+		return texts
+	var row = table.get_root().get_children()
+	while row != null:
+		texts.append(row.get_text(column))
+		row = row.get_next()
+	return texts
+
+
+# One row of that table, picked and opened the way a doubled click or Enter
+# opens it.
+func _open_child(form: Node, index: int) -> void:
+	var row = _child_row(form, index)
+	if row != null:
+		row.select(0)
+		form.child_table.emit_signal("item_activated")
+
+
+# One row picked and taken away by the table's Remove, which works on the picked
+# row the way the Regions window's Remove works on the picked region.
+func _remove_child(form: Node, index: int) -> void:
+	var row = _child_row(form, index)
+	if row != null:
+		row.select(0)
+		form.child_remove_button.emit_signal("pressed")
+
+
+func _child_row(form: Node, index: int):
+	var table = form.get("child_table")
+	if table == null or table.get_root() == null:
+		return null
+	var row = table.get_root().get_children()
+	var at = 0
+	while row != null:
+		if at == index:
+			return row
+		at += 1
+		row = row.get_next()
+	return null
 
 
 # The form rows whose first child is the field's own label: the ones that hold a

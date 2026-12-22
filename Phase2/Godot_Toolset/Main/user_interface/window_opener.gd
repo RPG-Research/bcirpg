@@ -165,7 +165,8 @@ static func _has_popup(node: Node) -> bool:
 #	brings that window up rather than stacking a second copy of it. A scene the
 #	build does not carry opens nothing. A key is for a scene opened once per node
 #	of a document: the node's window comes up rather than a second one, and two
-#	nodes are two windows.
+#	nodes are two windows - and a new window of a kind already on screen steps out
+#	from the furthest of them rather than opening exactly over it.
 static func open_or_raise(host: Node, scene_path: String, title: String, key = null) -> Control:
 	var found = find_scene(host, scene_path, key)
 	if found != null:
@@ -173,8 +174,62 @@ static func open_or_raise(host: Node, scene_path: String, title: String, key = n
 		return found
 	if not ResourceLoader.exists(scene_path):
 		return null
+	var prior = _window_furthest_down_right(host, scene_path)
 	var content = ResourceLoader.load(scene_path).instance()
 	content.set_meta(SCENE_META, scene_path)
 	if key != null:
 		content.set_meta(KEY_META, key)
-	return open(host, content, title)
+	var panel = open(host, content, title)
+	if prior != null:
+		_step_out(panel, prior)
+	return panel
+
+
+#FUNCTION: The window a new one of a scene steps out from
+#Params: the host windows live in, and the scene's path
+#Returns: the panel of the scene's window furthest right and down, or null when
+#	none is up
+#Notes: The windows of one scene are one kind: every space of a module opens the
+#	same place window, every creature the same creature window. A new window steps
+#	out from the one whose corner is furthest right and down, not from the one
+#	opened last: the windows of a kind form a staircase, and the staircase
+#	continues from its far end however the author has since raised or dragged them.
+static func _window_furthest_down_right(host: Node, scene_path: String) -> Control:
+	var found = null
+	var corner = -INF
+	for content in all_scenes(host, scene_path):
+		var panel = content.get_parent()
+		if not (panel is Control):
+			continue
+		var place = panel.rect_position
+		if found == null or place.x + place.y > corner:
+			found = panel
+			corner = place.x + place.y
+	return found
+
+
+#FUNCTION: Step a new window out from the one of its kind already up
+#Params: the new panel, and the panel it steps out from
+#Returns: nothing
+#Notes: The new window takes the older one's place and size - the size its
+#	content asked for, or the size the author last dragged a window of that kind
+#	to - and starts one title bar lower and to the right, so the window behind
+#	keeps its title and its right and bottom edges in view and the kind reads as
+#	a stack rather than as one window. The bar's height is the one the panel
+#	fitted to the theme, so a larger type steps further. A maximised window has no
+#	place of its own to copy, and the new one is left where its content put it.
+static func _step_out(panel: Control, prior: Control) -> void:
+	if prior.get("normal_state") != null:
+		return
+	var bar = prior.get("chrome_bezel_top")
+	if typeof(bar) != TYPE_REAL and typeof(bar) != TYPE_INT:
+		return
+	var offset = float(bar)
+	panel.anchor_left = prior.anchor_left
+	panel.anchor_top = prior.anchor_top
+	panel.anchor_right = prior.anchor_right
+	panel.anchor_bottom = prior.anchor_bottom
+	panel.margin_left = prior.margin_left + offset
+	panel.margin_top = prior.margin_top + offset
+	panel.margin_right = prior.margin_right + offset
+	panel.margin_bottom = prior.margin_bottom + offset

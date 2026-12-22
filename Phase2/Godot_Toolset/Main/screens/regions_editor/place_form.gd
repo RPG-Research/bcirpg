@@ -33,14 +33,18 @@
 #	write are shown as values, the way the read-only form showed all of them: the
 #	counts, the choices that lead here, and the region a location sits in.
 #	A region's window lists the locations it holds and a location's the spaces in
-#	it: each row carries what the document calls that place, the button that opens
-#	its own window and the button that takes it away, and the heading carries the
-#	button that makes a new one. The form does not add or remove anything itself -
-#	it says what the author asked for on a signal, and the window (which holds the
-#	document) decides.
+#	it in the same table the Regions window lists regions in (place_table.gd): a
+#	heading with the count and the buttons that work on a picked row, then the
+#	rows, each saying what the document calls that place and what it holds. A
+#	double-click or Enter on a row, or Edit, opens that place's own window, and
+#	Remove takes it away; the heading carries the button that makes a new one. The
+#	form does not add or remove anything itself - it says what the author asked
+#	for on a signal, and the window (which holds the document) decides.
 #	The builders are static, so a card of the canvas draws its fields the same way.
 
 extends VBoxContainer
+
+const PlaceTable = preload("res://user_interface/place_table.gd")
 
 signal changed
 # A place under this one was asked for: open its window, add one, or remove it.
@@ -48,6 +52,9 @@ signal changed
 signal child_opened(child_kind, at)
 signal child_added(child_kind)
 signal child_removed(child_kind, at)
+# A row of a place's table was picked: what the row says, so the window's bar can
+# say what Edit will do with it.
+signal child_selected(child_kind, at, label)
 # A picker's Open was asked for: the id is a reference to something else in the
 # module - a choice's destination space, an item or a creature definition, or a
 # conversation - and the window that holds the document opens it.
@@ -118,9 +125,12 @@ var occupant_count = null
 # The ids a definition is picked from, as they were when the form was filled: what
 # the module defines under items and under creatures.
 var definition_ids = {"items": [], "creatures": []}
-# One per place under this one - a region's locations or a location's spaces:
-# {kind: String, at: Dictionary, line: HBoxContainer, open: Button, remove: Button}.
-var child_rows = []
+# The table of the places under this one - a region's locations or a location's
+# spaces - and the buttons that work on its picked row. The table is the same
+# code the Regions list is (place_table.gd). Null for a space, which holds none.
+var child_table = null
+var child_edit_button = null
+var child_remove_button = null
 # The count beside the Locations or Spaces heading.
 var child_count = null
 # While the form is being filled. A fill is not an edit, and the widgets that
@@ -151,7 +161,9 @@ func clear() -> void:
 	space_things = []
 	occupant_count = null
 	definition_ids = {"items": [], "creatures": [], "conversations": []}
-	child_rows = []
+	child_table = null
+	child_edit_button = null
+	child_remove_button = null
 	child_count = null
 	populating = true
 	for child in get_children():
@@ -358,16 +370,28 @@ func _description_row(text: String, hint: String) -> TextEdit:
 
 
 # A passage rather than a value: a space's prose is paragraphs, so it is a box that
-# wraps and scrolls within itself.
+# wraps and scrolls within itself, three lines of the type it is drawn with tall.
 func _text_row(text: String) -> TextEdit:
 	var edit = TextEdit.new()
 	edit.text = text
 	edit.wrap_enabled = true
-	edit.rect_min_size = Vector2(0, TEXT_HEIGHT)
 	edit.size_flags_horizontal = SIZE_EXPAND_FILL
 	edit.connect("text_changed", self, "_on_changed")
 	row(self, "Text", "What the player reads when they stand here").add_child(edit)
+	edit.rect_min_size = Vector2(0, _text_box_height(edit, 3))
 	return edit
+
+
+# The height of `lines` lines in a box of the type it is drawn with: the font's own
+# height, the space the box puts between its lines, and the frame it draws them in.
+# Measured from the box once it is in the tree, so a larger type asks for a taller
+# box rather than a fixed 72 pixels.
+func _text_box_height(edit: TextEdit, lines: int) -> float:
+	var font = edit.get_font("font")
+	if font == null:
+		return TEXT_HEIGHT
+	var line = font.get_height() + edit.get_constant("line_spacing")
+	return float(line * lines) + edit.get_stylebox("normal").get_minimum_size().y
 
 
 # The parameters, one to a line: the schema holds them as a list in the order the
@@ -556,49 +580,82 @@ func _refresh_choice_count() -> void:
 # What a place holds below it
 # ============================================================
 
-# The places under this one - a region's locations or a location's spaces - a
-# heading with their count and the button that makes another, then a row each
-# saying what the document calls it, with the door to its own window and the
-# button that takes it away. Nothing is added or removed here: the row says what
-# was asked for and the window, which holds the document, does it.
+# The places under this one - a region's locations or a location's spaces - in
+# the table every list of places uses (place_table.gd). The heading carries the
+# count and the buttons that work on the picked row: Edit opens the row's own
+# window, Add makes a new place here and opens it, Remove takes the picked one
+# away. The table picks its first row when it is filled, as the Regions list
+# does, so Edit and Remove have a row to stand on. Nothing is added or removed
+# here: the buttons say what was asked for and the window, which holds the
+# document, does it.
 func _children_rows(heading_text: String, child_kind: String, records: Array,
 		hint: String) -> void:
-	var heading = row(self, heading_text, hint)
+	var heading = HBoxContainer.new()
+	heading.size_flags_horizontal = SIZE_EXPAND_FILL
+	add_child(heading)
+	var heading_label = Label.new()
+	heading_label.text = heading_text
+	heading_label.size_flags_horizontal = SIZE_EXPAND_FILL
+	heading_label.hint_tooltip = hint
+	heading_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	heading.add_child(heading_label)
 	child_count = Label.new()
 	child_count.mouse_filter = Control.MOUSE_FILTER_STOP
 	heading.add_child(child_count)
+	child_edit_button = Button.new()
+	child_edit_button.text = "Edit"
+	child_edit_button.hint_tooltip = "Opens the picked " + child_kind + " in its own window"
+	heading.add_child(child_edit_button)
 	var add = Button.new()
 	add.text = "Add " + child_kind
 	add.hint_tooltip = "Makes a new " + child_kind + " here and opens its window"
-	add.connect("pressed", self, "_on_child_add_pressed", [child_kind])
 	heading.add_child(add)
+	child_remove_button = Button.new()
+	child_remove_button.text = "Remove"
+	child_remove_button.hint_tooltip = "Takes the picked " + child_kind + " out of the document"
+	heading.add_child(child_remove_button)
+	var empty = Label.new()
+	empty.text = "No %ss yet - press Add %s to make one" % [child_kind, child_kind]
+	empty.autowrap = true
+	empty.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(empty)
+	child_table = PlaceTable.new()
+	child_table.size_flags_horizontal = SIZE_EXPAND_FILL
+	add_child(child_table)
+	child_table.configure(_child_titles(child_kind), empty.text)
+	var rows = []
 	for index in range(records.size()):
 		var record = records[index]
 		if typeof(record) == TYPE_DICTIONARY:
-			_add_child_row(child_kind, index, record)
+			rows.append({"index": index, "name": _child_text(child_kind, record),
+				"contents": _child_contents(child_kind, record)})
+	child_table.show_rows(rows)
+	empty.visible = rows.empty()
 	_refresh_child_count()
+	_update_child_buttons()
+	child_table.connect("row_selected", self, "_on_child_row_selected", [child_kind, records])
+	child_table.connect("row_activated", self, "_on_child_row_activated", [child_kind])
+	child_edit_button.connect("pressed", self, "_on_child_edit_pressed", [child_kind])
+	add.connect("pressed", self, "_on_child_add_pressed", [child_kind])
+	child_remove_button.connect("pressed", self, "_on_child_remove_pressed", [child_kind])
 
 
-func _add_child_row(child_kind: String, index: int, record: Dictionary) -> void:
-	var line_row = HBoxContainer.new()
-	line_row.size_flags_horizontal = SIZE_EXPAND_FILL
-	add_child(line_row)
-	_indent(line_row, INDENT)
-	var label = _label(line_row, _child_text(child_kind, record), 0.0)
-	label.size_flags_horizontal = SIZE_EXPAND_FILL
-	var open = Button.new()
-	open.text = "Open"
-	open.hint_tooltip = "Opens this " + child_kind + " in its own window"
-	line_row.add_child(open)
-	var remove = Button.new()
-	remove.text = "Remove"
-	remove.hint_tooltip = "Takes this " + child_kind + " out of the document"
-	line_row.add_child(remove)
-	var child_at = _child_at(child_kind, index)
-	child_rows.append({"kind": child_kind, "at": child_at, "line": line_row,
-		"open": open, "remove": remove})
-	open.connect("pressed", self, "_on_child_open_pressed", [child_kind, child_at])
-	remove.connect("pressed", self, "_on_child_remove_pressed", [child_kind, child_at])
+# The two headings of a child table: what the rows are, and what they hold.
+func _child_titles(child_kind: String) -> Array:
+	if child_kind == "space":
+		return ["Space", "Contents"]
+	return ["Location", "Spaces"]
+
+
+# What a child row says it holds: a location its spaces, a space the people
+# standing in it and the things placed in it. The same counts the Regions list's
+# second column gives a region, so one table reads like the next.
+func _child_contents(child_kind: String, record: Dictionary) -> String:
+	if child_kind == "space":
+		return "%s, %s" % [
+			_count_text(_objects_of(record, "occupants").size(), "person", "people"),
+			_count_text(_objects_of(record, "provisions").size(), "thing", "things")]
+	return _count_text(_objects_of(record, "spaces").size(), "space", "spaces")
 
 
 # The address of the nth record under the place the form shows: the index is the
@@ -617,22 +674,66 @@ func _child_text(child_kind: String, record: Dictionary) -> String:
 	return _text_or(record, "name", "(unnamed location)")
 
 
-func _on_child_open_pressed(child_kind: String, child_at: Dictionary) -> void:
-	emit_signal("child_opened", child_kind, child_at)
+func _on_child_row_selected(index: int, child_kind: String, records: Array) -> void:
+	_update_child_buttons()
+	if index < 0 or index >= records.size():
+		return
+	emit_signal("child_selected", child_kind, _child_at(child_kind, index),
+		_child_text(child_kind, records[index]))
+
+
+func _on_child_row_activated(index: int, child_kind: String) -> void:
+	if index < 0:
+		return
+	emit_signal("child_opened", child_kind, _child_at(child_kind, index))
+
+
+func _on_child_edit_pressed(child_kind: String) -> void:
+	var index = child_table.selected_index()
+	if index < 0:
+		return
+	emit_signal("child_opened", child_kind, _child_at(child_kind, index))
 
 
 func _on_child_add_pressed(child_kind: String) -> void:
 	emit_signal("child_added", child_kind)
 
 
-func _on_child_remove_pressed(child_kind: String, child_at: Dictionary) -> void:
-	emit_signal("child_removed", child_kind, child_at)
+func _on_child_remove_pressed(child_kind: String) -> void:
+	var index = child_table.selected_index()
+	if index < 0:
+		return
+	emit_signal("child_removed", child_kind, _child_at(child_kind, index))
+
+
+# Edit and Remove work on one row, so they stand and fall with the selection; Add
+# needs none.
+func _update_child_buttons() -> void:
+	var picked = child_table != null and child_table.selected_index() >= 0
+	if child_edit_button != null:
+		child_edit_button.disabled = not picked
+	if child_remove_button != null:
+		child_remove_button.disabled = not picked
 
 
 func _refresh_child_count() -> void:
 	if child_count == null:
 		return
-	child_count.text = "none" if child_rows.empty() else str(child_rows.size())
+	child_count.text = "none" if child_table == null or child_table.row_count() == 0 \
+		else str(child_table.row_count())
+
+
+func _count_text(count: int, singular: String, plural: String) -> String:
+	return "%d %s" % [count, singular if count == 1 else plural]
+
+
+#FUNCTION: Following the type
+#Notes: A table measured its rows under the type it was filled with; a theme
+#	change draws them taller or shorter, so the table is measured again and the
+#	form keeps the room it now needs.
+func refit() -> void:
+	if child_table != null:
+		child_table.refit()
 
 
 # ============================================================

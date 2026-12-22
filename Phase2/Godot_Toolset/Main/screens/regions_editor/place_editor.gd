@@ -111,6 +111,9 @@ func _ready() -> void:
 	form.connect("child_opened", self, "_on_child_opened")
 	form.connect("child_added", self, "_on_child_added")
 	form.connect("child_removed", self, "_on_child_removed")
+	# Picking a row of that table says on the bar what Edit will do with it, the
+	# way the Regions list's bar says it for a region.
+	form.connect("child_selected", self, "_on_child_selected")
 	# A picker's Open is a reference to another record: a choice's destination
 	# space, an item or creature definition, or a conversation's first entry. The
 	# row asks for its window, and this window, which holds the session, opens it.
@@ -376,6 +379,15 @@ func _on_child_opened(child_kind: String, child_at: Dictionary) -> void:
 	if session == null:
 		return
 	_open_sibling(child_kind, child_at)
+
+
+#FUNCTION: A row of the places under this one was picked
+#Notes: The bar says what Edit will do with it, the same sentence the Regions
+#	list gives a picked region.
+func _on_child_selected(_child_kind: String, _child_at: Dictionary, label: String) -> void:
+	if session == null:
+		return
+	_set_status("%s - double-click it, or press Edit, to edit it" % label)
 
 
 #FUNCTION: Open what a picker named
@@ -888,6 +900,7 @@ func _notification(what: int) -> void:
 func _fit_theme() -> void:
 	fit_dialogs()
 	fit_status_bar()
+	form.refit()
 
 
 func _size_window() -> void:
