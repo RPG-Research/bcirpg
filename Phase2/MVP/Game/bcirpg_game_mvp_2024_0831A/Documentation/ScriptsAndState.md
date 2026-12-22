@@ -155,9 +155,10 @@ The rules, and where each comes from:
   `sebastianskey`, `p1d10sebastian`), because module text refers to items by it.
 - **Definitions are written for everything the module places or names, and the module is
   self-contained.** Its own six item blueprints — placed or not, since the castle key is shipped
-  for a script to look up and never put in a room — the eight containers it places, and its six
+  for a script to look up and never put in a room — the eight containers it places, the two pieces
+  of scenery the author wrote a description on, and its six
   creature blueprints, five of which no placement in the source names. Then everything else
-  anything references: 14 stock item blueprints, named by 16 of the 27 placement records, and 11
+  anything references: 14 stock item blueprints, named by 16 of the 29 placement records, and 11
   stock creature blueprints, named by **every one of the fourteen creatures an area places
   here** — the author renamed stock appearances rather than authoring creatures. A module may not
   name a definition it does not hold, so each of those 25 is copied into it under the source's
@@ -167,21 +168,28 @@ The rules, and where each comes from:
   NWN's palette.
 - **A name is written only where the module gives one** — a placement's `LocalizedName`, a
   placeable's `LocName`, a blueprint's first name, and only where it is not the tag read back.
-  Five of the 28 item definitions are named by the source (Sebastian's Rage, Sebastian's Key, Odd
+  Five of the 30 item definitions are named by the source (Sebastian's Rage, Sebastian's Key, Odd
   Journal, Sebastian's Items, and the Wax Seal, which the source names on the placement of a stock
-  ring) and 23 are not; all six of the module's own creature definitions are, because a `.utc`
+  ring) and 25 are not; all six of the module's own creature definitions are, because a `.utc`
   carries a first name and the author filled it in, and none of the eleven stock ones is. The run
   says which, either way.
 - **A description is written from the same three places, and is the definition's.** The author
-  described six things, and the four the document holds are the two items he put in containers (the
-  key, the wax seal) and the two containers themselves (the sack, the bag) — the last two only since
-  a placeable's `Description` was read: it was carried by nothing before, so nothing a room offered
-  could show it, and the screen those words open is §5. The remaining two — the stone door out of
-  Caliban's area, and the fruit tree — are words about things this format does not place, and the
-  run prints them rather than dropping them in silence.
+  described six things, and **all six are in the document**: the two items he put in containers (the
+  key, the wax seal) and the two containers themselves (the sack, the bag) — those four only since a
+  placeable's `Description` was read: it was carried by nothing before, so nothing a room offered
+  could show it, and the screen those words open is §5 — and two the format had no place for at all,
+  the stone door standing in the scrub and the fruit tree in Caliban's ground. Those two are there
+  under a rule of their own: **a thing the author wrote words about is a thing the space holds**,
+  whether or not it holds anything itself, because a room can only offer what it has a record of
+  (§5, and `ModuleSchemas.md` §4's own words: a provision is the initial placement of instances of a
+  definition). So the scrub records a stone door and Caliban's ground records a tree, the game lists
+  each as prose where it stands and offers to look at it, and the door goes on being a way on beside
+  that. Both are defined by the source's own resref — it ships no blueprint for either — so the
+  words an author wrote on one placement are the kind's: the tree is one of seven of its resref in
+  three areas, and the run says so rather than leaving it to be discovered.
 - **What the source could not name, the converter names from a table of its own.** A stock
   blueprint's name is a StrRef into NWN's `dialog.tlk`, and a placeable is often placed under a
-  tag and nothing else, so those 23 are unnamed because the words are not in the module rather
+  tag and nothing else, so those 25 are unnamed because the words are not in the module rather
   than because anybody left them out. `Phase2/Tools/nwn_to_module.py` holds a `NAMES` table keyed
   by definition id — a placed thing by its tag, a blueprint by its resref — and writes a name into
   every definition that has none of its own, so a name the source *does* carry is never overruled.
@@ -192,7 +200,7 @@ The rules, and where each comes from:
   of the three chests is "a chest", and a potion is "a potion". Where the handle says nothing at
   all, the module's own records have to answer: `it_crewps025` is placed by no area, but the
   module's crab blueprint equips it (`EquippedRes`, the list a creature's own natural attack is
-  worn in), so it is named for what it is worn as, "a creature's weapon". All 23 carry a name now,
+  worn in), so it is named for what it is worn as, "a creature's weapon". All 25 carry a name now,
   and no definition reaches a space as a machine key. The eleven
   stock creatures are the same job one section over, and the same table takes them, but a person's
   word is the placement's: the author typed `Trinculo`, `King`, `Sailor` and `Dog` over eleven of
@@ -284,7 +292,7 @@ way — what is left of 5 is a thing leaving the room, and what it is when it do
 | 1 | Is a flag the character's or the world's? The original's are all the character's (`GetPCSpeaker()`), which is what a save's character document holds; a chest that has been unlocked once is the island's. Do both exist, and which does a line set by default? | #127 |
 | 2 | Is a person an identity or a placement? The module places a `Trinculo` on the ship and a `TRINCULO` on the kelp shore — one man in two chapters, two records, and the source's `GetObjectByTag("TRINCULO")` finds one of them. The creatures section answers the first half — a definition is an identity, an occupant a placement of it — but not this one: both of those placements name the module's own copies of two different stock blueprints, so the two Trinculos still share nothing but a display name. Whether an author would rather define one person and place him twice is open. | #125 |
 | 3 | Does the document say what a thing *is* or what this one is? The wax seal is placed under a name and a description, and the module ships no blueprint for it, so the copy of that stock ring took the placement's words as its own — right while one placement names it, and wrong the moment two disagree, which is why a blueprint its placements name two ways is defined with none of them. A placement's own name and description still have no field. The creature side drew the line the other way — an occupant keeps the words its placement supplies — and the item side has not. | #125 |
-| 4 | 23 of the 28 item definitions and 11 of the 17 creature definitions carry nothing but an id: the module is self-contained now, but for NWN's stock blueprints it has no words to be self-contained *with*, and a player shown one of them is shown a machine key. **Answered**: the converter names them from `NAMES` on the way in (§2), which is where an author puts words to the rest — all 23 things ("a gem", "a potion", "a creature's weapon") and all 11 people. None is left for the author's own word: the last, `nw_it_crewps031`, has no word of its own in its resref, so it is named by what the module does with it — the crab wears it. The names are the source's handle read aloud, so a thing is "a gem" and not which gem, and a person is "a traveller" and not anyone in particular. | #120, #125 |
+| 4 | 25 of the 30 item definitions and 11 of the 17 creature definitions carry nothing but an id: the module is self-contained now, but for NWN's stock blueprints it has no words to be self-contained *with*, and a player shown one of them is shown a machine key. **Answered**: the converter names them from `NAMES` on the way in (§2), which is where an author puts words to the rest — all 25 things ("a gem", "a potion", "a creature's weapon") and all 11 people. None is left for the author's own word: the last, `nw_it_crewps031`, has no word of its own in its resref, so it is named by what the module does with it — the crab wears it. The names are the source's handle read aloud, so a thing is "a gem" and not which gem, and a person is "a traveller" and not anyone in particular. | #120, #125 |
 | 5 | Do the records replace the composed text or sit beside it? 21 of 21 areas carry hand-written prose, and the composed scene is still the converter's fallback for the ones that do not. Answered for the half this work has reached: who is here is the records', and the composed text no longer says it (piece 2). Whether the scene itself stops being composed is open. | #125 |
 | 6 | Does a use live on the item (`ItemSchemas.md`'s `uses[]`) or on the space's options? The key opens a chest by the chest's own rule, which is neither. | #126 |
 | 7 | How does the document say a space fills after the game has begun — a person who arrives, or a thing that appears — when the source's only way of saying it is an encounter (§1)? The document holds no polygon and no trigger, so the granularity it does have is "the player comes into this space", and an arrival that has happened is state, the same kind as a chest that stays unlocked (q1). Whatever the shape is, it has to carry **a thing as well as a person**: an occupant and a provision are both a placement of a definition (§2), so a thing that arrives must not be a second mechanism. The source cannot help here — no script in the module creates, gives, takes or destroys an item, and the one script that creates anything at all is the unwired `p1d10_trigger` (§1) — so a thing's only state in the original is a chest's lock. Nor does the source show a second arrival: the crab's encounter is single-shot (`Reset` 0, `Respawns` 0), so nothing here says whether a space may fill more than once, or whether what arrives can leave again. | #125 |
@@ -303,13 +311,16 @@ to do, so the same work says how any of the rest is offered and where each of th
   already checks the shape of (`ModuleDocument._validate_definition_words`), and which the original
   read out for the same verb: the area manual's *Description*, shown by the radial menu's Examine on
   a placeable whose `Useable` box is ticked (*The Aurora Toolset Manual* v1.06 §8.3.6). A converted
-  module holds them: the author described six things and four of them are in the document — the
+  module holds them: the author described six things and all six are in the document — the
   sack in Sebastian's camp, "The little sack is made of fine-spun cotton, tightly stitched. You think
   you may have seen Sebastian carrying this as he left the boat.", the bag in the long grass,
-  "Wonder what this is doing here?", and the two NWN wrote, `sebastianskey`'s "This is a large bronze
+  "Wonder what this is doing here?", the two NWN wrote, `sebastianskey`'s "This is a large bronze
   key, oddly flat, as if it fits together with something else." and `it_mring035`'s "A strange
-  object". The screen a player reads therefore shows what the original's Examine would have shown,
-  and the converter reports the two it has nowhere to put (below). It is `{default, overrides}` like
+  object", and the two on scenery, which the room holds for their sake alone: the stone door in the
+  scrub ("Bound in iron strips, this stone door hangs heavily upon its stout hinges.") and the fruit
+  tree in Caliban's ground ("Birds play in the branches above you, chirping merrily."). The screen a
+  player reads therefore shows what the original's Examine would have shown (§2's rule on which
+  things a space holds is the other half of it). It is `{default, overrides}` like
   `name`, and the game reads the default for the same reason: the overrides are the toolset's.
 - **Which things are offered is the module's own answer.** What a space holds is read out as one
   line ("You can see: a chest"), and for a thing with nothing behind it that line is the whole of
@@ -321,8 +332,12 @@ to do, so the same work says how any of the rest is offered and where each of th
   here as in the line about what is here, so nothing inside a chest is offered with it: what the
   author wrote about the key in the sack and the seal in the bag is reached by opening the container
   (#126), with this as the verb on what comes out. The containers are things of the source's own that
-  he wrote about too, so the converted module offers exactly two things to look at today — the sack
-  and the bag, each read out as prose where it stands and offered as `Examine` beside it.
+  he wrote about too, so the converted module offers exactly four things to look at today — the sack
+  and the bag, and the two pieces of scenery he described, each read out as prose where it stands and
+  offered as `Examine` beside it. Two of those four hold nothing and are scenery, and are in the
+  document only because the author wrote words about them (§2): the door in the scrub is offered as
+  `Examine a stone door` **and** as the way north, which is what it is, and the six other trees of
+  its resref in the module's other areas are prose, since nobody wrote about those.
 - **One verb is a whole button; several are a page.** A thing with one reply is offered as that verb
   and the thing — `Examine a chest` — because a button that said only `a chest` would make a player
   open a page to find out it holds one line. A thing with several is offered as itself, and its own
@@ -412,7 +427,7 @@ to do, so the same work says how any of the rest is offered and where each of th
 
 ## 7. What holds it
 
-- `test_scripts/module_placement_test.gd` — 43 checks over the converted module: that it reads
+- `test_scripts/module_placement_test.gd` — 52 checks over the converted module: that it reads
   and validates, that every record is the shape the schema states and a definition id is in the
   item schema's alphabet, that a person's conversation is one their space actually offers, that
   a container holds what was put in it, that the things the original left in its holders are the
@@ -425,9 +440,13 @@ to do, so the same work says how any of the rest is offered and where each of th
   words come from the records: every space holding what is here states who is here, none of them
   writes the sentence itself, the line the game builds for one names everyone the module named
   there, nobody standing in a space is left nameless, and every thing it holds is named in the
-  line built for the room it is in:
+  line built for the room it is in — and that the author's own descriptions came through: the four
+  things a room holds words about, the two pieces of scenery he wrote about being recorded in the
+  rooms they stand in (the stone door in the scrub, the fruit tree in Caliban's ground, the only one
+  of the seven trees of its kind that anybody described), the door's way out still offered beside
+  its `Examine`, and exactly those four things offered to look at:
   `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . -s res://test_scripts/module_placement_test.gd`
-- `test_scripts/module_text_test.gd` — 43 checks on the one place a module's words become the
+- `test_scripts/module_text_test.gd` — 52 checks on the one place a module's words become the
   player's: the tokens a module names the character with, and the lines built from a space's
   records. Where a person's name and dialogue come from, that a space stating nobody is here says
   so while one stating nothing is left alone, that the lines go where the converter's own words
@@ -471,9 +490,11 @@ to do, so the same work says how any of the rest is offered and where each of th
   sections cannot resolve, in items or in creatures. It says how many definitions it named from its
   `NAMES` table, and would list anything it could not name at all, so the author knows where the
   table wants a word — nothing, today. It also says how many definitions carry words a room will
-  offer to look at, and lists the author's own descriptions it has nowhere to put: two, today — the
-  words the author wrote on the stone door out of Caliban's area, which is a way on here rather than
-  a thing, and on the fruit tree, which holds nothing and so is not among the records a space states.
+  offer to look at (six, today), and which of them it placed as scenery rather than found: two, the
+  stone door and the fruit tree, each with how many areas and placements wear that resref, since the
+  words are the kind's — the seven trees are what that count is for. An author's words are only
+  listed as having nowhere to go when the placement has no blueprint and no resref either, which is
+  what a thing must have to be defined by; nothing, today.
   `python3 Phase2/Tools/nwn_to_module.py Phase1/P1_Ilmatar_Masterv5c_DKM_updates.mod Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/modules/Module_Demo_004_Tempestia.json --system BFRPG --check`
 - `test_scripts/shipped_modules_test.gd` — the converted module still opens, every goto
   resolves, and every `ChangeLocation` names a place that exists.

@@ -36,11 +36,12 @@
 #	    reduced to saying that something is here
 #	  * and the same for what is here: every thing the original placed is named
 #	    in the line built for its space, by the name the module carries for it
-#	  * the author's own descriptions survive the conversion where the format has
-#	    a place for them - a description is the definition's, and a room offers a
-#	    player the things whose definitions carry one - and the two the format
-#	    does not place (a door's, a tree's) are in the document nowhere, which is
-#	    what the converter's own run reports
+#	  * the author's own descriptions survive the conversion - a description is
+#	    the definition's, and a room offers a player the things whose definitions
+#	    carry one - including the two the source wrote about scenery: a thing the
+#	    author described is a thing a space holds, whether or not it holds
+#	    anything itself, so the stone door and the fruit tree are in the document
+#	    and their rooms offer to look at them
 #	The records are read at play: this is pieces 1 and 2 of
 #	Documentation/ScriptsAndState.md, and the first half of piece 5 - the module
 #	records what the original placed, and the words about it are built when a
@@ -58,9 +59,10 @@ const ModuleText = preload("res://gamePlay/ModuleText.gd")
 
 const MODULE = "Module_Demo_004_Tempestia"
 
-# The words the author wrote, and the two he wrote that the document has no place
-# for: a description is the definition's, and what a room offers, so these are
-# where the converter's reading of a placement shows up in the game.
+# The words the author wrote, which are the definition's and what a room offers:
+# where the converter's reading of a placement shows up in the game. The last two
+# are the ones written on scenery, which the document holds as a thing a space
+# offers all the same.
 const SACK_WORDS = "The little sack is made of fine-spun cotton, tightly stitched. You think you may have seen Sebastian carrying this as he left the boat."
 const BAG_WORDS = "Wonder what this is doing here?"
 const DOOR_WORDS = "Bound in iron strips"
@@ -472,32 +474,58 @@ func _run() -> void:
 
 	# The words the author wrote about the things he placed, which are what a room
 	# offers a player to look at (ScriptsAndState.md §5). Six descriptions are in
-	# the source: two on items inside containers, two on the containers
-	# themselves - read only once a placeable's Description was claimed the way an
-	# item's is - and two on things this format does not place at all.
+	# the source: two on items inside containers, two on the containers themselves
+	# - read only once a placeable's Description was claimed the way an item's is
+	# - and two on scenery: the stone door out of the scrub, which used to be a way
+	# on and nothing else, and the fruit tree in Caliban's ground, which used to be
+	# a thing holding nothing and so no record at all.
 	var sack_words = _definition(definitions, "p1d10seb_loot")
 	var bag_words = _definition(definitions, "p1h5lootbag")
 	_check(_description_of(sack_words) == SACK_WORDS,
 		"the sack the author described carries his own words")
 	_check(_description_of(bag_words) == BAG_WORDS, "and so does the bag in the long grass")
 
+	# A description is what makes a room offer a thing at all, so the two pieces
+	# of scenery are things the document holds: defined by the source's own
+	# resref, carrying the author's words, and named - the toolset typed no name
+	# on either, so the converter's own table names them.
+	var door = _definition(definitions, "nw_door_stone")
+	var tree = _definition(definitions, "x3_plc_treem017")
+	_check(_document_says(doc, DOOR_WORDS) and _document_says(doc, TREE_WORDS),
+		"the words the author wrote on a stone door and on a fruit tree are in the document")
+	_check(_description_of(door).find(DOOR_WORDS) == 0 and _name_of(door) == "a stone door",
+		"the stone door is defined with the author's words and a name to show it by")
+	_check(_description_of(tree).find(TREE_WORDS) == 0 and _name_of(tree) == "a tree",
+		"and so is the fruit tree")
+
+	# Each stands where the author put it: the room records the thing, which is
+	# what makes it something a player can be shown. The door is a way on as well
+	# - the option that goes through it is untouched - and the tree is one of
+	# seven of its resref in three areas, of which only the described one is
+	# recorded, since only the described one is something a room offers.
+	_check(_place_of(placements, "nw_door_stone") == "Ilmatar / The scrub",
+		"the stone door is recorded in the room it stands in")
+	_check(_place_of(placements, "x3_plc_treem017") == "Ilmatar / Caliban's ground",
+		"and the fruit tree in the ground it grows in, though six more like it stand elsewhere")
+	var scrub = _space_of(holdings, "Ilmatar / The scrub")
+	var ways = 0
+	for option in scrub.get("options", []):
+		if str(option.get("label", "")).begins_with("Go "):
+			ways += 1
+	_check(ways == 2, "and the ways out of the scrub are offered beside it, as they were")
+
 	# And a room holding one offers it: a description is the one reply such a
-	# thing has, so the converted module offers exactly these two to look at -
-	# the things inside them are inside them, which is #126's question.
+	# thing has, so the converted module offers exactly four things to look at -
+	# the two containers and the two pieces of scenery. What the containers hold
+	# is inside them and is not offered beside them, which is #126's question.
 	var offered = []
 	for whose in holdings:
 		for thing in ModuleText.doable(whose["space"].get("provisions"), _item_index(definitions)):
 			if not offered.has(thing["id"]):
 				offered.append(thing["id"])
-	_check(offered.size() == 2 and offered.has("p1d10seb_loot") and offered.has("p1h5lootbag"),
-		"so the rooms holding them are the two things the converted module offers to look at")
-
-	# The two the document does not place are in it nowhere, and the converter's
-	# own run prints them rather than dropping them in silence: a door is a way on
-	# here rather than a thing, and a thing holding nothing is not among the
-	# records a space states.
-	_check(not _document_says(doc, DOOR_WORDS) and not _document_says(doc, TREE_WORDS),
-		"the words the author wrote on a stone door and on a fruit tree are nowhere in the document")
+	_check(offered.size() == 4 and offered.has("p1d10seb_loot") and offered.has("p1h5lootbag") \
+			and offered.has("nw_door_stone") and offered.has("x3_plc_treem017"),
+		"so the rooms holding them are the four things the converted module offers to look at")
 
 	_finish()
 
@@ -640,6 +668,32 @@ func _item_index(definitions) -> Dictionary:
 		if typeof(definition) == TYPE_DICTIONARY:
 			index[str(definition.get("id", ""))] = definition
 	return index
+
+
+#FUNCTION: Where a placement by that id is recorded, or "" where none is
+func _place_of(placements, id: String) -> String:
+	for placed in placements:
+		if str(placed["placement"].get("id", "")) == id:
+			return str(placed["place"])
+	return ""
+
+
+#FUNCTION: The space recorded at one place, or {} where the document holds none
+#Notes: A place is written "region / location", which is how _holdings names one.
+func _space_of(holdings, place: String):
+	for whose in holdings:
+		if str(whose["place"]) == place:
+			return whose["space"]
+	return {}
+
+
+#FUNCTION: What a player is shown for a thing, or "" where the module named it
+#	nowhere
+func _name_of(definition) -> String:
+	if definition == null or not definition.has("name"):
+		return ""
+	var written = definition["name"]
+	return str(written.get("default", "")).strip_edges() if typeof(written) == TYPE_DICTIONARY else ""
 
 
 #FUNCTION: What the module wrote about a thing, or "" where it wrote nothing

@@ -8,7 +8,7 @@
     "One location per area, opening where the original opened (The ship). An area offers the doors out of it and the people in it, and a conversation plays inside the area it happens in.",
     "NWN areas carry no prose, so an area's line is synthesised and its description is empty. The dialogue is the original text.",
     "Empty dialogue lines in the source became '\u2026' for text and '[Continue]' for a label.",
-    "What the original placed is placed here: the chests and bags an area holds, with what is inside them, and the people standing in it. Every blueprint anything was placed from is defined here too, including the stock NWN ones the module does not ship, whose ids are the source's own resrefs and whose records carry only what the source says about them.",
+    "What the original placed is placed here: the chests and bags an area holds, with what is inside them, the scenery the author wrote words about, which a room offers to look at, and the people standing in it. Every blueprint anything was placed from is defined here too, including the stock NWN ones the module does not ship, whose ids are the source's own resrefs and whose records carry only what the source says about them.",
     "The people are placed the same way and read the same way: an occupant names the creature definition it was placed from. The creatures section holds what this module's own blueprints say about a person, and a stock blueprint anything places, placed or not."
   ],
   "regions": [
@@ -1451,6 +1451,11 @@
                   "goto": "Caliban's_ground_to_The_scrub"
                 }
               ],
+              "provisions": [
+                {
+                  "id": "x3_plc_treem017"
+                }
+              ],
               "occupants": [
                 {
                   "id": "CALIBAN",
@@ -2269,6 +2274,11 @@
                   "goto": "The_scrub_to_The_beach"
                 }
               ],
+              "provisions": [
+                {
+                  "id": "nw_door_stone"
+                }
+              ],
               "occupants": [
                 {
                   "id": "p1_F7_injured_animal",
@@ -2939,6 +2949,24 @@
         },
         "name": {
           "default": "a loot bag"
+        }
+      },
+      {
+        "id": "nw_door_stone",
+        "description": {
+          "default": "Bound in iron strips, this stone door hangs heavily upon its stout hinges."
+        },
+        "name": {
+          "default": "a stone door"
+        }
+      },
+      {
+        "id": "x3_plc_treem017",
+        "description": {
+          "default": "Birds play in the branches above you, chirping merrily."
+        },
+        "name": {
+          "default": "a tree"
         }
       },
       {

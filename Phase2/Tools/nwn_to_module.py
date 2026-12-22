@@ -808,17 +808,72 @@ def _authored(text, tag):
     return "" if not text or text.lower() == tag.lower() else text
 
 
+def _deep(thing):
+    """A placed thing and everything it holds, nesting included."""
+    yield thing
+    for nested in thing.get("contents", []):
+        for deeper in _deep(nested):
+            yield deeper
+
+
 def _placements_in(area_contents):
-    """Every thing an area's .git places, whoever holds it, in the order read."""
-    def walk(held):
-        for thing in held:
-            yield thing
-            for nested in walk(thing.get("contents", [])):
-                yield nested
+    """Every thing an area's .git places, whoever holds it, in the order read.
+
+    A holder is not itself one of its placements: an area holds a chest, and the
+    chest's contents are placements inside it, so the holder is walked but never
+    yielded.
+    """
     for kind in ("creatures", "placeables", "doors"):
         for holder in area_contents.get(kind, []):
-            for thing in walk(holder.get("contents", [])):
-                yield thing
+            for thing in holder.get("contents", []):
+                for placement in _deep(thing):
+                    yield placement
+
+
+def _places_of(contents, resref):
+    """How many places a blueprint stands in, and how many areas hold one.
+
+    Holders and holdings alike, since a definition's words are read by whatever
+    a space holds and a chest is as much a placement as what is inside it.
+    """
+    places, areas = 0, 0
+    for area in sorted(contents):
+        here = 0
+        for kind in ("placeables", "doors"):
+            for holder in contents[area].get(kind, []):
+                for thing in _deep(holder):
+                    if str(thing.get("TemplateResRef") or "").strip().lower() == resref:
+                        here += 1
+        if here:
+            areas += 1
+            places += here
+    return places, areas
+
+
+def _held_in_a_space(thing):
+    """Whether a space's records state this thing, or the area's prose is the
+    whole of it.
+
+    A thing is held when it holds something - a chest's contents are placements
+    inside it, and a placement names a definition, so a thing with contents has
+    to be one - and when the author wrote words about it, because words are what
+    a room offers a thing by and a room cannot offer what it has no record of
+    (ScriptsAndState.md §5). Everything else an area places is scenery: a tree
+    nobody wrote about, a fence, a campfire stands in the area's own prose and
+    nowhere else, which is most of what an area places.
+
+    ModuleSchemas.md §4 states the same thing from the other side: a provision
+    is the initial placement of instances of a definition, and the registry's
+    own row for a placed object in an area is one.
+
+    A door that holds something is held on the same rule, and the run says so:
+    the catalogue defines a placeable that holds something by its tag, and a
+    door has no tag of its own to be defined by - every door of a stock kind
+    wears the one resref - so nothing here keeps a door's own inventory. A door
+    is a way on, and nothing opens one yet (#125, #126).
+    """
+    return bool(thing.get("container") or thing.get("contents")
+                or str(thing.get("Description") or "").strip())
 
 
 def _thing_id(thing, by_resref):
@@ -940,6 +995,12 @@ NAMES = {
     "dinnerchest": "a chest",
     "jailchest": "a chest",
     "p1h5lootbag": "a loot bag",
+    # Scenery the author wrote words for, named the same way. The source ships
+    # no blueprint for these, so each takes the definition its resref names, and
+    # the toolset typed no name on the one placement that has words (LocName
+    # "Exit" is the tag EXIT read back, and the tree has none at all).
+    "nw_door_stone": "a stone door",
+    "x3_plc_treem017": "a tree",
     # Blueprints the module ships, named by the resref's own word.
     "castlekey": "a castle key",
     # The one shipped thing the module wears rather than places: it_crewps025 is
@@ -1014,6 +1075,12 @@ def _catalogue(blueprints, contents, report):
       ships no blueprint for this module's chests, so the thing placed is the only
       word there is: its tag is the id, the name it was placed under is the name,
       and HasInventory is the container aspect;
+    * a thing the author described is a definition whether or not it holds
+      anything itself: a room offers a thing by the words it can answer with, so
+      the scenery a space would not otherwise record - a stone door, a fruit
+      tree - is a thing it holds, and is defined here by the source's own resref
+      like anything else the module ships no blueprint for. The words an author
+      wrote on one placement are the definition's, and so the kind's;
     * a blueprint the module does not ship is defined all the same, because the
       document is self-contained: a reference out of it would be a reference into
       somebody else's catalogue, and nothing outside the file can say what is
@@ -1044,18 +1111,20 @@ def _catalogue(blueprints, contents, report):
             if description:
                 descriptions.setdefault(tpl, set()).add(description)
 
-    def agreed(pool, resref):
+    def agreed(pool, resref, two_ways="blueprints_named_two_ways"):
         """The one word the placements of a blueprint agree on, or "".
 
         One placement renaming a shared blueprint is the placement's business,
-        and the items side has no field to keep a placement's own name in yet
-        (ModuleSchemas.md §7 q3), so the name is dropped rather than picked.
+        and the items side has no field to keep a placement's own words in yet
+        (ModuleSchemas.md §7 q3), so a word two placements disagree about is
+        dropped rather than picked - a definition describes a kind, and the kind
+        would otherwise depend on which placement was read first.
         """
         values = pool.get(resref)
         if not values:
             return ""
         if len(values) > 1:
-            report["blueprints_named_two_ways"].add(resref)
+            report[two_ways].add(resref)
             return ""
         return next(iter(values))
 
@@ -1100,6 +1169,34 @@ def _catalogue(blueprints, contents, report):
             # and the second chest's contents would be filed under the first's.
             # _thing_id knows a container by its tag instead.
             report["containers"] += 1
+
+    # Scenery the author wrote about: a thing that holds nothing of its own - a
+    # door, a tree - but is a thing a space holds all the same, because a room
+    # offers a thing by the words it can answer with (_held_in_a_space). The
+    # source ships no blueprint for it, so it is defined the way the source's
+    # own resref names any unshipped thing - which means the placements of one
+    # resref share the definition, as they do for a stock gem, and the words an
+    # author wrote on one of them become the kind's.
+    described_scenery = {}
+    for resref in sorted(contents):
+        for kind in ("placeables", "doors"):
+            for thing in contents[resref].get(kind, []):
+                said = str(thing.get("Description") or "").strip()
+                tpl = str(thing.get("TemplateResRef") or "").strip().lower()
+                if not said or not tpl:
+                    continue
+                if thing.get("container") or thing.get("contents"):
+                    continue                  # a holder is defined above, by its tag
+                described_scenery.setdefault(tpl, set()).add(said)
+
+    for tpl in sorted(described_scenery):
+        identifier = by_resref.get(tpl) or _safe_id(tpl)
+        define(identifier,
+               description=agreed(described_scenery, tpl, "described_two_ways"))
+        by_resref[tpl] = identifier
+        places, areas = _places_of(contents, tpl)
+        report["described_scenery"].append(
+            "%s (%d area(s), %d placement(s))" % (identifier, areas, places))
 
     # Everything else anything references. Placed last so that a blueprint the
     # module ships, and a container it placed, are already defined and named
@@ -1352,8 +1449,13 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "shipped_blueprints": 0, "stock_blueprints": 0,
         "definitions_with_a_description": 0,
         "blueprints_named_two_ways": set(),
-        # An author's own words about a door: a door is a way on rather than a
-        # thing here, so there is no definition to keep them in.
+        # Scenery an author wrote words about, which the document therefore
+        # places as a thing a space holds (see _catalogue): each is listed when
+        # the resref is placed more than once, since the words then belong to
+        # the kind rather than to that one placement.
+        "described_scenery": [], "described_two_ways": set(),
+        # An author's words about a thing nothing else identifies: a placement
+        # with no resref cannot be defined by one, so its words have no home.
         "descriptions_without_a_place": [],
         "people_placed": 0, "people_without_a_tag": 0,
         "placements": 0, "placements_without_a_definition": 0,
@@ -1394,27 +1496,24 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
 
     creatures.sort(key=lambda c: c["resref"])
 
-    # An author's own description of a thing this format does not keep, and why.
-    # A door here is a way on rather than a thing: the option that offers it is
-    # built from what the module calls it and where it leads, and the space it
-    # opens onto from the way and the place (see the portal text below), so there
-    # is no definition to hang words on. And a placeable that holds nothing is
-    # scenery: a space's records are what it holds, and a thing holding nothing is
-    # not among them, so a tree the author wrote about is not in the document for
-    # its words to be in either. Counted rather than dropped silently, since it is
-    # the author's prose either way: each would need the document to place the
-    # thing as something a space holds, which is a decision about what a space
-    # holds rather than a conversion of what the source says.
+    # An author's own description of a thing the document then has nowhere to
+    # keep, which is a placement with no blueprint's name on it: the catalogue
+    # defines a thing by the blueprint the module ships for it or by the
+    # source's own resref, so a thing with neither is not in the items for its
+    # words to be in either. Counted rather than dropped silently, since it is
+    # the author's prose. Everything else the author described is a thing a
+    # space holds, and _catalogue has already defined it.
     report["descriptions_without_a_place"] = sorted(
         ["a door: %s in %s: %s" % (door.get("Tag"), resref, door["Description"].strip())
          for resref, c in contents.items()
          for door in c.get("doors", [])
-         if str(door.get("Description") or "").strip()]
+         if str(door.get("Description") or "").strip()
+         and not str(door.get("TemplateResRef") or "").strip()]
         + ["scenery: %s in %s: %s" % (p.get("Tag"), resref, p["Description"].strip())
            for resref, c in contents.items()
            for p in c.get("placeables", [])
            if str(p.get("Description") or "").strip()
-           and not (p.get("container") or p.get("contents"))])
+           and not str(p.get("TemplateResRef") or "").strip()])
 
     # A door or trigger names the waypoint or door it leads to, so index those
     # tags before resolving a link: the target names an object, not an area.
@@ -1714,13 +1813,16 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         })
         # What is here, as records rather than words: the things the module
         # placed in this area - the chest and bag it put things in, each with
-        # what is inside - and who stands in it. The records are what the game
-        # reads, and they are the whole account of who is here: the words are
-        # built from them when a space is shown, so none is written here
-        # (Documentation/ScriptsAndState.md, pieces 1 and 2).
-        provisions = [_placement(placeable, by_resref, report)
-                      for placeable in c.get("placeables", [])
-                      if placeable.get("container") or placeable.get("contents")]
+        # what is inside, and the scenery the author wrote words about, which a
+        # room offers to look at all the same - and who stands in it. The
+        # records are what the game reads, and they are the whole account of who
+        # is here: the words are built from them when a space is shown, so none
+        # is written here (Documentation/ScriptsAndState.md, pieces 1 and 2).
+        # Which things those are is _held_in_a_space's to say, and it is the same
+        # rule the catalogue defines them by.
+        provisions = [_placement(thing, by_resref, report)
+                      for thing in c.get("placeables", []) + c.get("doors", [])
+                      if _held_in_a_space(thing)]
         if provisions:
             spaces[0]["provisions"] = provisions
         # Everyone standing in the area, and an empty list where nobody is: a
@@ -1886,7 +1988,8 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             "Empty dialogue lines in the source became %r for text and %r for a label." %
             (EMPTY_LINE_TEXT, CONTINUE_LABEL),
             "What the original placed is placed here: the chests and bags an area holds, "
-            "with what is inside them, and the people standing in it. Every blueprint "
+            "with what is inside them, the scenery the author wrote words about, which a "
+            "room offers to look at, and the people standing in it. Every blueprint "
             "anything was placed from is defined here too, including the stock NWN ones "
             "the module does not ship, whose ids are the source's own resrefs and whose "
             "records carry only what the source says about them.",
@@ -2253,10 +2356,11 @@ def main(argv=None):
     print("  people in a space: %d   things the original placed: %d" % (
         report["people_placed"], report["placements"]))
     print("  item definitions: %d - %d blueprints the module ships, %d containers it "
-          "places, and %d stock blueprints it defines its own copy of; %d with no name "
-          "in the source" % (
+          "places, %d things it places as scenery (below), and %d stock blueprints it "
+          "defines its own copy of; %d with no name in the source" % (
               report["definitions"], report["shipped_blueprints"], report["containers"],
-              report["stock_blueprints"], report["definitions_without_a_name"]))
+              len(report["described_scenery"]), report["stock_blueprints"],
+              report["definitions_without_a_name"]))
     if report["named_from_the_table"]:
         print("  named from this tool's names table, the source having no words for them: %d"
               % report["named_from_the_table"])
@@ -2265,9 +2369,19 @@ def main(argv=None):
               % ", ".join(report["definitions_still_unnamed"]))
     print("  things a room offers to look at, their definition carrying words the "
           "room's own text does not say: %d" % report["definitions_with_a_description"])
+    if report["described_scenery"]:
+        print("  scenery the author wrote words for, placed as a thing a space holds, so "
+              "a room offers to look at it: %s" % ", ".join(report["described_scenery"]))
+        print("      the words are the definition's, and a definition describes a kind: "
+              "a resref placed more than once would say them everywhere a space held one")
+    if report["described_two_ways"]:
+        print("  things placed more than once whose placements are described differently, "
+              "so defined with no words rather than one of them: %s"
+              % ", ".join(sorted(report["described_two_ways"])))
     if report["descriptions_without_a_place"]:
-        print("  an author's words about a thing this format does not place, so nothing "
-              "reads them: %d" % len(report["descriptions_without_a_place"]))
+        print("  an author's words about a thing with no blueprint and no resref to be "
+              "defined by, so nothing reads them: %d"
+              % len(report["descriptions_without_a_place"]))
         for said in report["descriptions_without_a_place"]:
             print("      %s" % said)
     print("  the source's own numbers on a placed thing (cost, stack size, charges) are not "
