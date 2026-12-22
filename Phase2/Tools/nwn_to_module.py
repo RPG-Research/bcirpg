@@ -1134,12 +1134,16 @@ NAMES = {
 # tool's, not the source's. A line may name the thing as {Name}, as a
 # description may.
 WORDS = {
-    # The tracks cross the scrub, whose own prose has an animal caught in rope
-    # and whining, and the same tracks stand at Stephano's camp. The line keeps
-    # to what the module has - a dog, a rope, and tracks in two rooms - because
-    # the dog the tracks belong to is the module's own creature, placed in this
-    # area with a conversation (p1_f7_inj_dog: help it, leave it, or kill it),
-    # and nothing here is a plot the author did not write.
+    # The tracks cross the scrub, and the same tracks stand at Stephano's camp.
+    # The animal caught in the rope is the dog the tracks belong to - the
+    # module's own creature, placed in this area with a conversation
+    # (p1_f7_inj_dog: help it, leave it, or kill it) - and the line keeps to
+    # what the module has: a dog, a rope, and tracks in two rooms, with nothing
+    # here that is not a plot the author wrote. It belongs to the tracks rather
+    # than to the room's own prose for the same reason: the tracks the dog left
+    # are there whether or not the dog is, and who is standing in the scrub is
+    # the records' to say and the game's to put into words
+    # (nwn_area_text.json's notes).
     "tracks": {
         "use": "The tracks are fresh, and small: a dog's, and a rope has "
                "dragged beside them. They run between here and the camp.",

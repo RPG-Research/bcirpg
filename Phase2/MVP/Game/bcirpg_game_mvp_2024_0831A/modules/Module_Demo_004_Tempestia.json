@@ -2297,13 +2297,13 @@
         },
         {
           "name": "The scrub",
-          "description": "Tracks cross the scrub, and an animal is caught in rope here, whining. Ways on: Caliban's ground and the beach.",
+          "description": "Tracks cross the scrub. Ways on: Caliban's ground and the beach.",
           "spaces": [
             {
               "id": "The_scrub_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "You are in the scrub.\nTracks cross the scrub, and an animal is caught in rope here, whining.\nWays on: Caliban's ground and the beach.",
+              "text": "You are in the scrub.\nTracks cross the scrub.\nWays on: Caliban's ground and the beach.",
               "options": [
                 {
                   "label": "Talk to Dog",

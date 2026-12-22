@@ -11,14 +11,14 @@
 #	  * a room's own options are offered when the person they are about is
 #	    standing there, and the ways on are what the player walks
 #	  * nothing is marked before the dog is met, and the room the dog is in says
-#	    it is there
+#	    it is there, in the game's own line rather than in the room's words
 #	  * the talk opens with the line the source's starting list gives a
 #	    play-through that has not met it, and opening the talk marks it
 #	  * a save taken in the talk carries the mark and no move: the mark and the
 #	    move are separate blocks, and what the save says is what happened so far
 #	  * the branch the player picks ends with the dog out of the module: the room
-#	    says nobody is here, the option is gone rather than answered, and the
-#	    move is what the save carries
+#	    says nobody is here with its words about the place unchanged, the option
+#	    is gone rather than answered, and the move is what the save carries
 #	  * a game opened from that save has the dog gone still, because the module
 #	    document is initial state and the save's moves are replayed onto it - the
 #	    half a fresh read of the document could not have
@@ -54,8 +54,30 @@ const RELEASED = "You feel bad for the creature and release it from the ropes. A
 #	anything to say, and after the talk there is nobody at all.
 const HERE = "Here: Dog."
 const NOBODY = "Nobody is here."
+# The scrub's words about the place itself, which do not change while the
+#	play-through is in it: the room's own line about the ground, the line the
+#	game builds for the things the module placed there, and the ways on, which
+#	the module always has the last word on. The words about the animal are other
+#	people's - the dog's, in the talk (ROPES), and the tracks' (the converter's
+#	line for using them, WORDS) - so the room's prose never claims the animal and
+#	nothing has to be taken out of it when the dog goes: the two states of the
+#	room are these lines with a different middle one, which is what _scrub_text
+#	puts together. The whole of the text is checked rather than a word of it,
+#	because a description that names somebody need not say their name: the line
+#	that stood here, "an animal is caught in rope here, whining", was the room's
+#	own words and outlived the dog.
+const SCRUB_PLACE = "You are in the scrub.\nTracks cross the scrub."
+const SCRUB_HOLDS = "You can see: tracks, tracks, tracks and a stone door."
+const SCRUB_WAYS = "\nWays on: Caliban's ground and the beach."
 
 var failures = 0
+
+
+# The whole text of the scrub with one line for who is here: HERE while the dog
+#	is, NOBODY once the talk's end script has taken it away, and nothing else
+#	differing.
+func _scrub_text(who: String) -> String:
+	return SCRUB_PLACE + "\n" + who + "\n" + SCRUB_HOLDS + SCRUB_WAYS
 
 
 func _ready() -> void:
@@ -98,8 +120,8 @@ func _run() -> void:
 
 	# -- the talk on offer: the dog is here and nothing is marked, so the line
 	#	the source gives a play-through that has not met it is the one offered
-	_check(_text_of(game).find(HERE) >= 0,
-		"the scrub says the dog is here, built from the record the module places it with")
+	_check(_text_of(game) == _scrub_text(HERE),
+		"the scrub says the dog is here, built from the record the module places it with, and nothing of its own about the animal")
 	var offered = _options_labelled(game, "Talk to Dog")
 	_check(offered.size() == 1,
 		"and exactly one of the two 'Talk to Dog' options the document carries is offered")
@@ -141,8 +163,8 @@ func _run() -> void:
 	yield(get_tree(), "idle_frame")
 	_check(str(game.current_space.locale_name) == "The_scrub_hub",
 		"and the talk leaves the player back in the room they were in")
-	_check(_text_of(game).find(NOBODY) >= 0 and _text_of(game).find("Dog") < 0,
-		"which now says nobody is here, the way a room says it once the person is gone")
+	_check(_text_of(game) == _scrub_text(NOBODY),
+		"which now says nobody is here in the same words about the place: the animal was never the room's prose, so the scrub is true the moment the dog has gone")
 	_check(_options_labelled(game, "Talk to Dog").empty(),
 		"and it is not offered a talk with somebody who is not there")
 

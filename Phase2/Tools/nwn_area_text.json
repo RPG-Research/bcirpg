@@ -16,7 +16,10 @@
     "entry below shows the shape without saying anything. A field that is here and",
     "filled in stands in for the composed line only: who is in the area, and where",
     "each way out of it leads, are always read from the module, so those stay true",
-    "as the module changes underneath the words.",
+    "as the module changes underneath the words. A description therefore says what",
+    "a place looks like and not who is in it - an animal caught in an area is that",
+    "area's animal to place and the game's to name, and the words go with it when",
+    "it goes, which is why no entry here names one.",
     "",
     "A key that names no area of the module being converted is reported by the run",
     "rather than ignored, so a misspelled resref does not quietly lose its text."
@@ -76,7 +79,7 @@
     },
     "p1f7": {
       "title": "The scrub",
-      "description": "Tracks cross the scrub, and an animal is caught in rope here, whining."
+      "description": "Tracks cross the scrub."
     },
     "p1_e8": {
       "title": "The green shade",
