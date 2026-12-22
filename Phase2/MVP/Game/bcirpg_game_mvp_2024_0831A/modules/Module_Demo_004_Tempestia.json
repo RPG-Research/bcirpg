@@ -2675,13 +2675,13 @@
         },
         {
           "name": "Unplaced conversations",
-          "description": "Dialogues no placed creature carries.",
+          "description": "Dialogues the module holds that nothing starts.",
           "spaces": [
             {
               "id": "Unplaced_conversations_hub",
               "action": "ShowText",
               "action_params": [],
-              "text": "The module holds these conversations, but no placed creature carries them: the original starts them from a script. They are kept here so the text is not lost.",
+              "text": "The module holds these conversations, but nothing in it starts them: the original opens one from a script, and a thing that carries one - a door, a tree - speaks it only where an event on the thing does. They are kept here so the text is not lost.",
               "options": [
                 {
                   "label": "Hello <FullName>! Prospero and I have been waiting for you.",

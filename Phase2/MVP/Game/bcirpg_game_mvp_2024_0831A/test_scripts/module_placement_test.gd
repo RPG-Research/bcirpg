@@ -743,6 +743,26 @@ func _run() -> void:
 	_check(_space_text(doc, "Caliban's_ground__calibanf6_e06").begins_with("Excellent, Master will be pleased."),
 		"and each of those lines still says the author's own words, the action standing beside the text rather than instead of it")
 
+	# -- a dialogue set on a thing is not a thing to do
+	#
+	# The scrub's tree carries `p1_f7_fruit_tree` in the same Conversation field a
+	# creature and a door use, and every event slot on it is empty: the field is
+	# only what the original's own ActionStartConversation plays, so nothing here
+	# ever spoke the line - the door out of Sebastian's camp is the module's other
+	# object in that state. So it is not offered as something to do, and its words
+	# are kept in the bucket of dialogues nothing starts, which is what the run
+	# reports it as.
+	var tree_line = "There is fruit growing on the tree... Are those oranges?"
+	var offered_lines = 0
+	for whose in holdings:
+		for option in whose["space"].get("options", []):
+			if str(option.get("label", "")) == tree_line:
+				offered_lines += 1
+	_check(offered_lines == 0,
+		"the conversation the scrub's tree carries is offered nowhere, nothing on the tree being what starts one it carries")
+	_check(_space_text(doc, "unplaced__p1_f7_fruit_tree_e00") == tree_line,
+		"and the line is kept as the module's own words in the bucket of dialogues nothing starts, rather than dropped")
+
 	# What the game reads, read here instead: a condition is about somebody the
 	#	room it stands in holds, a flag it asks after is one the document sets
 	#	somewhere, and a flag is asked after on both sides - the state the source's

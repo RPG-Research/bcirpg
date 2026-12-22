@@ -383,8 +383,14 @@ def read_area_contents(data):
         # module ships no blueprint for it - which is every container here, the
         # loot bags and the fruit tree alike. Where it goes is _catalogue's
         # business, and it is the definition's: a description is a property of
-        # the kind, as the item side has always treated it.
-        entry = pick(p, ("Tag", "LocName", "TemplateResRef", "Description") + STARTER_EVENTS)
+        # the kind, as the item side has always treated it. A placeable can also
+        # carry a conversation, in the same field a door and a creature use - the
+        # fruit tree in the scrub has one - so it is read here and judged by the
+        # same rule as a door's: _object_conversation counts it only where it
+        # names a dialogue this module holds, and _starts_its_conversation asks
+        # whether anything on the thing speaks it.
+        entry = pick(p, ("Tag", "LocName", "TemplateResRef", "Description",
+                         "Conversation") + STARTER_EVENTS)
         entry["contents"] = contents(p)
         #HasInventory is the source's own word for a container, kept whether or
         #not the module put anything in it: an empty chest is still a chest. The
@@ -1814,9 +1820,15 @@ def _starts_its_conversation(obj):
     plays - it does not play itself. The toolset leaves a door's transition and a
     placeable's use to their scripts, so a door with no OnFailToOpen or OnClick,
     and a placeable with no OnUsed, is one whose line the original never spoke,
-    however the field is filled in. Such a dialogue is not offered as something
-    to do in the area; it is left to the conversations nothing carries, which is
-    where the text of a line no player can reach is kept.
+    however the field is filled in. (The toolset's own way of wiring a placeable
+    is the stock `nw_g0_convplac` in its OnUsed, which plays the field, and its
+    `Useable` box is what puts a use on the radial at all; this module's tree has
+    neither.) Such a dialogue is not offered as something to do in the area; it is
+    left to the conversations nothing carries, which is where the text of a line
+    no player can reach is kept. The door out of Sebastian's camp and the fruit
+    tree in the scrub are the two things in this module that carry a dialogue and
+    start it nowhere, which is why a dialogue a thing carries can end up here
+    beside the ones no thing carries at all.
     """
     return any(obj.get(event) for event in STARTER_EVENTS)
 
@@ -2560,10 +2572,10 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                                                  u_hub, report))
             # Named by what it opens with, not by its resref: a player picking
             # from this list should read the line, and the run names the resref
-            # it came from for whoever has to go and place it properly. Nobody
-            # carries one of these, so no option here says who has to be present.
+            # it came from for whoever has to go and place it properly. Nothing
+            # reaches one of these, so no option here says who has to be present.
             for index, requires in _conversation_openings(
-                    dialogues[resref], "%s (no one carries it)" % resref, report):
+                    dialogues[resref], "%s (nothing starts it here)" % resref, report):
                 u_options.append(_conversation_option(
                     _opening_line(dialogues[resref]) or resref,
                     "unplaced__%s" % resref, index, requires))
@@ -2573,12 +2585,14 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                          "text": "You leave the conversations behind and go back the way you came.",
                          "options": [{"label": "Go", "goto": u_hub}]})
         u_spaces.insert(0, {"id": u_hub, "action": "ShowText", "action_params": [],
-                            "text": "The module holds these conversations, but no placed "
-                                    "creature carries them: the original starts them from a "
-                                    "script. They are kept here so the text is not lost.",
+                            "text": "The module holds these conversations, but nothing in it "
+                                    "starts them: the original opens one from a script, and a "
+                                    "thing that carries one - a door, a tree - speaks it only "
+                                    "where an event on the thing does. They are kept here so "
+                                    "the text is not lost.",
                             "options": u_options})
         locations.append({"name": u_name,
-                          "description": "Dialogues no placed creature carries.",
+                          "description": "Dialogues the module holds that nothing starts.",
                           "spaces": u_spaces})
         entry_slug = slug_of(entry_area)
         for loc in locations:

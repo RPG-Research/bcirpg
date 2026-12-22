@@ -325,12 +325,29 @@ The rules, and where each comes from:
   could read the script that made it — a script the conversation names, or, for Caliban, ones the
   module ships for him that nothing carries (§3).
 - **What is not written**: scenery — a fruit tree, a bed — which the text still reads from the
-  props as it always has; and a door or placeable that carries a conversation, which is already
-  an option, or a way on. A record is for what a later piece will act on. The worked example is
+  props as it always has; and a thing that carries a conversation, which is already an option where
+  a script on the thing starts it and which the run reports where none does (below, and §3). A
+  record is for what a later piece will act on. The worked example is
   the one in Caliban's ground (`p1_f6caliban`): the hand-written sentence calls it "a dragon's
   skull picked clean", and the module really does place one there — `x0_dragonskull`, tag
   `DragonSkull`, the only dragon's skull in the module — but nothing is inside it and no event
   reaches it, so it exists for a player as those words and nothing else (§6).
+
+**A thing's Conversation field is not a thing a player can do.** The field is read on a placeable
+and on a door the same way it is on a creature, and it is a *placeable* this module uses it on: the
+scrub's `x3_plc_treel017` — a stock tree, not the `x3_plc_treem017` whose branches the author wrote
+about — carries `p1_f7_fruit_tree`, the one line "There is fruit growing on the tree... Are those
+oranges?". But the field is only the `.dlg` an `ActionStartConversation` plays: it does not play
+itself, and this instance's every event slot is empty — no `OnUsed` to run the toolset's stock
+`nw_g0_convplac`, no `Useable` box to put a use on the radial at all, and no script anywhere in the
+module naming the tree or its conversation. So the original gave a player no way to hear that line,
+and the document does not offer it: what a thing carries is offered where a script on the thing
+starts it, and this module has no such thing — the only two objects that carry a dialogue, the tree
+and the door out of Sebastian's camp, are both reported and both kept with the conversations nothing
+starts rather than offered as something to do. So a conversation set on a thing is not mistaken for
+a conversation no one carries. That distinction is the run's: *carried by nothing* and *carried by
+something that never speaks it* are two reasons for the same bucket, and the bucket's own text now
+says so rather than blaming the creatures.
 
 As the run reports it: **15 people** standing in spaces, and **27 things** placed — 18 inside
 five containers, 3 more containers empty, and 1 on a creature (the creature the module never
