@@ -1114,7 +1114,9 @@ NAMES = {
 # what came of it. A script is bytecode, which a document cannot read, and the
 # module does not always ship it either - the tracks' `x1_tracks_used` is a
 # stock `x1_` script the .mod only names, six times, once per placement's
-# `OnUsed` field. So a converted use carries its verb and, most of the time, no
+# `OnUsed` field, and it does no more than make the player speak a conversation
+# named by the placeable's tag, which this module does not ship either. So a
+# converted use carries its verb and, most of the time, no
 # words, and the game answers it with its own line (Game.NOTHING_YET). Where
 # the scene makes the script's intent plain, this table says it in the
 # module's voice, and the run reports every use it wrote: the words are this

@@ -471,10 +471,15 @@ to do, so the same work says how any of the rest is offered and where each of th
   scrub, six placements of one resref in two areas, a plot (`Plot` 1, so no bashing) that a player
   can follow. The converter carries them as a provision with `use` on the definition (§2), which is
   the whole run: a room says what it holds, the option is `Use tracks`, and what following them
-  finds is a script's business rather than the document's (`x1_tracks_used`, §1) — a script the
-  module only names, six times, once per placement, and never ships. The line the page shows for it
-  is therefore the converter's own, from `WORDS` (§2): the trail runs between the scrub's snare and
-  Stephano's camp, and says so.
+  finds is a script's business rather than the document's. That script is `x1_tracks_used`, the
+  stock Shadows of Undrentide one-liner: it takes the placeable's own tag and makes the player
+  speak the conversation of that name (`SpeakOneLinerConversation(GetTag(OBJECT_SELF))`; the
+  toolset manual describes the same tag-named one-liner for triggers). The module names the script
+  on all six placements and ships neither it nor any conversation named `tracks` — none of its 17
+  dialogues has that resref — so in the Phase 1 module clicking the tracks did nothing at all. The
+  line the page shows is therefore the converter's own, from `WORDS` (§2), and says where the
+  trail runs. The scene's real interaction is the dog's: The scrub holds the injured animal, whose
+  conversation offers to help it, and the document carries that beside the tracks.
 
 ## 7. What holds it
 
