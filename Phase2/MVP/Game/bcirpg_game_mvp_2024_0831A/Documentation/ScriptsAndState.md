@@ -349,14 +349,16 @@ a conversation no one carries. That distinction is the run's: *carried by nothin
 something that never speaks it* are two reasons for the same bucket, and the bucket's own text now
 says so rather than blaming the creatures.
 
-As the run reports it: **15 people** standing in spaces, and **27 things** placed — 18 inside
-five containers, 3 more containers empty, and 1 on a creature (the creature the module never
-named, in the mushroom grove, carrying a packet of creature loot). Against them, **28 item
-definitions** — the 6 blueprints the module ships, the 8 containers it places, and 14 stock
-blueprints it defines its own copy of — and **17 creature definitions**, 6 shipped and 11 stock.
-Nothing dangles: every placement and every occupant names a definition its own section holds,
-and the run reports no caveat. From those records the game now says the words the converter
-used to write into the text — the people for all 162 spaces of the converted module, character
+As the run reports it: the people standing in spaces, the things placed — how many lie inside the
+containers, how many containers are left empty, and what a creature carries — and the definitions
+that answer for them, item and creature, each split into the blueprints the module ships, the ones
+it places and the stock ones it defines its own copy of. Nothing dangles: every placement and every
+occupant names a definition its own section holds, and the run reports no caveat. The counts are
+the run's to print and `test_scripts/module_placement_test.gd`'s to check against the shipped
+module, which is where to read them; they are not repeated here, because a count copied into prose
+goes stale the next time the converter learns something, and the ones that used to stand in this
+paragraph did. From those records the game now says the words the converter
+used to write into the text — the people for every space of the converted module, character
 for character, against the document as it stood before this was done — so what a player reads has
 not changed, and there is one place left to change it. The names are the one deliberate
 difference: a room used to be told what it held under the ids of the things in it, and a place
