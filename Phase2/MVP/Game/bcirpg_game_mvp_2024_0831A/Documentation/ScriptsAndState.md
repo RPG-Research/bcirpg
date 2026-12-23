@@ -35,6 +35,17 @@ toolset's own boxes, and what they do is #128. The one box in this module whose 
 to say but a line about the thing itself is the tracks', and the converter read it as exactly that —
 the definition's own words, offered as looking at the tracks, and no verb carried for them (§2).
 
+Beside the pieces are four moments of the source that were neither a line of dialogue nor a way on
+(§8): a fight a player can lose, a blow taken in the middle of a conversation, a death, and a piece
+of business two people performed while the player watched — a script, a faction or an encounter,
+none of which a document carried. None of them needed a new kind of record. A person's definition
+now says what they are worth in a fight and where they give up, which is the one place a document
+can hold the source's factions and its hit points; two actions beside `SetFlag` and `MovePerson`
+spend the play-through's own hit points and take a person out of the module by dying; and a space
+between a reply and where it leads carries the line for what a player watched. Which of the people
+the module placed the player is meant to fight is not a list anybody wrote — it is read out of the
+module's own faction table.
+
 The rule behind all of it is fidelity: where the Phase 1 module did something, Phase 2 does that
 thing, and a difference is only ever somewhere Phase 2 cannot yet reach it — a wordless use has to
 be answered with something (§5), and a conversion cannot read a script the module never shipped.
@@ -311,19 +322,26 @@ The rules, and where each comes from:
   is here.** Two shapes carry §1's scripts. An option may **ask** before it is offered — `requires`,
   a person standing in this space and a flag holding a number, each optional, a flag nothing has set
   reading as 0 the way the original's `GetLocalInt` answers for one — and a space may **change** the
-  play-through with one of two actions beside the seven the game already dispatches: `SetFlag` names
-  a flag and the number to give it, and stands where `ShowText` would, so the space says its own
-  words and the change is read off the screen they are on; `MovePerson` names a person and then
+  play-through with one of four actions beside the seven the game already dispatches, each standing
+  where `ShowText` would so that the space says its own words and the change is read off the screen
+  they are on: `SetFlag` names a flag and the number to give it; `MovePerson` names a person and then
   either nothing — they are out of the module, which is what an `EscapeArea` comes to, a run to a
-  waypoint nobody can see, and what the dog's, Caliban's and Stephano's all come to — or the region,
+  waypoint nobody can see, and what Caliban's and Stephano's come to — or the region,
   location and space they now stand in, which is `ActionForceMoveToObject` as far as a document can
-  carry it without coordinates (§6). What a
+  carry it without coordinates (§6); `KillPerson` names a person and takes them out of the module by
+  dying, which is that same departure with the record saying which of the two it was — the dog's kill
+  ending (§8); and `DamagePlayer` names a number of hit points and
+  spends them from the play-through, which is what the original's `EffectDamage` on the speaker comes
+  to where the module's own words already say the player was hurt (§8). What a
   condition asks after and what a move moves are the same handle: the tag the module placed a person
   under, which is what the original's own scripts look a person up by. The converter writes a
   condition of that kind on every option that starts a conversation with somebody the module places,
-  which is what the example above shows, and asks after a flag, or moves a person, only where it
+  which is what the example above shows, and asks after a flag, moves a person, kills one or takes
+  hit points off the player only where it
   could read the script that made it — a script the conversation names, or, for Caliban, ones the
-  module ships for him that nothing carries (§3).
+  module ships for him that nothing carries (§3). What it will not do is read a fight into a module
+  nobody offered one in: the person a fight is about and the numbers they are worth are written where
+  the module's own faction table says so (§8).
 - **What is not written**: scenery — a fruit tree, a bed — which the text still reads from the
   props as it always has; and a thing that carries a conversation, which is already an option where
   a script on the thing starts it and which the run reports where none does (below, and §3). A
@@ -388,23 +406,29 @@ rather than guessing at it. The converter holds one table of the scripts whose m
 (`nwn_to_module.py`, `CONVERSATION_SCRIPTS`), keyed by the name a conversation's own event gives:
 `meetdog` sets `WeMet` to 1, `metdog` opens a line only while that flag is set, `rundoggy` takes
 the injured animal out of the module, and `p1f4steph_exit` takes Stephano out of it when the player
-offers to walk him back to the ship. Those are the only four it reads, and they are the whole of
+offers to walk him back to the ship. Six more names are in the table and are §8's — a death
+(`deaddog_f7`), a wound (`p1d10seb_hit`), and the four scripts the kelp shore's conversation runs
+between its words, which staged something a player watched and a document can only say. Those ten
+are the whole of
 what 26 scripts hanging on a conversation's events add to the document — one flag and **three
-departures**, from the four the table knows and not from the 22 it does not. Two of the departures
+departures**, a death, a wound and four lines, from the ten the table knows and not from the 16 it
+does not. Two of the departures
 are the conversation's own scripts, and they sit in two different places in it: `rundoggy` is the
 DLG's EndConversation, which the engine runs when the dialogue closes however it closes, so every
-ending the conversation has carries `MovePerson` of the dog; `p1f4steph_exit` is on one *line* of
+ending the conversation has carries `MovePerson` of the dog — except where a death answers the same
+space instead (§8); `p1f4steph_exit` is on one *line* of
 Stephano's — the player's offer, on three lines of the conversation — which the engine runs as that
 reply is taken, so the space the reply leads on to is the entry that answers it and there the
 `MovePerson` stands (`takes`, `CONVERSATION_SCRIPTS`). An entry's line can say the same thing about
-its own space; none does here. **22 scripts on a conversation** have no reading at all, and nothing
-they did is in the document; the run lists them, and `deaddog_f7` is one of them, which is why the
-dog can be killed and nothing in the document
-dies — the kill ending carries the escape and the author's own words and no death. **Six openings**
+its own space; none does here. **16 scripts on a conversation** have no reading at all, and nothing
+they did is in the document; the run lists them, and the dog's own kill script used to be one of
+them, which is why the dog could be killed and nothing in the document
+died — now that script is read as the death it is, and the dog's kill ending carries that rather
+than the escape and nothing else (§8). **Six openings**
 are guarded by a script the tool cannot read, so the option is left opening where the original
 lists it first rather than hidden behind a condition nobody wrote: Sebastian's conversation twice
 (`p1d10seb_atboat`, `p1d10seb_talked`), `alanso1`, `sc_katana_add01`, `p1i3s_trnc2`, and `sc_001`
-on a conversation no one carries — all six of them also in the 22, so the guard is a script the
+on a conversation no one carries — all six of them also in the 16, so the guard is a script the
 run is already reporting, not a third kind of gap. Where a script's effect is real but a document
 cannot carry it whole, the run says what it read and the shape changes to fit: `rundoggy`'s
 `EscapeArea` sends the dog to a waypoint the module ships, a document has no coordinates (§6), so
@@ -427,21 +451,23 @@ module's. Nothing else here is left over from that pair: the two scripts are sti
 unread for what they mean *as scripts* — a document has no place to run one — the reading is what
 they were for.
 
-Two more things the module means by moving somebody are *not* read, and the run reports them with
-the rest. Ten replies of the kelp shore's conversation send the sailor or Trinculo to a waypoint
+One more thing the module means by moving somebody is *not* read as a move, and the run reports it
+with the rest. Ten replies of the kelp shore's conversation send the sailor or Trinculo to a waypoint
 **in that same space** — `WP_locI3toI4v2`, one of the three at the way out toward the next stretch
 of shore (`p1i3s_s_wlk_away` on three of them, `p1i3s_s_pnch_wlk` on four, `p1i3s_t_wlk_away` on
 three, all but the first also having the sailor attack Trinculo first, and `p1i3s_s_punch_t` on one
-more, which punches without walking). The document's places are the areas, so a waypoint inside the
-area a person is already
-standing in has nowhere to put them: the move would say they are where they already are, and what
-it means — walked to the other side of the shore — is a distance the document does not keep (§6).
+more, which punches without walking). The four scripts behind those replies are read, but as what a
+player watched rather than as where anybody went (§8): the document's places are the areas, so a
+waypoint inside the area a person is already standing in has nowhere to put them — the move would
+say they are where they already are, and what it means, walked to the other side of the shore, is a
+distance the document does not keep (§6). So no `MovePerson` is written for any of them, and what
+the four replies gained is the line that says what happened between the words.
 That is the difference between these and a leaving: `rundoggy` and `p1f4steph_exit` take a
 person out of the module, `calibanf6`'s reading moves one out, and these three name a place the
 person never left. The other is `p1d10seb_onheart`, which walks Sebastian toward whichever player
 he can see and then starts a conversation with them: its target is a person rather than a place,
 and what it does is an opening, not a move — it is a heartbeat that fires again and again and the
-flags it keeps on the player to fire once are among the 22 the run cannot read.
+flags it keeps on the player to fire once are among the 16 the run cannot read.
 
 ## 4. Open decisions
 
@@ -658,15 +684,16 @@ to do, so the same work says how any of the rest is offered and where each of th
   tracks` on the room's own row of options rather than as a verb of the toolset's. The scene's real
   interaction is the dog's, and that is the module's own writing: The scrub holds the injured
   animal, whose conversation offers to help it — the document carries that beside the tracks, with
-  the author's words, since recreating the Phase 1 game is what this is for. Its escape comes
-  through as well, and is the one place reading a script had to change the shape of what it says:
+  the author's words, since recreating the Phase 1 game is what this is for. Its endings come
+  through as well, and are the one place reading a script had to change the shape of what it says:
   `rundoggy` walks the animal off to a waypoint the module ships, and a document has no
-  coordinates, so what the document can say is that the dog is gone (§3) — which is what a player
-  watching it run comes to anyway.
+  coordinates, so an ending that runs it says the dog is gone (§3) — which is what a player watching
+  it run comes to anyway — while the kill ending's own script says the animal died, which a document
+  can state, and now does (§8).
 
 ## 7. What holds it
 
-- `test_scripts/module_placement_test.gd` — 69 checks over the converted module: that it reads
+- `test_scripts/module_placement_test.gd` — 76 checks over the converted module: that it reads
   and validates, that every record is the shape the schema states and a definition id is in the
   item schema's alphabet, that a person's conversation is one their space actually offers, that
   a container holds what was put in it and says how much that is — the most things any one
@@ -696,13 +723,15 @@ to do, so the same work says how any of the rest is offered and where each of th
   (`READ_AS_WORDS`) — every use of them wordless, for `Game.NOTHING_YET` to answer. And, on top of all of that, the dog: that its conversation's own
   scripts came through the converter — the two `Talk to Dog` options and the condition each asks,
   the two openings they go to, the `SetFlag` of `WeMet` standing on the space the animal whimpers
-  on, all four of the conversation's endings carrying `MovePerson` of the animal, and the kill
+  on, three of the conversation's four endings carrying `MovePerson` of the animal and the fourth
+  carrying the `KillPerson` its own death script asks for (§8), and the kill
   ending's text being the author's — and then the document as a whole, which is the check that
-  would catch the next script read wrongly: **13** options in it ask a condition, none of them
+  would catch the next script read wrongly: **14** options in it ask a condition — one of them a
+  fight, `Attack Prospero` — none of them
   asks after a flag nothing sets, every flag asked about is asked on both sides (set, and unset),
   and exactly one flag is set anywhere in the document.
   `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . -s res://test_scripts/module_placement_test.gd`
-- `test_scripts/dog_test.gd` — 26 checks on the dog, played rather than read: it walks the shipped
+- `test_scripts/dog_test.gd` — 32 checks on the dog, played rather than read: it walks the shipped
   module from the ship to the scrub by label and finds the animal there, with exactly one `Talk to
   Dog` offered and nothing marked yet; pressing it gives the whimper and `WeMet` set to 1, and a
   save taken there carries the flag and no moves; helping the animal gives the author's release
@@ -710,11 +739,30 @@ to do, so the same work says how any of the rest is offered and where each of th
   its words about the place, no line about anybody at all, and no `Talk to Dog` either.
   A save taken after that carries both blocks, and
   loading it leaves the dog gone; loading the mid-conversation save puts it back in the scrub with
-  the mark still set, and the `Leave the animal alone` branch still finds and removes it. The one
+  the mark still set, and the `Leave the animal alone` branch still finds and removes it. The kill
+  branch is walked the same way and ends differently in the record: the author's kill line, a move
+  record with no place and `dead` true, the room saying nothing about anybody either way, a save
+  carrying the death, and a game opened from that save finding the animal **dead still** — which is
+  the whole of what telling a death from a departure buys (§8). The one
   state a faithful play-through cannot reach — `WeMet` set with the dog still standing there, since
   every ending of the source's conversation runs `rundoggy` — is reached by taking a save
   mid-conversation rather than by fabricating one.
   `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . res://test_scripts/dog_test.tscn`
+- `test_scripts/conflict_test.gd` and its scene — 20 checks on what a module says about a fight and
+  what the play keeps of it, against a module written for the test: a crossroads holding two people —
+  one whose definition carries a `fight` block and one whose does not — a fight space for each, a
+  space the first fight returns to with a wound on it, and the crossroads again beyond that. Played
+  rather than read, the way the character sheet test drives a conflict: the room offers a fight for
+  each person standing in it, at the module's hit points, capability scores and point of surrender
+  rather than the demo opponent's; a hit that leaves the opponent at that point ends with their
+  giving up and not their defeat — the hit points are set directly, because the ending is under test
+  and not the dice, and the same hit without the module's number is checked against the demo
+  opponent's defeat; the fight's one way out returns the play to the space it named; the next room's
+  own words wound the player, spend the play-through's hit points and are stated on the box beside
+  the play, and a save taken while that wound is the last thing to have happened carries it; a person
+  with no `fight` block is fought with the demo opponent's numbers and gives up at no point; and a
+  fight can still be left by fleeing, which returns the player to the room.
+  `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . res://test_scripts/conflict_test.tscn`
 - `test_scripts/state_test.gd` — 27 checks on the two shapes themselves, against a module written
   for the test (two rooms, a flag, and both forms of a move), so that each rule is checked where
   the converted module can only show one instance of it: a flag nothing has set reads as 0 and the
@@ -778,7 +826,15 @@ to do, so the same work says how any of the rest is offered and where each of th
   carried onto the `Locale` with their kit, a space with no `occupants` key carries nothing rather
   than an empty list, `creature_definitions()` and `item_definitions()` answer by id, and a person
   or a thing placed from a definition the module does not hold — with no tag, or with a name that
-  is not the shape the game reads — is refused.
+  is not the shape the game reads — is refused. It reads a person's fight the way the game does
+  (§8): a `fight` block loads and its numbers ride on the definition a conflict reads them off,
+  while no capability scores, empty ones, a score that is not a number, one above 100, no hit
+  points, none at all, a `yields_at` that is not a number of hit points and a `fight` that is not
+  an object are each refused with the field named. And it reads the two actions that change the
+  play-through's own state, where no flag stands for it: `KillPerson` with nothing to kill is
+  refused because a death names the one person it takes away, and `DamagePlayer` with a word in its
+  parameter is refused because a wound is told in hit points — one point of it being a wound a space
+  can deal.
 - `test_scripts/game_start_test.gd` — the instanced game, where the records and the definitions
   meet: that the opening space of the module a new game starts on (a hand-written one, which
   says nothing about who is here) reaches the screen as it was written, with no line added to it.
@@ -814,14 +870,239 @@ to do, so the same work says how any of the rest is offered and where each of th
   action and named with the script that says so (two, the injured animal at its conversation's end
   and Stephano on the reply that sends him back to the ship), the one departure no conversation asks
   for — this tool's own reading of the module's unwired escape scripts, written the same way and
-  named apart from the engine's so a reader can tell which is which (Caliban) — and the four scripts
-  whose meaning it read (`meetdog`, `metdog`, `p1f4steph_exit`, `rundoggy`). And then the two kinds
-  of reading it could not make, named so that nothing is silently missing: the **six openings**
-  guarded by a script it cannot read, each left opening where the original lists it first and named
-  with the conversation it belongs to, and the **22 scripts on a conversation** it had no reading
-  for at all, so nothing they did is in the document.
+  named apart from the engine's so a reader can tell which is which (Caliban) — and the ten scripts
+  whose meaning it read (`meetdog`, `metdog`, `rundoggy`, `p1f4steph_exit`, and §8's six). Four of
+  the ten are named a second time, because each reads as a different thing than it looks like: the
+  person a conversation's own script kills — the injured animal, whose kill script is written as a
+  `KillPerson` action rather than the departure the other three endings carry (§8) — the endings
+  whose own departure script was left unwritten because that death answers the same space instead,
+  the hit points a conversation's own script takes off the player (one, on Sebastian's reply), and
+  the scripts whose effect was something a player watched rather than anything the document holds
+  (§8's four, each written as a line in the space between the reply and where it leads). Then what
+  it read out of the module's own tables, which is not scripts at all: the fights the module's
+  faction table says it means a player to have (one, Prospero, the only placed creature whose
+  faction chain reaches `Hostile`, §8), the fight numbers written onto a creature definition for
+  each of those (one today), and the creatures two areas placed with different numbers, where the
+  first placement is the one kept and both are named so the author can see the disagreement —
+  nothing, today. And then the two kinds of reading it could not make, named so that nothing is
+  silently missing: the **six openings** guarded by a script it cannot read, each left opening where
+  the original lists it first and named with the conversation it belongs to, and the **16 scripts on
+  a conversation** it had no reading for at all, so nothing they did is in the document.
   `python3 Phase2/Tools/nwn_to_module.py Phase1/P1_Ilmatar_Masterv5c_DKM_updates.mod Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/modules/Module_Demo_004_Tempestia.json --system BFRPG --check`
 - `test_scripts/shipped_modules_test.gd` — the converted module still opens, every goto
   resolves, and every `ChangeLocation` names a place that exists.
 - The schema's registry: `Phase2/Godot_Toolset/Documentation/module_schema.json` has a row per
   field, which a field may not enter an example file without.
+
+## 8. Four moments the source staged
+
+Four moments of Phase 1's Tempest are neither a line of dialogue nor a way on, and none of them came
+through the conversion at first: a fight a player could lose, a blow the player takes in the middle
+of a conversation, a death, and a piece of business two people performed while the player watched.
+Each was a script, a faction or an encounter — none of which a document carries. Each is now read as
+far as a document holds it, and none of them needed a new kind of record: a fight rides on a person's
+definition (§2's creatures section, which had held nothing a fight reads), a wound and a death on two
+actions beside `SetFlag` and `MovePerson` (§2's bullet on what changes the play-through), and the
+fourth on a space with a line in it. What 0 of those hit points means once the spending exists is the
+game's own answer and not the source's, and it is the last section here.
+
+**A fight, and the numbers it is fought with.** Every opponent in this game used to be built by
+`rules.make_default_npc()` — the demo opponent's numbers, whatever name the space passed — so a
+module could place a boss and the fight would be with a stock bandit. A person's definition may now
+say what they are worth, and one in this module does:
+
+```json
+{ "id": "nw_commale",
+  "fight": { "caps": { "ST": 65, "CO": 65, "RE": 95, "ME": 95, "IN": 65, "EM": 65, "AG": 65,
+                       "MD": 65, "QU": 65, "CH": 65, "PR": 65, "MX": 65, "SD": 65 },
+             "hp": 18, "yields_at": 1,
+             "as_written": { "hit_points": 288, "challenge_rating": 48.0,
+                             "abilities": { "Str": 15, "Dex": 15, "Con": 15, "Int": 20,
+                                            "Wis": 15, "Cha": 15 } } },
+  "name": { "default": "a commoner" } }
+```
+
+- **`caps` are the play's percentiles, restated from the source's six abilities.** The play's bridge
+  runs one way — a percentile capability read as a d20 modifier (`ConflictManagerD20
+  .percentile_to_d20_mod`, `FUNC_1` then `(score - 10) / 2`) — and the number written here is that
+  chain inverted, `45 + 10 × the modifier`, so the game reads back the modifier the source wrote:
+  Strength 15 is its +2 and 65 is the percentile that reads as +2, Intelligence 20 is +5 and 95. One
+  source ability becomes one play capability rather than the average of a group, because the play
+  reads each capability's own percentile: the thirteen values come from the six through
+  `D20_Converter.ability_match` read backwards (ST from STR; RE and ME from INT; IN and EM from WIS;
+  AG, MD and QU from DEX; CO from CON; CH, PR, MX and SD from CHA).
+- **`hp` is the play's, and the one number no bridge can derive.** The source's 288 is a whole
+  party's fight, and this game's sheet is worth about forty, so the hit points are the converter's
+  own table (`FIGHTS` in `nwn_to_module.py`, keyed by the source's resref and carrying the reason,
+  as `NAMES` and `CONVERSATION_SCRIPTS` do): 18 for Prospero, which is a boss — half again the demo
+  opponent's twelve, some sixteen exchanges at these numbers, and a fight a player can lose. A
+  hostile creature the table has no entry for is named in the run and given no `fight` block, rather
+  than being handed guessed numbers.
+- **`as_written` is the source's own numbers**, kept beside the play's because the restatement is
+  the tool's: hit points, challenge rating, and the abilities as the module wrote them (`Str`, not
+  `ST`). The game reads neither it nor anything else it does not know, and the reader does not check
+  its shape — it is there for a reader comparing the two files, the way the run's own output is.
+- **Which person a fight is with** is the action's first parameter, read as a person the module
+  placed (the tag, as a condition and a move name them) rather than as a bare name: found, and the
+  fight is theirs; not found — a name nobody in this module is, which is what the demo's own
+  `["Bandit"]` spaces pass — and the session builds the demo opponent from the string exactly as it
+  always did, so a module that says nothing about a person still has a fight (`Game._opponent_for`,
+  `ConflictSession.start`'s third argument). The person is looked for wherever the module put them
+  rather than in the starting space, because a fight happens on a space of its own. What the fight
+  calls them is the placement's name, else the definition's, else the parameter — the same answer the
+  room's own line uses (`ModuleText.person_name`, which is public for that reason): one place decides
+  what a person is called.
+
+**Whose fight it is: the module's own faction table.** The offer is not a list anybody typed. The
+module's `.fac` resource says faction 1 is `Hostile` in its `Repute` table, and exactly one creature
+an area places is in a faction whose chain reaches it — Prospero, faction 10, a child of 1; every
+other placement here is in a friendly faction. So the converter offers a fight where such a person
+stands: an option on the space they are in that `requires` them (`Attack Prospero`, beside
+`Talk to Prospero`), leading to a space of its own in that location that starts the fight and returns
+to the room — the module's own shape for a thing that happens in a place, with no new mechanism. The
+run names the person it read the offer for, so the reading is checkable.
+
+**A fight that ends in a surrender.** `yields_at` is where the person gives up: at or below that many
+hit points left, the fight ends with "*Prospero has had enough and gives up the fight.*" instead of
+"*is defeated*", and the check is made before the 0-hit-point one so a person who gives up at their
+last hit point is never reported as beaten (`ExtendedConflict._check_end`). The source's own beat is
+`p1_b12_final_tn`, and it is worth reading as the engine read it: the author wrote
+`if (iCurrentHP <= (iMaxHP <10))` — a comparison where a division was plainly meant — and in NWN that
+expression is `iCurrentHP <= 0` for any creature with more than ten hit points, so as the engine ran
+it the boss surrendered only at the moment he would have died, and the tenth the author meant to
+write is a tenth of the way from the end. The module's own `FinalBossFix.erf` ships the same script,
+so there is no version of it that means anything else. What the document takes is the intent — he
+gives up rather than dying — and says it as a number the game can act on: at one hit point left. The
+fight stays an **extended** conflict, and that is not incidental: a simple conflict is one exchange,
+so it could never reach an opponent's limit, and the number belongs to the fight that can. What he
+does after giving up is unmodelled: the source's `SurrenderToEnemies()` is a faction state a document
+has none of, so the fight simply ends and he is where he was — and nothing is marked (the source set
+no flag either), so drawing on him again starts him fresh, as re-entering any conflict space does
+today.
+
+**A wound a room's own words deal.** Sebastian's camp has a space whose text is "You tense up and get
+ready for the blow…", and the script behind that line, `p1d10seb_hit`, is
+`EffectDamage(1, DAMAGE_TYPE_BLUDGEONING)` on `GetPCSpeaker()`. A document carries the number and not
+the type — a wound here is one kind of thing, the damage types being the source's — so the space
+carries `DamagePlayer ["1"]`, and the words a player reads the wound on are the module's own, which
+is why the action stands where `SetFlag` does rather than having a text of its own.
+`Game._spend_hit_points()` is the one place that writes it: clamped at 0, which is where death
+begins (the section below), and with the sheet box drawn in the same breath, because a room is not a
+conflict turn and nothing else would redraw it. The number is the play-through's rather than the
+character's — the save's `character_state` (`SaveSchema.md`), so a character beaten in one
+play-through arrives at the next one whole (`CharacterSchema.md` q10) — and a fight and a room's own
+words now spend the same number through the same function.
+
+**Dead, not gone.** The dog's kill ending ran `deaddog_f7` — a death applied to the animal itself —
+while the conversation's end script, `rundoggy`, walks it off however the dialogue closes, so all four
+of the conversation's endings said `MovePerson` and a kill read exactly like a walk-off. `deaddog_f7`
+is on one reply, so one of the four spaces now carries `KillPerson ["p1_F7_injured_animal"]` and the
+other three keep the departure their conversation's own end script asks for. What a death adds is how
+the person went: `{person, to: [], dead: true}` in `people_moved` — the one list of who is gone, so
+the replay stays one mechanism — and `Game._replay_moves()` sends a `dead` record through the same
+`_kill_person` the action runs, so a save can tell a dead animal from one that trotted off, and a
+reload puts the death back rather than a plain departure (`SaveSchema.md`).
+
+Nothing in the room's words changes: the author's line after either ending stays as the source wrote
+it, and what the play gains is that it knows which of the two happened. Two smaller decisions are in
+it. A death outranks the conversation's own ending where the two fall on one space — the ending's
+`MovePerson` is what the death answers, and the run names the ending whose departure script went
+unwritten for that reason, so nothing is silently dropped. And `_kill_person` warns and records
+nothing for a person the module does not place, the way `_move_person` does. `MovePerson` itself is
+unchanged, and a module that says nothing about death still has departures.
+
+**Dead: the play-through's own state, and nothing more.** With the wound and the fight both spending
+the play-through's hit points, the game had to say what 0 of them means, and it says it in the room
+the character fell in. `Game.character_is_dead()` is the whole of the reading — `character_state.hp`
+present and at 0 or less, on a character whose own sheet carries hit points to have spent (the third
+of the three below) — and there is nothing else to it: no flag, no "you are dead" space, and no
+field written for it, because the save already carries the number (`SaveSchema.md`, `character_state`)
+and a dead play-through is one whose save says 0. That is deliberate, and it is what a game with more
+than one player needs: another character may bring the play back, and a revival has to be the same
+statement read the other way — the number above 0 again — rather than a way out of a place the game
+put the player in.
+
+What a player sees, in the room they fell in:
+
+- **the room's own words, then the game's line.** `show_space()` — the one place a space reaches the
+  screen — appends `Game.DEAD_LINE`, *"You are dead."*, after everything the space says. The module
+  never says it and has no words for it, so like the `[Combat]` lines it is the game's own, and it
+  comes last because the room's own "Ways on: …" is still what the room states and the game's last
+  word is the state the play is in.
+- **everything the room offers, and none of it to be done.** Each option is drawn disabled, with
+  `Game.DEAD_HINT` on it as a tooltip — the treatment the header already gives its unbuilt `Chat`
+  button. Nothing comes off the screen: a player reads what the room is for and what being dead costs
+  them. The box beside the play states the wound itself, `Health: 0/50`, and gains no word of its own
+  for it (decided with the player, 2026-12-23).
+- **the space they are in, and nothing run on arrival.** `change_node()` renders the arriving space
+  instead of running its action, so a dead character sets no flag, wounds and kills nobody, rolls
+  nothing and starts no fight. That is not only tidiness: a fight space whose own option returns the
+  play to itself would otherwise be refused by `find_start_problem`, answered with an error screen,
+  arrived at again, and refused again, for as long as anything was pressed. Loading is not affected —
+  `load_game_save()` resolves the place itself and calls `show_space()` directly — so a dead
+  play-through resumes in the space its save records.
+- **the game's own menu.** With every option disabled, Godot's Tab traversal has nothing in the
+  options area to start from, so `focus_first_option()` falls forward to the header's first live
+  button (`_first_header_button`), and Tab and Enter still reach Save, History, Settings and Menu.
+  Two-key playability is a rule of this game, not a convenience (the project's BCI players), and a
+  dead character with no keyboard path would be a dead end rather than a state.
+
+The disabling is said **over the room and not over every option the game makes**, and that placement
+is load-bearing: a conflict's own screens build their buttons through the same `Game.create_option()`
+(`ConflictSession._show()`), and one of them is the Continue on *"[Combat] You are defeated."* — the
+one way out of the fight that just killed the player. It happens in `show_space()` after the room's
+own options and its things are on screen, and nowhere earlier.
+
+Three things this deliberately is not. **0 is dead, not unconscious** — nothing here stages a
+character who is merely out for a while. **Nothing regenerates** — no rule brings hit points back, so
+a revival today is a hand-edited save or a test setting the number (q9, q10 of `CharacterSchema.md`);
+what the game does promise is the other half: a character at 1 hit point or more plays on as though
+nothing had happened, which is all "functioning again" means here. And **a character whose own sheet
+states no hit points is not dead**: they have none to have spent, the box reads `Health: 0/0` for them
+— a hand-written character, or a test's probe — and the game does not state a death over a Health row
+the sheet never had. A fight with them is refused exactly as before.
+
+Two numbers had to agree for this to be readable at all: `PcConflictStats.take_damage()` now clamps at
+0 the way `Game._spend_hit_points()` does. Before that, the last blow of a fight wrote `-1` — the
+sheet read `Health: -1/50` and the refusal read "has -1 hit points" — while the same wound dealt by a
+room's words stopped at 0. Actions a dead character *may* take ("Pray", "Wait") are wanted later and
+are not here; the single line in `show_space()` that disables the room's options is where such an
+action would be spared, and `test_scripts/death_test.gd` is what holds all of the above — the line,
+the disabling, the tooltip, the header, the dead arrival, the pending flag, the 0 that is not −1, the
+revival, and the save a dead play-through writes and reads back.
+
+**A blow, as something to see.** The kelp shore is the one place the source staged something and
+never wrote it down. Ten of its conversation's replies run one of four scripts: `p1i3s_s_punch_t`
+turns the sailor on Trinculo and hits him, and the other three walk the sailor, or Trinculo himself,
+to `WP_locI3toI4v2` — a waypoint in that same area, one of the three at the way out along the shore —
+with the sailor attacking Trinculo first on three of them. The module kept the words of every entry
+and nothing of what happened between them, so a player read the reply and then nothing happened.
+
+A move inside the space a person is already standing in has nowhere to put them: a document's place
+is the area, and "the other side of the shore" is a distance a document does not keep (§6,
+coordinates). What it can carry is what a player watched, so that is what is written: four lines, one
+per script, in this tool's words and nobody else's — the run lists them apart from the scripts whose
+meaning it read, and the module's own `_notes` say so beside the line about synthesised area prose —
+and each reply that runs one leads to a space of its own holding that line and a single `[Continue]`,
+which leads on to wherever the reply led before. Nobody moves and no state changes: the sailor is
+where he was. There is nothing else to carry it with, which is why the words are the tool's and are
+labelled as such.
+
+**What is not read: the blow between two people.** Three of those four scripts also run
+`ActionAttack(oTrinculo)` — the one attack in this module between two people neither of whom is the
+player — and the document has no fight between two occupants, so what the four spaces carry is the
+words and not the fight. Nothing depends on it: Trinculo is not the player, no script in the module
+reads the outcome, and the sailor's own `SurrenderToEnemies()` as he throws the punch has no reader
+either. An NPC fighting an NPC is the shape that would have to exist to carry it, and it is not asked
+for here (§4 q7 is about a person arriving, and a fight between two people already in a room has no
+question of its own yet).
+
+**And what the table reads, as it stands.** The table §3 describes now holds ten script names: four
+that change the play-through (`meetdog`, `metdog`, `rundoggy`, `p1f4steph_exit`), one death
+(`deaddog_f7`), one wound (`p1d10seb_hit`) and four that stage something (`p1i3s_s_punch_t`,
+`p1i3s_s_pnch_wlk`, `p1i3s_s_wlk_away`, `p1i3s_t_wlk_away`). Sixteen scripts on a conversation still
+have no reading at all, and the six openings guarded by one the tool cannot read are the same six
+(§3). The run names every group — the meanings it read, the person it killed, the hit points it took
+off the player, the endings whose departure script it left unwritten because a death answers them,
+and the lines it wrote of its own — and still lists what it could not read, so a gap in the document
+is visible in the run rather than silent.

@@ -93,8 +93,14 @@ func get_hp() -> int:
 #	character -- while the character file itself stays whole, which is what a new
 #	game starts from (CharacterSchema.md, "The file is the character; a play
 #	borrows it").
+#	Clamped at 0, which is the game's own statement that the character is dead
+#	(Game.character_is_dead): a blow that lands harder than what is left costs
+#	what is left, so the sheet box reads "Health: 0/50" and the play is dead,
+#	rather than reading -1 or -5 hit points, which is not a state anything
+#	answers for. _spend_hit_points, the room's own way of spending them, clamps
+#	the same way, and the two must agree.
 func take_damage(damage: int) -> void:
-	_state["hp"] = _require_hp() - damage
+	_state["hp"] = max(0, _require_hp() - damage)
 
 #FUNCTION: Find capability (internal)
 #Params: capability name

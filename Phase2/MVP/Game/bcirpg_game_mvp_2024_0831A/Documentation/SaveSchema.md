@@ -5,7 +5,8 @@ Design note for the file a play-through is kept in. One JSON document per named 
 directory and plays one; the Save Game screen writes a slot and leaves the game.
 
 **Status:** implemented for position, where the play-through has been, what it has marked, who
-its actions have moved and what it has done to its character, the character document and the
+its actions have moved out of the module and who they have killed, and what it has done to its
+character, the character document and the
 world's item instances. Instances are carried and validated but the game creates none yet — #125
 places items and #126 shows an inventory. Output history, the state of a fight in progress and
 provision-drawing bookkeeping are not in this save.
@@ -69,7 +70,7 @@ one checkpoint of a play: the world's state, and the character as that checkpoin
   ],
   "flags": { "WeMet": 1 },
   "moves": [
-    { "person": "p1_F7_injured_animal", "to": [] }
+    { "person": "p1_F7_injured_animal", "to": [], "dead": true }
   ],
   "character": { "id": "gandalf", "name": "Gandalf", "profession": "Wizard",
                  "system": "OPEND6", "player_capabilities": [ ... ],
@@ -129,15 +130,24 @@ one checkpoint of a play: the world's state, and the character as that checkpoin
   is a name the play-through set, and a condition asking after a flag the block does not hold gets
   the 0 the module's own `GetLocalInt` would have answered with. Values are whole numbers, which
   is what a condition compares against.
-- **moves** is one `{person, to}` record per `MovePerson` action, in the order they happened.
+- **moves** is one record per action that changed where somebody is, in the order they happened: one
+  `{person, to}` per `MovePerson`, and one `{person, to, dead}` per `KillPerson`.
   `person` is the tag the module placed someone under — the same handle a condition names, and the
   one the original's own scripts look a person up by — and `to` is `[region, location, space]` for
   a person sent to a named space, or `[]` for a person the play-through has taken out of the module
-  altogether, which is what the source's `EscapeArea` comes to. The move is kept as the fact it is
+  altogether, which is what the source's `EscapeArea` comes to. **`dead` says which of the two it
+  was**, and it is the one field a departure may not have: `true` where an action killed them
+  (`ScriptsAndState.md` §8), absent where they walked off. `to` is `[]` either way — a death is a
+  way of being out of the module rather than a place in it — and the field is here rather than a
+  second list beside this one because the module is initial state and this list is what a
+  play-through has done to the people in it: a death is one of those acts, and one list of them
+  keeps the replay one mechanism. The move is kept as the fact it is
   and **replayed onto the module document on load** rather than the document being rewritten: the
   module is initial state, so putting the people back is making the same moves again in the same
-  order. A move the module cannot make — a person it no longer places, a place it no longer has —
-  is passed over with the person left standing, the way a place record naming a missing place is,
+  order — and a record that says `dead` is replayed through the same `_kill_person` the action
+  runs, so a death reloaded is a death and not a person who merely walked off. A move the module
+  cannot make — a person it no longer places, a place it no longer has — is passed over with the
+  person left standing, the way a place record naming a missing place is,
   and only moves that happened are recorded: a move naming nobody is a record of nothing, and the
   save refuses to keep less of the play-through than it holds.
 - **character** *is* the character document (`CharacterSchema.md`), embedded verbatim: the
@@ -156,7 +166,10 @@ one checkpoint of a play: the world's state, and the character as that checkpoin
   character is in `character_state`, below, and no longer in this block: a fight used to spend
   `Health` here, which made a wound part of what a checkpoint rewound.
 - **character_state** is what the play-through has done to the character that is not on their sheet:
-  `{ hp }`, the hit points a conflict has spent. The two healths are different things. `Health` in
+  `{ hp }`, the hit points a wound has spent — what a conflict took off them, and what a space whose
+  own words say the player was hurt took off them too (`DamagePlayer`, `ScriptsAndState.md` §8) —
+  both through the one function that writes this number (`Game._spend_hit_points`), so nothing
+  spends a hit point without writing the box a player reads. The two healths are different things. `Health` in
   the character block above is the character's own value — what their `CO` comes to, and the most a
   fight may bring them back to (`health_max()` in `globalScripts/playerCharacterTemplate.gd`) —
   while a wound belongs to this play-through, so it is kept here beside `flags` and for the same
@@ -166,7 +179,14 @@ one checkpoint of a play: the world's state, and the character as that checkpoin
   where the save has one and from the Health the sheet carries where it does not — so a save written
   before the game kept hit points of its own resumes at the wound that save wrote into the sheet. The
   hand-over to a conflict is the state itself and not a copy of it (`PcConflictStats`), so damage a
-  fight deals is written here and travels to the next space with it. The block is optional like
+  fight deals is written here and travels to the next space with it — a room's own wound is that
+  same number, not a second one beside it. **0 hit points here is a dead play-through, and nothing
+  is written for it**: death is this number and nothing else — no flag, no space of its own — so a
+  character is dead when this block says 0 and a revival is the number back above 0, which is what
+  a game with more than one player needs (`CharacterSchema.md` q10, `ScriptsAndState.md` §8). Both
+  ways of spending hit points stop at 0: the room's own words through `Game._spend_hit_points()`,
+  a fight's turns through `PcConflictStats.take_damage()`, so a blow that lands harder than what is
+  left leaves 0 and not a negative number. The block is optional like
   `player`, and an empty one is read the way an absent one is: the character starts whole.
 - **instances** are the **world's** placements, following `ItemSchemas.md` §5:
   `{ id, definition_id, source_module, quantity, charges_current, equipped,
@@ -194,7 +214,8 @@ the game offers no options, so nothing is half-loaded.
   character onto the singleton — and then its hit points, because a save written before the game
   kept them has the wound on the sheet and the sheet has only just been applied — and renders the
   saved space **without running its action**: loading a save on a die-roll or conflict test must
-  not reroll or restart it.
+  not reroll or restart it, and a room whose action takes hit points off the player must not take
+  them a second time (`DamagePlayer`, `ScriptsAndState.md` §8).
 - The place is tracked through every move: `change_node()` for ordinary spaces, `_relocate_to()`
   for `ChangeLocation`. After a relocation, the destination location's spaces become
   `nodeArray`, which is why a "resume" option in the destination now resolves there.
@@ -215,11 +236,14 @@ the game offers no options, so nothing is half-loaded.
   save opens on. Reading a module is a play-through beginning, so the game clears both when it
   reads one (a new game, or a save about to be restored into it) and then puts the save's back:
   `load_game_save()` takes the `flags` block as it stands and replays the `moves` in order through
-  the same `_move_person` a `MovePerson` action uses, so a person is put where the save says by the
-  move that put them there. `test_scripts/dog_test.gd` plays that out — the dog's `SetFlag` in a
-  save, its escape in another, both in one, and a save taken mid-conversation that still finds the
-  animal in the scrub — and `state_test.gd` does it against a module written for the test, both
-  `MovePerson` forms included, and the stale records a module that changed under a save leaves.
+  the same `_move_person` a `MovePerson` action uses — and a record that says `dead` through the
+  same `_kill_person` a `KillPerson` action uses — so a person is put where the save says by the
+  move that put them there, and one the play killed is dead rather than gone.
+  `test_scripts/dog_test.gd` plays that out — the dog's `SetFlag` in a
+  save, its escape in another, the kill ending's death in a third, and a save taken mid-conversation
+  that still finds the animal in the scrub — and `state_test.gd` does it against a module written
+  for the test, both `MovePerson` forms included, and the stale records a module that changed under
+  a save leaves.
 - `Game.show_space()` writes the autosave, once the game is up: `autosave_armed` is set at the end
   of `_ready()`, because the space a game opens on is rendered while the character is still being
   settled onto the singleton, and a save written then would record one with no id and no system.
@@ -240,8 +264,9 @@ the game offers no options, so nothing is half-loaded.
   mid-fight opens on the space the fight started in (q2).
 - What has happened **to** the things in the world, which is the same kind of state a place now
   carries: nothing records a condition *on* an occupant — a space's `occupants` are carried from
-  the module verbatim, and what a play-through changes about them is a `moves` record and, for
-  having met someone, a flag, rather than a field on the placement — and an instance records no
+  the module verbatim, and what a play-through changes about them is a `moves` record (where they
+  went, or that they are dead) and, for having met someone, a flag, rather than a field on the
+  placement — and an instance records no
   condition beyond `quantity` and `charges_current`, so an open chest or a broken thing has nowhere
   to be said. A place's record is the shape the first belongs in, and an instance is where the
   second would go; both are `ScriptsAndState.md` §4 q8's other half.

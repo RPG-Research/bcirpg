@@ -118,6 +118,23 @@ const NOTHING_YET := "You %s %s. Nothing happens."
 #	one - what the thing holds, which is on the page below it.
 const OPENED := "You open %s."
 
+#What the game adds to the room when the play-through's hit points are gone: the
+#	state itself and nothing more, in the room's own voice and after the room's
+#	own words, because the room still says what is here and what it offers and
+#	the game's last word is what the play is in. The module never says this, so
+#	it is the game's line, as the [Combat] ones are
+#	(Documentation/ScriptsAndState.md §8, CharacterSchema.md q10).
+#	It is deliberately the whole of being dead: no space moves the play, nothing
+#	is taken off the screen and no new field is written, because another
+#	character may raise the number again and the state has to be able to end
+#	(multiplayer revival). Actions a dead character may take - "Pray", "Wait" -
+#	are wanted later; today show_space() disables every option the room made,
+#	and that one line is where such an action would be spared.
+const DEAD_LINE := "You are dead."
+#Why an option the room made is drawn disabled while dead, as the header's Chat
+#	button states why it is (hint_tooltip).
+const DEAD_HINT := "You are dead, so you cannot do this."
+
 #Name: nodeArray
 #Use: Contains Locales of type SPACE for current location of the party in the game.
 #	Location instance, instantiated from the UserInterface/Location.gd script.
@@ -191,23 +208,29 @@ var played_player = {}
 var flags = {}
 
 #Name: people_moved
-#Use: Who a MovePerson action has taken out of the module, or put somewhere else,
-#	in the order it happened: one {person, to} record per move, `to` being
-#	[region, location, space] or [] for a person who is gone. Carried in the save
-#	and replayed on load, because the module document is initial state and would
-#	otherwise put a person the play-through has moved back where they were
-#	(GameSave.gd's `moves`).
+#Use: Who this play-through has taken out of the module, or put somewhere else,
+#	in the order it happened: one {person, to} record per departure, `to` being
+#	[region, location, space] or [] for a person who is gone. A person a
+#	KillPerson action took away is the same kind of record with `dead` true
+#	rather than a second list of who is not here: there is one way to be gone,
+#	and what a record adds is how they went - somewhere else, out of the module,
+#	or dead.
+#	Carried in the save and replayed on load, because the module document is
+#	initial state and would otherwise put a person the play-through has moved
+#	back where they were (GameSave.gd's `moves`).
 var people_moved = []
 
 #Name: character_state
 #Use: What this play-through has done to the character that is not on their
-#	sheet: {hp: number}, the hit points a fight has spent. Health on the sheet is
-#	the character's own value - what their CO comes to, and the most a fight may
-#	bring them back to - while a wound is the play-through's, so it rides in the
+#	sheet: {hp: number}, the hit points a fight or a room's own prose has spent.
+#	Health on the sheet is the character's own value - what their CO comes to,
+#	and the most a fight may bring them back to - while a wound is the
+#	play-through's, so it rides in the
 #	save beside `place` and `flags` (GameSave.gd's `character_state`) rather than
 #	in the character document, which is the player's and travels from game to game
 #	(Documentation/CharacterSchema.md q10). A conflict spends it through
-#	PcConflictStats, which is given this Dictionary rather than a copy of it.
+#	PcConflictStats, which is given this Dictionary rather than a copy of it, and
+#	a space spends it through _spend_hit_points.
 var character_state = {}
 
 #Name: autosave_armed
@@ -312,6 +335,31 @@ const SIDE_COLUMN_MIN = 294.0
 func _fit_side_column() -> void:
 	var column = get_node("Screen/Columns/Con_SideColumn")
 	column.rect_min_size.x = max(SIDE_COLUMN_MIN, rect_size.x * SIDE_COLUMN_SHARE)
+
+
+#FUNCTION: Whether the character in play is dead
+#Params: None
+#Returns: true when this play-through has hit points and they are all spent
+#Notes: Death is the state and nothing else: no flag, no space and no field of
+#	its own, so the save already says it (GameSave.gd's `character_state`) and
+#	raising the number above 0 is what revival is - which is what a game needs
+#	where another character may bring the play back. A game with no state at all
+#	- a save that would not load, where character_state is {} - is not dead:
+#	nobody has said anything about the character, and 0 hit points is the
+#	statement (Documentation/CharacterSchema.md q10).
+#	A character whose own sheet states no hit points has none to have spent, and
+#	the game states no death for them. They are what a test's probe character and
+#	a hand-written one are - the box beside the play reads "Health: 0/0" for them
+#	- and freezing one of those where they stand would be the game saying a
+#	character is dead over a Health row their sheet never had. A fight with them
+#	is refused as it always was (PcConflictStats.find_start_problem).
+#	0 here is dead rather than unconscious, and nothing regenerates hit points:
+#	if a rule ever brought the number back to 1 or more the character plays on
+#	as though nothing had happened, which is all "functioning again" is here.
+func character_is_dead() -> bool:
+	if not character_state.has("hp") or pSingleton.pc.health() <= 0:
+		return false
+	return int(character_state["hp"]) <= 0
 
 
 #FUNCTION: Draw the character's sheet in the column beside the play
@@ -674,17 +722,47 @@ func runJSON_NodeBuilder(module_file_path:String)->Array:
 func show_space(space: Locale) -> void:
 	current_space = space
 	space.visited = true
-	create_response(space_text(space))
+	#A dead play-through is told so in the room's own voice, after the room's own
+	#	words: the room still says what is here and what it offers, and the game's
+	#	last word is the state the play is in (DEAD_LINE).
+	var words = space_text(space)
+	if character_is_dead():
+		words = words + "\n" + DEAD_LINE
+	create_response(words)
 	clear_prior_options()
 	for i in range(space.options_array.size()):
 		if i < space.destinations_array.size() and _option_offered(space, i):
 			create_option(space.options_array[i], space.destinations_array[i])
 	_add_thing_options(space.provisions)
+	#Everything the room offers is still listed and none of it can be done, so a
+	#	player reads what the room is for and what being dead costs them. The
+	#	disabling is said over the room and not over every option the game makes:
+	#	a conflict's screens build their buttons through create_option too, and one
+	#	of them is the way out of the fight that just killed the player, so it is
+	#	here - after the room's own options and its things - and nowhere earlier.
+	#	The day a module can ask for an action a dead character may take ("Pray",
+	#	"Wait"), this is the line that spares that one.
+	if character_is_dead():
+		_disable_dead_options()
 	focus_first_option()
 	#A space is where the game writes its own save; the flag keeps the opening
 	#	render out of it (see autosave_armed).
 	if autosave_armed:
 		_autosave()
+
+
+#FUNCTION: Draw the room's options as things a dead character cannot do
+#Params: None
+#Returns: Nothing; every option on screen is disabled, with the reason on it
+#Notes: Nothing comes off the screen, so what the room offers is still read; each
+#	option also leaves the keyboard's path (focus_mode), because a button that
+#	cannot be pressed should not be where Tab stops. The reason is the one the
+#	header's own unbuilt Chat button states its own with (hint_tooltip).
+func _disable_dead_options() -> void:
+	for option in options_container.get_children():
+		option.disabled = true
+		option.hint_tooltip = DEAD_HINT
+		option.focus_mode = Control.FOCUS_NONE
 
 
 #FUNCTION: Whether a space offers one of its own options
@@ -1143,9 +1221,41 @@ func _return_to_room() -> void:
 #	because the old buttons are only queued for deletion when this runs - and
 #	checked again when the call lands, because showing another space before then
 #	has rebuilt the container and taken that button out of the tree.
+#	A dead character's room holds no option the keyboard may stop on - every one
+#	of them is disabled (_disable_dead_options) - so focus falls forward to the
+#	header, whose buttons are the game's own and are still live. Tab needs a
+#	focused control to start from, so without this the play would have no keyboard
+#	path at all, and the header is the one thing a dead character may still use.
 func focus_first_option() -> void:
-	if options_container.get_child_count() > 0:
-		call_deferred("_focus_option", options_container.get_child(0))
+	var target = _first_pressable_option()
+	if target == null and character_is_dead():
+		target = _first_header_button()
+	if target != null:
+		call_deferred("_focus_option", target)
+
+
+#FUNCTION: The first option on screen the keyboard may stop on
+#Params: None
+#Returns: the first option that is not disabled, or null where every one is
+func _first_pressable_option() -> Control:
+	for option in options_container.get_children():
+		if not option.disabled:
+			return option
+	return null
+
+
+#FUNCTION: The first header button that can be pressed
+#Params: None
+#Returns: the header row's first button that is not disabled, or null
+#Notes: The header's own buttons in the order the scene states them - Save,
+#	History, Chat, Settings, Menu - with the unbuilt Chat skipped, which is what a
+#	disabled button is everywhere.
+func _first_header_button() -> Control:
+	var row = get_node("Screen/HeaderStrip/HeaderScroll/HeaderMargin/HeaderRow")
+	for button in row.get_children():
+		if button is Control and not button.disabled:
+			return button
+	return null
 
 
 func _focus_option(option: Control) -> void:
@@ -1172,7 +1282,55 @@ func _start_conflict(session_source: GDScript, start_locale: Locale) -> void:
 	var pc_stats = Pc_Conflict_Stats_Source.new(pSingleton.pc, character_state)
 	active_conflict = session_source.new(rules, pc_stats, self)
 	active_conflict.connect("finished", self, "_on_conflict_finished")
-	active_conflict.start(start_locale.locale_action_params, start_locale.destinations_array[0])
+	active_conflict.start(start_locale.locale_action_params, start_locale.destinations_array[0],
+		_opponent_for(start_locale.locale_action_params))
+
+#FUNCTION: The person a fight is about, as the module defines them
+#Params: the starting space's action parameters: params[0] names the person, by
+#	the id the module placed them under
+#Returns: an opponent Dictionary for ConflictSession.start(), or {} where the
+#	module does not define one
+#Notes: The name a fight passes is a *person* here where the module has one -
+#	"Prospero", the tag the area placed him under, which is also what an option's
+#	`requires` and a MovePerson action name - and their definition's own `fight`
+#	block is what they are worth: their capability scores and hit points instead
+#	of the demo opponent's for every fight alike. A person the module says
+#	nothing about, and a name that is nobody at all (the demo's own conflict
+#	spaces, which pass "Bandit"), leave this empty and the session builds the
+#	demo's opponent from the name as it always did.
+#	The person is looked for wherever they stand rather than in the starting
+#	space: a fight happens on a space of its own, so the person the fight is
+#	about is the one the module placed, wherever that was (the same whole-module
+#	lookup a move makes, _space_holding).
+func _opponent_for(params: Array) -> Dictionary:
+	if params.size() < 1:
+		return {}
+	var id = str(params[0]).strip_edges()
+	if id == "":
+		return {}
+	var space = _space_holding(id)
+	if space == null:
+		return {}
+	var person = _occupant_record(space, id)
+	if person == null:
+		return {}
+	var definition = loaded_creatures.get(str(person.get("creature", "")), {})
+	if typeof(definition) != TYPE_DICTIONARY:
+		return {}
+	var fight = definition.get("fight")
+	if typeof(fight) != TYPE_DICTIONARY:
+		return {}
+	var named = ModuleText.person_name(person, loaded_creatures)
+	#Written the way rules.make_default_npc() writes the demo opponent - name,
+	#	caps, hp, status - so a session reads one kind of Dictionary either way,
+	#	with the module's own word for when they give up carried beside it.
+	return {
+		"name": id if named == "" else named,
+		"caps": fight.get("caps", {}),
+		"hp": int(fight.get("hp", 0)),
+		"status": {"hidden": false, "dodging": false},
+		"yields_at": int(fight.get("yields_at", 0)),
+	}
 
 #FUNCTION: Forward Conflict Choice
 #Params: the pressed option's destination ("CONFLICT:<kind>:<value>")
@@ -1210,6 +1368,18 @@ func change_node(destinationNode: String, _destinationParams: Array = []) -> voi
 	var target_Locale = get_node_by_name(destinationNode)
 	current_space = target_Locale
 
+	#A dead character goes nowhere and does nothing, so the arriving space is
+	#	rendered and its own action is not run: no flag is set, nobody is moved,
+	#	killed or wounded, nothing is rolled and no fight begins. A room whose
+	#	options are all disabled can be arrived at this way anyway - the way back
+	#	from a fight the player died in comes through here
+	#	(_on_conflict_finished) - and a space whose own option returns the play to
+	#	itself would otherwise be refused by the fight, answered with an error and
+	#	arrived at again, for as long as the player pressed anything.
+	if character_is_dead():
+		show_space(target_Locale)
+		return
+
 	#Run provided action:
 	if target_Locale.locale_action == "ShowText":
 		show_space(target_Locale)
@@ -1226,6 +1396,17 @@ func change_node(destinationNode: String, _destinationParams: Array = []) -> voi
 	elif target_Locale.locale_action == "MovePerson" && \
 			target_Locale.locale_action_params.size() >= 1:
 		_move_person(target_Locale.locale_action_params)
+		show_space(target_Locale)
+	#A death and a wound stand where MovePerson and SetFlag stand: the space that
+	#	runs one is the space the play reads the change on, so it says its own
+	#	words afterwards and neither action is ever run beside a text of its own.
+	elif target_Locale.locale_action == "KillPerson" && \
+			target_Locale.locale_action_params.size() >= 1:
+		_kill_person(target_Locale.locale_action_params)
+		show_space(target_Locale)
+	elif target_Locale.locale_action == "DamagePlayer" && \
+			target_Locale.locale_action_params.size() >= 1:
+		_spend_hit_points(int(target_Locale.locale_action_params[0]))
 		show_space(target_Locale)
 	elif target_Locale.locale_action == "ChangeLocation" && target_Locale.destinations_array.size() == 1:
 		if (target_Locale.locale_action_params.size() == 3):
@@ -1334,6 +1515,43 @@ func _move_person(params: Array) -> void:
 		to.occupants = []
 	to.occupants.append(person)
 	people_moved.append({"person": id, "to": where})
+
+
+#FUNCTION: Take a person out of the module by their death
+#Params: the action's parameters: the person's id
+#Returns: Nothing; an id the module does not have is reported and nothing is
+#	recorded
+#Notes: A death departs the module the way a move with no place does - the
+#	person is out of it either way - and the record says how (people_moved), so
+#	the play-through knows a dead dog from one that trotted off and a load can
+#	put the death back instead of a plain departure (_replay_moves). The source's
+#	deaths are scripts on a conversation entry (deaddog_f7's EffectDeath() on
+#	OBJECT_SELF), which a module document cannot run, so the action is what the
+#	converter writes in their place.
+func _kill_person(params: Array) -> void:
+	var id = str(params[0])
+	var from = _space_holding(id)
+	if from == null:
+		push_warning("KillPerson: %s is not in this module." % id)
+		return
+	from.occupants.erase(_occupant_record(from, id))
+	people_moved.append({"person": id, "to": [], "dead": true})
+
+
+#FUNCTION: Spend hit points from this play-through
+#Params: how many
+#Returns: Nothing; character_state is changed and the sheet box written beside it
+#Notes: Where a space's own prose says the player was hurt, this makes it true -
+#	the original's EffectDamage(1) on GetPCSpeaker() in Sebastian's camp, whose
+#	words the module kept and whose wound was a script's. Hit points stop at 0:
+#	the play-through has no death of its own yet, and a wound lower than none is
+#	not a number a save could state. The sheet box is written in the same breath
+#	because this is not a conflict turn, which draws its own screen
+#	(_draw_character_sheet). The character document is not written to: a wound is
+#	the play-through's (character_state, Documentation/CharacterSchema.md q10).
+func _spend_hit_points(amount: int) -> void:
+	character_state["hp"] = max(0, int(character_state.get("hp", 0)) - amount)
+	_draw_character_sheet()
 
 
 #FUNCTION: The space a person stands in
@@ -1564,7 +1782,10 @@ func _restore_place_states(places) -> void:
 #	itself runs, rather than being read into a state of its own: a move is a
 #	thing that happened and the module document is where the play-through
 #	started from, so putting the people back is making the same moves again -
-#	one way of moving a person stands in the game, and not two.
+#	one way of moving a person stands in the game, and not two. A record that
+#	says the person died is replayed through _kill_person for the same reason:
+#	the play-through is made the same way again, and a death reloaded is a death
+#	and not a person who merely walked off.
 #	A record the module can no longer make - a person the document has stopped
 #	placing, a space it has dropped - is passed over the way a place record is,
 #	and the play goes on: what is restored is what can be.
@@ -1578,7 +1799,9 @@ func _replay_moves(moves) -> void:
 		if id == "":
 			continue
 		var where = entry.get("to")
-		if typeof(where) != TYPE_ARRAY or where.empty():
+		if bool(entry.get("dead", false)):
+			_kill_person([id])
+		elif typeof(where) != TYPE_ARRAY or where.empty():
 			_move_person([id])
 		elif where.size() >= 3:
 			_move_person([id, str(where[0]), str(where[1]), str(where[2])])
