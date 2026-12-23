@@ -398,6 +398,26 @@ func _run() -> void:
 	_check(_value_for("PROFESSION") in GSP.get_professions("BFRPG") and
 		_name_made_of(_value_for("NAME"), GSP.get_name_parts("BFRPG")),
 		"and the name and profession it makes are this system's own")
+	#What a conflict reads is written for every system, not for the engine's own
+	#	sheet alone: the converted CO is what Health comes to, and the value is the
+	#	engine's rather than one of the system's, so the sheet goes on showing the
+	#	six attributes it rolled.
+	var bfrpg_path = CharacterDocument.file_path(SHEET_DIR,
+		CharacterDocument.default_id(_value_for("NAME")))
+	editor._on_Save_Button_pressed()
+	var bfrpg = CharacterDocument.load_path(bfrpg_path)
+	_check(bfrpg.ok and _cap_score(bfrpg.doc, "CO") > 0 and
+		_cap_score(bfrpg.doc, "HEALTH") == _cap_score(bfrpg.doc, "CO"),
+		"a BFRPG character is saved with the Health its converted CO comes to")
+	_check(_cap_score(bfrpg.doc, "DEFENSE") == 0,
+		"and with a Defense of nothing, which is what its capabilities defend with")
+	yield(_new_character(), "completed")
+	editor._on_FileDialog_file_selected(bfrpg_path)
+	_check(_labels() == ["NAME", "PROFESSION", "QUOTE", "STR", "INT", "WIS", "DEX",
+		"CON", "CHR"],
+		"opening it again shows the system's own attributes, not the engine's values")
+	_check(_value_for("HEALTH") == "" and _value_for("CO") == "",
+		"so a value the game derives is no row of this sheet")
 
 	#A file that is not a character document is refused, not read halfway.
 	var bad_path = SHEET_DIR + "/not_a_character.json"

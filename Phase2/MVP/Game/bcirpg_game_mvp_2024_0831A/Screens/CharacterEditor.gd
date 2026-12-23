@@ -741,7 +741,10 @@ func _save_character_document() -> void:
 #	capacity panel is a capability with a panel's own fields. A percentile sheet
 #	is read straight into the backend values it is kept as; a system sheet is read
 #	in its own notation and converted by GSP.char_sheet_converter, which is how an
-#	imported sheet becomes backend values too.
+#	imported sheet becomes backend values too. Either way the character is left
+#	with the values a game reads beside its sheet: the conversion writes the
+#	backend values and no derived one, so the derived ones are added after it
+#	(playerCharacterTemplate.ensure_derived).
 #	A rolled row shows the number its dice came to, and the sheet has no column for
 #	the dice behind it: the dice are the character's own record of how it was made,
 #	and they are what the conversion reads. So the roll hands back what it dealt,
@@ -816,6 +819,12 @@ func _read_sheet_into_character(pools: Dictionary = {}) -> void:
 				out_index = out_index + 1
 	#	Ref: char_sheet_converter (game:String, source_char:playerCharacterTemplate, char_in:bool)
 		character = GSP.char_sheet_converter(editor_system, character, true)
+		#The conversion writes the backend values and no derived one, so the
+		#	values the game reads beside the sheet -- Health, Defense, Vision --
+		#	are added here. They are the engine's, not the system's, so they are
+		#	marked the way the conversion marks what it writes and the sheet goes
+		#	on showing the system's own attributes.
+		character.ensure_derived(false)
 
 
 #FUNCTION: Read one labelled row into the character

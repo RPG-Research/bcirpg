@@ -12,6 +12,7 @@ extends MainLoop
 const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
 const CharacterSheet = preload("res://globalScripts/playerCharacterTemplate.gd")
 const Capability = preload("res://globalScripts/Char_Capability.gd")
+const PcConflictStats = preload("res://gamePlay/conflict/PcConflictStats.gd")
 
 const DIR = "user://character_document_test"
 
@@ -178,6 +179,50 @@ func _run() -> void:
 		"and so is a file that is not a .json")
 	_check(File.new().file_exists(DIR + "/notes.txt"), "which is left where it is")
 
+	# The values a game reads beside the sheet. A conversion writes the fourteen
+	#	backend values and nothing else, so Health -- which a conflict requires
+	#	and refuses a character without (PcConflictStats.find_start_problem) --
+	#	used to exist on a percentile character only, and a character written in
+	#	another system reached a fight without it. What a read of a document adds
+	#	is the engine's rather than the system's, so the sheet keeps showing the
+	#	system's own attributes.
+	var foreign_doc = _foreign_character_document()
+	var from_foreign = CharacterSheet.new()
+	CharacterDocument.apply(foreign_doc, from_foreign)
+	var health = _capability(from_foreign, "Health")
+	_check(health != null and int(health.score) == 80,
+		"a character of another system is given the Health its CO comes to")
+	_check(health != null and str(health.Game_Name) == "NA",
+		"marked as the engine's, not as a row of the system's sheet")
+	_check(_capability(from_foreign, "Defense") != null and
+		_capability(from_foreign, "Vision") != null,
+		"and Defense and Vision beside it")
+	_check(PcConflictStats.new(from_foreign).find_start_problem(["AG", "ST", "IN"]) == "",
+		"so a conflict starts against a character of any system, which is what it refused")
+
+	# A character that carries Health carries the number it has: a Health below
+	#	CO is a wound, and reading the character back must not heal it.
+	var wounded_doc = foreign_doc.duplicate(true)
+	wounded_doc["player_capabilities"].append(_made_cap("HEALTH", 30).to_dict())
+	var wounded = CharacterSheet.new()
+	CharacterDocument.apply(wounded_doc, wounded)
+	var wounded_health = _capability(wounded, "HEALTH")
+	_check(wounded_health != null and int(wounded_health.score) == 30,
+		"a Health the character already carries is left as it is")
+	_check(_capability(wounded, "Health") == null and
+		wounded.player_capabilities.size() == from_foreign.player_capabilities.size(),
+		"and no second one is added beside it, whatever case it is written in")
+
+	# The engine's own sheet is the one sheet these values are a part of: there
+	#	they are rows, as they are on the sheet the editor draws.
+	var engine_doc = foreign_doc.duplicate(true)
+	engine_doc["system"] = CharacterDocument.NATIVE_SYSTEM
+	var engine_char = CharacterSheet.new()
+	CharacterDocument.apply(engine_doc, engine_char)
+	var engine_health = _capability(engine_char, "Health")
+	_check(engine_health != null and str(engine_health.Game_Name) != "NA",
+		"while on the engine's own sheet the derived value is a row like any other")
+
 	_clean(DIR)
 	print("--- %d failure(s) ---" % failures)
 	if failures > 0:
@@ -196,9 +241,44 @@ func _id_wipe(doc: Dictionary) -> void:
 
 func _capability(pc, cap_name: String):
 	for cap in pc.player_capabilities:
-		if cap.name == cap_name:
+		if str(cap.name) == cap_name:
 			return cap
 	return null
+
+
+# A character document of another system, as the editor writes one: the system's
+#	own attribute in its notation, the backend values the conversion made from it
+#	(marked "NA", so the sheet does not show them), and no derived value -- which
+#	is the character a conflict used to refuse. It carries the backend values this
+#	test reads: CO, which Health is derived from, and the three a conflict
+#	requires. A document the editor saves has all fourteen.
+func _foreign_character_document() -> Dictionary:
+	var pc = CharacterSheet.new()
+	pc.id = "theodred"
+	pc.name = "Theodred"
+	pc.profession = "Fighter"
+	pc.system = "BFRPG"
+	pc.player_capabilities = [
+		_made_cap("CON", 16, "CON", false, "16"),
+		_made_cap("CO", 80, "NA"),
+		_made_cap("AG", 60, "NA"),
+		_made_cap("ST", 70, "NA"),
+		_made_cap("IN", 50, "NA")]
+	return CharacterDocument.document(pc)
+
+
+# A capability to write a document with: its name and score, the name the
+#	system's notation gives it (null when the sheet does not show it), whether
+#	the sheet shows it, and the value it was written as.
+func _made_cap(cap_name: String, score, game_name = null, to_display: bool = true,
+		raw = null):
+	var cap = Capability.new()
+	cap.name = cap_name
+	cap.score = score
+	cap.Game_Name = game_name
+	cap.Game_toDisplay = to_display
+	cap.Game_Raw = raw
+	return cap
 
 
 func _listed(characters: Array, file_name: String):

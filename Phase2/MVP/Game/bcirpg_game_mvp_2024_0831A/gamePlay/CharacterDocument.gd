@@ -22,6 +22,11 @@ const FileNames = preload("res://gamePlay/FileNames.gd")
 const SUPPORTED_VERSION = 1
 const DEFAULT_DIR = "user://characters"
 
+#The engine's own sheet, the notation its fourteen backend values are written
+#	in. A character of any other system has been converted into these values; a
+#	character of this one is kept as them.
+const NATIVE_SYSTEM = "BCIRPG_PERCENTILE"
+
 #The template's own fields, written out rather than reflected.
 const OWN_STRINGS = ["id", "name", "profession", "quote", "system",
 	"output_A_label", "output_B_label"]
@@ -43,9 +48,18 @@ static func document(character) -> Dictionary:
 #FUNCTION: Load a document into a character template
 #Params: the document, and the template to fill
 #Returns: Nothing; keys the document does not know are ignored
+#Notes: The one way a document becomes a character, so what every read of one
+#	shares belongs here. What it does beyond the document's own fields is give
+#	the character the values the game reads beside its sheet: Health, Defense and
+#	Vision are derived here for every system
+#	(playerCharacterTemplate.ensure_derived), and are the engine's rather than
+#	rows when the sheet is not the engine's own. A character that already carries
+#	them keeps what it carries, so a wound is not healed by being loaded.
 static func apply(doc: Dictionary, character) -> void:
 	if character != null and character.has_method("from_dict"):
 		character.from_dict(doc)
+		if character.has_method("ensure_derived"):
+			character.ensure_derived(str(doc.get("system", "")) == NATIVE_SYSTEM)
 
 
 #FUNCTION: Check a character document

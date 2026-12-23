@@ -5,8 +5,12 @@
 #	Capability names are matched case-insensitively ("Health" == "HEALTH").
 #	A missing capability is reported loudly instead of being treated as 0. The
 #	earlier version returned 0, which is why some characters started a fight
-#	with 0 HP: "Health" (and AG, ST, ...) only exist on BCIRPG_PERCENTILE
-#	characters, and Health is calculated from CO when the character is saved.
+#	with 0 HP: Health and the abilities a conflict needs were derived for a
+#	percentile character only, so a character of any other system reached a fight
+#	without them. They are derived for every system now, as a sheet is read in
+#	(playerCharacterTemplate.ensure_derived), so what reaches the message below
+#	is a character that carries none of them rather than one written as another
+#	system.
 
 extends Reference
 
@@ -34,12 +38,13 @@ func find_start_problem(required_caps: Array) -> String:
 			missing.append(cap_name)
 	if missing.size() > 0:
 		return ("The character '%s' is missing capabilities this conflict needs: %s. " +
-			"The conflict system currently needs a BCIRPG_PERCENTILE character: " +
-			"a character is written in a system, so choose one of those on the new " +
-			"game screen, or make one in the character editor and choose it there.") % [str(_pc.name), PoolStringArray(missing).join(", ")]
+			"These are written beside the sheet when the character editor saves a " +
+			"character -- in any system, since the system's values are converted " +
+			"into them -- so open this character in the editor and save it, or make " +
+			"one there and choose it.") % [str(_pc.name), PoolStringArray(missing).join(", ")]
 	if get_hp() <= 0:
-		return ("The character '%s' has %d Health. Health is calculated from CO when the " +
-			"character is saved, so check the CO score.") % [str(_pc.name), get_hp()]
+		return ("The character '%s' has %d Health. Health is read off CO when the " +
+			"character's sheet is read in, so check the CO score.") % [str(_pc.name), get_hp()]
 	return ""
 
 #FUNCTION: Has capability

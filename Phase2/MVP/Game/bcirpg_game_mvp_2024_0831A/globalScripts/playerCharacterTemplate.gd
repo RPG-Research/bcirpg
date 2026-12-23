@@ -15,11 +15,53 @@ func populate_default_character() -> void:
 		var current = Capability_Source.new()
 		current.name = ability
 		player_capabilities.append(current)
-	for specials in ["Health","Defense","Vision"]:
-		var current = Capability_Source.new()
-		current.name = specials
-		player_capabilities.append(current)
-	
+	ensure_derived(true)
+
+#FUNCTION: Give the sheet the values it derives, where it does not carry them
+#Params: whether the sheet is the engine's own -- the native system's -- or a
+#	system's notation written over it
+#Returns: Nothing; Health, Defense and Vision are added where the sheet has no
+#	capability of that name, and what was added is derived from the sheet
+#Notes: Health is what a conflict reads and refuses a character without
+#	(PcConflictStats.find_start_problem), so every character has it whatever
+#	system its sheet is written in. The conversion over a system sheet writes the
+#	fourteen backend values and no derived one
+#	(GSP_Lookups._build_percentile_char), so this is called after it, as it is
+#	called after the sheet is read
+#	(CharacterEditor._read_sheet_into_character) and after a document is applied
+#	(CharacterDocument.apply).
+#	A capability the sheet already carries is left as it is rather than
+#	recomputed: that number is the character's, and a Health below CO is a wound
+#	(PcConflictStats.take_damage), which reading a character back must not heal.
+#	On a sheet that is not the engine's own, what is added is marked the way the
+#	conversion marks the backend values it writes: Game_Name "NA", which says
+#	engine-side rather than a row. So the sheet goes on showing the system's own
+#	attributes -- the editor draws a row per capability whose Game_Name is not
+#	"NA" -- and reading it back does not take these three for the system's.
+func ensure_derived(engine_sheet: bool) -> void:
+	if _add_capability("Health", engine_sheet):
+		set_health()
+	if _add_capability("Defense", engine_sheet):
+		set_defense()
+	_add_capability("Vision", engine_sheet)
+
+#FUNCTION: Add a capability the sheet does not carry
+#Params: the capability's name, and whether the sheet is the engine's own
+#Returns: true when one was added, false when the sheet already has that name
+#Notes: Matched by name and case-insensitively, the way PcConflictStats finds
+#	the capabilities it needs, so a sheet that writes its own "health" is not
+#	given a second one beside it.
+func _add_capability(cap_name: String, engine_sheet: bool) -> bool:
+	for x in player_capabilities:
+		if str(x.name).to_upper() == cap_name.to_upper():
+			return false
+	var current = Capability_Source.new()
+	current.name = cap_name
+	if not engine_sheet:
+		current.Game_Name = "NA"
+	player_capabilities.append(current)
+	return true
+
 func set_health () -> void: 
 	var health_calc = 0
 	for x in player_capabilities:

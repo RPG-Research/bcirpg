@@ -147,9 +147,11 @@ func _on_GenreOption_item_selected(index: int) -> void:
 #Returns: Nothing; the row says the character's name, the system its sheet is
 #	written in, or that none is chosen
 #Notes: The system is shown because it is the character's, not the player's
-#	setting, and it is what the game's rules are read in: a module that needs a
-#	percentile character refuses an OpenD6 one, and saying which it is here is
-#	where that can be seen before play starts.
+#	setting, and it is the notation the sheet is read and shown in. What play
+#	reads is the engine's own values, which a character of any system has been
+#	converted into and had derived beside it (CharacterDocument.apply), so the
+#	row tells the player which character they are about to play and how its sheet
+#	is written rather than warning them off one.
 func _show_current_character() -> void:
 	var path = str(session.pending_character_path)
 	if path == "" or not File.new().file_exists(path):

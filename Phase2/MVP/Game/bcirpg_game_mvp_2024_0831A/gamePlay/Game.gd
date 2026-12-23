@@ -1476,7 +1476,11 @@ func load_game_save(path: String) -> void:
 	#written before that record existed keeps the settings' answer.
 	if typeof(save.get("player")) == TYPE_DICTIONARY:
 		played_player = save.get("player").duplicate(true)
-	pSingleton.pc.from_dict(save.character)
+	#The save's character block is a character document, so it comes in through
+	#	the one way a document becomes a character: this gives the character the
+	#	values the game reads beside its sheet, which a save written before they
+	#	were derived for its system does not carry. See CharacterDocument.apply.
+	CharacterDocument.apply(save.character, pSingleton.pc)
 	_set_place(found["region"], found["location"], found["location"].contained_subLocations)
 	show_space(found["space"])
 
