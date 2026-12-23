@@ -91,6 +91,7 @@ A space is what the player is in: a node with prose and choices.
 | `action_params` | that action's parameters, in order, as strings |
 | `text` | the prose shown, carrying `**/word**` genre flags — opaque to the schema |
 | `options` | `[ { label, goto, requires? } ]`: the choices, in order |
+| `conversation` | the dialogue this space is an entry of, by its resref (§4); absent on an ordinary space |
 | `provisions` | what may start here (§4); absent when nothing does |
 | `occupants` | who is standing here (§4): `[ { id, creature, name?, conversation?, provisions? } ]`, where `id` is the tag the module placed them under; absent when nobody is |
 
@@ -310,12 +311,14 @@ What else travels with the occupant, each present only when the module supplied 
 - `conversation` — the dialogue the placement carries, by its resref. A space can hold two people
   carrying different conversations, so this is per person and not per space. The dialogue itself is
   not stored apart from the places it runs in: the module holds it as the spaces its entries are,
-  named `<branch>__<resref>_eNN`, and `middleware/module/Conversations.gd` reads that convention
-  (the resrefs a document holds, one conversation's entries, where its first entry sits). The
-  creature editor and the place form pick the resref from what the document holds and offer to
-  open the first entry's space window; the place form treats its item, creature and destination
-  pickers the same way, each carrying Open to the record it names. `ModuleEditor.md` has the
-  foreign-key treatment and which gate refuses a name no space answers.
+  each saying so in its own `conversation` (a space's own field in §2), and
+  `middleware/module/Conversations.gd` reads that field (the resrefs a document holds, one
+  conversation's entries, where its first entry sits). A file written before the field is still
+  read: there the entry's id spells the dialogue, `<branch>__<resref>_eNN`, and the reader takes
+  that as the fallback. The creature editor and the place form pick the resref from what the
+  document holds and offer to open the first entry's space window; the place form treats its item,
+  creature and destination pickers the same way, each carrying Open to the record it names.
+  `ModuleEditor.md` has the foreign-key treatment and which gate refuses a name no space answers.
 - `provisions` — what the person starts holding, in the same shape and by the same rule as a
   space's: held by the holder, so a person's kit is written on the person. The opening
   paragraph's "in time, a character's starting kit" is this holder; a placed person's holdings
@@ -379,7 +382,7 @@ that separates the two.
 | --- | --- | --- |
 | 1 | One `version` for the document, or one per subschema so `regions`, `items` and `creatures` can change independently? | #120 |
 | 2 | What happens to the two pre-tree XML shapes: refuse them as not modules, or import them by wrapping their elements as spaces in a named location? | #120 |
-| 3 | Aurora has entities beyond areas and their objects — conversations, stores, scripts, factions. Which of those live at the module level here, and which in a location? The converted module answers the first of them partway: a conversation is carried by the creature definition that has it and by the occupant it was placed as, so it is per person within a space and not a module-level record. Stores, scripts and factions are still open. No module XML has any of them yet. | #120, #129 |
+| 3 | Aurora has entities beyond areas and their objects — conversations, stores, scripts, factions. Which of those live at the module level here, and which in a location? The converted module answers the first of them partway: a conversation is carried by its entry spaces, each naming it in `conversation`, and by the creature definition that has it and the occupant it was placed as, so it is per person within a space and per entry within a location, and not a module-level record. Stores, scripts and factions are still open. No module XML has any of them yet. | #120, #129 |
 | 4 | Is a location or a space the placeable-object level (Aurora's area)? Placement today is per space; an object placed "in the area" has no expression. The converted module put an area's placed objects on that area's hub space, which is a choice, not an answer. | #125 |
 | 5 | Provisions are "what may be found"; when and how often does a provision materialise, and how does the save record which have? | #125, #127 |
 | 6 | Should a container's `contents` be a provision at all, or the container definition's default kit, with per-placement overrides? Today the placement carries them — and the creature side has already answered it that way, since an occupant keeps only the words its own placement supplies. | #125 |

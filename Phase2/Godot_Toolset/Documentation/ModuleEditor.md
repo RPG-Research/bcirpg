@@ -402,22 +402,26 @@ space by id.
 
 **A conversation is a reference, not a word** (q3). A creature definition and an occupant placement
 carry `conversation` by the resref of a dialogue, and the module holds the dialogue as the spaces
-its entries are: the converter names a group `<location-slug>__<resref>` and each entry `_eNN`, and
-`middleware/module/Conversations.gd` reads that convention in one place — the resrefs a document
-holds, the entry spaces of one, where its first entry sits. Both fields are therefore picked from
-the conversations the document holds rather than typed, and each picker carries a small **Open**
-button that follows the reference to the conversation's first entry's window, which is the place
-window where its choices are typed and followed. A name no space answers — a file written by hand,
-or one whose spaces have not caught up — is kept and marked "not in the module", with Open disabled,
-rather than rewritten; the items side's save gate refuses it, while a load tolerates it so the file
-can be opened and fixed, and the regions side reports a placement's dangling name as a warning
-rather than a refusal, because the game's validator reads the field as a string and asks it for
-prose (`RegionsDocument._conversation_warnings`). Every picker in the space form that names
-another record is treated this way, not the conversation alone: a choice's destination carries
-Open to the space it leads to, and an item or a creature placement carries Open to that
-definition's own window — the same scene and key the module tree's rows use, so a record is one
-window whichever door asked. Each says the same two things: what the document holds is offered,
-and a name it does not is kept, marked "not in the module", and left with Open disabled.
+its entries are: each entry space says so in its own `conversation`, and
+`middleware/module/Conversations.gd` reads that field in one place — the resrefs a document
+holds, the entry spaces of one, where its first entry sits. A file written before the field is
+still read: the converter named a group `<location-slug>__<resref>` and each entry `_eNN`, and the
+reader falls back to that spelling of the entry's id, so the field is data where the id is only a
+convention, and a resref holding a double underscore needs the field to be found. Both fields are
+therefore picked from the conversations the document holds rather than typed, and each picker
+carries a small **Open** button that follows the reference to the conversation's first entry's
+window, which is the place window where its choices are typed and followed. A name no space
+answers — a file written by hand, or one whose spaces have not caught up — is kept and marked "not
+in the module", with Open disabled, rather than rewritten; the items side's save gate refuses it,
+while a load tolerates it so the file can be opened and fixed, and the regions side reports a
+placement's dangling name as a warning rather than a refusal, because the game's validator reads
+the field as a string and asks it for prose (`RegionsDocument._conversation_warnings`). Every
+picker in the space form that names another record is treated this way, not the conversation
+alone: a choice's destination carries Open to the space it leads to, and an item or a creature
+placement carries Open to that definition's own window — the same scene and key the module tree's
+rows use, so a record is one window whichever door asked. Each says the same two things: what the
+document holds is offered, and a name it does not is kept, marked "not in the module", and left
+with Open disabled.
 
 **A save of one section is not refused by another section's problems.** That came out of driving the
 window: `RegionsDocument.save_path` checked the regions rules and then handed the document to
@@ -595,17 +599,24 @@ a card let go, the wheel, a pan released — and one write serves a burst of the
 end of the frame; it is read when a window opens on the file, before the map is drawn, so the map
 opens where it was left, and a second window on the file opens there too. A saved place for a
 space the document no longer draws is dropped by the next write rather than kept for a space that
-may come back. Two buttons in the map's header put the cards back in an arrangement rather than
+may come back. Three buttons in the map's header put the cards back in an arrangement rather than
 the author's: **Auto-arrange** is the way back to the layout the walk makes — it forgets the dragged
 places, lays the spaces out again from the start, puts the zoom back at one and the pan at its
 corner, and writes what it made, so the settings hold the arrangement and not the drag that was
-forgotten. **Auto-arrange by place** does the same to the view but groups the cards by where they
-live instead of by the walk: a region's locations stand side by side in the document's order, each
-a stack of the spaces in it, and the next region's band starts below the deepest location above it.
-Nothing is pooled in a row of its own there — a space nothing reaches sits in its place like any
-other, with its NOT REACHED badge saying so — and the address's own indices group the cards, so a
-rename does not move them. The arrangement chosen is kept while the window is open: a card added
-or forgotten afterwards goes where that arrangement would put it.
+forgotten. **By place** does the same to the view but groups the cards by where they live instead
+of by the walk, and groups it in two dimensions: a location's spaces are one block of closeness,
+packed in a grid as square as their count allows — the first at the top left, then across and down
+— the location blocks of a region are a grid of their own, as square as their count allows, in the
+document's order, and the next region's grid starts below the one above it. The gaps grow with the
+group — cards within a block, blocks within a region, regions above one another — so each reads as
+a group within the one above it. **By place, then walk** groups them the same way and fills each
+location's block in the order the walk from the start reaches its spaces, a space nothing reaches
+last, since the walk says nothing about it; the locations themselves keep the document's order
+either way, the place grouping the cards and the walk only ordering what is inside one. Nothing is
+pooled in a row of its own there — a space nothing reaches sits in its block like any other, with
+its NOT REACHED badge saying so — and the address's own indices group the cards, so a rename does
+not move them. The arrangement chosen is kept while the window is open: a card added or forgotten
+afterwards goes where that arrangement would put it.
 
 The map also turned up a fault in the window's chrome older than it. A hosted scene's controls can
 stand outside the panel — the map's cards are clipped by their canvas, and clipping is drawing and
@@ -674,13 +685,16 @@ than repairing one:
   while this one changed `regions`, and a region's and a location's description written with the
   name while a space's is refused, and a person carrying a conversation the document holds no
   entry for warned about rather than refused — 267 checks;
-- a `conversations_test` for the reader that finds a module's conversations in its space ids
-  (`middleware/module/Conversations.gd`): the resrefs in document order and each once, the entry
-  spaces of one conversation across locations, where a conversation starts, the last-`__` and
-  `_eNN` rule (an ordinary space, an id with no entry number and a number that is not digits all
-  name no conversation, and a resref's own underscores and an entry past the ninety-ninth are part
-  of the name), and a document with no regions or malformed records answering nothing rather than
-  failing — 18 checks;
+- a `conversations_test` for the reader that finds a module's conversations in its spaces' own
+  `conversation` field and, for a file written before the field, in their ids
+  (`middleware/module/Conversations.gd`): the resrefs in document order and each once, the field
+  naming a conversation whatever the id spells, an overridden spelling naming none, and a resref
+  holding a double underscore found only through the field, the entry spaces of one conversation
+  across locations, where a conversation starts, the last-`__` and `_eNN` fallback rule (an
+  ordinary space, an id with no entry number and a number that is not digits all name no
+  conversation, and a resref's own underscores and an entry past the ninety-ninth are part of the
+  name), and a document with no regions or malformed records answering nothing rather than
+  failing — 27 checks;
 - a `regions_editor_test` for the window, in the tree with its first pass and rewritten by its fifth:
   the list of regions with its two columns and what each holds, the bar's summary of what the rules
   say and what is marked where they are broken, the places under a region opened from its window's
@@ -778,11 +792,12 @@ than repairing one:
   keep — a card let go writing its place under the module's path while the document is untouched,
   the wheel's scale kept beside it, a window opened on the module again laying the card where it
   was left and at that scale, auto-arrange putting the scale back at one and the pan at its corner
-  and the cards where the walk lays them, auto-arrange by place grouping them by region, location
-  and space with the deepest location setting the band below it, the settings holding each
-  arrangement it made and the walk's button laying the walk again after it, and a saved place
-  for a space the map no longer draws dropped by the next write; and the states with
-  no module, and with a file that cannot be read — 171 checks;
+  and the cards where the walk lays them, by place grouping them by region, location and space in
+  blocks of closeness with the next region's grid below the one above it, by place, then walk
+  filling a location's block in the order the walk reaches it and putting the spaces nothing
+  reaches last, the settings holding each arrangement it made and the walk's button laying the walk
+  again after it, and a saved place for a space the map no longer draws dropped by the next write;
+  and the states with no module, and with a file that cannot be read — 190 checks;
 - a conversion check beside them: `Module_Demo_003_Loc.xml` and `Module_Demo_003_Loc.json`
   already agree as data (`ModuleSchemas.md` §5), so reading the document and writing it again is
   asserted to be a no-op, and the two legacy shapes of §3 are asserted to be refused (or

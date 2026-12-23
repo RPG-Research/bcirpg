@@ -23,9 +23,10 @@
 #	space it is drawn in while the canvas is zoomed; the view the settings keep -
 #	a dragged card's place, the scale and the pan written as a gesture ends, a
 #	window opened afterwards standing where the last one was left, auto-arrange
-#	laying the map out from the walk again, and a place for a space the map no
-#	longer draws dropped; and the states with no module or a file that cannot be
-#	read.
+#	laying the map out from the walk again, the by-place button grouping the
+#	cards in blocks with the third filling them by the walk, and a place for a
+#	space the map no longer draws dropped; and the states with no module or a
+#	file that cannot be read.
 #	Everything is read off the window's own nodes and the document it holds, so
 #	what is checked is what an author sees rather than a helper's report.
 #	Run: godot3 --no-window --path Main res://test_scripts/regions_canvas_test.tscn
@@ -67,6 +68,7 @@ var module_b = ""
 var module_c = ""
 var module_d = ""
 var module_e = ""
+var module_f = ""
 var bad = ""
 
 
@@ -89,12 +91,14 @@ func _ready() -> void:
 	module_c = home + "/Module_C.json"
 	module_d = home + "/Module_D.json"
 	module_e = home + "/Module_E.json"
+	module_f = home + "/Module_F.json"
 	bad = home + "/Bad.json"
 	_write_json(module_a, _module())
 	_write_json(module_b, _no_start())
 	_write_json(module_c, _fan_module())
 	_write_json(module_d, _blank_goto())
 	_write_json(module_e, _loop_module())
+	_write_json(module_f, _walk_places())
 	_write_text(bad, "{ not json")
 
 	host = Control.new()
@@ -785,8 +789,10 @@ func _states() -> void:
 # the author's view of the module: they are written to the settings file as a
 # gesture ends, not to the module, and a window opened on the module afterwards
 # puts them back. Auto-arrange forgets them and lays the map out from the start
-# again, Auto-arrange by place forgets them and groups the cards by where they
-# live, and a place kept for a space the map no longer draws is dropped.
+# again, By place forgets them and groups the cards by where they live in blocks
+# of closeness, By place, then walk fills each location's block in the order the
+# walk reaches its spaces, and a place kept for a space the map no longer draws is
+# dropped.
 func _view() -> void:
 	CurrentModule.open(module_a)
 	canvas.refresh()
@@ -886,15 +892,15 @@ func _view() -> void:
 		"zoomed out, a caret is drawn at the size it has at zoom one, not smaller")
 	canvas.zoom.rect_scale = Vector2.ONE
 
-	# Auto-arrange by place forgets the dragged places as well, and groups the
-	# cards by where they live: a location's spaces are one column in the
-	# document's order, the locations of a region stand side by side, and a
-	# region's band starts below the deepest location above it.
+	# By place forgets the dragged places as well, and groups the cards by where
+	# they live: a location's spaces are one block packed as square as they make,
+	# in the document's order, the location blocks of a region are a grid of their
+	# own, and a region's grid starts below the one above it.
 	var grouped = canvas._layout_by_place(canvas.map.cards(canvas.doc))
 	canvas.places_button.emit_signal("pressed")
 	yield(get_tree(), "idle_frame")
 	_check(canvas.zoom.rect_scale == Vector2.ONE and canvas.zoom.rect_position == Vector2.ZERO,
-		"auto-arrange by place puts the canvas back at its scale and corner")
+		"by place puts the canvas back at its scale and corner")
 	var grouped_cards = _by_id()
 	var boat = grouped_cards["Boat_000"]
 	var rocks = grouped_cards["Boat_001"]
@@ -903,18 +909,18 @@ func _view() -> void:
 	var dock = grouped_cards["Dock_000"]
 	_check(boat.rect_position == grouped[canvas._key(boat.at)],
 		"a card stands where its place says")
-	_check(rocks.rect_position.x == boat.rect_position.x \
-			and orphan.rect_position.x == boat.rect_position.x,
-		"one location's spaces are one column")
-	_check(boat.rect_position.y < rocks.rect_position.y \
-			and rocks.rect_position.y < orphan.rect_position.y,
-		"stacked in the document's order")
-	_check(sea.rect_position.x > boat.rect_position.x \
-			and sea.rect_position.y == boat.rect_position.y,
-		"the next location of the region stands beside it")
+	_check(rocks.rect_position.y == boat.rect_position.y \
+			and rocks.rect_position.x > boat.rect_position.x,
+		"one location's spaces are packed in a block, two across")
+	_check(orphan.rect_position.x == boat.rect_position.x \
+			and orphan.rect_position.y > boat.rect_position.y,
+		"and the third below them")
+	_check(sea.rect_position.y == boat.rect_position.y \
+			and sea.rect_position.x > orphan.rect_position.x,
+		"the next location of the region is a block beside the first")
 	_check(dock.rect_position.y > orphan.rect_position.y \
 			and dock.rect_position.x == boat.rect_position.x,
-		"and the next region's band starts below the deepest location above it")
+		"and the next region's blocks start below the one above")
 	stored = Settings.get_value(canvas.VIEW_SECTION, module_a, {})
 	places = stored.get(canvas.PLACES_KEY, {}) if typeof(stored) == TYPE_DICTIONARY else {}
 	_check(places.get(canvas._key(boat.at)) == boat.rect_position,
@@ -927,6 +933,34 @@ func _view() -> void:
 	var walked = _by_id()["Boat_001"]
 	_check(walked.rect_position == expected[canvas._key(walked.at)],
 		"the walk's auto-arrange still lays the spaces by the walk")
+
+	# By place, then walk: the same blocks, filled in the order the walk reaches
+	# each location's spaces rather than the document's - here the start "Second"
+	# is written after "First", and "Unreached" is pointed at by nothing - with
+	# the locations themselves still in the document's order.
+	CurrentModule.open(module_f)
+	canvas.refresh()
+	yield(get_tree(), "idle_frame")
+	canvas.place_walk_button.emit_signal("pressed")
+	yield(get_tree(), "idle_frame")
+	var in_walk = _by_id()
+	_check(in_walk["Second"].rect_position.y == in_walk["First"].rect_position.y \
+			and in_walk["Second"].rect_position.x < in_walk["First"].rect_position.x,
+		"by place, then walk fills the block in the order the walk reaches it")
+	_check(in_walk["Unreached"].rect_position.x == in_walk["Second"].rect_position.x \
+			and in_walk["Unreached"].rect_position.y > in_walk["Second"].rect_position.y,
+		"with a space nothing reaches last")
+	_check(in_walk["Hall_000"].rect_position.y == in_walk["Second"].rect_position.y \
+			and in_walk["Hall_000"].rect_position.x > in_walk["First"].rect_position.x,
+		"and the locations of the region beside one another, in the document's order")
+	_check(in_walk["Field_000"].rect_position.x == in_walk["Second"].rect_position.x \
+			and in_walk["Field_000"].rect_position.y > in_walk["Hall_000"].rect_position.y,
+		"with the next row of the region's grid starting back at the left")
+	canvas.places_button.emit_signal("pressed")
+	yield(get_tree(), "idle_frame")
+	var by_document = _by_id()
+	_check(by_document["First"].rect_position.x < by_document["Second"].rect_position.x,
+		"by place alone keeps the document's order in the block")
 
 
 # ============================================================
@@ -1039,6 +1073,36 @@ func _loop_module() -> Dictionary:
 					], true),
 					_space("Shore_000", "The shore.", []),
 				]}]},
+		],
+		"items": {"item_definitions": []},
+		"creatures": {"creature_definitions": []},
+	}
+
+
+# A location whose spaces the walk reaches in a different order than the document
+# holds them - the start is written second - with a space nothing reaches after
+# them, and two more locations, which the walk never arrives at, so the region's
+# grid of blocks has a second row, for the arrangement that fills a block by the
+# walk and leaves the locations in the document's order.
+func _walk_places() -> Dictionary:
+	return {
+		"version": "module-schema-draft-1",
+		"module": "Module_F",
+		"system": "OPEND6",
+		"regions": [
+			{"name": "Realm", "description": "", "locations": [
+				{"name": "Yard", "description": "", "spaces": [
+					_space("First", "", [{"label": "Back", "goto": "Second"}]),
+					_space("Second", "The start.", [{"label": "On", "goto": "First"}], true),
+					_space("Unreached", "", []),
+				]},
+				{"name": "Hall", "description": "", "spaces": [
+					_space("Hall_000", "", []),
+				]},
+				{"name": "Field", "description": "", "spaces": [
+					_space("Field_000", "", []),
+				]},
+			]},
 		],
 		"items": {"item_definitions": []},
 		"creatures": {"creature_definitions": []},

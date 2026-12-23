@@ -1,21 +1,25 @@
 #CONVERSATIONS:
-#	The conversations a module document holds, found by the ids of the spaces
-#	their entries are. The schema has no conversation record: a dialogue is a group
-#	of spaces in the location where it happens, and the group is named by a
-#	convention - the branch the converter gives it, then `_e` and the entry's
-#	number, so `Prospero's_abode__p1_b12_final_ft_e00` is the first entry of
-#	`p1_b12_final_ft` in that location, and an entry of a dialogue nothing carries
-#	is `unplaced__p1d10seb_dialog1_e00` in the synthetic location the converter
-#	keeps for them. The branch is the text before the last `__` in the id and the
-#	resref is what follows it, up to the `_eNN` suffix: a converter branch is
-#	`<location-slug>__<resref>`, and an unplaced conversation's is
-#	`unplaced__<resref>`.
-#	A creature definition and an occupant placement carry a conversation by that
-#	resref, so the two halves of the module have to be read together. This is the
-#	one reader of the convention, the way the game reads a conversation through the
-#	choice that offers it: the picker each field is chosen with, the check that a
-#	chosen name is one the document holds, and the door that opens the conversation
-#	in its own window all come here rather than each spelling the ids out.
+#	The conversations a module document holds, found by the spaces' own
+#	`conversation` field. The schema still has no conversation record: a dialogue
+#	is a group of spaces in the location where it happens, and each entry names
+#	the resref of the dialogue it belongs to, so every entry of `p1_b12_final_ft`
+#	in Prospero's abode says so, and an entry of a dialogue nothing carries is in
+#	the synthetic location the converter keeps for them. The field is what a
+#	reader trusts, because a resref may hold anything in it - the field carries
+#	the name as data, where a space's id cannot be counted on to spell it.
+#	A file written before the field is still read: there the dialogue is found by
+#	the id convention instead - the branch the converter gives it, then `_e` and
+#	the entry's number, so `Prospero's_abode__p1_b12_final_ft_e00` is the first
+#	entry of `p1_b12_final_ft` in that location. The branch is the text before the
+#	last `__` in the id and the resref is what follows it, up to the `_eNN`
+#	suffix: a converter branch is `<location-slug>__<resref>`, and an unplaced
+#	conversation's is `unplaced__<resref>`.
+#	A creature definition and an occupant placement carry a conversation by the
+#	same resref, so the two halves of the module have to be read together. This is
+#	the one reader of it, the way the game reads a conversation through the choice
+#	that offers it: the picker each field is chosen with, the check that a chosen
+#	name is one the document holds, and the door that opens the conversation in
+#	its own window all come here rather than each spelling the ids out.
 #	Read only. The document is the caller's, and nothing here writes to it.
 
 extends Reference
@@ -31,7 +35,7 @@ static func resrefs(doc: Dictionary) -> Array:
 	var out = []
 	var seen = {}
 	for placed in _spaces(doc):
-		var resref = resref_of(placed["id"])
+		var resref = str(placed["conversation"])
 		if resref == "" or seen.has(resref):
 			continue
 		seen[resref] = true
@@ -54,7 +58,7 @@ static func holds(doc: Dictionary, resref: String) -> bool:
 static func entries(doc: Dictionary, resref: String) -> Array:
 	var out = []
 	for placed in _spaces(doc):
-		if resref_of(placed["id"]) == resref:
+		if str(placed["conversation"]) == resref:
 			out.append(str(placed["id"]))
 	return out
 
@@ -70,10 +74,25 @@ static func first_space(doc: Dictionary, resref: String) -> Dictionary:
 	if resref == "":
 		return {}
 	for placed in _spaces(doc):
-		if resref_of(placed["id"]) == resref:
+		if str(placed["conversation"]) == resref:
 			return {"region": placed["region"], "location": placed["location"],
 				"space": placed["space"]}
 	return {}
+
+
+#FUNCTION: The conversation a space is an entry of
+#Params: a space record
+#Returns: the resref its `conversation` field names, or - for a file written
+#	before the field - the resref its id is spelled with; "" for a space that is
+#	no entry
+#Notes: The field is the word: it says the dialogue whatever the id is called,
+#	which is what a resref holding a double underscore needs. The id convention is
+#	only the fallback, kept so a document written before the field still reads.
+static func conversation_of(space: Dictionary) -> String:
+	var named = str(space.get("conversation", ""))
+	if named != "":
+		return named
+	return resref_of(str(space.get("id", "")))
 
 
 #FUNCTION: The conversation a space id names
@@ -81,7 +100,9 @@ static func first_space(doc: Dictionary, resref: String) -> Dictionary:
 #Returns: the resref whose entry the id is, or "" for a space that is no entry
 #Notes: The resref is the text between the last `__` and the `_eNN` suffix that
 #	ends the id. A space id not ending in an entry number names no conversation: an
-#	ordinary space, however its id is spelled, is not an entry.
+#	ordinary space, however its id is spelled, is not an entry. This is the
+#	fallback conversation_of uses for a space written before the field; read a
+#	space through that, not this, and this only through it.
 static func resref_of(id: String) -> String:
 	var end = _entry_start(id)
 	if end < 0:
@@ -108,9 +129,10 @@ static func _entry_start(id: String) -> int:
 	return at
 
 
-# Every space the document holds, with the address it sits at and the id it is
-# named by, in document order. A record that is not an object is passed over
-# rather than drawn as a space of nothing.
+# Every space the document holds, with the address it sits at, the id it is
+# named by and the conversation it is an entry of ("" when it is none), in
+# document order. A record that is not an object is passed over rather than
+# drawn as a space of nothing.
 static func _spaces(doc: Dictionary) -> Array:
 	var out = []
 	if typeof(doc) != TYPE_DICTIONARY:
@@ -134,5 +156,6 @@ static func _spaces(doc: Dictionary) -> Array:
 				if typeof(spaces[s]) != TYPE_DICTIONARY:
 					continue
 				out.append({"region": r, "location": l, "space": s,
-					"id": str(spaces[s].get("id", ""))})
+					"id": str(spaces[s].get("id", "")),
+					"conversation": conversation_of(spaces[s])})
 	return out

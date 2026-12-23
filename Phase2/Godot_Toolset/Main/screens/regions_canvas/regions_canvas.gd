@@ -17,10 +17,12 @@
 #	file rather than in the module, since where a card sits is the author's view of
 #	the document and not something the game reads. The next reading lays new cards
 #	in the slots and leaves the dragged ones alone, and Auto-arrange forgets the
-#	dragged places and lays the map out from the start again. Auto-arrange by place
-#	forgets them too, but groups the cards by where they live instead of by the
-#	walk: a region's locations stand side by side, each a stack of its spaces, and
-#	regions stack below one another.
+#	dragged places and lays the map out from the start again. By place forgets
+#	them too, but groups the cards by where they live instead of by the walk: a
+#	location's spaces are one block of closeness, the location blocks of a region
+#	stand in a grid of their own, and regions stack below one another. By place,
+#	then walk groups them the same way and fills each location's block in the
+#	order the walk reaches its spaces.
 #	A card is a door: a doubled click, or Enter while it has the focus, opens the
 #	space's own window - PlaceEditor.open_place, the one door the Regions list and
 #	the module tree use - so every way to a space raises one window. A click picks
@@ -78,12 +80,14 @@ const ROW_GAP := 26.0
 const ORIGIN := Vector2(40, 24)
 # How far below the last drawn card the spaces nothing reaches start.
 const ORPHAN_GAP := 76.0
-# How an arrangement by place is spaced: the spaces of one location are a stack
-# like a column of the walk, the locations of a region stand in a row with more
-# room between them than between cards, and a region's band starts below the
-# deepest location of the region above.
+# How an arrangement by place is spaced: the spaces of one location are packed
+# as one block of closeness, the location blocks of a region stand in a grid of
+# their own with more room between them, and a region's grid starts below the
+# region above it. The gaps grow with the group, so each reads as a group within
+# the one above it.
+const BLOCK_GAP := 40.0
 const LOCATION_GAP := 180.0
-const REGION_GAP := 140.0
+const REGION_GAP := 260.0
 # How far a choice that names its own card reaches out of it, and in how many
 # steps its circle is drawn: a line to the card it is offered on has nowhere to
 # go, so it is drawn as a loop out of the row's height and back into the card,
@@ -135,11 +139,13 @@ var _saved := {}
 # Set between a view change and the write that keeps it, so a wheel turned ten
 # notches in one frame is written once.
 var _save_pending := false
-# Which way a card that has no place of its own is laid out: the walk from the
-# start, which is the map's own opening arrangement, or the place the card lives
-# in, which Auto-arrange by place chooses. Dragged and remembered places come
-# first either way, so this decides only where a new card or a forgotten one goes.
-var by_place := false
+# How an Auto-arrange button lays the map out: by the walk from the start, which
+# is the map's own opening arrangement, by the place the card lives in, or by the
+# place first with each location's spaces in the order the walk reaches them.
+# Dragged and remembered places come first in all three, so this decides only
+# where a new card or a forgotten one goes.
+enum Arrange { WALK, PLACE, PLACE_WALK }
+var arrange = Arrange.WALK
 
 onready var canvas_area = get_node("Master/Canvas")
 onready var zoom = get_node("Master/Canvas/Zoom")
@@ -147,6 +153,7 @@ onready var cards_holder = get_node("Master/Canvas/Zoom/Cards")
 onready var wires_holder = get_node("Master/Canvas/Zoom/Wires")
 onready var arrange_button = get_node("Master/Header/ArrangeButton")
 onready var places_button = get_node("Master/Header/PlacesButton")
+onready var place_walk_button = get_node("Master/Header/PlaceWalkButton")
 onready var status_label = get_node("StatusBar/CommitRow/StatusLabel")
 onready var problems_button = get_node("StatusBar/CommitRow/ProblemsButton")
 onready var modified_label = get_node("StatusBar/CommitRow/ModifiedLabel")
@@ -160,6 +167,7 @@ func _ready() -> void:
 	problems_button.connect("pressed", self, "_on_problems_pressed")
 	arrange_button.connect("pressed", self, "_on_arrange_pressed")
 	places_button.connect("pressed", self, "_on_arrange_by_place_pressed")
+	place_walk_button.connect("pressed", self, "_on_arrange_by_walk_pressed")
 	canvas_area.connect("view_changed", self, "_on_view_changed")
 	problems_dialog.get_ok().text = "Close"
 	fit_dialogs()
@@ -352,7 +360,7 @@ func _show_map() -> void:
 	_clear_map()
 	_by_key = {}
 	var cards = map.cards(doc)
-	var places = _layout_by_place(cards) if by_place else _layout(cards)
+	var places = _arranged(cards)
 	for key in _saved:
 		if places.has(key):
 			places[key] = _saved[key]
@@ -376,49 +384,63 @@ func _clear_map() -> void:
 	_by_key = {}
 
 
-#FUNCTION: Where each card goes
+#FUNCTION: The cards a walk from the start arrives at, in the order it arrives
 #Params: the cards RegionsMap read
-#Returns: a dictionary of address key to position
-#Notes: A walk from the start, cycle-safe because a card already given a place is
-#	not walked into again: the start is the first column, what it leads to the
-#	next, and what that is the same, each column a stack. A space reached twice is
-#	drawn once and both wires point at it - which is what the old canvas's
-#	one-connection-per-id could not do. Everything the walk does not arrive at is
-#	given a row of its own below the walk; with no start flagged, that is every
-#	space.
-func _layout(cards: Array) -> Dictionary:
+#Returns: one [card, depth] pair per card the walk arrives at, in the order it
+#	arrives at them; empty when no space is flagged the start
+#Notes: Cycle-safe because a card already walked into is not walked into again:
+#	the start is depth zero, what it leads to the next, and what that is the same.
+#	A space reached twice is walked into once, and both wires point at it - which
+#	is what the old canvas's one-connection-per-id could not do. The depth is the
+#	column the walk's layout puts the card in; the order is what a location's
+#	stack is ordered by when the map is arranged by place and walk.
+func _walk(cards: Array) -> Array:
 	var first_by_id = {}
 	for card in cards:
 		var id = str(card["id"])
 		if id != "" and not first_by_id.has(id):
 			first_by_id[id] = card
-	var places = {}
-	var columns = {}
+	var walked = []
+	var seen = {}
 	var queue = []
-	var start = null
 	for card in cards:
 		if bool(card["start"]):
-			start = card
+			queue.append([card, 0])
 			break
-	if start != null:
-		queue.append([start, 0])
 	while not queue.empty():
 		var item = queue.pop_front()
 		var card = item[0]
 		var depth = int(item[1])
-		var key = _key(card["at"])
-		if places.has(key):
+		if seen.has(_key(card["at"])):
 			continue
-		var row = int(columns.get(depth, 0))
-		columns[depth] = row + 1
-		places[key] = ORIGIN + Vector2(depth * (CARD_SIZE.x + COLUMN_GAP),
-			row * (CARD_SIZE.y + ROW_GAP))
+		seen[_key(card["at"])] = true
+		walked.append([card, depth])
 		for next_id in _nexts(card):
 			if not first_by_id.has(next_id):
 				continue
 			var next_card = first_by_id[next_id]
-			if not places.has(_key(next_card["at"])):
+			if not seen.has(_key(next_card["at"])):
 				queue.append([next_card, depth + 1])
+	return walked
+
+
+#FUNCTION: Where each card goes
+#Params: the cards RegionsMap read
+#Returns: a dictionary of address key to position
+#Notes: The walk's own layout: the start is the first column, what it leads to the
+#	next, and what that is the same, each column a stack. Everything the walk does
+#	not arrive at is given a row of its own below the walk; with no start flagged,
+#	that is every space.
+func _layout(cards: Array) -> Dictionary:
+	var places = {}
+	var columns = {}
+	for item in _walk(cards):
+		var card = item[0]
+		var depth = int(item[1])
+		var row = int(columns.get(depth, 0))
+		columns[depth] = row + 1
+		places[_key(card["at"])] = ORIGIN + Vector2(depth * (CARD_SIZE.x + COLUMN_GAP),
+			row * (CARD_SIZE.y + ROW_GAP))
 	_lay_orphans(cards, places)
 	return places
 
@@ -444,45 +466,109 @@ func _lay_orphans(cards: Array, places: Dictionary) -> void:
 		x += CARD_SIZE.x + COLUMN_GAP / 2.0
 
 
+# Where every card goes under the arrangement the header's buttons choose.
+func _arranged(cards: Array) -> Dictionary:
+	if arrange == Arrange.PLACE:
+		return _layout_by_place(cards)
+	if arrange == Arrange.PLACE_WALK:
+		return _layout_by_place(cards, true)
+	return _layout(cards)
+
+
 #FUNCTION: Where each card goes, grouped by the place it lives in
-#Params: the cards RegionsMap read, in document order
+#Params: the cards RegionsMap read, in document order, and whether a location's
+#	spaces are to be ordered by the walk rather than by the document
 #Returns: a dictionary of address key to position
-#Notes: A region's locations stand side by side in the order the document holds
-#	them, each a stack of the spaces in it in the document's order, and the next
-#	region's band starts below the deepest location above it. Nothing is walked and
-#	nothing is pooled in a row of its own: a space nothing reaches is in its place
-#	like any other, and its NOT REACHED badge is what says so. The address's own
-#	indices group the cards, so where a card sits does not change when its region
-#	or location is renamed.
-func _layout_by_place(cards: Array) -> Dictionary:
+#Notes: A location is one block of closeness: its spaces are packed in a grid as
+#	square as their count allows - the first at the top left, then across and
+#	down - rather than in a column, so a place reads as a group. The locations of
+#	a region are blocks in a grid of their own, as square as their count allows,
+#	in the document's order, and the next region's grid of blocks starts below
+#	the one above it. The spaces within a block are the document's order, or -
+#	when the walk is asked for - the order the walk arrives at them, a space
+#	nothing reaches last, since the walk says nothing about it. The locations
+#	keep the document's order either way: the place groups the cards, and the
+#	walk only orders what is inside one. Nothing is pooled in a row of its own: a
+#	space nothing reaches is in its block like any other, and its NOT REACHED
+#	badge is what says so. The address's own indices group the cards, so where a
+#	card sits does not change when its region or location is renamed.
+func _layout_by_place(cards: Array, by_walk := false) -> Dictionary:
 	var regions = []
-	var region_locations = {}
-	var stacks = {}
+	var region_places = {}
 	for card in cards:
 		var at = card["at"]
 		var region = int(at.get("region", 0))
 		var place = "%d/%d" % [region, int(at.get("location", 0))]
-		if not stacks.has(place):
-			stacks[place] = []
-		stacks[place].append(card)
-		if not region_locations.has(region):
-			region_locations[region] = []
+		if not region_places.has(region):
+			region_places[region] = []
 			regions.append(region)
-		if not region_locations[region].has(place):
-			region_locations[region].append(place)
+		if not region_places[region].has(place):
+			region_places[region].append(place)
+	var blocks = {}
+	for card in _block_order(cards, by_walk):
+		var at = card["at"]
+		var place = "%d/%d" % [int(at.get("region", 0)), int(at.get("location", 0))]
+		if not blocks.has(place):
+			blocks[place] = []
+		blocks[place].append(card)
 	var places = {}
 	var top = ORIGIN.y
 	for region in regions:
-		var deepest = 0
+		var keys = region_places[region]
+		var across = _block_side(keys.size())
 		var x = ORIGIN.x
-		for place in region_locations[region]:
-			var stack = stacks[place]
-			deepest = max(deepest, stack.size())
-			for row in range(stack.size()):
-				places[_key(stack[row]["at"])] = Vector2(x, top + row * (CARD_SIZE.y + ROW_GAP))
-			x += CARD_SIZE.x + LOCATION_GAP
-		top += deepest * (CARD_SIZE.y + ROW_GAP) - ROW_GAP + REGION_GAP
+		var y = top
+		var row_height = 0.0
+		for i in range(keys.size()):
+			var block = blocks[keys[i]]
+			var cols = _block_side(block.size())
+			var col = 0
+			var row = 0
+			var width = 0.0
+			var height = 0.0
+			for card in block:
+				var at = Vector2(x + col * (CARD_SIZE.x + BLOCK_GAP),
+					y + row * (CARD_SIZE.y + BLOCK_GAP))
+				places[_key(card["at"])] = at
+				width = max(width, at.x - x + CARD_SIZE.x)
+				height = max(height, at.y - y + CARD_SIZE.y)
+				col += 1
+				if col == cols:
+					col = 0
+					row += 1
+			x += width + LOCATION_GAP
+			row_height = max(row_height, height)
+			if (i + 1) % across == 0 and i + 1 < keys.size():
+				x = ORIGIN.x
+				y += row_height + LOCATION_GAP
+				row_height = 0.0
+		top = y + row_height + REGION_GAP
 	return places
+
+
+# How many cards across a group of this many is as square as the count allows:
+# the side of the smallest square grid that holds them, which is what a block
+# and a grid of blocks are laid out by.
+func _block_side(count: int) -> int:
+	return int(ceil(sqrt(float(max(count, 1)))))
+
+
+# The order a location's block is filled in: the document's own, or the walk's -
+# the spaces it reaches in the order it reaches them, then the spaces nothing
+# reaches in the document's order.
+func _block_order(cards: Array, by_walk: bool) -> Array:
+	if not by_walk:
+		return cards
+	var ordered = []
+	var reached = {}
+	for item in _walk(cards):
+		var card = item[0]
+		ordered.append(card)
+		reached[_key(card["at"])] = true
+	for card in cards:
+		if not reached.has(_key(card["at"])):
+			ordered.append(card)
+	return ordered
 
 
 # The ids a card leads to as far as the layout is concerned: its choices'
@@ -817,7 +903,7 @@ func _save_view() -> void:
 # and the corner it opens at. The settings are rewritten with the new view, so the
 # next window opened on the module stands as this one does.
 func _on_arrange_pressed() -> void:
-	by_place = false
+	arrange = Arrange.WALK
 	_arrange()
 	if session != null:
 		_set_status("Arranged %s - the spaces are where the walk lays them"
@@ -828,16 +914,27 @@ func _on_arrange_pressed() -> void:
 # walk: the arrangement is the same click on the same view, and the status bar says
 # which one it made.
 func _on_arrange_by_place_pressed() -> void:
-	by_place = true
+	arrange = Arrange.PLACE
 	_arrange()
 	if session != null:
 		_set_status("Arranged %s - the spaces are grouped by the place they live in"
 			% CurrentModule.display(session.path))
 
 
-# What both arrangements start from: the dragged places and the zoom and pan are
-# forgotten, the map is drawn again with the arrangement chosen, and the view it
-# made is written where the next window reads it.
+# The place's grouping again, with each location's spaces in the order the walk
+# reaches them: a location then reads as the stretch of the play-through that
+# goes through it, and a space nothing reaches is at the end of its stack.
+func _on_arrange_by_walk_pressed() -> void:
+	arrange = Arrange.PLACE_WALK
+	_arrange()
+	if session != null:
+		_set_status("Arranged %s - grouped by place, in the order the walk reaches them"
+			% CurrentModule.display(session.path))
+
+
+# What all three arrangements start from: the dragged places and the zoom and pan
+# are forgotten, the map is drawn again with the arrangement chosen, and the view
+# it made is written where the next window reads it.
 func _arrange() -> void:
 	_saved = {}
 	_moved.clear()
