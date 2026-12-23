@@ -438,7 +438,56 @@ func _validate_creatures(doc: Dictionary, strict: bool) -> Array:
 					errors.append(path + ".conversation: missing or empty")
 				elif not Conversations.holds(doc, definition["conversation"]):
 					errors.append(path + ".conversation: names no conversation in this document")
+			# What the person is worth in a fight is checked whether a save is being
+			# written or a window is reporting: the game refuses a broken block
+			# either way, so a report that passed one would be promising a module
+			# the game will not load.
+			errors.append_array(_validate_fight(definition, path))
 	errors.append_array(_validate_occupants_in(doc, ids, strict))
+	return errors
+
+
+#FUNCTION: The numbers a person fights with
+#Params: a creature definition, and the path to report it at
+#Returns: messages for every fault in its `fight` block
+#Notes: gamePlay/ModuleDocument.gd's _validate_fight, rule for rule and message
+#	for message: the capability scores a conflict reads off them, the hit points
+#	taken off them, and the point at which they give up. A definition with no
+#	`fight` block is no fault - a module need not say what anyone is worth, and
+#	then the demo opponent stands in for them - and `as_written` is read here no
+#	more than it is at play: it is the source's own numbers kept beside the
+#	play's, for a reader comparing the two files.
+func _validate_fight(definition: Dictionary, path: String) -> Array:
+	var errors = []
+	if not definition.has("fight"):
+		return errors
+	var fight = definition["fight"]
+	var fight_path = path + ".fight"
+	if typeof(fight) != TYPE_DICTIONARY:
+		errors.append(fight_path + ": not an object")
+		return errors
+	var caps = fight.get("caps")
+	if typeof(caps) != TYPE_DICTIONARY or caps.empty():
+		errors.append(fight_path + ".caps: missing or not a non-empty object")
+	else:
+		for cap_name in caps:
+			var score = caps[cap_name]
+			if typeof(score) != TYPE_INT and typeof(score) != TYPE_REAL:
+				errors.append("%s.caps.%s: not a number" % [fight_path, str(cap_name)])
+			elif int(score) < 0 or int(score) > 100:
+				errors.append("%s.caps.%s: %s is not a percentile score (0 to 100)"
+					% [fight_path, str(cap_name), str(score)])
+	var hit_points = fight.get("hp")
+	if typeof(hit_points) != TYPE_INT and typeof(hit_points) != TYPE_REAL:
+		errors.append(fight_path + ".hp: missing or not a number")
+	elif int(hit_points) < 1:
+		errors.append(fight_path + ".hp: a fight starts at 1 hit point or more")
+	if fight.has("yields_at"):
+		var gives_up = fight["yields_at"]
+		if typeof(gives_up) != TYPE_INT and typeof(gives_up) != TYPE_REAL:
+			errors.append(fight_path + ".yields_at: not a number")
+		elif int(gives_up) < 0:
+			errors.append(fight_path + ".yields_at: not a number of hit points")
 	return errors
 
 

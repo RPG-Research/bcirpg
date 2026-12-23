@@ -87,10 +87,10 @@ A space is what the player is in: a node with prose and choices.
 | --- | --- |
 | `id` | the space's id, unique within its location, and what a goto names |
 | `start` | `true` on the space whose location the module starts in; absent otherwise |
-| `action` | what pressing the space does: `ShowText`, `ChangeLocation`, `AbilityCheck_Conditional`, `TestAbilityCheck`, `TestDieRollAction`, `StartSimpleConflict`, `StartExtendedConflict` (later `GrantItem`, `RemoveItem`) |
+| `action` | what pressing the space does: `ShowText`, `ChangeLocation`, `AbilityCheck_Conditional`, `TestAbilityCheck`, `TestDieRollAction`, `StartSimpleConflict`, `StartExtendedConflict`, `SetFlag`, `MovePerson`, `KillPerson`, `DamagePlayer` (later `GrantItem`, `RemoveItem`) |
 | `action_params` | that action's parameters, in order, as strings |
 | `text` | the prose shown, carrying `**/word**` genre flags — opaque to the schema |
-| `options` | `[ { label, goto } ]`: the choices, in order |
+| `options` | `[ { label, goto, requires? } ]`: the choices, in order |
 | `provisions` | what may start here (§4); absent when nothing does |
 | `occupants` | who is standing here (§4): `[ { id, creature, name?, conversation?, provisions? } ]`, where `id` is the tag the module placed them under; absent when nobody is |
 
@@ -142,6 +142,33 @@ older generation wrote plain repeated `Option_Labels` / `Option_GoTos`. Both are
 pairs here; the index pairing the XML relied on cannot shift a label onto another choice's
 destination.
 
+**A choice may ask before it is offered.** `requires` is what the play-through must have for the
+choice to be there at all: `occupant`, the tag of a person who must be standing in the space, and
+`flag` with `is`, the number one of the play-through's own flags must equal. Both are optional — an
+option stating neither is offered always, which is every choice of a module written before the field
+existed — and the two flag fields are asked together or not at all, since a flag with nothing to
+compare it to would be a condition the reader has to invent an answer for. Nothing in the module
+defines the flag: a flag is the play-through's own, set as it goes by a space's `SetFlag`, and one
+nothing has set reads as 0, so a choice asking for it appears once the play has been somewhere that
+set it. A condition on a person is asked of the space the player is in, so a person who has moved on
+is asked for in vain.
+
+**What a space does when it is pressed.** `ShowText` shows the prose and nothing more, which is what
+most spaces do, and `ChangeLocation` moves the player on (§ above). The four the play-through's own
+state is changed by stand where `ShowText` stands, and each takes the one thing it needs to be
+runnable. `SetFlag` takes `[flag, number]` and gives the
+play-through's own flag that number. `MovePerson` takes `[person]` — and the person is out of the
+module, which is what the source's `EscapeArea` did — or `[person, region, location, space]`, and
+they are standing there instead. `KillPerson` takes `[person]` and takes them out of the module by
+dying, which is a departure a save tells apart from a move, so a person killed is dead rather than
+merely gone. `DamagePlayer` takes `[number]` and spends that many of the player's hit points, which
+is how the source hurt a player in the middle of a conversation. Neither of the last two needs the
+module to have said anything in advance: the play-through's hit points are the save's, and death is
+that number at 0 and nothing more. `StartSimpleConflict` and `StartExtendedConflict` begin a fight,
+and the person fought is the one standing in the space rather than a parameter: which of the people
+the module placed a player is meant to fight is read out of the source's own faction table, and
+written onto that person's definition (§3, `fight`).
+
 ## 3. The definitions subschemas
 
 The document carries two sections of definitions — `items`, what a thing is, and `creatures`,
@@ -176,8 +203,22 @@ and its field registry is `item_schema.json`.
 `creatures` holds `creature_definitions`, and it is the items subschema one noun over: the same
 `{default, overrides[]}` for a name, the same id alphabet, the same rule that a definition may
 exist unplaced. `CharacterSchema.md` is not this — its characters are the ones a player plays,
-and a module defines the ones it places. Nothing reads these records at play yet; they are
-piece 1 of `ScriptsAndState.md`.
+and a module defines the ones it places. The records are read at play: who is in a room is built
+from the space's own occupants and the definitions they name (`ScriptsAndState.md` piece 2), and a
+person the module means a player to fight carries the numbers the fight is fought with.
+
+**What a person is worth in a fight.** A definition a module means a player to fight carries
+`fight`: `caps`, the percentile capability scores a conflict reads off them; `hp`, the play's hit
+points for them, which is what a fight takes off them; and `yields_at`, the hit points at or below
+which they give up rather than be beaten to none, absent (or 0) where they fight until they have
+none. Every number in it is the play's own — the scores restated from the source's abilities, and
+the hit points the author's, since the source's are a party's fight — and the source's own numbers
+ride beside them in `as_written`, out of which the engine reads nothing: it is kept so the
+restatement can be checked against the file it came from. A definition with no `fight` is no fault:
+a module need not say what anyone is worth, and then the demo opponent stands in for them. Which
+person a module means a player to fight is not written here either — the converter reads it out of
+the source's own faction table, and it is a definition's `fight` that says what such a fight is
+worth (`ScriptsAndState.md` §8; `Game._opponent_for`).
 
 It is edited the items section's way too: the creatures editor (`screens/creatures_editor`) is
 the section's list and its one Save, and a person's own fields — the tag, the default name, the

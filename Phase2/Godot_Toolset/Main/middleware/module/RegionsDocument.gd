@@ -51,8 +51,13 @@ const SECTION := "regions"
 # The actions the game dispatches (gamePlay/Game.gd). An action that is not one of
 # these is a warning rather than an error: the schema names two more (#125) that
 # the engine does not carry yet, and a module may be written ahead of the engine.
+# The last four are the ones the play-through's own state is changed by, which
+# the engine dispatches with the rest (Game.change_node): a flag set, a person
+# moved, a person taken out by dying and the player's hit points spent by a
+# room's own prose (ScriptsAndState.md §8).
 const ACTIONS = ["ShowText", "ChangeLocation", "AbilityCheck_Conditional", "TestAbilityCheck",
-	"TestDieRollAction", "StartSimpleConflict", "StartExtendedConflict"]
+	"TestDieRollAction", "StartSimpleConflict", "StartExtendedConflict",
+	"SetFlag", "MovePerson", "KillPerson", "DamagePlayer"]
 
 # The faces of the dice a TestDieRollAction may name, by face count; a parameter
 # naming any other count rolls nothing (ModuleSchemas.md §2).
@@ -71,8 +76,10 @@ const NEW_SPACE_FIELDS = {
 # changing it rewrites the options that name it.
 const SETTABLE_SPACE_FIELDS = ["text", "action", "action_params", "start"]
 
-# What an option row is (module_schema.json: options[].label, options[].goto).
-const OPTION_FIELDS = ["label", "goto"]
+# What an option row is (module_schema.json: options[].label, options[].goto),
+# and what it asks of the play-through before it is offered, where it asks
+# anything (options[].requires, ModuleDocument._validate_requires).
+const OPTION_FIELDS = ["label", "goto", "requires"]
 
 # Where the place names sit in a ChangeLocation's parameters.
 const DESTINATION_REGION := 0
@@ -474,7 +481,9 @@ func set_space(doc: Dictionary, id: String, fields: Dictionary) -> Dictionary:
 #	renumbering of the tags it kept the labels and gotos in. A row must be a pair
 #	with both halves written; a goto that names no space is written, and report()
 #	refuses the save until it does name one, so an author may work a space ahead
-#	of the space it leads to.
+#	of the space it leads to. A row's `requires` is checked in the game's own
+#	words and kept: the list replaces the space's, so what the form hands over is
+#	the whole of what the space will offer.
 func set_options(doc: Dictionary, id: String, options: Array) -> Dictionary:
 	var found = find_space(doc, id)
 	if found.empty():
@@ -492,6 +501,11 @@ func set_options(doc: Dictionary, id: String, options: Array) -> Dictionary:
 			errors.append("options[%d].label: missing or empty" % o)
 		if str(option.get("goto", "")) == "":
 			errors.append("options[%d].goto: missing or empty" % o)
+		# A condition is checked here as well as where the module is read: the form
+		# hands the whole list over at once, so a malformed one would otherwise
+		# reach the document and be refused only on the next read.
+		if option.has("requires"):
+			errors.append_array(_requires_errors(option["requires"], "options[%d].requires" % o))
 	if not errors.empty():
 		return {"ok": false, "errors": errors}
 	found["space"]["options"] = options.duplicate(true)
@@ -715,11 +729,47 @@ func _option_errors(option, path: String, gotos: Array, errors: Array) -> void:
 		errors.append(path + ".goto: missing or not a non-empty string")
 	else:
 		gotos.append({"path": path, "id": goto})
+	if option.has("requires"):
+		errors.append_array(_requires_errors(option["requires"], path + ".requires"))
 
 
-# The two checks the game indexes into before it knows the counts, so a module
-# that would run out of parameters or options is refused here rather than in the
-# middle of play.
+#FUNCTION: What a choice asks of the play-through
+#Params: an option's `requires`, and the path to report it at
+#Returns: the errors, in the game's words (ModuleDocument._validate_requires)
+#Notes: A person standing in the place, and a flag the play-through carries with
+#	the number it must equal. Both are optional and an option stating neither is
+#	offered always. The two flag fields are asked together or not at all: a flag
+#	with nothing to compare it to would be a condition the reader has to invent an
+#	answer for. Nothing here asks the module to define the flag - a flag is the
+#	play-through's own, set as it goes by the SetFlag action, and one nothing has
+#	set reads as 0.
+func _requires_errors(requires, path: String) -> Array:
+	var errors = []
+	if typeof(requires) != TYPE_DICTIONARY:
+		errors.append(path + ": not an object")
+		return errors
+	if requires.has("occupant"):
+		if typeof(requires["occupant"]) != TYPE_STRING or requires["occupant"] == "":
+			errors.append(path + ".occupant: not a non-empty string")
+	if requires.has("flag") != requires.has("is"):
+		errors.append(path + ": flag and is are asked together or not at all")
+		return errors
+	if requires.has("flag"):
+		if typeof(requires["flag"]) != TYPE_STRING or requires["flag"] == "":
+			errors.append(path + ".flag: not a non-empty string")
+		var value = requires["is"]
+		if typeof(value) != TYPE_INT and typeof(value) != TYPE_REAL:
+			errors.append(path + ".is: not a number")
+		elif int(value) != value:
+			errors.append(path + ".is: not a whole number")
+	return errors
+
+
+# The checks the game indexes into before it knows the counts, so a module that
+# would run out of parameters or options is refused here rather than in the middle
+# of play - and beside them the two the play-through's own state is changed by,
+# which the game checks the same way: a flag set, a person moved, a person taken
+# out by dying, and the player's hit points spent (ModuleDocument._check_action).
 func _action_errors(action, params, options, path: String) -> Array:
 	var errors = []
 	if typeof(action) != TYPE_STRING:
@@ -731,7 +781,44 @@ func _action_errors(action, params, options, path: String) -> Array:
 			errors.append(path + ".action_params: AbilityCheck_Conditional requires 2 parameters")
 		if typeof(options) == TYPE_ARRAY and options.size() < 2:
 			errors.append(path + ".options: AbilityCheck_Conditional requires 2 options")
+	elif action == "SetFlag":
+		if typeof(params) != TYPE_ARRAY or params.size() != 2:
+			errors.append(path + ".action_params: SetFlag requires 2 parameters")
+		elif not _whole_number_text(params[1]):
+			errors.append(path + ".action_params[1]: SetFlag needs a whole number")
+	elif action == "MovePerson":
+		if typeof(params) != TYPE_ARRAY or (params.size() != 1 and params.size() != 4):
+			errors.append(path +
+				".action_params: MovePerson requires 1 parameter (and the person "
+				+ "leaves) or 4 (region, location and space they move to)")
+		else:
+			for i in range(params.size()):
+				if typeof(params[i]) != TYPE_STRING or params[i] == "":
+					errors.append(path + ".action_params[%d]: not a non-empty string" % i)
+	elif action == "KillPerson":
+		if typeof(params) != TYPE_ARRAY or params.size() != 1:
+			errors.append(path + ".action_params: KillPerson requires 1 parameter (the person)")
+		elif typeof(params[0]) != TYPE_STRING or params[0] == "":
+			errors.append(path + ".action_params[0]: not a non-empty string")
+	elif action == "DamagePlayer":
+		if typeof(params) != TYPE_ARRAY or params.size() != 1:
+			errors.append(path + ".action_params: DamagePlayer requires 1 parameter (how many hit points)")
+		elif not _whole_number_text(params[0]):
+			errors.append(path + ".action_params[0]: not a number of hit points")
+		elif int(float(str(params[0]).strip_edges())) < 0:
+			errors.append(path + ".action_params[0]: a wound is 0 hit points or more")
 	return errors
+
+
+# Whether a parameter states a whole number, which the game reads a flag as and
+# which a wound has to be. A parameter is a string in the document (the schema)
+# but a number is what the game keeps, and "1.5" is a flag this game has no
+# answer for (ModuleDocument._is_whole_number_text).
+func _whole_number_text(value) -> bool:
+	var text = str(value).strip_edges()
+	if text == "" or not text.is_valid_float():
+		return false
+	return int(float(text)) == float(text)
 
 
 #FUNCTION: What the schema wishes for beyond the validator

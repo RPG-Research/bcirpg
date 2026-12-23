@@ -271,8 +271,9 @@ func fill_space(space: Dictionary, address: Dictionary, context: Dictionary) -> 
 #	refusal. A person row with no tag and no creature, and a thing row with no
 #	definition, no quantity and nothing inside it, are left out the same way. A row
 #	with one half written is handed over as it stands, and the document refuses it
-#	in its own words. Each row keeps the record it was built from, so a key the
-#	form does not draw rides through the edit.
+#	in its own words. The rest of a choice goes back as it came: a `requires` the
+#	form does not draw is not this form's to drop. Each row keeps the record it was
+#	built from, so a key the form does not draw rides through the edit.
 func edited() -> Dictionary:
 	var out = {"name": "", "fields": {}, "options": [], "occupants": [], "provisions": []}
 	if kind == "":
@@ -290,7 +291,14 @@ func edited() -> Dictionary:
 			var goto = str(choice["goto"])
 			if label == "" and goto == "":
 				continue
-			out["options"].append({"label": label, "goto": goto})
+			# The row draws a choice's two halves and the row it was filled from is
+			# the rest of them, so a key it does not draw - `requires`, what a
+			# choice asks of the play-through before it is offered - rides through
+			# as it came rather than coming off a choice the author only reworded.
+			var row_option = choice["held"].duplicate(true)
+			row_option["label"] = label
+			row_option["goto"] = goto
+			out["options"].append(row_option)
 		out["occupants"] = _occupants_edited()
 		out["provisions"] = _provisions_edited(space_things)
 		return out
@@ -455,13 +463,17 @@ func _choices_row(space: Dictionary, context: Dictionary) -> void:
 	add.connect("pressed", self, "_on_add_choice")
 	heading.add_child(add)
 	for option in _options_of(space):
-		_add_choice(str(option.get("label", "")), str(option.get("goto", "")), context)
+		_add_choice(str(option.get("label", "")), str(option.get("goto", "")), context, option)
 	_refresh_choice_count()
 
 
 # One choice row. The destination is picked rather than typed: it is the id of a
 # space, and a typo in it is a module the game will not load.
-func _add_choice(label: String, goto: String, context: Dictionary) -> Dictionary:
+#	`held` is the option this row was filled from, which the row keeps so that a
+# key it does not draw - `requires`, what the choice asks of the play-through
+# before it is offered - goes back as it came (edited()). A row the author adds
+# holds nothing.
+func _add_choice(label: String, goto: String, context: Dictionary, held = {}) -> Dictionary:
 	var line_row = HBoxContainer.new()
 	line_row.size_flags_horizontal = SIZE_EXPAND_FILL
 	var spacer = Control.new()
@@ -494,8 +506,11 @@ func _add_choice(label: String, goto: String, context: Dictionary) -> Dictionary
 	remove.text = "Remove"
 	remove.hint_tooltip = "Takes this choice out"
 	line_row.add_child(remove)
+	# What the row was filled from, so the keys it does not draw go back as they
+	# came rather than being dropped by a reworded choice.
+	var kept = held.duplicate(true) if typeof(held) == TYPE_DICTIONARY else {}
 	var choice = {"label": label_edit, "destination": destination, "goto": goto, "mark": mark,
-		"open": open, "line": line_row}
+		"open": open, "line": line_row, "held": kept}
 	choice_rows.append(choice)
 	_fill_destinations(choice, context["ids"])
 	open.connect("pressed", self, "_on_destination_open", [choice])

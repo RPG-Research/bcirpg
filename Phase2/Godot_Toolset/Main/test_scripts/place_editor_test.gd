@@ -82,6 +82,15 @@ func _ready() -> void:
 	_check(_typed(form, "Space") == "Boat_000", "the id is shown")
 	_check(_typed(form, "Action") == "ShowText", "and the action it runs")
 	_check(_typed(form, "Parameters") == "", "and says nothing where the action was given nothing")
+	# The four the play-through's own state is changed by are offered beside the
+	# ones the module's own prose is drawn with, since the picker is the schema's
+	# own list of actions (RegionsDocument.ACTIONS).
+	var action_picker = _widget(form, "Action")
+	var offered = []
+	for index in range(action_picker.get_item_count()):
+		offered.append(str(action_picker.get_item_metadata(index)))
+	for state_action in ["SetFlag", "MovePerson", "KillPerson", "DamagePlayer"]:
+		_check(offered.has(state_action), "the picker offers %s" % state_action)
 	_check(_widget(form, "Start").pressed, "and that the module starts here")
 	_check(_typed(form, "Choices") == "1", "and how many choices it offers")
 	_check(_choices(form) == ["Look around -> Boat_001"], "with each choice's destination named")
@@ -310,6 +319,26 @@ func _ready() -> void:
 	_check(window.keep_draft().empty(), "keeping it takes the choice as it now stands")
 	_check(str(session.doc["regions"][0]["locations"][0]["spaces"][0]["options"][0]["goto"])
 		== "Boat_orphan", "which is the destination the record is given")
+	window.close_now()
+	yield(get_tree(), "idle_frame")
+
+	# A choice that asks before it is offered keeps what it asks when the author
+	# only reworks the row: the fields the form does not draw are not its to drop.
+	session.doc["regions"][0]["locations"][0]["spaces"][0]["options"] = [
+		{"label": "Look around", "goto": "Boat_001",
+			"requires": {"occupant": "guard_1", "flag": "took_the_seal", "is": 1}}]
+	window = _place(host, "space", {"region": 0, "location": 0, "space": 0}, session)
+	form = window.form
+	var reworded = form.choice_rows[0]["label"]
+	reworded.text = "Sail on"
+	reworded.emit_signal("text_changed", "Sail on")
+	_check(window.keep_draft().empty(), "rewording a choice takes the new word")
+	var kept_choice = session.doc["regions"][0]["locations"][0]["spaces"][0]["options"][0]
+	_check(str(kept_choice["label"]) == "Sail on", "with the label the author typed")
+	_check(str(kept_choice["goto"]) == "Boat_001", "and the destination it goes to")
+	_check(_json(kept_choice.get("requires", {}))
+		== _json({"occupant": "guard_1", "flag": "took_the_seal", "is": 1}),
+		"and the condition the choice asks, which the form does not draw, going back as it came")
 	window.close_now()
 	yield(get_tree(), "idle_frame")
 

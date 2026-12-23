@@ -284,6 +284,28 @@ func _validator_rules() -> void:
 	_refuses("_break_conditional_options",
 		"regions[0].locations[0].spaces[2].options: AbilityCheck_Conditional requires 2 options",
 		"a conditional check with one option")
+	_refuses("_break_requires_object",
+		"regions[0].locations[0].spaces[2].options[0].requires: not an object",
+		"a choice's condition that is not an object")
+	_refuses("_break_requires_occupant",
+		"regions[0].locations[0].spaces[2].options[0].requires.occupant: not a non-empty string",
+		"a choice asking for a person by no name")
+	_refuses("_break_requires_flag_alone",
+		"regions[0].locations[0].spaces[2].options[0].requires: flag and is are asked together or not at all",
+		"a choice asking about a flag with no number to compare it to")
+	_refuses("_break_set_flag_params",
+		"regions[0].locations[0].spaces[2].action_params: SetFlag requires 2 parameters",
+		"a SetFlag that does not say what to set")
+	_refuses("_break_move_person_params",
+		"regions[0].locations[0].spaces[2].action_params: MovePerson requires 1 parameter "
+			+ "(and the person leaves) or 4 (region, location and space they move to)",
+		"a MovePerson that says neither the person nor where to")
+	_refuses("_break_kill_person_params",
+		"regions[0].locations[0].spaces[2].action_params: KillPerson requires 1 parameter (the person)",
+		"a KillPerson naming no person")
+	_refuses("_break_damage_player_wound",
+		"regions[0].locations[0].spaces[2].action_params[0]: a wound is 0 hit points or more",
+		"a wound of fewer than no hit points")
 
 	var no_objects = _module()
 	no_objects["regions"][0] = 7
@@ -323,6 +345,47 @@ func _validator_accepts() -> void:
 	tested["action"] = "TestAbilityCheck"
 	tested["action_params"] = ["Strength", "Charisma"]
 	_check(rd.report(check)["errors"].empty(), "an ability check with two parameters loads")
+
+	# The four actions the play-through's own state is changed by, in the shapes
+	# the game dispatches them in (ModuleDocument._check_action).
+	var flagging = _module()
+	var flagged = flagging["regions"][0]["locations"][0]["spaces"][2]
+	flagged["action"] = "SetFlag"
+	flagged["action_params"] = ["took_the_seal", "1"]
+	_check(rd.report(flagging)["errors"].empty(), "a space that sets a flag loads")
+	var leaving = _module()
+	var gone = leaving["regions"][0]["locations"][0]["spaces"][2]
+	gone["action"] = "MovePerson"
+	gone["action_params"] = ["Guard_01"]
+	_check(rd.report(leaving)["errors"].empty(), "a person moved out of the module loads")
+	var relocated = _module()
+	var sent = relocated["regions"][0]["locations"][0]["spaces"][2]
+	sent["action"] = "MovePerson"
+	sent["action_params"] = ["Guard_01", "Sea", "Boat", "Boat_001"]
+	_check(rd.report(relocated)["errors"].empty(), "a person moved to a named space loads")
+	var dying = _module()
+	var killed = dying["regions"][0]["locations"][0]["spaces"][2]
+	killed["action"] = "KillPerson"
+	killed["action_params"] = ["Guard_01"]
+	_check(rd.report(dying)["errors"].empty(), "a person taken out by dying loads")
+	var wounding = _module()
+	var hurt = wounding["regions"][0]["locations"][0]["spaces"][2]
+	hurt["action"] = "DamagePlayer"
+	hurt["action_params"] = ["3"]
+	_check(rd.report(wounding)["errors"].empty(), "a room that spends the player's hit points loads")
+
+	# A choice may ask before it is offered, of a person standing there and of a
+	# flag the play-through carries.
+	var asked = _module()
+	asked["regions"][0]["locations"][0]["spaces"][0]["options"] = [
+		{"label": "Look around", "goto": "Boat_001",
+			"requires": {"occupant": "guard_1", "flag": "took_the_seal", "is": 1}}]
+	_check(rd.report(asked)["errors"].empty(), "a choice that asks for a person and a flag loads")
+	var waiting = _module()
+	waiting["regions"][0]["locations"][0]["spaces"][0]["options"] = [
+		{"label": "Look around", "goto": "Boat_001", "requires": {"flag": "took_the_seal", "is": 0}}]
+	_check(rd.report(waiting)["errors"].empty(),
+		"and one asking a flag for 0 loads, which is what a flag nothing has set reads as")
 
 	# The engine's loader needs no description anywhere and no provisions at all.
 	_check(rd.report({"regions": [{"name": "R", "locations": [
@@ -374,6 +437,17 @@ func _warnings() -> void:
 		"regions[0].locations[0].spaces[2].action: 'ShowMovies' is not an action the game dispatches"),
 		"an action the engine does not dispatch is warned about")
 	_check(rd.report(unknown)["errors"].empty(), "and is not refused")
+
+	# The four the play-through's own state is changed by are the game's own, so
+	# they stand beside ShowText without a word against them.
+	for action_and_params in [["SetFlag", ["took_the_seal", "1"]], ["MovePerson", ["Guard_01"]],
+			["KillPerson", ["Guard_01"]], ["DamagePlayer", ["1"]]]:
+		var acting = _module()
+		var acting_space = acting["regions"][0]["locations"][0]["spaces"][2]
+		acting_space["action"] = action_and_params[0]
+		acting_space["action_params"] = action_and_params[1]
+		_check(not _contains(rd.report(acting)["warnings"], "is not an action the game dispatches"),
+			"%s is an action the game dispatches" % action_and_params[0])
 
 	var named = _module()
 	named["regions"][1]["name"] = "Tempest"
@@ -755,6 +829,25 @@ func _places() -> void:
 	_check(_contains(rd.set_options(_module(), "Boat_000", [{"label": "a", "goto": ""}])["errors"],
 		"options[0].goto: missing or empty"), "a choice that goes nowhere is refused")
 
+	# A choice may ask before it is offered, and the condition is kept like the rest
+	# of the row: the form hands the whole list over, so what is written is the whole
+	# of what the space will offer.
+	doc = _module()
+	var asked_row = {"label": "Look around", "goto": "Boat_001",
+		"requires": {"occupant": "guard_1", "flag": "took_the_seal", "is": 1}}
+	_check(rd.set_options(doc, "Boat_orphan", [asked_row]).ok, "a choice may ask before it is offered")
+	_check(_json(rd.find_space(doc, "Boat_orphan")["space"]["options"][0]["requires"])
+		== _json({"occupant": "guard_1", "flag": "took_the_seal", "is": 1}),
+		"with the condition it asks kept as it was given")
+	_check(_contains(rd.set_options(_module(), "Boat_000",
+		[{"label": "a", "goto": "Boat_001", "requires": "took_the_seal"}])["errors"],
+		"options[0].requires: not an object"),
+		"a condition that is not an object is refused in the game's words")
+	_check(_contains(rd.set_options(_module(), "Boat_000",
+		[{"label": "a", "goto": "Boat_001", "requires": {"flag": "took_the_seal"}}])["errors"],
+		"options[0].requires: flag and is are asked together or not at all"),
+		"and so is a flag with no number to compare it to")
+
 	# set_placed: what a space holds - who is standing there and what is placed
 	# there, each held by the space rather than by the definitions they name.
 	doc = _module()
@@ -1115,6 +1208,48 @@ func _break_conditional_options(doc: Dictionary) -> void:
 	space["action"] = "AbilityCheck_Conditional"
 	space["action_params"] = ["Strength", "Charisma"]
 	space["options"] = [{"label": "Pass", "goto": "Boat_000"}]
+
+
+# A choice's condition, asked in the shapes the game refuses.
+func _break_requires_object(doc: Dictionary) -> void:
+	doc["regions"][0]["locations"][0]["spaces"][2]["options"] = [
+		{"label": "Onward", "goto": "Boat_000", "requires": "took_the_seal"}]
+
+
+func _break_requires_occupant(doc: Dictionary) -> void:
+	doc["regions"][0]["locations"][0]["spaces"][2]["options"] = [
+		{"label": "Onward", "goto": "Boat_000", "requires": {"occupant": ""}}]
+
+
+func _break_requires_flag_alone(doc: Dictionary) -> void:
+	doc["regions"][0]["locations"][0]["spaces"][2]["options"] = [
+		{"label": "Onward", "goto": "Boat_000", "requires": {"flag": "took_the_seal"}}]
+
+
+# The four actions the play-through's own state is changed by, without the one
+# thing each needs to be runnable.
+func _break_set_flag_params(doc: Dictionary) -> void:
+	var space = doc["regions"][0]["locations"][0]["spaces"][2]
+	space["action"] = "SetFlag"
+	space["action_params"] = ["took_the_seal"]
+
+
+func _break_move_person_params(doc: Dictionary) -> void:
+	var space = doc["regions"][0]["locations"][0]["spaces"][2]
+	space["action"] = "MovePerson"
+	space["action_params"] = ["Guard_01", "Sea"]
+
+
+func _break_kill_person_params(doc: Dictionary) -> void:
+	var space = doc["regions"][0]["locations"][0]["spaces"][2]
+	space["action"] = "KillPerson"
+	space["action_params"] = []
+
+
+func _break_damage_player_wound(doc: Dictionary) -> void:
+	var space = doc["regions"][0]["locations"][0]["spaces"][2]
+	space["action"] = "DamagePlayer"
+	space["action_params"] = ["-1"]
 
 
 # Two spaces pointing at each other with nothing pointing at them, and the start

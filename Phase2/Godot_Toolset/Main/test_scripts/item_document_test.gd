@@ -429,6 +429,48 @@ func _run() -> void:
 	_check(api.validate(carried_talk, true).empty(),
 		"one the document holds is accepted wherever it is named")
 
+	# What a person is worth in a fight is checked as the fight reads it: caps named
+	# by the play's capabilities, each a percentile score; hit points at 1 or more;
+	# and a `yields_at` that is a number of them. The source's own numbers ride
+	# beside them in `as_written`, out of which nothing is read.
+	var fighting = people.duplicate(true)
+	fighting["creatures"]["creature_definitions"][0]["fight"] = {
+		"caps": {"ST": 60, "AG": 40},
+		"hp": 18,
+		"yields_at": 1,
+		"as_written": {"hit_points": 20, "challenge_rating": 1, "abilities": {"ST": 14}},
+	}
+	_check(api.validate(fighting, true).empty(), "a person a module means a player to fight validates")
+	_check(api.validate(people, true).empty(), "and a module that says what nobody is worth is no fault")
+
+	var bad_fight = people.duplicate(true)
+	bad_fight["creatures"]["creature_definitions"][0]["fight"] = "tough"
+	_check(_same(api.validate(bad_fight, true),
+		["creatures.creature_definitions[0].fight: not an object"]),
+		"a fight that is not an object is refused")
+	bad_fight["creatures"]["creature_definitions"][0]["fight"] = {"hp": 5}
+	_check(_same(api.validate(bad_fight, true),
+		["creatures.creature_definitions[0].fight.caps: missing or not a non-empty object"]),
+		"and one that does not say what they are worth is refused")
+	var scored = people.duplicate(true)
+	scored["creatures"]["creature_definitions"][0]["fight"] = {"caps": {"ST": "high"}, "hp": 5}
+	_check(_same(api.validate(scored, true),
+		["creatures.creature_definitions[0].fight.caps.ST: not a number"]),
+		"a capability that is not a number is refused")
+	scored["creatures"]["creature_definitions"][0]["fight"] = {"caps": {"ST": 120}, "hp": 5}
+	_check(_same(api.validate(scored, true),
+		["creatures.creature_definitions[0].fight.caps.ST: 120 is not a percentile score (0 to 100)"]),
+		"and one off the percentile scale says what it read")
+	scored["creatures"]["creature_definitions"][0]["fight"] = {"caps": {"ST": 60}, "hp": 0}
+	_check(_same(api.validate(scored, true),
+		["creatures.creature_definitions[0].fight.hp: a fight starts at 1 hit point or more"]),
+		"a fight starting at no hit points is refused")
+	scored["creatures"]["creature_definitions"][0]["fight"] = {
+		"caps": {"ST": 60}, "hp": 5, "yields_at": -1}
+	_check(_same(api.validate(scored, true),
+		["creatures.creature_definitions[0].fight.yields_at: not a number of hit points"]),
+		"and giving up at fewer than no hit points")
+
 	var shape = api.empty_document()
 	shape["creatures"] = []
 	_check(_same(api.validate(shape, true), ["creatures: not an object"]),
