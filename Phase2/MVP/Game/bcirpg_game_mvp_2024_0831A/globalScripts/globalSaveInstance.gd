@@ -46,6 +46,13 @@ const TEXT_SIZES = [16, 18, 20, 24, 30, 38, 50]
 const FONT_TYPES = ["font", "Button", "CheckBox", "ItemList", "Label", "LineEdit",
 	"OptionButton", "PopupMenu", "Tabs", "TextEdit", "TooltipLabel", "Tree"]
 
+#The control types that draw a mark of their own inside their box, and the four
+#marks the engine names for each: a CheckBox is ticked, a CheckButton is a radio.
+#The marks are icons rather than text, so the size setting reaches them by being
+#redrawn (load_box_marks) and not by naming a font for them.
+const MARKED_TYPES = ["CheckBox", "CheckButton"]
+const MARK_STATES = ["checked", "unchecked", "radio_checked", "radio_unchecked"]
+
 #A dialog's title is the one piece of text a theme names in an item of its own
 #(WindowDialog/fonts/title_font), and it is drawn in a band the theme sizes with a
 #constant beside it (WindowDialog/constants/title_height). Neither is a font item,
@@ -227,6 +234,14 @@ func load_fontSize(theme):
 	for kind in FONT_TYPES:
 		theme.set_font("font", kind, font)
 
+	#A check box is a box with a mark in it, and the mark is a picture rather than
+	#	a letter: the engine's own is 16 by 16 at every size, so the box the player
+	#	ticks kept the size it was drawn for while the words beside it grew, and
+	#	the one on the settings screen - which carries no words of its own - did
+	#	not follow the setting at all. Its box is what is left when the mark is
+	#	drawn at the height of the text it stands beside.
+	load_box_marks(theme, font)
+
 	#A dialog's title kept the size the theme file was written with while the
 	#	message and buttons under it followed the setting - a small title on a large
 	#	dialog. It is named in an item of its own rather than in the "font" item
@@ -279,6 +294,77 @@ func load_fontSize(theme):
 			panel.set("border_color", flat)
 	theme.set_font("title_font", "WindowDialog", font)
 	theme.set_constant("title_height", "WindowDialog", band)
+
+
+#FUNCTION: Draw the marks in a check box at the size of the text beside them
+#Params: theme - the theme the screens are being shown in; font - the font the
+#	setting asks for
+#Returns: None
+#Notes: The mark is the icon the theme draws it with - the engine's own in all
+#	three themes here - drawn at the height of the line it stands in and keeping
+#	its shape, the way a dialog's title band is cut to the font it holds. What
+#	the theme writes is read off the theme the first time the theme is seen, so
+#	that a second size change is measured from the theme rather than from the
+#	size the first one set.
+func load_box_marks(theme, font) -> void:
+	var written = _written_marks(theme)
+	var side = int(font.get_height())
+	for key in written:
+		var parts = key.split("/")
+		theme.set_icon(parts[1], parts[0], _mark_at_size(written[key], side))
+
+
+#The marks as a theme writes them, by theme, so that a mark that has been sized
+#	once is not measured again for the next size.
+var _written_marks = {}
+
+
+#FUNCTION: The marks a theme draws a check box with
+#Params: theme - the theme
+#Returns: a dictionary of "type/state" -> the icon, as the theme writes it
+#Notes: Asked of a check box wearing the theme rather than of the theme itself,
+#	because a theme that names no mark of its own is drawn with the engine's, and
+#	the engine's is what all three themes here fall back to.
+func _written_marks(theme) -> Dictionary:
+	var key = str(theme.resource_path)
+	if _written_marks.has(key):
+		return _written_marks[key]
+	var wearing = CheckBox.new()
+	wearing.theme = theme
+	var found = {}
+	for kind in MARKED_TYPES:
+		for state in MARK_STATES:
+			var mark = wearing.get_icon(state, kind)
+			if mark != null:
+				found[kind + "/" + state] = mark
+	wearing.free()
+	_written_marks[key] = found
+	return found
+
+
+#FUNCTION: A mark drawn at a given height
+#Params: mark - the mark as the theme writes it; side - how many pixels tall to
+#	draw it
+#Returns: the mark at that height, still as wide as it was in proportion
+#Notes: The engine's marks are 16 by 16 ImageTextures - a box for a tick, a
+#	circle for a radio - so they are scaled the way a picture is scaled rather
+#	than redrawn, which keeps whatever the theme drew. Anything that is not one
+#	picture (a theme's atlas, or a mark a theme draws as something other than a
+#	texture) is left as it is.
+#	Godot 4 takes the size as a Vector2 and the interpolation as one of its own
+#	names, and the picture a texture holds is its get_image.
+func _mark_at_size(mark, side: int):
+	if not (mark is ImageTexture) or side < 1:
+		return mark
+	var drawn = mark.get_data()
+	if drawn == null or drawn.get_width() < 1 or drawn.get_height() < 1:
+		return mark
+	var across = int(round(float(side) * float(drawn.get_width()) / float(drawn.get_height())))
+	var scaled = drawn.duplicate()
+	scaled.resize(max(1, across), max(1, side), Image.INTERPOLATE_BILINEAR)
+	var sized = ImageTexture.new()
+	sized.create_from_image(scaled)
+	return sized
 
 
 #FUNCTION: The font a theme draws its text in
