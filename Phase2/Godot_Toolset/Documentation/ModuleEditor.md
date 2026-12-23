@@ -463,9 +463,46 @@ part of the canvas that is the XML spelling itself: the trailing-index arithmeti
 label with its goto, the renumbering that implemented a reorder, and the three id-repair walks
 over `module_dict`, `space_dict` and `connection_dict` — a rename is now one call on the document
 and the canvas redraws. What is added is that the spaces no walk from the start reaches are drawn
-in a column of their own rather than quietly omitted, and that every gesture the canvas offers by
-dragging also exists as a button in the window on the node, so the editor is still drivable by
-keyboard.
+in a row of their own under the walk rather than quietly omitted, under a heading that counts them
+— and a module that flags no start draws every space that way, the heading saying so — and that
+every gesture the canvas offers by dragging also exists as a button in the window on the node, so
+the editor is still drivable by keyboard.
+
+The port was made the way the old canvas could not have been: **abstract first, then the window**.
+`middleware/module/RegionsMap.gd` is the abstraction — `cards(doc)` and `wires(doc)`, pure
+readings of one document, with no screen and no mutation. A card carries where the space sits, its
+id, region and location, action, prose, start and unreached flags, its choices (index, label,
+goto, and whether the goto names a space this document holds) and what it holds counted; a wire is
+one choice, with its ends resolved by address or `to` empty for a blank or dangling goto. It walks
+reachability itself rather than asking `report`, because the walk the layout starts from is the
+same rule and a cycle must end. It is its own file because `RegionsDocument` is at its
+twenty-public-method cap, which is also the reason its own suite (`regions_map_test`) can test it
+on dictionaries alone.
+
+`screens/regions_canvas/` is the window: `regions_canvas.tscn/.gd` joins the file's session
+exactly as the list does and follows `regions_changed`, `changed` and `modified_changed`;
+`space_card.tscn/.gd` is `space_object` rebound to a card dictionary and drawing nothing it was not
+given; `sortable_list`, `zoom_and_drag` and `space_object_scroll_container` are the copies above,
+the zoom pinned to the pointer by arithmetic on the container's transform rather than by a lerped
+pivot, and the scale clamped. The layout is a breadth-first walk from the start, a column per
+depth, each column stacked in the order the choices are written; a card drawn once is not drawn
+again, so a cycle ends. The wires are one `Line2D` per edge, run from the choice row it belongs to
+to the target card's edge and recomputed every frame, so they stay glued while a card is dragged or
+the canvas is zoomed and panned; a landing line is drawn in a colour of its own, since it is not a
+choice the player makes.
+
+What the map **writes** is the edges, and nothing else. A choice row dragged up or down in its
+list is the space's new order of options; a row dragged onto another card points that choice at
+that card's space, with the space's other choices as the document has them — a drop is not also a
+reorder. Both are written through `RegionsDocument.set_options`, the rule a place window writes
+by, and then the session is marked and `regions_changed` tells every window on the file. A refusal
+changes nothing in the tree, so the map is drawn again from it — the rows go back where the space
+has them — and the status bar carries the document's words, with the Problems button when there is
+more than one. The fields, the start flag, adding and removing are the place windows', which a
+card opens by doubled click or Enter: `PlaceEditor.open_place`, the one door the Regions list and
+the module tree use, so every way to a space raises one window. The canvas opens from **View >
+Map** (`ACTION_VIEW_MAP` in `main_menu.gd`, through `WindowOpener.open_or_raise` like the other
+View items); the XML editor stays where it is, untouched, until it is retired in a later pass.
 
 Size, roughly: the XML-shaped half of the 737 lines — reader, writer, `space_dict` construction,
 id repair, option pairing and renumbering — is what goes, and it is on the order of a third of
@@ -542,9 +579,34 @@ than repairing one:
   regions rules in the frame's fresh-fault comparison (a fault the run introduced refusing the
   write, a fault the file carried tolerated), and a placement that names no definition in the
   document refusing the flush by name;
-- a `regions_canvas_test` for the copied canvas: a card per space on the document, a line per
-  edge, a cycle drawn once and terminating, an unreachable space drawn rather than omitted, and a
-  reorder landing on `set_options` instead of on a renamed tag;
+- a `regions_map_test` for the abstraction on dictionaries alone, before any window draws from it:
+  a card per space in the document's order, each carrying its id, region, location, action, prose,
+  start and unreached flags, the people and things counted, and its choices in order with the ones
+  that name nothing or a space the document does not hold marked unconnected; a wire per choice
+  with both ends resolved by address, a blank or dangling goto leaving `to` empty and a blank goto
+  not resolving to a space that happens to have no id; the walk's reachability — what the start
+  reaches through choices and `ChangeLocation` landings, what nothing reaches, a cycle (both ways,
+  and a space naming itself) ending rather than running on, and a module with no start reaching
+  nothing while the cards are still every space; and malformed records answered rather than
+  failing — 60 checks;
+- a `regions_canvas_test` for the canvas window, driving it the way the author does rather than by
+  calling the document: a card per space with its badges, names, action, prose and choice rows in
+  the space's order; the walk laying the start first, its destinations in the column beside it and
+  a cycle drawn once; the spaces nothing reaches in a row under the walk under a heading that
+  counts them; a module with no start drawing every space in one row and saying so; the lines —
+  one a choice, one a landing in its own colour, two choices to one space two lines, a row and a
+  card joined at two different points, and the brightening a picked card gives the lines at its
+  ends; the card's gestures — a click picks, a drag moves it and the place survives a redraw while
+  the others keep their layout places, a doubled click opens the space's one window on that space
+  and asking again raises it rather than stacking a second; the session the window joins and the
+  meta every window finds it by, with zoom and pan touching neither the document nor each other;
+  the redraw an edit in another window causes and a space added elsewhere arriving as a card; the
+  two writes — a row let go on the canvas is the space's new order and the card is drawn again in
+  it, a row let go on another card points the choice there and the line follows, both in the
+  document and not just on the screen, with the session marked — and the refusal a space whose
+  choice has no goto gets, rows drawn back where the document has them and the bar carrying the
+  document's words, while the same row let go on a card finishes the choice; and the states with
+  no module, and with a file that cannot be read — 100 checks;
 - a conversion check beside them: `Module_Demo_003_Loc.xml` and `Module_Demo_003_Loc.json`
   already agree as data (`ModuleSchemas.md` §5), so reading the document and writing it again is
   asserted to be a no-op, and the two legacy shapes of §3 are asserted to be refused (or
@@ -590,7 +652,7 @@ so.
 | 7 | **Decided: what you own refuses, what you do not own you report.** A save names the section it claims, checks that section's rules, and writes through `ItemDocument.write_path`; what the other sections are missing comes back to the screen as problems rather than as a refusal (§6). It is why module 004's regions are editable at all. `changed_sections` still needs no declared owner: what a save claims is the section the screen edited, and the same section may be edited by two screens at different times. | #120 |
 | 8 | **Decided: the regions side reads what a space holds, and edits it.** The list's space rows count the people and the things; the space's own window shows and edits both (§6), resolving each placement against the module's definitions and marking one the module does not hold rather than erasing it. One gap stays: what leads to a space is read from the options naming it, so a `ChangeLocation` that lands in it is not counted, though the walk follows it. | #125 |
 | 9 | **Decided: a region's and a location's description is written.** The place window types it in a wrapping box beside the name, and `rename_place` writes both: a name and a description are the two fields a region or a location owns. A description passed for a space is refused by name — a space's prose is its `text`, which `set_space` writes — and so is one that is not a string. The schema allows the field on both named kinds and the corpus uses it; the editing pass had left it read-only because there was no setter, and the setter is the signature's optional fourth argument rather than a twenty-first public method. | #120 |
-| 10 | Option reordering has no gesture in the window: the rows are edited in place, in document order, and the list move the schema wants is a sortable list that arrives with the canvas copy. The API needs nothing new for it — `set_options` takes the whole list. | #120 |
+| 10 | **Decided: the map is the gesture.** View > Map draws the spaces and the choices between them, and the two edge gestures are there: a choice row dragged up or down is the space's new order, a row dragged onto another card points that choice there — both written through `set_options`, which took the whole list and needed nothing new. The place window still lists the choices in document order and edits them in place; the map is where order is a gesture rather than a form, and a refusal draws the rows back where the document has them (§6). | #120 |
 | 11 | `move_space` moves a space between locations in the API and no gesture reaches it; a space is added where the author wants it and removed where it is, so nothing yet needs the move. | #120 |
 | 12 | **Decided: `ItemDocument.save_path` is `validate` + `write_path`.** Found by driving the window: a save of the regions section was refused by eight pre-existing `items` errors in `Module_Demo_004_Tempestia.json`, so the module the conversion produced could not have its regions edited. `write_path` is the file half and `save_path` is that with the items side's own gate in front of it, so no caller changed and no rule moved. The regions window gates on its own rules, writes through `write_path`, and shows the rest of the document's problems; the bar says how many there are, and the button opens them. The creatures window follows the same rule one noun over: `ItemSession.save_creatures` gates on `ItemDocument.creature_errors` (the section's records and the people placed from them) and writes the `creatures` section through `write_path`, reporting the rest, so the same pre-existing items errors cannot make the people unwritable; the window on a single creature uses that same save when it is the one holding the file (the module tree opens it alone). §6 has the whole of it. | #120 |
 | 13 | **Decided: a section window's JSON view shows that section, not the whole file.** A save claims sections, and this window's work is its own section (q7, q12), so the view answers the same question — what will this window's work write — and printing the whole document from three windows made one file look like three different ones. The items wizard prints `items`, the creatures window `creatures`, and the regions window `regions`, and each titles its view for its section ("Items - current JSON", and so on). The two presentations stay as they were: the regions window shows it in its own exclusive `AcceptDialog`, the items and creatures windows in a floating `WindowOpener` panel (the items wizard's checks assert the panel deliberately: it lands in the app's scene, a second press refreshes it, it goes with the wizard). A view of the whole file has no window of its own; the module window holds the file's fields and is the place one would go, if a pass adds it. | #120 |

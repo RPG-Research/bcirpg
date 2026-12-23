@@ -202,11 +202,13 @@ run_suite() {
 ITEM_DOCUMENT="-s res://test_scripts/item_document_test.gd"
 ITEM_SESSION="-s res://test_scripts/item_session_test.gd"
 REGIONS_DOCUMENT="-s res://test_scripts/regions_document_test.gd"
+REGIONS_MAP="-s res://test_scripts/regions_map_test.gd"
 CONVERSATIONS="-s res://test_scripts/conversations_test.gd"
 
 for suite in settings_test ui_scale_test window_chrome_test wizard_test \
 		current_module_test main_menu_test module_tree_test regions_editor_test \
-		place_editor_test item_description_test module_editor_test creature_editor_test; do
+		regions_canvas_test place_editor_test \
+		item_description_test module_editor_test creature_editor_test; do
 	run_suite "$suite" "res://test_scripts/$suite.tscn"
 done
 # shellcheck disable=SC2086
@@ -215,6 +217,8 @@ run_suite item_document_test $ITEM_DOCUMENT
 run_suite item_session_test $ITEM_SESSION
 # shellcheck disable=SC2086
 run_suite regions_document_test $REGIONS_DOCUMENT
+# shellcheck disable=SC2086
+run_suite regions_map_test $REGIONS_MAP
 # shellcheck disable=SC2086
 run_suite conversations_test $CONVERSATIONS
 

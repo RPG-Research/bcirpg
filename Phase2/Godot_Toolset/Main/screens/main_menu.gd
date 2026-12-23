@@ -29,8 +29,10 @@
 #	The View menu moves around the module: its Module Tree window shows what the
 #	module holds, is opened by View > Module Tree, when a module is opened, and at
 #	startup for a remembered module - down the left side, its title bar below the
-#	menu row rather than over it; its Module, Items, Creatures and Regions items
-#	bring up the four windows. The Tools menu holds the two things that are
+#	menu row rather than over it; its Module, Items, Creatures, Regions and Map
+#	items bring up the five windows. The Map is the spaces and the choices between
+#	them drawn, which is the one view of the regions a list cannot give. The Tools
+#	menu holds the two things that are
 #	not a view of the module's sections: genre substitution and the older module
 #	editor. Bringing one up raises the window that already holds it rather
 #	than stacking another copy. A window pushed behind another is brought back by
@@ -68,6 +70,7 @@ const ACTION_SAVE := 10
 const ACTION_RELOAD := 11
 const ACTION_GENRE_SUBSTITUTION := 12
 const ACTION_MODULE_CREATION := 13
+const ACTION_VIEW_MAP := 14
 const APP_ACTIONS := [
 	{"menu": "File", "id": ACTION_NEW_MODULE, "label": "New module...", "accel": 0},
 	{"menu": "File", "id": ACTION_OPEN_MODULE, "label": "Open module...", "accel": 0},
@@ -79,6 +82,7 @@ const APP_ACTIONS := [
 	{"menu": "View", "id": ACTION_VIEW_ITEMS, "label": "Items", "accel": 0},
 	{"menu": "View", "id": ACTION_VIEW_CREATURES, "label": "Creatures", "accel": 0},
 	{"menu": "View", "id": ACTION_VIEW_REGIONS, "label": "Regions", "accel": 0},
+	{"menu": "View", "id": ACTION_VIEW_MAP, "label": "Map", "accel": 0},
 	{"menu": "Tools", "id": ACTION_GENRE_SUBSTITUTION, "label": "Genre Substitution", "accel": 0},
 	{"menu": "Tools", "id": ACTION_MODULE_CREATION, "label": "Module Creation", "accel": 0},
 	{"menu": "Help", "id": ACTION_ABOUT, "label": "About", "accel": 0},
@@ -125,12 +129,14 @@ const ITEMS_SCENE := "res://screens/wizards/item_creation/item_creation_wizard.t
 const MODULE_SCENE := "res://screens/module_editor/module_editor.tscn"
 const CREATURES_SCENE := "res://screens/creatures_editor/creatures_editor.tscn"
 const REGIONS_SCENE := "res://screens/regions_editor/regions_editor.tscn"
+const MAP_SCENE := "res://screens/regions_canvas/regions_canvas.tscn"
 const GENRE_SCENE := "res://screens/wizards/genre_substitution/genre_substitution_wizard.tscn"
 const MODULE_CREATION_SCENE := "res://screens/wizards/module_creation/module_creation_wizard.tscn"
 const ITEMS_TITLE := "Items"
 const MODULE_TITLE := "Module"
 const CREATURES_TITLE := "Creatures"
 const REGIONS_TITLE := "Regions"
+const MAP_TITLE := "Map"
 const GENRE_TITLE := "Genre Substitution"
 const MODULE_CREATION_TITLE := "Module Editor"
 
@@ -325,6 +331,8 @@ func _on_app_action(id: int) -> void:
 			WindowOpener.open_or_raise(self, CREATURES_SCENE, CREATURES_TITLE)
 		ACTION_VIEW_REGIONS:
 			WindowOpener.open_or_raise(self, REGIONS_SCENE, REGIONS_TITLE)
+		ACTION_VIEW_MAP:
+			WindowOpener.open_or_raise(self, MAP_SCENE, MAP_TITLE)
 		ACTION_GENRE_SUBSTITUTION:
 			WindowOpener.open_or_raise(self, GENRE_SCENE, GENRE_TITLE)
 		ACTION_MODULE_CREATION:

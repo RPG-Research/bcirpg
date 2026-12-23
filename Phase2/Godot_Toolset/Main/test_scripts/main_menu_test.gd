@@ -22,6 +22,7 @@ const WindowOpener = preload("res://user_interface/window_opener.gd")
 const MODULE_TREE_SCENE := "res://screens/module_tree/module_tree.tscn"
 const ITEMS_SCENE := "res://screens/wizards/item_creation/item_creation_wizard.tscn"
 const REGIONS_SCENE := "res://screens/regions_editor/regions_editor.tscn"
+const MAP_SCENE := "res://screens/regions_canvas/regions_canvas.tscn"
 const MODULE_SCENE := "res://screens/module_editor/module_editor.tscn"
 const GENRE_SCENE := "res://screens/wizards/genre_substitution/genre_substitution_wizard.tscn"
 const MODULE_CREATION_SCENE := "res://screens/wizards/module_creation/module_creation_wizard.tscn"
@@ -162,17 +163,19 @@ func _ready() -> void:
 		"Save shows the key that answers for it")
 	_check(file_items.get_item_accelerator(4) == (KEY_MASK_CTRL | KEY_Q), "Quit shows the key that answers for it")
 	var view_items = view_menu.get_popup()
-	_check(view_items.get_item_count() == 5, "the View menu holds the windows it opens")
+	_check(view_items.get_item_count() == 6, "the View menu holds the windows it opens")
 	_check(view_items.get_item_text(0) == "Module Tree" and
 		view_items.get_item_text(1) == "Module" and
 		view_items.get_item_text(2) == "Items" and
 		view_items.get_item_text(3) == "Creatures" and
-		view_items.get_item_text(4) == "Regions", "with their names and no question mark")
+		view_items.get_item_text(4) == "Regions" and
+		view_items.get_item_text(5) == "Map", "with their names and no question mark")
 	_check(view_items.get_item_id(0) == menu.ACTION_VIEW_MODULE_TREE and
 		view_items.get_item_id(1) == menu.ACTION_VIEW_MODULE and
 		view_items.get_item_id(2) == menu.ACTION_VIEW_ITEMS and
 		view_items.get_item_id(3) == menu.ACTION_VIEW_CREATURES and
-		view_items.get_item_id(4) == menu.ACTION_VIEW_REGIONS,
+		view_items.get_item_id(4) == menu.ACTION_VIEW_REGIONS and
+		view_items.get_item_id(5) == menu.ACTION_VIEW_MAP,
 		"and answers with the ids they were given")
 	var tools_items = tools_menu.get_popup()
 	_check(tools_items.get_item_count() == 2, "the Tools menu holds the two tools the buttons used to be")
@@ -211,6 +214,13 @@ func _ready() -> void:
 	var regions_panel = WindowOpener.find_scene(menu, REGIONS_SCENE)
 	_check(regions_panel != null and regions_panel.window_title() == "Regions",
 		"View > Regions brings up the regions list")
+	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_MAP)
+	var map_panel = WindowOpener.find_scene(menu, MAP_SCENE)
+	_check(map_panel != null and map_panel.window_title() == "Map",
+		"View > Map brings up the spaces and the choices between them")
+	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_MAP)
+	_check(WindowOpener.all_scenes(menu, MAP_SCENE).size() == 1,
+		"and asking again carries on with the one map window")
 	_check(WindowOpener.find_scene(menu, MODULE_CREATION_SCENE) == null,
 		"and not the older module editor")
 	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_MODULE_TREE)

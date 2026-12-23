@@ -1,0 +1,218 @@
+#REGIONS MAP:
+#	What a canvas draws of a module's regions: one card per space, and one wire
+#	per choice a space offers. The document is the model - the canvas holds no
+#	copy of it - so both readings are pure functions of what the session's tree
+#	holds at the moment they are asked (ModuleSchemas.md §2; the same "the one
+#	tree every window is a window on" rule the Regions list and the module tree
+#	follow).
+#	A card says what a box on the canvas shows: where the space sits, the id it is
+#	addressed by, the names of the region and location holding it, its action and
+#	prose, whether it is the start, whether any walk from the start arrives, the
+#	choices it offers, the space its ChangeLocation lands in, and what it holds
+#	counted. A wire says what a line is drawn from: the space that offers a
+#	choice, the choice's index in that space's options, its label, the id it names
+#	and where that id resolves to. There is one wire per choice rather than one
+#	per destination, so two choices naming one space are two lines - which is the
+#	thing the old canvas's dictionary of connections could not draw.
+#	A ChangeLocation's landing is not a wire: there is no row to draw from, and the
+#	canvas draws that line from the card's own edge. It is still part of the walk,
+#	so a space only a landing reaches is a reached space - the same walk report()
+#	runs, computed here again rather than read off report() because report() says
+#	nothing about reachability for a file that has errors, and a canvas has to mark
+#	its cards for a file the author is still repairing.
+#	This is its own file rather than two more methods on RegionsDocument, which is
+#	at its public-method cap; it reads that class rather than the document shape,
+#	so the rule for what a space holds and who a goto resolves to stays in one
+#	place.
+
+extends Reference
+
+const Regions = preload("res://middleware/module/RegionsDocument.gd")
+
+# The document reader this class reads through: names, addresses, the start and
+# how a goto resolves. One instance, because it holds nothing of its own.
+var api = Regions.new()
+
+
+#FUNCTION: The cards a canvas draws
+#Params: the module document
+#Returns: one dictionary per space, in document order: {at, id, region,
+#	location, action, text, start, unreachable, choices, landing, people,
+#	things}
+#Notes: `at` is the address the rest of the toolset hands around - the region,
+#	location and space indices. A choice is {index, label, goto, connected}, its
+#	index the row's place in the space's own options, so a reorder can rebuild
+#	the array it came from; `connected` says the goto names a space this document
+#	holds, which is what decides whether the canvas can draw a line. `unreachable`
+#	is true only when the module flags a start and no walk from it arrives - a
+#	module with no start marks nothing, as report() says nothing. A space the
+#	reader steps over - a malformed level - is not a card, rather than being
+#	drawn as a space with nothing in it.
+func cards(doc: Dictionary) -> Array:
+	var start = api.start_of(doc)
+	var reached = _reached(doc, start)
+	var by_id = _by_id(doc)
+	var cards = []
+	for placed in _placed(doc):
+		var space = placed["space"]
+		var id = str(space.get("id", ""))
+		var choices = []
+		var options = space.get("options")
+		if typeof(options) == TYPE_ARRAY:
+			for o in range(options.size()):
+				var option = options[o]
+				if typeof(option) != TYPE_DICTIONARY:
+					continue
+				var goto = str(option.get("goto", ""))
+				choices.append({"index": o, "label": str(option.get("label", "")),
+					"goto": goto, "connected": goto != "" and by_id.has(goto)})
+		cards.append({
+			"at": placed["at"],
+			"id": id,
+			"region": str(placed["region"].get("name", "")),
+			"location": str(placed["location"].get("name", "")),
+			"action": str(space.get("action", "")),
+			"text": str(space.get("text", "")),
+			"start": not start.empty() and _same_at(start.get("at", {}), placed["at"]),
+			"unreachable": not start.empty() and not reached.has(id),
+			"choices": choices,
+			"landing": _landing(space),
+			"people": _count(space, "occupants"),
+			"things": _count(space, "provisions"),
+		})
+	return cards
+
+
+#FUNCTION: The wires a canvas draws
+#Params: the module document
+#Returns: one dictionary per choice, in document order: {from, index, label,
+#	goto, to}
+#Notes: `from` is the offering space's address and `to` the address the goto
+#	resolves to, or {} when it names nothing this document holds - a blank goto
+#	and a dangling one alike, since this reading is not the place to tell an
+#	unfinished row from a broken one. A choice whose space is malformed is no
+#	wire, as it is no choice on its card.
+func wires(doc: Dictionary) -> Array:
+	var by_id = _by_id(doc)
+	var wires = []
+	for placed in _placed(doc):
+		var options = placed["space"].get("options")
+		if typeof(options) != TYPE_ARRAY:
+			continue
+		for o in range(options.size()):
+			var option = options[o]
+			if typeof(option) != TYPE_DICTIONARY:
+				continue
+			var goto = str(option.get("goto", ""))
+			wires.append({
+				"from": placed["at"],
+				"index": o,
+				"label": str(option.get("label", "")),
+				"goto": goto,
+				"to": by_id[goto]["at"] if by_id.has(goto) else {},
+			})
+	return wires
+
+
+# ============================================================
+# The document, read the one way
+# ============================================================
+
+# Every space in a document, and where it sits: the tolerant walk _by_id and the
+# two readings share. A level that is not what it should be is stepped over, as
+# RegionsDocument._placed steps over it.
+func _placed(doc: Dictionary) -> Array:
+	var placed = []
+	var regions = api.regions_of(doc)
+	for r in range(regions.size()):
+		if typeof(regions[r]) != TYPE_DICTIONARY:
+			continue
+		var locations = api.locations_of(doc, r)
+		for l in range(locations.size()):
+			if typeof(locations[l]) != TYPE_DICTIONARY:
+				continue
+			var spaces = api.spaces_of(doc, r, l)
+			for s in range(spaces.size()):
+				if typeof(spaces[s]) != TYPE_DICTIONARY:
+					continue
+				placed.append({"space": spaces[s], "region": regions[r],
+					"location": locations[l],
+					"at": {"region": r, "location": l, "space": s}})
+	return placed
+
+
+# The first space each id names, with where it sits: what a goto resolves to,
+# the rule find_space keeps - a file that slipped a duplicate past the validator
+# reads as its first space. A space with no id is not a destination: an empty id
+# is how a choice with nothing written in it reads, and it must not resolve to
+# the first space that happens to have no id either.
+func _by_id(doc: Dictionary) -> Dictionary:
+	var by_id = {}
+	for placed in _placed(doc):
+		var id = str(placed["space"].get("id", ""))
+		if id != "" and not by_id.has(id):
+			by_id[id] = {"space": placed["space"], "at": placed["at"]}
+	return by_id
+
+
+# The ids a walk from the start reaches: a choice's goto and a ChangeLocation's
+# landing, the two things a player can follow. Empty when the module flags no
+# start. A cycle ends because an id already reached is not walked again.
+func _reached(doc: Dictionary, start: Dictionary) -> Dictionary:
+	var reached = {}
+	if start.empty():
+		return reached
+	var by_id = _by_id(doc)
+	var todo = [str(start.get("id", ""))]
+	reached[todo[0]] = true
+	while not todo.empty():
+		var id = todo.pop_front()
+		if not by_id.has(id):
+			continue
+		for next_id in _next(by_id[id]["space"]):
+			if not reached.has(next_id):
+				reached[next_id] = true
+				todo.append(next_id)
+	return reached
+
+
+# Where a space leads: the space of every choice it offers, and where its
+# ChangeLocation lands, if it is one (RegionsDocument._neighbours' rule).
+func _next(space: Dictionary) -> Array:
+	var next = []
+	var options = space.get("options")
+	if typeof(options) == TYPE_ARRAY:
+		for option in options:
+			if typeof(option) == TYPE_DICTIONARY and str(option.get("goto", "")) != "":
+				next.append(str(option["goto"]))
+	var landing = _landing(space)
+	if landing != "":
+		next.append(landing)
+	return next
+
+
+# The space a ChangeLocation lands in, or "" when the space is not one or its
+# parameters are not written far enough to say.
+func _landing(space: Dictionary) -> String:
+	if str(space.get("action", "")) != "ChangeLocation":
+		return ""
+	var params = space.get("action_params")
+	if typeof(params) != TYPE_ARRAY or params.size() <= Regions.DESTINATION_SPACE:
+		return ""
+	return str(params[Regions.DESTINATION_SPACE])
+
+
+# How many records a space holds under a key - the people standing in it, the
+# things placed in it - counted as the document writes them.
+func _count(space: Dictionary, key: String) -> int:
+	var list = space.get(key)
+	return list.size() if typeof(list) == TYPE_ARRAY else 0
+
+
+# Whether two addresses name the same place. Godot 3.5 compares two dictionaries
+# by identity, so the levels are compared one by one: a start read before a walk
+# is not the same dictionary object as the address the walk hands back.
+func _same_at(a: Dictionary, b: Dictionary) -> bool:
+	return int(a.get("region", -1)) == int(b.get("region", -1)) \
+		and int(a.get("location", -1)) == int(b.get("location", -1)) \
+		and int(a.get("space", -1)) == int(b.get("space", -1))
