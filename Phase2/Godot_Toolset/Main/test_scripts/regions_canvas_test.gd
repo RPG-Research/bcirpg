@@ -209,6 +209,35 @@ func _tooltips() -> void:
 	_check(prose_read != null and prose_read.text == LONG_PROSE,
 		"the prose's tooltip is the whole of the prose")
 
+	# What the engine does with the popup, without waiting for a hover: a tooltip
+	# that replaces one already up is left at scale one (deleting the old tooltip
+	# forgets the control the engine meant to measure), while one that has nothing
+	# to replace is given the canvas's own scale. Either way the words come out at
+	# the app's size, the box is the words as drawn, and the popup is placed by the
+	# pointer - the engine places one left at scale one as if it were the huge
+	# thing the scale makes of it.
+	var shown = card._make_custom_tooltip("read me")
+	card.add_child(shown)
+	shown.set_as_toplevel(true)
+	for drawn in [Vector2(0.5, 0.5), Vector2.ONE]:
+		shown.rect_scale = drawn
+		shown.rect_position = Vector2(-4000, -4000)
+		yield(get_tree(), "idle_frame")
+		yield(get_tree(), "idle_frame")
+		var shown_read = _tooltip_read(shown)
+		_check(shown_read.get_global_transform().get_scale() == Vector2.ONE,
+			"a tooltip the engine gives %s scale still draws the app's type" % drawn.x)
+		var box = shown.rect_size * drawn
+		_check(is_equal_approx(box.x, shown_read.rect_size.x) \
+			and is_equal_approx(box.y, shown_read.rect_size.y),
+			"with the box drawn the size of the words")
+		_check(shown.rect_position.x >= 0.0 and shown.rect_position.y >= 0.0 \
+			and shown.rect_position.x + box.x <= shown.get_viewport_rect().size.x,
+			"placed back on the screen from the size it is drawn at")
+	card.remove_child(shown)
+	shown.queue_free()
+	yield(get_tree(), "idle_frame")
+
 	canvas.zoom.rect_scale = Vector2(2, 2)
 	yield(get_tree(), "idle_frame")
 	var big = card._make_custom_tooltip("read me")

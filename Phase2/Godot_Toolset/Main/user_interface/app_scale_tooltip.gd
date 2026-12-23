@@ -13,10 +13,18 @@
 #	At scale one there is nothing to correct, so nothing is returned and the
 #	engine's own tooltip is the one shown - this changes no tooltip outside a
 #	zoom.
+#	The counter-scale is only half the story: a tooltip that replaces another is
+#	often left at scale one by the engine (it forgets which control it was about
+#	to measure when it deletes the old one), and the words would then be drawn at
+#	the zoom's share over again - the tooltip grown many times over. The popup
+#	built here therefore carries app_scale_tooltip_popup.gd, which lays the words
+#	against whatever scale the popup ends with.
 #	(Godot 4 places a tooltip in the window's own space rather than scaling it
 #	with its control, so the script would have nothing to do there.)
 
 extends Label
+
+const AppScaleTooltipPopup = preload("res://user_interface/app_scale_tooltip_popup.gd")
 
 
 # The engine shows a tooltip the control it belongs to hands it; a label that
@@ -35,7 +43,9 @@ func _make_custom_tooltip(text: String) -> Control:
 #	background is the engine's own tooltip frame, which the label draws behind its
 #	text, so a tooltip inside a zoom reads like every tooltip outside it. The
 #	place is sized in the label's own units, since the engine measures it before
-#	it scales it: the size it asks for is the size the label is drawn at.
+#	it scales it: the size it asks for is the size the label is drawn at. That is
+#	what the place is built as, and the popup lays the words out again against
+#	the scale it is finally given, since the engine does not always give it one.
 static func build(owner: Control, text: String) -> Control:
 	var drawn_scale = owner.get_global_transform().get_scale()
 	if is_equal_approx(drawn_scale.x, 1.0) and is_equal_approx(drawn_scale.y, 1.0):
@@ -48,8 +58,11 @@ static func build(owner: Control, text: String) -> Control:
 	read.add_color_override("font_color", owner.get_color("font_color", "TooltipLabel"))
 	read.add_stylebox_override("normal", owner.get_stylebox("panel", "TooltipPanel"))
 	var popup = Control.new()
+	popup.set_script(AppScaleTooltipPopup)
+	popup.read = read
 	popup.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	popup.add_child(read)
 	read.rect_size = read.get_minimum_size()
 	popup.rect_min_size = read.rect_size * read.rect_scale
+	popup.set_notify_transform(true)
 	return popup

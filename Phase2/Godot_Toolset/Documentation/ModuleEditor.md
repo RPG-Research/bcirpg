@@ -575,8 +575,13 @@ type size however the canvas is zoomed, since 3.5 draws a tooltip at the scale o
 under the pointer, so it would shrink with the cards until the prose could not be read; the card
 and its label hand the engine one drawn at the app's scale and counter-scaled by the canvas's
 (`user_interface/app_scale_tooltip.gd`), and at zoom one they hand back nothing and the engine's
-own tooltip stands. A prose the card holds whole answers with the card's own hint where it
-stands, so the spot always says what the rest of the card says. The excerpt is
+own tooltip stands. Because 3.5 does not always give a tooltip that scale — one that replaces a
+tooltip already up has the old one's deletion forget the control the engine meant to measure, so
+it is left at scale one — the tooltip lays its words out against the scale it actually ends with,
+and places itself by the pointer at the size it is drawn at, rather than the size measured before
+the scale was known (`user_interface/app_scale_tooltip_popup.gd`). A prose the card holds whole
+answers with the card's own hint where it stands, so the spot always says what the rest of the
+card says. The excerpt is
 fitted by asking the label how many lines it wraps the text to against how many it draws — the
 font's own line height leaves the theme's line spacing out, and so counts a line as room that the
 card does not have. The row of spaces no walk reaches carries no heading: each card wears its
@@ -744,8 +749,9 @@ than repairing one:
   calling the document: a card per space with its badges, names, action, prose and choice rows in
   the space's order, prose too long for the card cut at a word with an ellipsis and kept whole as
   the tooltip a hover anywhere on the card answers with at the app's type size whatever the
-  canvas's zoom, the tooltip's box the label as drawn and the card's press still reaching the
-  card through the label; the walk laying the start first, its destinations in the column beside it and
+  canvas's zoom — the tooltip's box the label as drawn, the words still the app's size and the
+  tooltip back on the screen when the engine hands it a scale of one — and the card's press still
+  reaching the card through the label; the walk laying the start first, its destinations in the column beside it and
   a cycle drawn once; the spaces nothing reaches in a row below the walk, saying so on their
   cards; a module with no start drawing every space in one row and saying so; the lines —
   one a choice, one a landing in its own colour, two choices to one space two lines, each leaving
