@@ -107,7 +107,6 @@ func _on_SaveButton_pressed() -> void:
 		#The name is what a save is filed under, so there is nothing to save yet.
 		#Say so where the player is looking, and put the cursor in the field.
 		notice.text = "Not saved: the player's name is empty."
-		print("Settings not saved: the player's name is empty.")
 		NameVar.grab_focus()
 		return
 	# Save to the template instance

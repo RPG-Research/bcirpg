@@ -1189,7 +1189,6 @@ func change_node(destinationNode: String, _destinationParams: Array = []) -> voi
 			_relocate_to(target_Locale.locale_action_params)
 	#DKM TEMP: This is a test of the new ability check class and check result.
 	elif target_Locale.locale_action == "TestAbilityCheck" && target_Locale.destinations_array.size() == 1:
-		print("Running test action " + target_Locale.locale_action)
 		var nodeParameters = []
 		var ability_to_use = target_Locale.locale_action_params[0]
 		var modifier_to_check = target_Locale.locale_action_params[1]
@@ -1201,7 +1200,6 @@ func change_node(destinationNode: String, _destinationParams: Array = []) -> voi
 		create_response(outputText)
 
 	elif target_Locale.locale_action == "AbilityCheck_Conditional" && target_Locale.destinations_array.size() == 2:
-		print("Running conditional ability check " + target_Locale.locale_action)
 		create_response(space_text(target_Locale))
 		var nodeParameters = []
 		var ability_to_use = target_Locale.locale_action_params[0]
@@ -1217,11 +1215,9 @@ func change_node(destinationNode: String, _destinationParams: Array = []) -> voi
 
 
 	elif target_Locale.locale_action == "TestDieRollAction" && target_Locale.destinations_array.size() == 1:
-		print("Running test action " + target_Locale.locale_action + "; with parameters of: ")
 		var nodeParameters = []
 		var outputText = "Die types to be rolled: "
 		for param in target_Locale.locale_action_params:
-			print(param)
 			outputText = outputText + str(param) + " sided; "
 			nodeParameters.append(param)
 		#DKM TEST: testing the die roller with Andrew's code; randomly assigning percentage to pass.
@@ -1230,7 +1226,6 @@ func change_node(destinationNode: String, _destinationParams: Array = []) -> voi
 		DiceRoller.dieManager.clearData()
 		DiceRoller.dieManager.setDieManager(dieParams, 0.5)
 		var result = DiceRoller.dieManager.rollDice()
-		print("Rolled values: " + str(result[0]))
 		outputText = outputText + "with values: " + str(result[0])
 		create_response(outputText)
 		#DKM TEMP: Andrew's code for ref:

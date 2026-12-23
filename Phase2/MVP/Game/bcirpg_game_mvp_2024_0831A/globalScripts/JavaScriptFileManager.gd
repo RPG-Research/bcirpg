@@ -32,8 +32,6 @@ func _text_callback_func(args):
 #Notes: terrible choice of name
 func _open_file_dialog_get_text_internal():
 	if OS.has_feature('JavaScript'):
-		print("running javascript")
-		
 		var js_window = JavaScript.get_interface("window")
 		js_window.godot_callback = _text_callback
 		

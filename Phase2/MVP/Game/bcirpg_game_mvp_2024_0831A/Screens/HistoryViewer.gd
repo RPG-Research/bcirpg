@@ -20,7 +20,6 @@ const InputResponse = preload("res://UserInterface/InputResponse.tscn")
 
 
 func _ready() -> void:
-	print("Loaded history array size is: " + str(history_source.output_history_array.size()))
 	show_page(0)
 	
 	$Background/MarginContainer/Rows/Header/But_Back.call_deferred("grab_focus")
