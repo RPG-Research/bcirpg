@@ -201,6 +201,33 @@ func _run() -> void:
 	yield(get_tree(), "idle_frame")
 	settings.themeFile = chosen_theme
 
+	#A theme says what a field is and what a Label is, and this game ships three
+	#	of them. The Light and Dark themes are black ink on a white ground and
+	#	white ink on a black one, and both carried the ground's own box on their
+	#	Labels and on their fields: a field was a fill of the ground's colour with
+	#	a border of the ground's colour, so no box on the character editor's form
+	#	said where the typing went, and a Label painted a rectangle of the ground
+	#	over whatever it was drawn on - over the bands the editor lifts off the
+	#	ground to write its title and its status on. Read back from the Light
+	#	theme's window before this was changed: the ground's white ran from x 356
+	#	to 683 across the title's band and from x 280 to 1015 across the status's,
+	#	on a band raised to 235.
+	#	Each theme is asked in the editor, which has both a field and a Label over
+	#	a raised band on screen: the boxes it gives a field, and the pixels where
+	#	the title and the status come out.
+	var themes = yield(_shipped_themes(), "completed")
+	_check(themes.size() >= 3, "the game ships themes to check (%d)" % themes.size())
+	for entry in themes:
+		settings.themeFile = entry[1]
+		var editor = yield(_show("res://Screens/CharacterEditor.tscn"), "completed")
+		if editor == null:
+			_check(false, "the character editor opens in " + entry[0])
+			continue
+		_check_field_and_label(editor, entry[0])
+		editor.queue_free()
+		yield(get_tree(), "idle_frame")
+	settings.themeFile = chosen_theme
+
 
 #FUNCTION: Show a screen the way the game does
 #Params: path - the screen's scene
@@ -327,6 +354,115 @@ func _check_about(menu: Control, size: int, face: String) -> void:
 			+ " (" + drawn.to_html(false) + ")")
 	mark.queue_free()
 	dialog.hide()
+
+
+#FUNCTION: The themes the game offers, by the name the player picks them by
+#Params: None
+#Returns: an array of [name, path], the way the settings screen's own dropdown
+#	lists them
+#Notes: Asked of the settings screen rather than written into the test, so a
+#	theme added to assets/Themes is checked with the rest.
+func _shipped_themes():
+	var themes = []
+	var screen = yield(_show("res://Screens/SettingsMenuControl.tscn"), "completed")
+	if screen == null:
+		_check(false, "the settings screen opens to say which themes there are")
+		return themes
+	for path in screen.get_theme_paths_recursive(screen.theme_directory_path):
+		themes.append([screen.get_theme_name(path), path])
+	screen.queue_free()
+	yield(get_tree(), "idle_frame")
+	return themes
+
+
+#FUNCTION: What a theme says a field is, and what it says a Label is
+#Params: editor - the character editor, in the tree, drawn in the theme to read;
+#	name - what the player calls that theme
+#Returns: Nothing; the checks are reported as they are made
+#Notes: A Label is asked for the box it draws with and a field for its three:
+#	what a field looks like before the keyboard is in it, what it looks like when
+#	it is, and whether the text is put in the same place in both - the player
+#	tabs from one field to the next, and a box that pads itself differently in
+#	the two states moves the text as the focus arrives.
+#	The title and the status are read back as drawn, because what a Label draws
+#	with is only half of it: the band they sit on is a panel the editor lifts off
+#	the ground, and a Label carrying the ground's box painted over it. The pixel
+#	just inside the Label's own rect is asked to be the colour of the band just
+#	outside it.
+func _check_field_and_label(editor: Control, name: String) -> void:
+	var theme = editor.theme
+	if theme == null:
+		_check(false, name + " is a theme the screen can draw in")
+		return
+	var ground = theme.get_stylebox("panel", "Panel")
+	var label = theme.get_stylebox("normal", "Label")
+	var field = theme.get_stylebox("normal", "LineEdit")
+	var in_field = theme.get_stylebox("focus", "LineEdit")
+	_check(_paints_nothing(label),
+		name + " writes its Labels on what is behind them")
+	_check(_draws_a_box(field, ground),
+		name + " draws a field as a box the ground is not")
+	_check(_puts_text_in_one_place(field, in_field),
+		name + " and keeps a field's text where it is when the field takes the keyboard")
+	var shot = get_viewport().get_texture().get_data()
+	shot.flip_y()
+	shot.lock()
+	for part in [["title", "Title"], ["status", "Status"]]:
+		var written = editor.get_node_or_null(part[1])
+		if written == null:
+			_check(false, name + " has a " + part[0] + " to read")
+			continue
+		var box = written.get_global_rect()
+		var band = shot.get_pixel(int(box.position.x) - 3, int(box.position.y) + 1)
+		var drawn = shot.get_pixel(int(box.position.x) + 2, int(box.position.y) + 1)
+		_check(_is_colour(drawn, band),
+			name + ": the " + part[0] + " is written on the band and not on a box of its own"
+				+ " (" + drawn.to_html(false) + " in the box on " + band.to_html(false) + " beside it)")
+	shot.unlock()
+
+
+#FUNCTION: Whether a stylebox draws nothing at all
+#Params: box - the stylebox a control type is given
+#Returns: true when it paints no fill and no border, so that what is behind it
+#	shows through
+func _paints_nothing(box) -> bool:
+	if box == null or box is StyleBoxEmpty:
+		return true
+	var fill = box.get("bg_color")
+	var border = box.get("border_width_left")
+	if fill == null or border == null:
+		return false
+	return float(fill.a) == 0.0 and int(border) == 0
+
+
+#FUNCTION: Whether a field is drawn as a box of its own
+#Params: field - the stylebox a field is given; ground - the box the theme's
+#	panels draw with
+#Returns: true when the field draws a border and does not paint itself in the
+#	ground's own colour, which is a box of the ground's colour with a border of
+#	the ground's colour - a field nothing on the screen can find
+func _draws_a_box(field, ground) -> bool:
+	if field == null or ground == null or field is StyleBoxEmpty:
+		return false
+	var border = field.get("border_width_left")
+	var fill = field.get("bg_color")
+	if border == null or fill == null or int(border) < 1:
+		return false
+	var under = ground.get("bg_color")
+	return under == null or not _is_colour(fill, under)
+
+
+#FUNCTION: Whether a field puts its text in the same place in both its states
+#Params: field - the box an unfocused field is drawn with; in_field - the box a
+#	focused one is
+#Returns: true when both pad their content the same way
+func _puts_text_in_one_place(field, in_field) -> bool:
+	if field == null or in_field == null:
+		return false
+	for side in ["content_margin_left", "content_margin_top"]:
+		if field.get(side) != in_field.get(side):
+			return false
+	return true
 
 
 #FUNCTION: Whether Tab walking the settings brings each of them into view
