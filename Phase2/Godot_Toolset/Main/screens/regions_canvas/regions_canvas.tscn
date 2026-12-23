@@ -36,6 +36,11 @@ hint_tooltip = "Every space the module holds, and the choices that lead between 
 A double-click on a space, or Enter while it has the focus, edits it
 Drag a space to move it, drag the background to pan, and turn the wheel to zoom"
 
+[node name="ArrangeButton" type="Button" parent="Master/Header"]
+size_flags_vertical = 4
+text = "Auto-arrange"
+hint_tooltip = "Forget where the spaces were dragged to, and lay them out from the start again"
+
 [node name="Canvas" type="Panel" parent="Master"]
 rect_clip_content = true
 size_flags_horizontal = 3
@@ -52,11 +57,6 @@ mouse_filter = 2
 
 [node name="Cards" type="Control" parent="Master/Canvas/Zoom"]
 mouse_filter = 2
-
-[node name="Heading" type="Label" parent="Master/Canvas/Zoom"]
-visible = false
-mouse_filter = 2
-custom_colors/font_color = Color( 0.18, 0.18, 0.2, 1 )
 
 [node name="StatusBar" type="Panel" parent="."]
 anchor_top = 1.0

@@ -221,6 +221,13 @@ func _ready() -> void:
 	held_content.add_child(held_dialog)
 	var dialog_window = OPENER.open(self, held_content, "Held")
 	_check(held_dialog.has_node("Edge"), "and the dialogs the content holds are outlined with it")
+	# A hosted scene can reach out past the panel - the map's cards are clipped by
+	# their canvas, and a control is picked wherever its rect is - so the resize
+	# borders are raised above the content, or a card off the canvas edge takes
+	# the press meant for the window's right border and its arrow never comes up.
+	_check(dialog_window.get_node("resize right").get_index() > held_content.get_index() \
+		and dialog_window.get_node("resize bottom right").get_index() > held_content.get_index(),
+		"and the resize borders are drawn above the content the window holds")
 	dialog_window.free()
 
 	# The button's face is an arrow, drawn by the script because the built-in font

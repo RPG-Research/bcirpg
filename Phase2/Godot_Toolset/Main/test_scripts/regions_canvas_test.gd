@@ -1,16 +1,28 @@
 #REGIONS CANVAS TEST:
 #	Checks the map View > Map opens: the card per space with its badges, names,
-#	action, prose and choice rows; the walk from the start laying out the columns
-#	and a cycle ending; the spaces nothing reaches under their heading; a module
-#	with no start drawing every space there; the lines - one a choice, one a
-#	landing, two choices to one space two lines - and the brightening a picked
-#	card gives them; the card's three gestures (a click picks, a drag moves it and
-#	it stays where it was put, a doubled click opens the space's one window); the
+#	action, prose and choice rows, the prose cut at a word with an ellipsis when
+#	the card's lines cannot hold it; the walk from the start laying out the columns
+#	and a cycle ending; the spaces nothing reaches in a row below the walk, saying
+#	so on their cards; a module with no start drawing every space there; the
+#	lines - one a choice, one a
+#	landing, two choices to one space two lines, each leaving the side of its
+#	card at the choice's height and carrying a caret that points the way it runs
+#	and keeps its size when the canvas is zoomed out -
+#	and the brightening a picked card gives them; the card's three gestures (a
+#	click picks, a press on a choice row picks the card while the row and not the
+#	box is what moves, a drag moves it and it stays where it was put, a doubled
+#	click opens the space's one window); the
 #	session the window joins; the redraw an edit in another window causes; the two
 #	writes a gesture makes - a row let go reorders the space's choices, a row let
 #	go on another card points the choice there - and the refusal a space the
 #	document will not take is given, rows back where the document has them; the
-#	zoom and pan; and the states with no module or a file that cannot be read.
+#	zoom and pan, with a line keeping to its card and a row picked over all the
+#	space it is drawn in while the canvas is zoomed; the view the settings keep -
+#	a dragged card's place, the scale and the pan written as a gesture ends, a
+#	window opened afterwards standing where the last one was left, auto-arrange
+#	laying the map out from the walk again, and a place for a space the map no
+#	longer draws dropped; and the states with no module or a file that cannot be
+#	read.
 #	Everything is read off the window's own nodes and the document it holds, so
 #	what is checked is what an author sees rather than a helper's report.
 #	Run: godot3 --no-window --path Main res://test_scripts/regions_canvas_test.tscn
@@ -22,10 +34,19 @@ const PANEL = preload("res://user_interface/PersistentWindow.tscn")
 const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const Regions = preload("res://middleware/module/RegionsDocument.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
+const ZoomAndDrag = preload("res://screens/regions_canvas/zoom_and_drag.gd")
 const PLACE_SCENE := "res://screens/regions_editor/place_editor.tscn"
 
 const CARD_SIZE := Vector2(360, 250)
 const ORIGIN := Vector2(40, 24)
+# Prose longer than a card's few lines of room, for the excerpt the card shows.
+const LONG_PROSE := "Nobody comes here. The water lies still under a broken moon, the wreck of a " \
+	+ "boat rests half in the mud, its hatch open to the tide, and no one has walked the shore " \
+	+ "since the storm came."
+# Prose that wraps to one line more than the card draws: a fitting measured from
+# the font's line height alone counts that line as room the card does not have.
+const THREE_LINE_PROSE := "The dock smells of salt and old rope, and gulls wheel above the " \
+	+ "pilings where the nets dry, waiting for the boats to come home."
 const WIRE_COLOR := Color(0.35, 0.35, 0.37, 1)
 const LANDING_COLOR := Color(0.3, 0.42, 0.6, 1)
 const WIRE_HOT := Color(0.85, 0.45, 0.1, 1)
@@ -36,6 +57,8 @@ var api = Regions.new()
 var host = null
 var panel = null
 var canvas = null
+# The addresses a card's `selected` signal carried, for the checks that listen.
+var _picked_at = []
 var module_a = ""
 var module_b = ""
 var module_c = ""
@@ -82,13 +105,14 @@ func _ready() -> void:
 
 	_cards()
 	_layout()
-	_lines()
+	yield(_lines(), "completed")
 	yield(_gestures(), "completed")
 	_session()
 	yield(_redraws(), "completed")
 	yield(_writes(), "completed")
 	yield(_fan(), "completed")
 	yield(_states(), "completed")
+	yield(_view(), "completed")
 	print("--- %d failure(s) ---" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -123,6 +147,18 @@ func _cards() -> void:
 		"in the space's own order")
 	_check(not cards["Boat_000"].counts_label.visible,
 		"a space holding nothing counts nothing")
+	_check(cards["Boat_orphan"].text_label.text.begins_with("Nobody comes here."),
+		"prose longer than the card shows where it starts")
+	_check(cards["Boat_orphan"].text_label.text.ends_with("…"),
+		"and stops at a word with an ellipsis saying it goes on")
+	_check(cards["Boat_orphan"].text_label.text.length() < LONG_PROSE.length(),
+		"shorter than the whole of it")
+	_check(cards["Boat_orphan"].text_label.hint_tooltip == LONG_PROSE,
+		"the whole of it kept as the tooltip")
+	_check(cards["Dock_000"].text_label.text.ends_with("…"),
+		"prose wrapping to one line more than the card draws is cut as well")
+	_check(cards["Dock_000"].text_label.text.length() < THREE_LINE_PROSE.length(),
+		"shorter than that prose, too")
 
 
 # ============================================================
@@ -149,11 +185,6 @@ func _layout() -> void:
 	_check(orphan.rect_position.y > start.rect_position.y + CARD_SIZE.y,
 		"a space no walk reaches is drawn under the walk")
 	_check(orphan.rect_position.x == ORIGIN.x, "at the head of its own row")
-	_check(canvas.heading_label.visible, "under a heading")
-	_check(canvas.heading_label.text == "1 space no walk from the start reaches",
-		"that says what those spaces are")
-	_check(canvas.heading_label.rect_position.y < orphan.rect_position.y,
-		"and stands above them")
 
 
 # ============================================================
@@ -175,6 +206,70 @@ func _lines() -> void:
 		_check(line.visible and line.points.size() == 2 and line.points[0] != line.points[1],
 			"and joins two points on the canvas")
 	_check(choices == 3 and landings == 1, "three choices and one landing")
+
+	# A line leaves the side of the offering card the target lies on - right or
+	# left by which side of the card's middle the target's middle is - at the
+	# choice's height, and reaches the nearest corner or side middle of the target.
+	# The boat's cycle offers a choice back to the card on its left, so both sides
+	# are read; the caret sits at the middle of the line, pointing the way it runs.
+	var sides = {"left": 0, "right": 0}
+	for line in canvas._lines:
+		var from_card = canvas._by_key[str(line.get_meta("from"))]
+		var to_card = canvas._by_key[str(line.get_meta("to"))]
+		var from_rect = ZoomAndDrag.drawn_rect(from_card)
+		var to_rect = ZoomAndDrag.drawn_rect(to_card)
+		var from_at = canvas.wires_holder.get_global_transform().xform(line.points[0])
+		var to_at = canvas.wires_holder.get_global_transform().xform(line.points[1])
+		var right = to_rect.position.x + to_rect.size.x / 2.0 \
+			>= from_rect.position.x + from_rect.size.x / 2.0
+		sides["right" if right else "left"] += 1
+		var side_x = from_rect.position.x + from_rect.size.x if right else from_rect.position.x
+		_check(is_equal_approx(from_at.x, side_x),
+			"a line leaves the side of the card the target lies on")
+		_check(from_at.y >= from_rect.position.y and from_at.y <= from_rect.position.y + from_rect.size.y,
+			"at a height on the card")
+		var on_anchor = false
+		var nearer = null
+		for anchor in _anchors(to_rect):
+			if to_at.distance_to(anchor) < 0.01:
+				on_anchor = true
+			if anchor.distance_squared_to(from_at) < to_at.distance_squared_to(from_at) - 0.5:
+				nearer = anchor
+		_check(on_anchor,
+			"and reaches a corner or side middle of the target, not a point along its edge")
+		_check(nearer == null, "the one nearest the card it came from")
+		var caret = line.get_node_or_null("Caret")
+		_check(caret != null and caret.color == line.default_color,
+			"a caret in the line's own colour says which way it runs")
+		if caret != null:
+			_check(caret.position.distance_to((line.points[0] + line.points[1]) / 2.0) < 0.5,
+				"drawn at the middle of the line")
+			var aim = Vector2(cos(caret.rotation), sin(caret.rotation))
+			_check(aim.distance_to((line.points[1] - line.points[0]).normalized()) < 0.01,
+				"and turned to face where the line goes")
+	_check(sides["left"] > 0 and sides["right"] > 0,
+		"the cycle's way back leaves its card on the left, the walk's lines on the right")
+
+	# A choice row whose middle is below the card - a row taller than the room the
+	# card has for it - starts its line at the card's bottom, never outside the box.
+	var one = _by_id()["Boat_001"]
+	var tall = one.choice_list.get_child(0)
+	tall.rect_min_size = Vector2(0, 600)
+	yield(get_tree(), "idle_frame")
+	var row = one.row_rect(int(tall.get_meta("option")))
+	var rect = ZoomAndDrag.drawn_rect(one)
+	var checked = 0
+	for line in canvas._lines:
+		if str(line.get_meta("from")) == canvas._key(one.at) \
+				and int(line.get_meta("index")) == int(tall.get_meta("option")):
+			var at = canvas.wires_holder.get_global_transform().xform(line.points[0])
+			_check(is_equal_approx(at.y, rect.position.y + rect.size.y),
+				"a row's middle below the card starts its line at the card's bottom")
+			checked += 1
+	_check(row.size.y > rect.size.y and checked == 1,
+		"the row is taller than the card, and it is the line that was read")
+	tall.rect_min_size = Vector2.ZERO
+	yield(get_tree(), "idle_frame")
 
 
 # ============================================================
@@ -198,6 +293,22 @@ func _gestures() -> void:
 	_check(hot == 2, "and the lines at its ends brighten - one in, one out")
 	_release(start)
 
+	# A press on a choice row is the author working on that card, so the card is
+	# picked by it as a press anywhere else on the card picks it - and the row, not
+	# the box, is what the press starts moving.
+	var list = start.choice_list
+	var row = list.get_child(0)
+	var row_rect = ZoomAndDrag.drawn_rect(row)
+	_picked_at = []
+	start.connect("selected", self, "_on_card_picked")
+	_check(list._press_at(row_rect.position + row_rect.size / 2.0) == row,
+		"a press on a row starts that row's move")
+	_check(_picked_at.size() == 1 and _picked_at[0] == start.at,
+		"and picks the card the row belongs to")
+	_check(not start._dragging, "while the box is not what the press grabbed")
+	start.disconnect("selected", self, "_on_card_picked")
+	list._row = null
+
 	# A card dragged on the canvas moves with the pointer and keeps the place the
 	# author put it in when the map is drawn again.
 	var one = _by_id()["Boat_001"]
@@ -217,6 +328,28 @@ func _gestures() -> void:
 		"and stays where it was put when the map is drawn again")
 	_check(_by_id()["Boat_000"].rect_position == ORIGIN,
 		"while the others keep their layout places")
+
+	# A drag under the canvas's zoom moves the card with the pointer, not by the
+	# zoom's share of it: one pixel of pointer is one pixel of the card as drawn.
+	var zoom = canvas.get_node("Master/Canvas/Zoom")
+	zoom.rect_scale = Vector2(2, 2)
+	yield(get_tree(), "idle_frame")
+	var one_now = _by_id()["Boat_001"]
+	var drawn_before = ZoomAndDrag.drawn_rect(one_now).position
+	press = InputEventMouseButton.new()
+	press.button_index = BUTTON_LEFT
+	press.pressed = true
+	one_now._gui_input(press)
+	motion = InputEventMouseMotion.new()
+	motion.relative = Vector2(40, 20)
+	one_now._input(motion)
+	_check((ZoomAndDrag.drawn_rect(one_now).position - drawn_before).distance_to(Vector2(40, 20)) < 0.01,
+		"a drag at the zoom moves the card as far as the pointer does")
+	_release(one_now)
+	zoom.rect_scale = Vector2.ONE
+	one_now.rect_position = held + Vector2(60, 30)
+	one_now.emit_signal("dragged", one_now.at)
+	yield(get_tree(), "idle_frame")
 
 	# The doubled click opens the space's own window, and asking again raises the
 	# one window rather than stacking a second.
@@ -275,6 +408,29 @@ func _session() -> void:
 	wheel.pressed = true
 	zoomer._gui_input(wheel)
 	_check(zoom.rect_scale.x > 1.0, "the wheel zooms the cards")
+
+	# Zoomed, the lines and the rows are read from the rectangles the cards are
+	# drawn in: 3.5's get_global_rect() reports the size unscaled, which would put a
+	# line inside or outside the card the moment the wheel was turned.
+	canvas._update_wires()
+	var off = 0
+	for line in canvas._lines:
+		var from_card = canvas._by_key[str(line.get_meta("from"))]
+		var to_card = canvas._by_key[str(line.get_meta("to"))]
+		var from_rect = ZoomAndDrag.drawn_rect(from_card)
+		var to_rect = ZoomAndDrag.drawn_rect(to_card)
+		var at = canvas.wires_holder.get_global_transform().xform(line.points[0])
+		var right = to_rect.position.x + to_rect.size.x / 2.0 \
+			>= from_rect.position.x + from_rect.size.x / 2.0
+		if not is_equal_approx(at.x, from_rect.end.x if right else from_rect.position.x):
+			off += 1
+	_check(off == 0, "a line keeps to its card at the zoom, too")
+	var first_row = _by_id()["Boat_000"].choice_list.get_child(0)
+	var far_corner = ZoomAndDrag.drawn_rect(first_row)
+	far_corner = far_corner.position + far_corner.size - Vector2(2, 2)
+	_check(_by_id()["Boat_000"].choice_list._row_at(far_corner) == first_row,
+		"and a row is picked over all the space it is drawn in")
+
 	var held = zoom.rect_position
 	var press = InputEventMouseButton.new()
 	press.button_index = BUTTON_LEFT
@@ -312,8 +468,8 @@ func _redraws() -> void:
 	canvas.session.emit_signal("regions_changed", "")
 	yield(get_tree(), "idle_frame")
 	_check(canvas._cards.size() == 6, "a space added to the document is a card added to the map")
-	_check(canvas.heading_label.text == "2 spaces no walk from the start reaches",
-		"and nothing leads to it, so the heading counts it")
+	_check(_by_id()["Dock_001"].unreached_badge.visible,
+		"and nothing leads to it, so the card says nothing reaches it")
 
 
 # ============================================================
@@ -438,9 +594,6 @@ func _states() -> void:
 	canvas.refresh()
 	yield(get_tree(), "idle_frame")
 	_check(canvas._cards.size() == 5, "a module with no start still draws its spaces")
-	_check(canvas.heading_label.visible, "under a heading")
-	_check(canvas.heading_label.text.find("No start space is flagged") >= 0,
-		"that says the module flags no start")
 	var start_badges = 0
 	var x = ORIGIN.x
 	for card in canvas._cards:
@@ -456,8 +609,7 @@ func _states() -> void:
 	CurrentModule.close(false)
 	canvas.refresh()
 	yield(get_tree(), "idle_frame")
-	_check(canvas._cards.empty() and not canvas.heading_label.visible,
-		"with no module the map says there is nothing to read")
+	_check(canvas._cards.empty(), "with no module the map says there is nothing to read")
 	_check(status.text.find("No module open") >= 0, "and the bar says where to open one")
 
 	CurrentModule.open(bad)
@@ -465,6 +617,115 @@ func _states() -> void:
 	yield(get_tree(), "idle_frame")
 	_check(canvas._cards.empty(), "a file that cannot be read is not drawn as an empty module")
 	_check(status.text.find("Not loaded:") >= 0, "and the refusal is the reader's own words")
+
+
+# ============================================================
+# The view the settings keep
+# ============================================================
+
+# Where the cards were dragged to and how far the canvas is zoomed and panned are
+# the author's view of the module: they are written to the settings file as a
+# gesture ends, not to the module, and a window opened on the module afterwards
+# puts them back. Auto-arrange forgets them and lays the map out from the start
+# again, and a place kept for a space the map no longer draws is dropped.
+func _view() -> void:
+	CurrentModule.open(module_a)
+	canvas.refresh()
+	yield(get_tree(), "idle_frame")
+	_check(not canvas.doc.has(canvas.VIEW_SECTION),
+		"the map's view is not written into the module")
+
+	var one = _by_id()["Boat_001"]
+	var press = InputEventMouseButton.new()
+	press.button_index = BUTTON_LEFT
+	press.pressed = true
+	one._gui_input(press)
+	var motion = InputEventMouseMotion.new()
+	motion.relative = Vector2(25, 15)
+	one._input(motion)
+	var left_at = one.rect_position
+	_release(one)
+	yield(get_tree(), "idle_frame")
+	var stored = Settings.get_value(canvas.VIEW_SECTION, module_a, {})
+	_check(typeof(stored) == TYPE_DICTIONARY,
+		"letting a card go writes the map's view into the settings")
+	var places = stored.get(canvas.PLACES_KEY, {}) if typeof(stored) == TYPE_DICTIONARY else {}
+	_check(typeof(places) == TYPE_DICTIONARY and places.get(canvas._key(one.at)) == left_at,
+		"with the place the card was left at")
+
+	# The wheel and the pan are the view as well, and are kept with it.
+	var wheel = InputEventMouseButton.new()
+	wheel.button_index = BUTTON_WHEEL_UP
+	wheel.pressed = true
+	canvas.canvas_area._gui_input(wheel)
+	yield(get_tree(), "idle_frame")
+	_check(canvas.zoom.rect_scale.x > 1.0, "the wheel zooms the map")
+
+	# A second window opened on the module stands where this one was left: the
+	# dragged card, the scale and the pan are all read back out of the settings.
+	var panel_two = PANEL.instance()
+	host.add_child(panel_two)
+	var canvas_two = CANVAS.instance()
+	panel_two.add_child(canvas_two)
+	yield(get_tree(), "idle_frame")
+	var one_two = null
+	for card in canvas_two._cards:
+		if str(card.at.get("space", -1)) == str(one.at.get("space", -1)):
+			one_two = card
+			break
+	_check(one_two != null and one_two.rect_position == left_at,
+		"a window opened on the module puts the dragged card where it was left")
+	_check(is_equal_approx(canvas_two.zoom.rect_scale.x, canvas.zoom.rect_scale.x),
+		"and opens at the scale the map was left at")
+
+	# Auto-arrange forgets the dragged places and lays the map out from the walk
+	# again, and the settings keep the arrangement it made.
+	var expected = canvas._layout(canvas.map.cards(canvas.doc))
+	canvas.arrange_button.emit_signal("pressed")
+	yield(get_tree(), "idle_frame")
+	_check(canvas.zoom.rect_scale == Vector2.ONE,
+		"auto-arrange puts the canvas back at the scale it opens at")
+	_check(canvas.zoom.rect_position == Vector2.ZERO, "and back at its corner")
+	var arranged = _by_id()["Boat_001"]
+	_check(arranged.rect_position == expected[canvas._key(arranged.at)],
+		"and the cards are where the walk lays them")
+	stored = Settings.get_value(canvas.VIEW_SECTION, module_a, {})
+	places = stored.get(canvas.PLACES_KEY, {}) if typeof(stored) == TYPE_DICTIONARY else {}
+	_check(places.get(canvas._key(arranged.at)) == expected[canvas._key(arranged.at)],
+		"the settings hold the arrangement auto-arrange made")
+
+	# A place kept for a space the map no longer draws is dropped as the view is
+	# written again, rather than left to sit in the settings.
+	places["9/9/9"] = Vector2(5, 5)
+	Settings.set_value(canvas.VIEW_SECTION, module_a, stored)
+	panel_two.queue_free()
+	yield(get_tree(), "idle_frame")
+	panel_two = PANEL.instance()
+	host.add_child(panel_two)
+	canvas_two = CANVAS.instance()
+	panel_two.add_child(canvas_two)
+	yield(get_tree(), "idle_frame")
+	var kept_card = canvas_two._cards[0] if not canvas_two._cards.empty() else null
+	if kept_card != null:
+		canvas_two.arrange_button.emit_signal("pressed")
+		yield(get_tree(), "idle_frame")
+	stored = Settings.get_value(canvas.VIEW_SECTION, module_a, {})
+	places = stored.get(canvas.PLACES_KEY, {}) if typeof(stored) == TYPE_DICTIONARY else {}
+	_check(not places.has("9/9/9"),
+		"a place kept for a space the map does not draw is dropped when the view is written")
+	panel_two.queue_free()
+	yield(get_tree(), "idle_frame")
+
+	# A caret is the one mark on the map that is read as a mark, so it is not drawn
+	# at whatever size the canvas's zoom leaves it: zoomed out, it keeps the size it
+	# has at zoom one rather than shrinking to a speck with the cards.
+	canvas.zoom.rect_scale = Vector2(0.25, 0.25)
+	yield(get_tree(), "idle_frame")
+	var line = canvas._lines[0] if not canvas._lines.empty() else null
+	var caret = line.get_node_or_null("Caret") if line != null else null
+	_check(caret != null and is_equal_approx(caret.scale.x * canvas.zoom.rect_scale.x, 1.0),
+		"zoomed out, a caret is drawn at the size it has at zoom one, not smaller")
+	canvas.zoom.rect_scale = Vector2.ONE
 
 
 # ============================================================
@@ -488,7 +749,7 @@ func _module() -> Dictionary:
 						{"label": "Back", "goto": "Boat_000"},
 						{"label": "Cross the sea", "goto": "Sea_000"},
 					]),
-					_space("Boat_orphan", "Nobody comes here.", []),
+					_space("Boat_orphan", LONG_PROSE, []),
 				]},
 				{"name": "Sea", "description": "", "spaces": [
 					{"id": "Sea_000", "action": "ChangeLocation",
@@ -497,7 +758,7 @@ func _module() -> Dictionary:
 				]},
 			]},
 			{"name": "Harbour", "description": "", "locations": [
-				{"name": "Dock", "description": "", "spaces": [_space("Dock_000", "", [])]}]},
+				{"name": "Dock", "description": "", "spaces": [_space("Dock_000", THREE_LINE_PROSE, [])]}]},
 		],
 		"items": {"item_definitions": []},
 		"creatures": {"creature_definitions": []},
@@ -597,6 +858,18 @@ func _ids_in_order() -> Array:
 	return ids
 
 
+# The eight places a line can land on a card: its four corners and four side
+# middles.
+func _anchors(rect: Rect2) -> Array:
+	var middle = rect.position + rect.size / 2.0
+	return [
+		Vector2(rect.position.x, middle.y), Vector2(rect.end.x, middle.y),
+		Vector2(middle.x, rect.position.y), Vector2(middle.x, rect.end.y),
+		rect.position, Vector2(rect.end.x, rect.position.y),
+		rect.end, Vector2(rect.position.x, rect.end.y),
+	]
+
+
 func _write_json(path: String, doc: Dictionary) -> void:
 	_write_text(path, JSON.print(doc, "  "))
 
@@ -606,6 +879,11 @@ func _write_text(path: String, text: String) -> void:
 	file.open(path, File.WRITE)
 	file.store_string(text)
 	file.close()
+
+
+# What a card's `selected` signal carried, for the checks that listen to it.
+func _on_card_picked(at: Dictionary) -> void:
+	_picked_at.append(at)
 
 
 func _check(condition: bool, label: String) -> void:

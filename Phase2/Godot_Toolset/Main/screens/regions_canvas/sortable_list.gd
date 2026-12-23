@@ -8,13 +8,20 @@
 #	that would hear the motion is not the one being dragged). Rows stop moving
 #	once the pointer leaves the list, so a drag out of the list keeps the order it
 #	reached and the canvas can read where the pointer was let go.
+#	A press on a row is the author working on that card, so it is reported as well:
+#	the card picks itself from it, though the press is the list's and never reaches
+#	the card - what moves is the row, not the box.
 #	Copied from the XML editor's canvas (screens/wizards/module_creation/
 #	sortable_list.gd) and rebound: it reports a drop with the pointer's place
 #	instead of rewriting numbered option pairs as the rows move.
 
 extends VBoxContainer
 
+const ZoomAndDrag = preload("res://screens/regions_canvas/zoom_and_drag.gd")
+
 signal row_dropped(row, point)
+# A press started on a row: the card the row belongs to is the one being worked on.
+signal row_pressed(row)
 
 # The row the press started on, or null; and how far the pointer has moved since
 # the row last changed places.
@@ -45,12 +52,25 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event.button_index != BUTTON_LEFT or not event.pressed:
 		return
-	_row = _row_at(get_global_mouse_position())
-	_moved = Vector2.ZERO
-	if _row != null:
+	if _press_at(get_global_mouse_position()) != null:
 		# The card under the list drags itself on a press; a press that starts a
 		# row drag is the list's and is not the card's too.
 		accept_event()
+
+
+#FUNCTION: Start a drag at a point on the screen
+#Params: where the press landed, in the coordinates the canvas is drawn in
+#Returns: the row the press started on, or null when it landed between the rows
+#Notes: What a press on the list does, whether it came through the list's own
+#	input or a caller's hand: the row is remembered for the drag, and the card is
+#	told the row was pressed so it picks itself - a press anywhere on a card is
+#	the author choosing that card.
+func _press_at(point: Vector2) -> Control:
+	_row = _row_at(point)
+	_moved = Vector2.ZERO
+	if _row != null:
+		emit_signal("row_pressed", _row)
+	return _row
 
 
 # The release normally happens with the pointer off the row it started on, so it
@@ -74,19 +94,22 @@ func _input(event: InputEvent) -> void:
 # list: leaving is how a choice is dragged onto another card, and the rows have to
 # stay where they are while the pointer is out there.
 func _slide() -> void:
-	if not get_global_rect().has_point(get_global_mouse_position()):
+	if not ZoomAndDrag.drawn_rect(self).has_point(get_global_mouse_position()):
 		return
 	var index = _row.get_index()
-	if _moved.y <= -_row.rect_size.y and index > 0:
+	# A row is as tall on the screen as the canvas's zoom makes it, and the motion is
+	# read in screen pixels, so the place it has to travel is scaled the same way.
+	var step = _row.rect_size.y * _row.get_global_transform().get_scale().y
+	if _moved.y <= -step and index > 0:
 		move_child(_row, index - 1)
 		_moved = Vector2.ZERO
-	elif _moved.y >= _row.rect_size.y and index < get_child_count() - 1:
+	elif _moved.y >= step and index < get_child_count() - 1:
 		move_child(_row, index + 1)
 		_moved = Vector2.ZERO
 
 
 func _row_at(point: Vector2) -> Control:
 	for row in get_children():
-		if row is Control and row.get_global_rect().has_point(point):
+		if row is Control and ZoomAndDrag.drawn_rect(row).has_point(point):
 			return row
 	return null

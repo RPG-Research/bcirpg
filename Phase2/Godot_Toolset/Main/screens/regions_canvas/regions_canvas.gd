@@ -8,11 +8,15 @@
 #	The layout is a walk from the space the module flags as its start: a space's
 #	destinations stack in the column to its right, and a space already drawn is not
 #	drawn again, so a cycle draws its lines and ends. Spaces no walk reaches - or
-#	every space, when the module flags no start - are drawn under a heading of
-#	their own, since a space the author has written but nothing leads to is exactly
-#	what the map is for. A card the author drags stays where it was put while the
-#	window is open; the next reading lays new cards in the slots and leaves the
-#	dragged ones alone.
+#	every space, when the module flags no start - are drawn in a row of their own
+#	below the walk, each wearing the NOT REACHED badge its unreachable flag earns,
+#	since a space the author has written but nothing leads to is exactly what the
+#	map is for. A card the author drags stays where it was put; so does the canvas's
+#	zoom and pan, and the whole view is remembered between runs - in the settings
+#	file rather than in the module, since where a card sits is the author's view of
+#	the document and not something the game reads. The next reading lays new cards
+#	in the slots and leaves the dragged ones alone, and Auto-arrange forgets the
+#	dragged places and lays the map out from the start again.
 #	A card is a door: a doubled click, or Enter while it has the focus, opens the
 #	space's own window - PlaceEditor.open_place, the one door the Regions list and
 #	the module tree use - so every way to a space raises one window. A click picks
@@ -41,8 +45,17 @@ const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const PlaceEditor = preload("res://screens/regions_editor/place_editor.gd")
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 const CARD = preload("res://screens/regions_canvas/space_card.tscn")
+const ZoomAndDrag = preload("res://screens/regions_canvas/zoom_and_drag.gd")
 
 const TITLE := "Map"
+# The map's view - where the cards were dragged to, and how far the canvas is
+# zoomed and panned - kept in the settings file the app owns, one entry per
+# module under [map]. The module itself holds none of it: the game never reads a
+# card's place, and the arrangement of a module is view state.
+const VIEW_SECTION := "map"
+const PLACES_KEY := "places"
+const SCALE_KEY := "scale"
+const PAN_KEY := "pan"
 # What the panel would like to open at, the smallest it can be dragged to before
 # the canvas pans instead, and the room the panel's chrome takes around its rect.
 const OPEN_SIZE := Vector2(980, 660)
@@ -59,16 +72,22 @@ const CARD_SIZE := Vector2(360, 250)
 const COLUMN_GAP := 120.0
 const ROW_GAP := 26.0
 const ORIGIN := Vector2(40, 24)
-# How far below the last drawn card the spaces nothing reaches start, and the
-# room above them the heading takes.
+# How far below the last drawn card the spaces nothing reaches start.
 const ORPHAN_GAP := 76.0
-const HEADING_HEIGHT := 44.0
 # The lines on the canvas: a choice, a flight of stairs a ChangeLocation's landing
 # is (there is no row to draw from, so it comes from the card's edge), and either
 # of them brightened while its card is picked.
 const WIRE_COLOR := Color(0.35, 0.35, 0.37, 1)
 const LANDING_COLOR := Color(0.3, 0.42, 0.6, 1)
 const WIRE_HOT := Color(0.85, 0.45, 0.1, 1)
+# The caret that says which way a line runs: a triangle at the line's middle,
+# turned to its direction and drawn in the line's own colour. A Line2D has no
+# arrowhead of its own, in Godot 3.5 or in 4, so it is a polygon child of the line -
+# a child, so it is hidden and freed with the line and needs no list of its own.
+# The points are the caret at zoom one; zoomed out it is scaled up against the
+# canvas so it keeps that size on the screen rather than shrinking to a speck with
+# everything else, and zoomed in it grows with the line (_update_wires).
+var _caret_points = PoolVector2Array([Vector2(-8, -7), Vector2(9, 0), Vector2(-8, 7)])
 
 var api = Regions.new()
 var map = RegionsMap.new()
@@ -93,10 +112,19 @@ var _by_key := {}
 # cards to: both are the view's, kept while the window is open.
 var _selected := ""
 var _moved := {}
+# The places the settings remember for this module, read when the session is
+# joined and kept in step with every save, so a redraw lays the cards where the
+# author last left them rather than where the walk would.
+var _saved := {}
+# Set between a view change and the write that keeps it, so a wheel turned ten
+# notches in one frame is written once.
+var _save_pending := false
 
+onready var canvas_area = get_node("Master/Canvas")
+onready var zoom = get_node("Master/Canvas/Zoom")
 onready var cards_holder = get_node("Master/Canvas/Zoom/Cards")
 onready var wires_holder = get_node("Master/Canvas/Zoom/Wires")
-onready var heading_label = get_node("Master/Canvas/Zoom/Heading")
+onready var arrange_button = get_node("Master/Header/ArrangeButton")
 onready var status_label = get_node("StatusBar/CommitRow/StatusLabel")
 onready var problems_button = get_node("StatusBar/CommitRow/ProblemsButton")
 onready var modified_label = get_node("StatusBar/CommitRow/ModifiedLabel")
@@ -108,6 +136,8 @@ onready var problems_list = get_node("ProblemsDialog/List")
 func _ready() -> void:
 	close_button.connect("pressed", self, "_on_close")
 	problems_button.connect("pressed", self, "_on_problems_pressed")
+	arrange_button.connect("pressed", self, "_on_arrange_pressed")
+	canvas_area.connect("view_changed", self, "_on_view_changed")
 	problems_dialog.get_ok().text = "Close"
 	fit_dialogs()
 	fit_status_bar()
@@ -186,7 +216,10 @@ func refresh() -> void:
 
 
 # What the window does on opening: join the session another window holds and draw
-# the map as it stands, reading the file itself only when no window holds one.
+# the map as it stands, reading the file itself only when no window holds one. The
+# view the settings keep for this module - its zoom and pan, and the places the
+# cards were dragged to - is put back once, on opening; a re-read of the file
+# leaves the canvas where the author has it.
 func _load() -> void:
 	_clear_problems()
 	if not CurrentModule.has_module():
@@ -197,6 +230,7 @@ func _load() -> void:
 		_show_unreadable(read_errors)
 		return
 	_join_session(found)
+	_restore_view()
 	_show_map()
 	_set_status("Read %s - %s" % [CurrentModule.display(session.path), _overview_text()])
 
@@ -227,9 +261,10 @@ func _join_session(found: Reference) -> void:
 		session = found
 		# Another file - or a reading of this one that replaced its session - is a
 		# different set of places: the places picked and moved on this map mean
-		# nothing there.
+		# nothing there, and the view kept for it is its own.
 		_selected = ""
 		_moved.clear()
+		_saved = _saved_places(session.path)
 		set_meta(ItemSession.SESSION_META, session)
 		if not session.is_connected("changed", self, "_on_session_changed"):
 			session.connect("changed", self, "_on_session_changed")
@@ -295,6 +330,9 @@ func _show_map() -> void:
 	_by_key = {}
 	var cards = map.cards(doc)
 	var places = _layout(cards)
+	for key in _saved:
+		if places.has(key):
+			places[key] = _saved[key]
 	for card in cards:
 		_add_card(card, places)
 	_build_lines(cards)
@@ -323,7 +361,7 @@ func _clear_map() -> void:
 #	next, and what that is the same, each column a stack. A space reached twice is
 #	drawn once and both wires point at it - which is what the old canvas's
 #	one-connection-per-id could not do. Everything the walk does not arrive at is
-#	given a row of its own under a heading; with no start flagged, that is every
+#	given a row of its own below the walk; with no start flagged, that is every
 #	space.
 func _layout(cards: Array) -> Dictionary:
 	var first_by_id = {}
@@ -362,34 +400,25 @@ func _layout(cards: Array) -> Dictionary:
 	return places
 
 
-# Everything the walk did not arrive at, in one row under the drawn cards, with
-# the heading that says what they are. A module with no start has no walk to draw
-# and says so instead of pretending its spaces are unreachable alone.
+# Everything the walk did not arrive at, in one row under the drawn cards. A module
+# with no start has no walk to draw, so every space is in that row. The cards say
+# for themselves that nothing reaches them - the badge - and the status bar counts
+# them, so the row needs no heading of its own.
 func _lay_orphans(cards: Array, places: Dictionary) -> void:
 	var orphans = []
 	for card in cards:
 		if not places.has(_key(card["at"])):
 			orphans.append(card)
 	if orphans.empty():
-		heading_label.visible = false
 		return
 	var bottom = 0.0
 	for key in places:
 		bottom = max(bottom, float(places[key].y) + CARD_SIZE.y)
 	var top = bottom + ORPHAN_GAP if not places.empty() else ORIGIN.y
-	heading_label.visible = true
-	heading_label.rect_position = Vector2(ORIGIN.x, top - HEADING_HEIGHT)
-	heading_label.text = _orphan_heading(places, orphans.size())
 	var x = ORIGIN.x
 	for card in orphans:
 		places[_key(card["at"])] = Vector2(x, top)
 		x += CARD_SIZE.x + COLUMN_GAP / 2.0
-
-
-func _orphan_heading(drawn: Dictionary, count: int) -> String:
-	if drawn.empty():
-		return "No start space is flagged - every space is drawn here"
-	return "%s no walk from the start reaches" % _plural(count, "space")
 
 
 # The ids a card leads to as far as the layout is concerned: its choices'
@@ -416,6 +445,7 @@ func _add_card(card: Dictionary, places: Dictionary) -> void:
 	node.connect("opened", self, "_on_card_opened")
 	node.connect("selected", self, "_on_card_selected")
 	node.connect("dragged", self, "_on_card_dragged")
+	node.connect("moved", self, "_on_card_moved")
 	node.connect("choice_dropped", self, "_on_choice_dropped")
 	node.show_card(card)
 	var key = _key(card["at"])
@@ -458,6 +488,10 @@ func _add_line(from_key: String, to_key: String, index: int, kind: String) -> vo
 	line.set_meta("to", to_key)
 	line.set_meta("index", index)
 	line.set_meta("kind", kind)
+	var caret = Polygon2D.new()
+	caret.name = "Caret"
+	caret.polygon = _caret_points
+	line.add_child(caret)
 	wires_holder.add_child(line)
 	_lines.append(line)
 	_paint_line(line)
@@ -471,11 +505,17 @@ func _paint_line(line: Line2D) -> void:
 	var landing = str(line.get_meta("kind")) == "landing"
 	line.default_color = WIRE_HOT if hot else (LANDING_COLOR if landing else WIRE_COLOR)
 	line.width = 3 if hot or landing else 2
+	var caret = line.get_node_or_null("Caret")
+	if caret != null:
+		caret.color = line.default_color
 
 
-# The points of every line, read from the cards it joins: the choice's row on the
-# offering card and the target's left edge. Read every frame so a dragged card's
-# lines follow it, and hidden rather than drawn to nowhere when a card has gone.
+# The points of every line, read from the cards it joins: the offering card's edge
+# on the side the target lies, at the choice's height, and the nearest corner or
+# side middle of the target. Read every frame so a dragged card's lines follow it,
+# and hidden rather than drawn to nowhere when a card has gone. The caret is put at
+# the middle of the line and turned to the way it runs, both in the line's own
+# coordinates since it is the line's child.
 func _update_wires() -> void:
 	for line in _lines:
 		var from_card = _by_key.get(str(line.get_meta("from")))
@@ -484,9 +524,22 @@ func _update_wires() -> void:
 			line.visible = false
 			continue
 		line.visible = true
-		line.points = PoolVector2Array([
-			_local(wires_holder, _line_start(from_card, line)),
-			_local(wires_holder, _line_end(to_card))])
+		var to_rect = ZoomAndDrag.drawn_rect(to_card)
+		var start = _line_start(from_card, to_rect, line)
+		var from_point = _local(wires_holder, start)
+		var to_point = _local(wires_holder, _line_end(to_rect, start))
+		line.points = PoolVector2Array([from_point, to_point])
+		var caret = line.get_node_or_null("Caret")
+		if caret != null:
+			# Zoomed out, the caret keeps the size it is drawn at zoom one: the
+			# canvas's own scale would otherwise shrink it with the cards and the
+			# lines to a fifth of that at the smallest zoom, and it is the one mark
+			# on the map that has to be read as a mark. Zoomed in past one it grows
+			# with the line, as it did before.
+			var read = max(1.0, 1.0 / zoom.rect_scale.x)
+			caret.scale = Vector2(read, read)
+			caret.position = (from_point + to_point) / 2.0
+			caret.rotation = (to_point - from_point).angle()
 
 
 # A point on the canvas in a control's own coordinates. Godot 3.5 has no
@@ -500,18 +553,49 @@ func _process(_delta: float) -> void:
 	_update_wires()
 
 
-func _line_start(card, line: Line2D) -> Vector2:
-	var rect = card.get_global_rect()
+# Where a line leaves the card that offers it: the card's edge on the side the card
+# it names lies - its right when the target's middle is right of the offering
+# card's middle, its left otherwise, which turns the one line of a cycle around -
+# at the height of the choice's row, so a line starts at the side of the box that
+# faces where it goes rather than always its right. The height is kept on the card,
+# so a row scrolled partly out of view still starts its line at the card's bottom
+# rather than below it. A landing has no row of its own and leaves at a fixed
+# height. The rectangles are the ones the cards are drawn in, so both edges follow
+# the canvas's zoom.
+func _line_start(card, to_rect: Rect2, line: Line2D) -> Vector2:
+	var rect = ZoomAndDrag.drawn_rect(card)
+	var scale = card.get_global_transform().get_scale().y
+	var top = rect.position.y
+	var bottom = rect.end.y
+	var y = top + 48.0 * scale
 	if str(line.get_meta("kind")) == "choice":
 		var row = card.row_rect(int(line.get_meta("index")))
 		if row.size != Vector2.ZERO:
-			return Vector2(row.position.x + row.size.x, row.position.y + row.size.y / 2.0)
-	return Vector2(rect.position.x + rect.size.x, rect.position.y + 48.0)
+			y = row.position.y + row.size.y / 2.0
+	var right = to_rect.position.x + to_rect.size.x / 2.0 \
+		>= rect.position.x + rect.size.x / 2.0
+	return Vector2(rect.end.x if right else rect.position.x, clamp(y, top, bottom))
 
 
-func _line_end(card) -> Vector2:
-	var rect = card.get_global_rect()
-	return Vector2(rect.position.x, rect.position.y + 44.0)
+# The point on the target card a line reaches: the nearest of its four corners and
+# four side middles to where the line starts, so a line into a card on the right
+# lands on that card's left side - a corner when it comes from above or below the
+# card's middle, else the middle of the side - rather than always at the upper-left
+# corner. A tie goes to a side middle, since a line into the middle of an edge reads
+# better than one into a corner.
+func _line_end(rect: Rect2, from: Vector2) -> Vector2:
+	var middle = rect.position + rect.size / 2.0
+	var anchors = [
+		Vector2(rect.position.x, middle.y), Vector2(rect.end.x, middle.y),
+		Vector2(middle.x, rect.position.y), Vector2(middle.x, rect.end.y),
+		rect.position, Vector2(rect.end.x, rect.position.y),
+		rect.end, Vector2(rect.position.x, rect.end.y),
+	]
+	var best = anchors[0]
+	for anchor in anchors:
+		if anchor.distance_squared_to(from) < best.distance_squared_to(from):
+			best = anchor
+	return best
 
 
 # ============================================================
@@ -540,6 +624,102 @@ func _on_card_dragged(at: Dictionary) -> void:
 	var card = _by_key.get(_key(at))
 	if card != null:
 		_moved[_key(at)] = card.rect_position
+
+
+func _on_card_moved(at: Dictionary) -> void:
+	_on_card_dragged(at)
+	_save_view_soon()
+
+
+func _on_view_changed() -> void:
+	_save_view_soon()
+
+
+# ============================================================
+# The view the settings keep
+# ============================================================
+
+# The saved view for a module, as the settings hold it. A file the settings have
+# nothing for, or something that is not a dictionary, reads as nothing kept.
+func _saved_view(path: String) -> Dictionary:
+	var stored = Settings.get_value(VIEW_SECTION, path, {})
+	return stored if typeof(stored) == TYPE_DICTIONARY else {}
+
+
+# The places the settings remember for a module, by address key. Only points the
+# settings really hold are kept; a value written by hand as something else is left
+# to the layout.
+func _saved_places(path: String) -> Dictionary:
+	var stored = _saved_view(path).get(PLACES_KEY, {})
+	if typeof(stored) != TYPE_DICTIONARY:
+		return {}
+	var kept = {}
+	for key in stored:
+		if typeof(stored[key]) == TYPE_VECTOR2:
+			kept[str(key)] = stored[key]
+	return kept
+
+
+# Put the view the settings keep for the module back: the scale and the pan, no
+# further than the wheel's own limits. Where the cards go is the layout's - the
+# saved places are merged as the map is drawn - so this is only the canvas.
+func _restore_view() -> void:
+	if session == null:
+		return
+	var stored = _saved_view(session.path)
+	var scale = stored.get(SCALE_KEY, 1.0)
+	if typeof(scale) == TYPE_REAL or typeof(scale) == TYPE_INT:
+		var s = clamp(float(scale), ZoomAndDrag.MIN_ZOOM, ZoomAndDrag.MAX_ZOOM)
+		zoom.rect_scale = Vector2(s, s)
+	var pan = stored.get(PAN_KEY, Vector2.ZERO)
+	if typeof(pan) == TYPE_VECTOR2:
+		zoom.rect_position = pan
+
+
+# The view is written when a gesture finishes - a card let go, the pan's button
+# coming up, the wheel's last notch - so a drag never writes a frame.
+func _save_view_soon() -> void:
+	if _save_pending:
+		return
+	_save_pending = true
+	call_deferred("_save_view")
+
+
+# Keep the view as the settings' own: the place of every card the map draws, and
+# the canvas's zoom and pan, under the module's path. Only the spaces the map
+# draws are written, so a place kept for a space a rename or a delete took away is
+# dropped rather than left to sit in the file.
+func _save_view() -> void:
+	_save_pending = false
+	if session == null:
+		return
+	var places = {}
+	for key in _by_key:
+		var card = _by_key[key]
+		if is_instance_valid(card):
+			places[key] = card.rect_position
+	Settings.set_value(VIEW_SECTION, session.path, {
+		PLACES_KEY: places,
+		SCALE_KEY: zoom.rect_scale.x,
+		PAN_KEY: zoom.rect_position,
+	})
+	_saved = places
+
+
+# Put the map back as it was read: the places the cards were dragged to are
+# forgotten, the walk lays them out again, and the canvas goes back to the scale
+# and the corner it opens at. The settings are rewritten with the new view, so the
+# next window opened on the module stands as this one does.
+func _on_arrange_pressed() -> void:
+	_saved = {}
+	_moved.clear()
+	zoom.rect_scale = Vector2(1, 1)
+	zoom.rect_position = Vector2.ZERO
+	_show_map()
+	_save_view()
+	if session != null:
+		_set_status("Arranged %s - the spaces are where the walk lays them"
+			% CurrentModule.display(session.path))
 
 
 # A choice row was let go. Let go anywhere that is not another card - over its own
@@ -573,7 +753,7 @@ func _card_under(point: Vector2, source) -> Control:
 		var card = _cards[i]
 		if card == source:
 			continue
-		if card.get_global_rect().has_point(point):
+		if ZoomAndDrag.drawn_rect(card).has_point(point):
 			return card
 	return null
 

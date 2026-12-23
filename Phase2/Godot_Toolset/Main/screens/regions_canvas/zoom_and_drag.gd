@@ -11,6 +11,11 @@
 
 extends Control
 
+# The canvas was zoomed or panned: the view is not where it was. What listens keeps
+# the view as its own preference, so the map opens again at the scale and place it
+# was left at.
+signal view_changed
+
 # The control the cards hang from, which this pans and scales.
 export var zoom_subcontainer_path: NodePath
 
@@ -23,6 +28,20 @@ const ZOOM_STEP := 1.1
 onready var zoom_subcontainer = get_node(zoom_subcontainer_path)
 
 var _panning := false
+
+
+#FUNCTION: A control's rectangle on the canvas, its scale included
+#Params: the control whose place on the screen is wanted
+#Returns: the rectangle it is drawn in, zoom and pan counted
+#Notes: Godot 3.5's get_global_rect() puts the origin through the transform but
+#	leaves the size as it is, so a card under this zoom reports a rectangle bigger
+#	or smaller than it draws, and a line read from it starts inside the card or
+#	outside it. The size is taken with the transform's scale instead. (Godot 4's
+#	get_global_rect() leaves the size unscaled too, so this stays for the
+#	migration.)
+static func drawn_rect(control: Control) -> Rect2:
+	var xform = control.get_global_transform()
+	return Rect2(xform.get_origin(), control.rect_size * xform.get_scale())
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -47,6 +66,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.button_index == BUTTON_LEFT \
 			and not event.pressed:
 		_panning = false
+		emit_signal("view_changed")
 
 
 # Scale about a point: the point's place in the container is read before the
@@ -62,3 +82,4 @@ func _zoom_at(point: Vector2, factor: float) -> void:
 	var local = zoom_subcontainer.get_global_transform().affine_inverse().xform(point)
 	zoom_subcontainer.rect_scale = Vector2(to, to)
 	zoom_subcontainer.rect_position += point - zoom_subcontainer.get_global_transform().xform(local)
+	emit_signal("view_changed")

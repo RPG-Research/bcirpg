@@ -41,6 +41,9 @@ const CHROME_BEZEL_GAP = 3.0
 # corner took. The corners end where the middle edge ends, so a corner grip is no
 # taller than the edge it joins and the bar is draggable across its width.
 const CHROME_RESIZE_SHARE = 1.0 / 3.0
+# The borders that resize the panel, as the scene names them.
+const RESIZE_BORDERS = ["resize top left", "resize top right", "resize bottom left",
+	"resize bottom right", "resize top", "resize bottom", "resize left", "resize right"]
 
 # The room the title bar needs at the top when the panel is maximised, fitted to
 # the theme with the rest of the chrome.
@@ -138,8 +141,17 @@ func _button_height() -> float:
 #	the content covers the window's outline with its own. The opener calls this
 #	once the content is in, and a window whose content is replaced calls it
 #	again, which is why the dialogs the new content holds are fitted here as well.
+#	The resize borders are raised with it: they stand outside the panel, and a
+#	hosted scene's content can reach out there without being seen - the map's
+#	cards are clipped by their canvas, and a control is picked wherever its rect
+#	is - so a card off the canvas edge would take the press meant for the right
+#	border and the resize arrow would never come up. The window buttons go over
+#	the borders after them, since the top border is a slice of the bar they sit in.
 func raise_edge() -> void:
 	fit_dialogs()
+	for border in RESIZE_BORDERS:
+		get_node(border).raise()
+	get_node("Row").raise()
 	get_node("Edge").raise()
 
 

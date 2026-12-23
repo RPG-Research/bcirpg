@@ -5,7 +5,9 @@
 #	The card is the box and nothing else: the fields are not typed here. A doubled
 #	click on the card, or Enter while it has the focus, opens the space's own
 #	window - the one the Regions list and the module tree open, under the same key
-#	- so every door to a space raises one window. The choices' order is the one
+#	- so every door to a space raises one window. Any press picks the card, a
+#	choice row's included; what the press then moves is the row when it landed on
+#	one and the box otherwise. The choices' order is the one
 #	thing a gesture on the card edits: a row dragged up or down changes the order,
 #	and a row dragged onto another card names that card's space (canvas).
 #	It draws what RegionsMap cards say and reads its rows back for the canvas; it
@@ -17,12 +19,18 @@
 
 extends Panel
 
+const ZoomAndDrag = preload("res://screens/regions_canvas/zoom_and_drag.gd")
+
 # The space was opened: doubled-clicked, or Enter on the focused card.
 signal opened(at)
-# The card was picked, by a press or by reaching it with Tab.
+# The card was picked, by a press anywhere on it - a choice row's press included -
+# or by reaching it with Tab.
 signal selected(at)
 # The author dragged the card on the canvas; the canvas remembers where it is.
 signal dragged(at)
+# The drag ended, and the card is where it will stay: the canvas keeps the place
+# as its own, so the map opens again with the cards where they were left.
+signal moved(at)
 # One of the card's choice rows was let go, at a point on the screen. Whether
 # that was a reorder or a drop onto another card is the canvas's to tell.
 signal choice_dropped(at, index, point)
@@ -44,11 +52,21 @@ onready var highlight = get_node("Highlight")
 # dragged. The motion is read through _input rather than from the card's own
 # gui_input, since the pointer outruns a card being dragged under it.
 var _dragging := false
+# The space's prose, whole: the card shows the excerpt that fits, and this keeps
+# the rest for the tooltip.
+var _text := ""
+# Set while the excerpt is being fitted: filling the label can size it again, and
+# the resize must not start a second fitting inside the first.
+var _fitting := false
 
 
 func _ready() -> void:
 	connect("focus_entered", self, "_on_focus_entered")
 	choice_list.connect("row_dropped", self, "_on_row_dropped")
+	choice_list.connect("row_pressed", self, "_on_row_pressed")
+	# A card filled as it is laid out has not been given its width yet, so the
+	# excerpt is fitted again when the label is sized.
+	text_label.connect("resized", self, "_fit_text")
 
 
 #FUNCTION: Fill the card from one RegionsMap card
@@ -65,8 +83,10 @@ func show_card(card: Dictionary) -> void:
 	where_label.text = "%s / %s" % [card["region"], card["location"]]
 	var action = str(card["action"])
 	action_label.text = action if action != "" else "(no action)"
-	text_label.text = str(card["text"])
-	text_label.visible = str(card["text"]) != ""
+	var prose = str(card["text"])
+	_text = prose
+	_fit_text()
+	text_label.visible = prose != ""
 	counts_label.text = _counts_text(int(card["people"]), int(card["things"]))
 	counts_label.visible = counts_label.text != ""
 	for choice in card["choices"]:
@@ -87,12 +107,15 @@ func set_selected(on: bool) -> void:
 
 #FUNCTION: Where a choice row is on the screen
 #Params: the choice's index in the space's options
-#Returns: its rectangle, or an empty one when the card draws no such row
-#Notes: Where the canvas starts a line for that choice.
+#Returns: its rectangle as the canvas draws it, or an empty one when the card draws
+#	no such row
+#Notes: Where the canvas starts a line for that choice. The rectangle counts the
+#	canvas's zoom, since Godot 3.5's get_global_rect() would report the row larger
+#	or smaller than it draws.
 func row_rect(option_index: int) -> Rect2:
 	for row in choice_list.get_children():
 		if int(row.get_meta("option", -1)) == option_index:
-			return row.get_global_rect()
+			return ZoomAndDrag.drawn_rect(row)
 	return Rect2()
 
 
@@ -121,19 +144,77 @@ func _input(event: InputEvent) -> void:
 	if not _dragging:
 		return
 	if event is InputEventMouseMotion:
-		rect_position += event.relative
+		# The pointer moves in screen pixels and the card is laid out in the canvas's
+		# own units: under the canvas's zoom the two differ, so the motion is divided
+		# by the scale. The card then moves as far as the pointer does, as drawn,
+		# instead of by the zoom's share of it.
+		rect_position += event.relative / get_global_transform().get_scale()
 		emit_signal("dragged", at)
 	elif event is InputEventMouseButton and event.button_index == BUTTON_LEFT \
 			and not event.pressed:
 		_dragging = false
+		emit_signal("moved", at)
 
 
 func _on_focus_entered() -> void:
 	emit_signal("selected", at)
 
 
+# A press on a choice row is the list's and never reaches the card - what it moves
+# is the row - but it is still a press on this card, so the card picks itself.
+func _on_row_pressed(_row) -> void:
+	emit_signal("selected", at)
+
+
 func _on_row_dropped(row, point: Vector2) -> void:
 	emit_signal("choice_dropped", at, int(row.get_meta("option", -1)), point)
+
+
+#FUNCTION: Show as much of the space's prose as the card's lines hold
+#Notes: Called as the card is filled and again whenever the label is sized: a
+#	card filled as it is laid out has not been given its width yet, so the excerpt
+#	worked out then is fitted again. The fitting reads the label's own wrapped line
+#	count against the lines it draws, not a font measurement: the two disagree by
+#	the theme's line spacing, which is enough to leave a last line undrawn.
+func _fit_text() -> void:
+	if _fitting:
+		return
+	_fitting = true
+	var shown = _excerpt(_text)
+	if text_label.text != shown:
+		text_label.text = shown
+	text_label.hint_tooltip = _text if shown != _text else ""
+	_fitting = false
+
+
+#FUNCTION: The card's share of a space's prose
+#Params: the text the document holds
+#Returns: the text as it fits the card's few lines, its last word whole and an
+#	ellipsis saying that it goes on; prose that fits comes back unchanged
+#Notes: A Label told to clip stops at the edge of its box without an ellipsis -
+#	in Godot 3.5 and in Godot 4 alike - so a long space's prose would read as a
+#	sentence cut mid-word with nothing saying it goes on. The words are taken one
+#	at a time, the label filled with them and asked how many lines it wraps to,
+#	while that stays within the lines it draws.
+func _excerpt(text: String) -> String:
+	if text == "" or text_label.rect_size.x <= 1.0:
+		return text
+	var drawn = text_label.get_visible_line_count()
+	if _lines_of(text) <= drawn:
+		return text
+	var shown = ""
+	for word in text.split(" ", false):
+		var candidate = word if shown == "" else shown + " " + word
+		if _lines_of(candidate + "…") > drawn:
+			break
+		shown = candidate
+	return shown + "…" if shown != "" else ""
+
+
+# How many lines the label wraps a text to, as it stands.
+func _lines_of(text: String) -> int:
+	text_label.text = text
+	return text_label.get_line_count()
 
 
 # What a choice's row says: the label the player reads, an arrow, and where it

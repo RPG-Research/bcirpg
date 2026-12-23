@@ -463,8 +463,9 @@ part of the canvas that is the XML spelling itself: the trailing-index arithmeti
 label with its goto, the renumbering that implemented a reorder, and the three id-repair walks
 over `module_dict`, `space_dict` and `connection_dict` — a rename is now one call on the document
 and the canvas redraws. What is added is that the spaces no walk from the start reaches are drawn
-in a row of their own under the walk rather than quietly omitted, under a heading that counts them
-— and a module that flags no start draws every space that way, the heading saying so — and that
+in a row of their own below the walk rather than quietly omitted — each card wearing its
+**NOT REACHED** badge and the status bar counting them, so the row needs no heading of its own —
+and a module that flags no start draws every space that way, the bar saying so — and that
 every gesture the canvas offers by dragging also exists as a button in the window on the node, so
 the editor is still drivable by keyboard.
 
@@ -484,12 +485,55 @@ exactly as the list does and follows `regions_changed`, `changed` and `modified_
 `space_card.tscn/.gd` is `space_object` rebound to a card dictionary and drawing nothing it was not
 given; `sortable_list`, `zoom_and_drag` and `space_object_scroll_container` are the copies above,
 the zoom pinned to the pointer by arithmetic on the container's transform rather than by a lerped
-pivot, and the scale clamped. The layout is a breadth-first walk from the start, a column per
+pivot, and the scale clamped. A dragged card moves as far as the pointer does on the screen — the
+motion is divided by the zoom's scale, since the card is laid out in the canvas's units — so at any
+zoom the card stays under the pointer. The layout is a breadth-first walk from the start, a column per
 depth, each column stacked in the order the choices are written; a card drawn once is not drawn
-again, so a cycle ends. The wires are one `Line2D` per edge, run from the choice row it belongs to
-to the target card's edge and recomputed every frame, so they stay glued while a card is dragged or
-the canvas is zoomed and panned; a landing line is drawn in a colour of its own, since it is not a
-choice the player makes.
+again, so a cycle ends. The wires are one `Line2D` per edge, run from the offering card's edge on
+the side its target lies — its right when the target's middle is right of the offering card's
+middle, its left otherwise, so the one line of a cycle leaves by the other side — at the choice's
+height, kept on the card, so a row scrolled partly out of view starts its line at the card's
+bottom rather than outside the box, to the nearest of the target card's four corners and four
+side middles — a line into a card on the right lands on its left side, a corner when it comes
+from above or below the card's middle and the middle of the side otherwise — and recomputed every
+frame, so they stay glued while a card is dragged or the canvas is zoomed and
+panned; both ends are read from the rectangle the card is drawn in, since 3.5's `get_global_rect()`
+reports the size unscaled and a zoomed card would otherwise put a line inside or outside it. A
+landing line is drawn in a colour of its own, since it is not a choice the player makes,
+and every line carries a caret at its middle turned the way it runs — a polygon child of the
+line, since a `Line2D` has no arrowhead of its own — drawn at the size it has at zoom one
+however far the canvas is zoomed out, since the canvas's own scale would shrink it to a fifth
+of that at the smallest zoom and it is the one mark on the map that is read as a mark, and
+grown with the line when the zoom is past one. A card's prose is the space's `text` only as
+far as the card's few lines hold: the excerpt ends at a word with an ellipsis, and the whole of it
+is the label's tooltip, since a 3.5 `Label` told to clip stops mid-word without one. The excerpt is
+fitted by asking the label how many lines it wraps the text to against how many it draws — the
+font's own line height leaves the theme's line spacing out, and so counts a line as room that the
+card does not have. The row of spaces no walk reaches carries no heading: each card wears its
+**NOT REACHED** badge and the status bar counts them, so nothing on the canvas has to be placed
+apart from the cards themselves.
+
+The view the map was left at is the author's and not the document's, so it is kept away from the
+module, in the settings: `user://toolset.cfg`'s `[map]` section, one entry per module path, holding
+each space's place on the canvas, the zoom's scale and the pan. It is written when a gesture ends —
+a card let go, the wheel, a pan released — and one write serves a burst of them, deferred to the
+end of the frame; it is read when a window opens on the file, before the map is drawn, so the map
+opens where it was left, and a second window on the file opens there too. A saved place for a
+space the document no longer draws is dropped by the next write rather than kept for a space that
+may come back. **Auto-arrange**, in the map's header, is the way back to the layout the walk makes:
+it forgets the dragged places, lays the spaces out again from the start, puts the zoom back at one
+and the pan at its corner, and writes what it made, so the settings hold the arrangement and not
+the drag that was forgotten.
+
+The map also turned up a fault in the window's chrome older than it. A hosted scene's controls can
+stand outside the panel — the map's cards are clipped by their canvas, and clipping is drawing and
+not picking, so a card off the canvas edge is still picked where its rect is — while the window's
+resize borders stand a few pixels outside the panel and are its own children, under the content
+every window adds last. So a card reaching past the canvas took the press meant for the window's
+right border: the border's cursor never came up there, and the drag moved the card. The window now
+raises its eight resize borders above the content when it takes a scene in, and the maximize and
+close row above the top-right border, where the chrome suite holds it, so the borders are always
+what is picked at the frame.
 
 What the map **writes** is the edges, and nothing else. A choice row dragged up or down in its
 list is the space's new order of options; a row dragged onto another card points that choice at
@@ -500,7 +544,11 @@ changes nothing in the tree, so the map is drawn again from it — the rows go b
 has them — and the status bar carries the document's words, with the Problems button when there is
 more than one. The fields, the start flag, adding and removing are the place windows', which a
 card opens by doubled click or Enter: `PlaceEditor.open_place`, the one door the Regions list and
-the module tree use, so every way to a space raises one window. The canvas opens from **View >
+the module tree use, so every way to a space raises one window. Any press on a card picks it, a
+choice row's press included — the list takes that press (the card must not also drag itself), but
+reports it, so the card the author is working on is the one whose lines are bright whichever part
+of it they grabbed; what the press then moves is the row when it landed on one, the box otherwise.
+The canvas opens from **View >
 Map** (`ACTION_VIEW_MAP` in `main_menu.gd`, through `WindowOpener.open_or_raise` like the other
 View items); the XML editor stays where it is, untouched, until it is retired in a later pass.
 
@@ -591,22 +639,35 @@ than repairing one:
   failing — 60 checks;
 - a `regions_canvas_test` for the canvas window, driving it the way the author does rather than by
   calling the document: a card per space with its badges, names, action, prose and choice rows in
-  the space's order; the walk laying the start first, its destinations in the column beside it and
-  a cycle drawn once; the spaces nothing reaches in a row under the walk under a heading that
-  counts them; a module with no start drawing every space in one row and saying so; the lines —
-  one a choice, one a landing in its own colour, two choices to one space two lines, a row and a
-  card joined at two different points, and the brightening a picked card gives the lines at its
-  ends; the card's gestures — a click picks, a drag moves it and the place survives a redraw while
-  the others keep their layout places, a doubled click opens the space's one window on that space
-  and asking again raises it rather than stacking a second; the session the window joins and the
-  meta every window finds it by, with zoom and pan touching neither the document nor each other;
+  the space's order, prose too long for the card cut at a word with an ellipsis and kept whole as
+  the tooltip; the walk laying the start first, its destinations in the column beside it and
+  a cycle drawn once; the spaces nothing reaches in a row below the walk, saying so on their
+  cards; a module with no start drawing every space in one row and saying so; the lines —
+  one a choice, one a landing in its own colour, two choices to one space two lines, each leaving
+  the side of its card the target lies on at the choice's height and never below it — a row taller
+  than the card starting its line at the card's bottom — reaching the nearest corner or side
+  middle of the target, the cycle's way back leaving by the other side, with a caret at its
+  middle in the line's own colour and turned the way it runs, keeping the size it is drawn at
+  when the canvas is zoomed out, and the brightening a picked card
+  gives the lines at its ends; the card's gestures — a click picks, a press on a choice row picks
+  the card too while the row and not the box is what moves, a drag moves it as far as the
+  pointer does even when the canvas is zoomed and the place survives a redraw while the others keep
+  their layout places, a doubled click opens the space's one window on that space and asking again
+  raises it rather than stacking a second; the session the window joins and the meta every window
+  finds it by, with zoom and pan touching neither the document nor each other and a line keeping to
+  its card and a row picked over all the space it is drawn in while the canvas is zoomed;
   the redraw an edit in another window causes and a space added elsewhere arriving as a card; the
   two writes — a row let go on the canvas is the space's new order and the card is drawn again in
   it, a row let go on another card points the choice there and the line follows, both in the
   document and not just on the screen, with the session marked — and the refusal a space whose
   choice has no goto gets, rows drawn back where the document has them and the bar carrying the
-  document's words, while the same row let go on a card finishes the choice; and the states with
-  no module, and with a file that cannot be read — 100 checks;
+  document's words, while the same row let go on a card finishes the choice; the view the settings
+  keep — a card let go writing its place under the module's path while the document is untouched,
+  the wheel's scale kept beside it, a window opened on the module again laying the card where it
+  was left and at that scale, auto-arrange putting the scale back at one and the pan at its corner
+  and the cards where the walk lays them, the settings holding that arrangement, and a saved place
+  for a space the map no longer draws dropped by the next write; and the states with
+  no module, and with a file that cannot be read — 150 checks;
 - a conversion check beside them: `Module_Demo_003_Loc.xml` and `Module_Demo_003_Loc.json`
   already agree as data (`ModuleSchemas.md` §5), so reading the document and writing it again is
   asserted to be a no-op, and the two legacy shapes of §3 are asserted to be refused (or
