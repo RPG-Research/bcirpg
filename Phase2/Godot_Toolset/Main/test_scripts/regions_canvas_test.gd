@@ -756,7 +756,8 @@ func _states() -> void:
 # the author's view of the module: they are written to the settings file as a
 # gesture ends, not to the module, and a window opened on the module afterwards
 # puts them back. Auto-arrange forgets them and lays the map out from the start
-# again, and a place kept for a space the map no longer draws is dropped.
+# again, Auto-arrange by place forgets them and groups the cards by where they
+# live, and a place kept for a space the map no longer draws is dropped.
 func _view() -> void:
 	CurrentModule.open(module_a)
 	canvas.refresh()
@@ -855,6 +856,48 @@ func _view() -> void:
 	_check(caret != null and is_equal_approx(caret.scale.x * canvas.zoom.rect_scale.x, 1.0),
 		"zoomed out, a caret is drawn at the size it has at zoom one, not smaller")
 	canvas.zoom.rect_scale = Vector2.ONE
+
+	# Auto-arrange by place forgets the dragged places as well, and groups the
+	# cards by where they live: a location's spaces are one column in the
+	# document's order, the locations of a region stand side by side, and a
+	# region's band starts below the deepest location above it.
+	var grouped = canvas._layout_by_place(canvas.map.cards(canvas.doc))
+	canvas.places_button.emit_signal("pressed")
+	yield(get_tree(), "idle_frame")
+	_check(canvas.zoom.rect_scale == Vector2.ONE and canvas.zoom.rect_position == Vector2.ZERO,
+		"auto-arrange by place puts the canvas back at its scale and corner")
+	var grouped_cards = _by_id()
+	var boat = grouped_cards["Boat_000"]
+	var rocks = grouped_cards["Boat_001"]
+	var orphan = grouped_cards["Boat_orphan"]
+	var sea = grouped_cards["Sea_000"]
+	var dock = grouped_cards["Dock_000"]
+	_check(boat.rect_position == grouped[canvas._key(boat.at)],
+		"a card stands where its place says")
+	_check(rocks.rect_position.x == boat.rect_position.x \
+			and orphan.rect_position.x == boat.rect_position.x,
+		"one location's spaces are one column")
+	_check(boat.rect_position.y < rocks.rect_position.y \
+			and rocks.rect_position.y < orphan.rect_position.y,
+		"stacked in the document's order")
+	_check(sea.rect_position.x > boat.rect_position.x \
+			and sea.rect_position.y == boat.rect_position.y,
+		"the next location of the region stands beside it")
+	_check(dock.rect_position.y > orphan.rect_position.y \
+			and dock.rect_position.x == boat.rect_position.x,
+		"and the next region's band starts below the deepest location above it")
+	stored = Settings.get_value(canvas.VIEW_SECTION, module_a, {})
+	places = stored.get(canvas.PLACES_KEY, {}) if typeof(stored) == TYPE_DICTIONARY else {}
+	_check(places.get(canvas._key(boat.at)) == boat.rect_position,
+		"the settings hold the arrangement by place")
+
+	# The walk's arrangement is still its own: the other button lays the cards by
+	# the walk from the start again.
+	canvas.arrange_button.emit_signal("pressed")
+	yield(get_tree(), "idle_frame")
+	var walked = _by_id()["Boat_001"]
+	_check(walked.rect_position == expected[canvas._key(walked.at)],
+		"the walk's auto-arrange still lays the spaces by the walk")
 
 
 # ============================================================

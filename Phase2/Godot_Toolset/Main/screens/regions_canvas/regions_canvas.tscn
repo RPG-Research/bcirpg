@@ -41,6 +41,11 @@ size_flags_vertical = 4
 text = "Auto-arrange"
 hint_tooltip = "Forget where the spaces were dragged to, and lay them out from the start again"
 
+[node name="PlacesButton" type="Button" parent="Master/Header"]
+size_flags_vertical = 4
+text = "Auto-arrange by place"
+hint_tooltip = "Forget where the spaces were dragged to, and group them by region, then location, then space"
+
 [node name="Canvas" type="Panel" parent="Master"]
 rect_clip_content = true
 size_flags_horizontal = 3

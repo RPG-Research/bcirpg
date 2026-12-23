@@ -590,10 +590,17 @@ a card let go, the wheel, a pan released — and one write serves a burst of the
 end of the frame; it is read when a window opens on the file, before the map is drawn, so the map
 opens where it was left, and a second window on the file opens there too. A saved place for a
 space the document no longer draws is dropped by the next write rather than kept for a space that
-may come back. **Auto-arrange**, in the map's header, is the way back to the layout the walk makes:
-it forgets the dragged places, lays the spaces out again from the start, puts the zoom back at one
-and the pan at its corner, and writes what it made, so the settings hold the arrangement and not
-the drag that was forgotten.
+may come back. Two buttons in the map's header put the cards back in an arrangement rather than
+the author's: **Auto-arrange** is the way back to the layout the walk makes — it forgets the dragged
+places, lays the spaces out again from the start, puts the zoom back at one and the pan at its
+corner, and writes what it made, so the settings hold the arrangement and not the drag that was
+forgotten. **Auto-arrange by place** does the same to the view but groups the cards by where they
+live instead of by the walk: a region's locations stand side by side in the document's order, each
+a stack of the spaces in it, and the next region's band starts below the deepest location above it.
+Nothing is pooled in a row of its own there — a space nothing reaches sits in its place like any
+other, with its NOT REACHED badge saying so — and the address's own indices group the cards, so a
+rename does not move them. The arrangement chosen is kept while the window is open: a card added
+or forgotten afterwards goes where that arrangement would put it.
 
 The map also turned up a fault in the window's chrome older than it. A hosted scene's controls can
 stand outside the panel — the map's cards are clipped by their canvas, and clipping is drawing and
@@ -765,7 +772,9 @@ than repairing one:
   keep — a card let go writing its place under the module's path while the document is untouched,
   the wheel's scale kept beside it, a window opened on the module again laying the card where it
   was left and at that scale, auto-arrange putting the scale back at one and the pan at its corner
-  and the cards where the walk lays them, the settings holding that arrangement, and a saved place
+  and the cards where the walk lays them, auto-arrange by place grouping them by region, location
+  and space with the deepest location setting the band below it, the settings holding each
+  arrangement it made and the walk's button laying the walk again after it, and a saved place
   for a space the map no longer draws dropped by the next write; and the states with
   no module, and with a file that cannot be read — 171 checks;
 - a conversion check beside them: `Module_Demo_003_Loc.xml` and `Module_Demo_003_Loc.json`
