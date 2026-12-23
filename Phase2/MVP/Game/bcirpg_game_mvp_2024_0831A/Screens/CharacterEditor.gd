@@ -70,9 +70,9 @@ func _ready() -> void:
 	var opening = str(session.edit_character_path)
 	session.edit_character_path = ""
 	character = playerCharacterTemplate.new()
-	#Back goes where this screen was opened from. The picker is the only door to
-	#it now that the menu carries no Characters entry, and a character made or
-	#changed here is saved and then chosen there.
+	#Back goes where this screen was opened from. The picker is still its only
+	#	door - the menu's Characters entry opens the picker, not this screen - and
+	#	a character made or changed here is saved and then chosen there.
 	$Actions/But_Cancel.next_scene_path = session.return_path if session.return_path != "" \
 		else MENU_SCENE
 	session.return_path = ""

@@ -128,6 +128,16 @@ func _run() -> void:
 		"and one it has no name for shows as its id")
 	_check(not start_button.disabled, "and the game can then be started")
 
+	#The picker's door: this screen tells it, before opening it, that it is the
+	#	character step of a new game rather than the characters themselves, which
+	#	is the difference the picker offers Choose on (CharacterPicker.gd). Said
+	#	by a call of its own so it can be checked without a screen changing under
+	#	the test.
+	session.characters_return_path = ""
+	screen.begin_character_picker()
+	_check(session.characters_return_path == "res://Screens/PlayerSelection.tscn",
+		"opening the character picker says it is this game's character step")
+
 	#A file that is not there is not a character, whatever the row was told.
 	session.pending_character_path = "user://characters/not_there.json"
 	screen._update_start()

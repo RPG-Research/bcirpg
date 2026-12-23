@@ -38,9 +38,20 @@ var current_save_path = ""
 #	the character editor is reached from the picker, and from nowhere else.
 var return_path = ""
 
+#The same for the character picker, which has two ways in: the menu's Characters
+#	entry, and the character step of a new game. Its own field rather than the one
+#	above, because the editor reads that one and clears it, and the picker is the
+#	editor's way back: a picker with only that field to remember its door by would
+#	have forgotten it by the time a character made in the editor came back to it.
+#	An empty path means the menu, which is the door that sets nothing.
+#	Read once by the picker, which clears it: the editor's return builds that
+#	screen again, so the picker hands this back on the way out
+#	(CharacterPicker.begin_character) and reads its own door a second time.
+var characters_return_path = ""
+
 #One-shot: the character document the editor opens on, when a screen hands it
 #	one - the character picker's Edit... An empty path is a blank sheet, which is
-#	what New Character... means. Cleared by the editor when it reads it.
+#	what the picker's New... means. Cleared by the editor when it reads it.
 var edit_character_path = ""
 
 #The quit prompt, while one is up.

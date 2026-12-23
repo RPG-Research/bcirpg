@@ -11,8 +11,9 @@
 #	build has no filesystem behind. A module the game ships is a module: it is
 #	what plays when the player chooses nothing.
 #	The character is chosen from the characters the player has, and a character
-#	is made there too: the picker is the editor's only door now that the menu
-#	carries none.
+#	is made there too: the picker is the editor's only door, and this screen is
+#	one of the picker's two - the menu's Characters entry is the other, and this
+#	one is what tells the picker it came here to choose rather than to manage.
 
 extends Control
 
@@ -23,6 +24,9 @@ const Game_Layer := preload("res://globalScripts/GSP_Lookups.gd")
 
 const PICKER_SCENE = "res://Screens/CharacterPicker.tscn"
 const GAME_SCENE = "res://gamePlay/Game.tscn"
+#This screen, as the picker's way back: it is what the picker reads to know it
+#	was opened for a game rather than from the menu
+const SELF_SCENE = "res://Screens/PlayerSelection.tscn"
 
 onready var GAL = Genre_Layer.new()
 #The systems library, for what the character row says about the sheet it is in
@@ -161,7 +165,25 @@ func _show_current_character() -> void:
 	character_label.hint_tooltip = character_label.text
 
 
+#FUNCTION: Say that the picker is this game's character step
+#Params: None
+#Returns: Nothing; the picker will come back here, and offers Choose
+#Notes: A request of the same kind the picker makes of the editor
+#	(CharacterPicker.begin_character): what is said is said in one place, and a
+#	test can check it without a screen changing under it, which is why the scene
+#	change is the button's own line rather than part of this.
+func begin_character_picker() -> void:
+	session.characters_return_path = SELF_SCENE
+
+
+#FUNCTION: Choose the character to play, or make one
+#Params: None
+#Returns: Nothing; the picker is opened, and told to come back here
+#Notes: The path set here is what tells the picker it was opened for a game
+#	rather than from the menu: it is the difference between a screen that offers
+#	Choose and one that only keeps the characters (see CharacterPicker.gd).
 func _on_But_ChooseCharacter_pressed() -> void:
+	begin_character_picker()
 	var _err = get_tree().change_scene(PICKER_SCENE)
 
 

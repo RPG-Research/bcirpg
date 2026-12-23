@@ -43,7 +43,7 @@ align = 1
 
 [node name="EmptyLabel" type="Label" parent="Background/MarginContainer/Rows"]
 margin_bottom = 30.0
-text = "No characters yet. Make one with New Character..."
+text = "No characters yet. Make one with New..."
 align = 1
 
 [node name="ItemList" type="ItemList" parent="Background/MarginContainer/Rows"]
@@ -60,27 +60,35 @@ alignment = 1
 
 [node name="But_Choose" type="Button" parent="Background/MarginContainer/Rows/Buttons"]
 rect_min_size = Vector2( 180, 40 )
-clip_text = true
 text = "Choose"
 
 [node name="But_Edit" type="Button" parent="Background/MarginContainer/Rows/Buttons"]
 rect_min_size = Vector2( 180, 40 )
-clip_text = true
 text = "Edit..."
 
+[node name="But_Delete" type="Button" parent="Background/MarginContainer/Rows/Buttons"]
+rect_min_size = Vector2( 180, 40 )
+text = "Delete"
+
 [node name="But_New" type="Button" parent="Background/MarginContainer/Rows/Buttons"]
-rect_min_size = Vector2( 330, 40 )
-clip_text = true
-text = "New Character..."
+rect_min_size = Vector2( 180, 40 )
+text = "New..."
 
 [node name="But_Back" type="Button" parent="Background/MarginContainer/Rows/Buttons"]
 rect_min_size = Vector2( 180, 40 )
-clip_text = true
 text = "Back"
+
+[node name="DeleteDialog" type="ConfirmationDialog" parent="."]
+window_title = "Delete this character?"
+
+[node name="ErrorDialog" type="AcceptDialog" parent="."]
+window_title = "Not deleted"
 
 [connection signal="item_selected" from="Background/MarginContainer/Rows/ItemList" to="." method="_on_ItemList_item_selected"]
 [connection signal="item_activated" from="Background/MarginContainer/Rows/ItemList" to="." method="_on_ItemList_item_activated"]
 [connection signal="pressed" from="Background/MarginContainer/Rows/Buttons/But_Choose" to="." method="_on_But_Choose_pressed"]
 [connection signal="pressed" from="Background/MarginContainer/Rows/Buttons/But_Edit" to="." method="_on_But_Edit_pressed"]
+[connection signal="pressed" from="Background/MarginContainer/Rows/Buttons/But_Delete" to="." method="_on_But_Delete_pressed"]
+[connection signal="confirmed" from="DeleteDialog" to="." method="_on_DeleteDialog_confirmed"]
 [connection signal="pressed" from="Background/MarginContainer/Rows/Buttons/But_New" to="." method="_on_But_New_pressed"]
 [connection signal="pressed" from="Background/MarginContainer/Rows/Buttons/But_Back" to="." method="_on_But_Back_pressed"]
