@@ -42,7 +42,9 @@ on — Enter chooses it and the buttons beside the list act on it, while a doubl
   supply the starting selection;
 - **the character** — chosen on `Screens/CharacterPicker.tscn`, which lists the documents in
   `user://characters` and is also where one is made and where one is changed (the editor's only
-  door).
+  door). A row says the sheet's system by name (`OpenD6 System`), and the picker that offers the
+  choice says the id and the name together; the names are the libraries' own (`GENRE_NAMES`,
+  `SYSTEM_NAMES`), and what is stored is always the id.
 
 **Start Game** is disabled until there is a module and a character. A character whose file has
 gone is not a character: the row says "not chosen yet" and Start stays refused.

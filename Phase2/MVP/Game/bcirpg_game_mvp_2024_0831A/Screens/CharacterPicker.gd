@@ -15,11 +15,14 @@
 extends Control
 
 const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
+const Game_Layer := preload("res://globalScripts/GSP_Lookups.gd")
 
 const NEW_GAME_SCENE = "res://Screens/PlayerSelection.tscn"
 const EDITOR_SCENE = "res://Screens/CharacterEditor.tscn"
 
 onready var session = get_node("/root/GameCurrent")
+#The systems library, for what a row says about the sheet a character is written in
+onready var GSP = Game_Layer.new()
 onready var character_list = $Background/MarginContainer/Rows/ItemList
 onready var empty_label = $Background/MarginContainer/Rows/EmptyLabel
 onready var choose_button = $Background/MarginContainer/Rows/Buttons/But_Choose
@@ -48,7 +51,7 @@ func _refresh() -> void:
 			var name_text = str(record.name)
 			if name_text == "":
 				name_text = str(record.id)
-			text = "%s  —  %s" % [name_text, record.system]
+			text = "%s  —  %s" % [name_text, GSP.get_game_shown(str(record.system))]
 		else:
 			text = "%s  —  cannot be read: %s" % [record.id, record.error]
 		character_list.add_item(text)

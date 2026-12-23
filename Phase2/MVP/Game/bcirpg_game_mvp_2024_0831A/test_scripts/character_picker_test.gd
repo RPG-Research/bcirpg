@@ -49,7 +49,9 @@ func _run() -> void:
 	screen = yield(_show(), "completed")
 	var characters = _node(screen, "ItemList")
 	_check(characters.get_item_count() == 1, "and is the one the picker lists")
-	_check(str(characters.get_item_text(0)) == "Probe Character  —  OPEND6",
+	#The row says the system's English name, which is what the library calls it;
+	#	the id it is stored under is what the editor's picker offers beside it.
+	_check(str(characters.get_item_text(0)) == "Probe Character  —  OpenD6 System",
 		"under its name and the system it is written in")
 	_check(not _node(screen, "Buttons/But_Choose").disabled, "and it can be chosen")
 	_check(not _node(screen, "Buttons/But_Edit").disabled, "and it can be edited")

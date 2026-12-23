@@ -15,6 +15,7 @@ const Selection_Scene = preload("res://Screens/PlayerSelection.tscn")
 const ModuleLocations = preload("res://gamePlay/ModuleLocations.gd")
 const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
 const CharacterTemplate = preload("res://globalScripts/playerCharacterTemplate.gd")
+const Genre_Layer := preload("res://globalScripts/GAL_Lookups.gd")
 
 var failures = 0
 
@@ -94,8 +95,9 @@ func _run() -> void:
 	_check(genre_option.get_item_count() > 0
 			and str(genre_option.get_item_metadata(genre_option.get_selected())) == chosen,
 		"and it is the one selected")
-	_check(str(genre_option.get_item_text(0)) == str(genre_option.get_item_metadata(0)),
-		"and each is shown as the library spells it")
+	_check(str(genre_option.get_item_metadata(0)) == "FANTASY"
+			and str(genre_option.get_item_text(0)) == "FANTASY  —  Fantasy",
+		"and each is shown as the library spells its id, with the name it gives it")
 	_check(session.pending_genre == chosen,
 		"and the choice is put where the game will read it")
 
@@ -113,8 +115,17 @@ func _run() -> void:
 	session.pending_character_path = path
 	screen._show_current_character()
 	screen._update_start()
-	_check(str(character_label.text) == "Character: Probe Character  (OPEND6)",
+	_check(str(character_label.text) == "Character: Probe Character  (OpenD6 System)",
 		"choosing a character names it on the row, with the system its sheet is in")
+	#The genre a row shows is the name; a genre the library has no name for is
+	#	shown as its id, which is what a game stores and a module tags its text with.
+	var GAL_Library = Genre_Layer.new()
+	_check(GAL_Library.get_genre_name("SCIENCE_FICTION") == "Science Fiction"
+			and GAL_Library.get_genre_label("SCIENCE_FICTION") == "SCIENCE_FICTION  —  Science Fiction",
+		"a genre the library names is shown with its name")
+	_check(GAL_Library.get_genre_name("WESTERN") == "" and GAL_Library.get_genre_shown("WESTERN") == "WESTERN"
+			and GAL_Library.get_genre_label("WESTERN") == "WESTERN",
+		"and one it has no name for shows as its id")
 	_check(not start_button.disabled, "and the game can then be started")
 
 	#A file that is not there is not a character, whatever the row was told.

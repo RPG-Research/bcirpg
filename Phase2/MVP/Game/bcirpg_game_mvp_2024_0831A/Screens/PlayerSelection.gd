@@ -19,11 +19,14 @@ extends Control
 const ModuleLocations = preload("res://gamePlay/ModuleLocations.gd")
 const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
 const Genre_Layer := preload("res://globalScripts/GAL_Lookups.gd")
+const Game_Layer := preload("res://globalScripts/GSP_Lookups.gd")
 
 const PICKER_SCENE = "res://Screens/CharacterPicker.tscn"
 const GAME_SCENE = "res://gamePlay/Game.tscn"
 
 onready var GAL = Genre_Layer.new()
+#The systems library, for what the character row says about the sheet it is in
+onready var GSP = Game_Layer.new()
 onready var settings = get_node("/root/GlobalSaveInstance").settingsInstance
 onready var session = get_node("/root/GameCurrent")
 onready var module_label = $VBoxContainer/ModuleRow/ModuleLabel
@@ -106,10 +109,12 @@ func _take_module_selection() -> void:
 #FUNCTION: Genres from the genre library
 #Params: None
 #Returns: Nothing
-#Notes: The choices are the library's own names, as the settings screen shows
-#	them; the game starts in whichever is selected, and the player's setting is
-#	only the starting selection. An empty library leaves the list empty, and the
-#	game then falls back to that setting.
+#Notes: The choices are the library's own ids, shown with the English name it
+#	gives each, as the settings screen shows them; the game starts in whichever
+#	is selected, and the player's setting is only the starting selection. An
+#	empty library leaves the list empty, and the game then falls back to that
+#	setting. The id is what a game stores, so it rides along as the item's
+#	metadata rather than being read out of the text the player sees.
 func _populate_genres() -> void:
 	var genres = GAL.get_genre_options()
 	genre_option.clear()
@@ -118,7 +123,7 @@ func _populate_genres() -> void:
 		chosen = str(settings.genre_selection)
 	var chosen_index = -1
 	for i in range(genres.size()):
-		genre_option.add_item(str(genres[i]))
+		genre_option.add_item(GAL.get_genre_label(str(genres[i])))
 		genre_option.set_item_metadata(i, str(genres[i]))
 		if str(genres[i]) == chosen:
 			chosen_index = i
@@ -151,7 +156,7 @@ func _show_current_character() -> void:
 	var name_text = str(read.doc.get("name", "")) if read.ok else "(cannot be read)"
 	var system = str(read.doc.get("system", ""))
 	if read.ok and system != "":
-		name_text += "  (" + system + ")"
+		name_text += "  (" + GSP.get_game_shown(system) + ")"
 	character_label.text = "Character: " + name_text
 	character_label.hint_tooltip = character_label.text
 

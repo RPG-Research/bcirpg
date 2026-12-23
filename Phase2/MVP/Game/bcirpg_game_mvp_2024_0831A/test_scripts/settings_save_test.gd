@@ -81,15 +81,17 @@ func _run() -> void:
 	_check(saveObject.text_size_for(0.0) == 16 and saveObject.text_size_for(9.0) == 50,
 		"and a setting from outside the range clamped to the ends of it")
 
-	#The library's own names are what the dropdowns show: the values were never
-	#lower-cased, only the labels were.
+	#What the dropdowns show is the library's own id, as the library spells it,
+	#	with the English name it gives it after: the values were never lower-cased,
+	#	and the id is still what the row leads with and what the setting stores.
 	for dropdown in [screen.genre_dropdown, screen.game_dropdown]:
-		var all_upper = true
+		var ids_as_spelled = true
 		for i in range(dropdown.get_item_count()):
-			if dropdown.get_item_text(i) != dropdown.get_item_text(i).to_upper():
-				all_upper = false
-		_check(dropdown.get_item_count() > 0 and all_upper,
-			"the dropdown shows the library's names as the library spells them")
+			var text = dropdown.get_item_text(i)
+			if text.get_slice("  —  ", 0) != text.get_slice("  —  ", 0).to_upper():
+				ids_as_spelled = false
+		_check(dropdown.get_item_count() > 0 and ids_as_spelled,
+			"the dropdown shows the library's own id and the name it gives it")
 	#The value on the slider is a step, and the label over it says what the step is
 	#drawn at: the only place the player can see what they are choosing.
 	_check(_size_label(screen) == "Font Size: " + str(saveObject.text_size_for(chosen_size)) + "pt",
@@ -155,6 +157,18 @@ func _run() -> void:
 			"the cue is drawn on the " + str(edge[0]) + " edge of a focused slider, at "
 				+ str(edge[1]) + "," + str(edge[2]) + " (" + drawn.to_html(false) + ")")
 	shot.unlock()
+
+	#What a row hands to the setting is the id, not the label the player read: the
+	#	value is what a character, a module and a save are written in. Checked here
+	#	rather than with the other dropdown checks because this one saves the
+	#	instance, which re-reads the display, and the pixel checks above are read
+	#	off the layout that would then be waiting to be laid out again.
+	screen.game_dropdown.select(1)
+	screen.genre_dropdown.select(1)
+	screen.saveToInstance()
+	_check(str(saveObject.settingsInstance.game_selection) == "BFRPG"
+			and str(saveObject.settingsInstance.genre_selection) == "SCIENCE_FICTION",
+		"a dropdown hands the setting the library's id, not the label the player read")
 
 	#Enter is the second key, and it is what sets a slider: a press steps the
 	#	slider by its own step, and at the top it wraps round to the bottom, so the

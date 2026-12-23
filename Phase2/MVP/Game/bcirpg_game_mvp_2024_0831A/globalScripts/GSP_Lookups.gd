@@ -10,6 +10,12 @@ var global_path_prefix = "res://globalScripts/"
 var conversion_file_path = ""
 #const Conversion_Source := preload("res://globalScripts/Convert_OPEND6.gd")
 var game_options_label = "GAMES"
+#The English name of each system in the options list, keyed by the same ids. An
+#	id is what a document stores; a name is only what a screen shows.
+var game_names_label = "SYSTEM_NAMES"
+#Each system's abilities: the English word for each, the format a value is written
+#	in, and the rule that generates one. Keyed by the same ids.
+var system_sheets_label = "SYSTEM_SHEETS"
 #Default is OpenD6
 var game_system_used = "OPEND6"
 var conversion_class = ""
@@ -45,7 +51,6 @@ func _build_percentile_char (source_char:playerCharacterTemplate)->playerCharact
 	#if source_char.output_labels.size() > 0 && source_char.output_labels.size() == source_char.output_scores_A.size():
 	if source_char.player_capabilities.size() > 0:
 		get_conversion_rules()
-		print(conversion_class.get_HW())
 		var ability_match_dict = conversion_class.get_ability_match()
 		for key_perc_ab in ability_match_dict:
 			var target_ab_1 =""
@@ -88,7 +93,6 @@ func _build_percentile_char (source_char:playerCharacterTemplate)->playerCharact
 							backendCap.Game_Name = "NA"
 							source_char.player_capabilities.append(backendCap)
 							player_cap2.Game_toDisplay = false
-	print ("Printing perc: " + source_char.to_string_perc_PC())
 	return source_char
 	
 #FUNCTION build output character
@@ -130,8 +134,176 @@ func get_game_options() ->Array:
 	else:
 		return games
 	
+#FUNCTION: Get a Game System's Name
+#Params: the system's id, as the library's options list spells it
+#Returns: the English name the library gives it, or "" when it has none
+#Notes: The id is what a document stores; this is only what a screen shows. A
+#	system the library has no name for has no name, and its id stands in for one,
+#	which is the notation a character written in it is written in.
+func get_game_name(game:String) ->String:
+	if(access_library() && game_dictionary.has(game_names_label)):
+		return str(game_dictionary[game_names_label].get(game, ""))
+	else:
+		return ""
+
+
+#FUNCTION: A Game System as a Row Says It
+#Params: the system's id
+#Returns: the name the library gives it, or the id when it has none
+#Notes: What a list row says about the sheet a character is written in. A row has
+#	no room to say the id as well; the picker that offers the choice says both.
+func get_game_shown(game:String) ->String:
+	var name = get_game_name(game)
+	if name == "":
+		return str(game)
+	return name
+
+
+#FUNCTION: Get a Game System's Label
+#Params: the system's id
+#Returns: the id and its name together, or the id alone when it has no name
+#Notes: One spelling for every screen that names a system, so that the notation a
+#	sheet is written in and the thing a player calls it are never two answers
+func get_game_label(game:String) ->String:
+	var name = get_game_name(game)
+	if name == "":
+		return str(game)
+	return str(game) + "  —  " + name
+
+
+#FUNCTION: A System's Sheet Facts (internal)
+#Params: the system's id
+#Returns: the library's record for it, or {} when the library has none
+#Notes: The per-system record a row is built from: the English word for each
+#	ability, the format a value is written in, the rule that generates one, and
+#	the makings of a character in that system -- its professions, and the parts a
+#	name is assembled from.
+func _system_sheet(game:String) ->Dictionary:
+	if access_library() && game_dictionary.has(system_sheets_label):
+		var sheet = game_dictionary[system_sheets_label].get(game)
+		if typeof(sheet) == TYPE_DICTIONARY:
+			return sheet
+	return {}
+
+
+#FUNCTION: Get an Ability's Name
+#Params: the system's id and the ability's id, as the sheet spells it
+#Returns: the English word the library gives it, or "" when it has none
+#Notes: The id is what a document stores and what a sheet is read back by; the
+#	word is only what a row shows, the same rule as a system's own name.
+func get_ability_name(game:String, ability:String) ->String:
+	var sheet = _system_sheet(game)
+	if sheet.empty() || typeof(sheet.get("abilities")) != TYPE_DICTIONARY:
+		return ""
+	return str(sheet["abilities"].get(str(ability).strip_edges(true,true).to_upper(), ""))
+
+
+#FUNCTION: Get the Format a System's Values Are Written In
+#Params: the system's id
+#Returns: the format the library states ("1-20", "#D+#", "0-99"), or ""
+#Notes: What a value in this system looks like, which is the system's rather than
+#	any one ability's: a BFRPG sheet's values are all plain numbers.
+func get_ability_format(game:String) ->String:
+	var sheet = _system_sheet(game)
+	if sheet.empty():
+		return ""
+	return str(sheet.get("format", ""))
+
+
+#FUNCTION: Get the Rule That Generates an Ability's Value
+#Params: the system's id and the ability's id
+#Returns: the rule in the notation the roller takes -- one die per entry, as a
+#	module writes its dice ("D6,D6,D6", "D10,D10") -- or "" when there is none
+#Notes: The rule is the system's, not the ability's: a BFRPG sheet rolls three d6
+#	for any of its six, and a percentile sheet rolls its two d10s for any of its
+#	fourteen. A row the library does not name is not rolled at all -- a foreign
+#	column, or a value a sheet derives rather than enters (a percentile sheet's
+#	Health, which is read off CO), has no rule to run.
+func get_ability_roll(game:String, ability:String) ->String:
+	var sheet = _system_sheet(game)
+	if sheet.empty() || get_ability_name(game, ability) == "":
+		return ""
+	return str(sheet.get("roll", ""))
+
+
+#FUNCTION: Get the Pool a System Deals Out for Its Abilities
+#Params: the system's id
+#Returns: {"dice", "floor", "ceiling", "die"} -- the dice the system fixes for
+#	the whole sheet, the least and the most any one ability may take, and the
+#	faces of the die it hands out -- or {} when the system fixes no pool
+#Notes: The other kind of generation rule, and the character-level one: a system
+#	that fixes a pool deals it across its abilities rather than rolling each row,
+#	so the numbers are the system's the way a per-row rule is -- OpenD6 hands out
+#	eighteen dice for six attributes, no attribute below 1D or above 5D, and its
+#	dice are the d6 the D in "3D" means. The dealing is the same for any system
+#	that fixes one (Character_Roller). A system that rolls each row itself has no
+#	pool and no entry here: BFRPG rolls three d6 per ability, which is a rule and
+#	not a pool.
+func get_attribute_pool(game:String) ->Dictionary:
+	var sheet = _system_sheet(game)
+	if sheet.empty() || typeof(sheet.get("generation")) != TYPE_DICTIONARY:
+		return {}
+	var pool = sheet["generation"].get("attribute_pool")
+	if typeof(pool) != TYPE_DICTIONARY:
+		return {}
+	return pool
+
+
+#FUNCTION: Get the Professions a System's Characters Take
+#Params: the system's id
+#Returns: the list the library keeps for it, or [] when it keeps none
+#Notes: What a character of this system is -- a BFRPG one is a Fighter or a
+#	Cleric. The game writes the value; the library is where the set of them
+#	lives, so a rolled character takes one of the system's own.
+func get_professions(game:String) ->Array:
+	var sheet = _system_sheet(game)
+	if sheet.empty() || typeof(sheet.get("professions")) != TYPE_ARRAY:
+		return []
+	return sheet["professions"]
+
+
+#FUNCTION: Get the Parts a System's Names Are Made Of
+#Params: the system's id
+#Returns: {"given_start": [...], "given_end": [...], "family_start": [...],
+#	"family_end": [...]}, or {} when the library keeps none
+#Notes: A name is assembled rather than listed: one part from each of the four
+#	lists, given name first. The parts are the system's own -- a percentile
+#	character is named from a different well than a BFRPG one, even where the
+#	two lists happen to agree today.
+func get_name_parts(game:String) ->Dictionary:
+	var sheet = _system_sheet(game)
+	if sheet.empty() || typeof(sheet.get("name_parts")) != TYPE_DICTIONARY:
+		return {}
+	return sheet["name_parts"]
+
+
+#FUNCTION: An Ability as a Row Says It
+#Params: the system's id, the ability's id, and the value this row is written in
+#	when it has one ("3D+0"), or "" for a row that shows the format instead
+#Returns: "STR (Strength)  —  1-20", or the id alone when the library has no word
+#	for it
+#Notes: One spelling for every screen that shows an ability, as get_game_label is
+#	for a system: the id a document stores, the word a player reads, and the
+#	format a value is written in. An id the library does not name is the whole
+#	row: a foreign column another table's sheet carries, or a value a sheet
+#	derives rather than enters, is not written in this system's format.
+#	A row that already carries its own value in that notation states the value
+#	rather than the format (the third parameter): the format is what a value that
+#	has still to be entered is written in, and "3D+0" is what this row's dice are.
+func get_ability_label(game:String, ability:String, notation:String = "") ->String:
+	var id = str(ability).strip_edges(true,true).to_upper()
+	var word = get_ability_name(game, id)
+	if word == "":
+		return id
+	var says = id + " (" + word + ")"
+	var written = notation if notation != "" else get_ability_format(game)
+	if written != "":
+		says = says + "  —  " + written
+	return says
+
+
 #FUNCTION: Get Conversion Rules
-#Params: None 
+#Params: None
 #Returns: Makes connection to conversion (TBD)
 #Notes: None
 func get_conversion_rules() ->void:

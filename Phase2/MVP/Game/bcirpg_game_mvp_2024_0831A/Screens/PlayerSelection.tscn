@@ -58,6 +58,7 @@ valign = 1
 [node name="GenreOption" type="OptionButton" parent="VBoxContainer/GenreRow"]
 rect_min_size = Vector2( 170, 40 )
 size_flags_horizontal = 3
+clip_text = true
 script = ExtResource( 4 )
 
 [node name="CharacterRow" type="VBoxContainer" parent="VBoxContainer"]

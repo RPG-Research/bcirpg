@@ -8,6 +8,9 @@ var genre_dictionary
 var library_path = "res://_userFiles/GAL_test.json"
 var replacements_label = "REPLACEMENTS"
 var genre_options_label = "GENRES"
+#The English name of each genre in the options list, keyed by the same ids. An id
+#	is what a game and a module store; a name is only what a screen shows.
+var genre_names_label = "GENRE_NAMES"
 
 #FUNCTION genr-ify!
 #Params: genre as a string, flagged generic to be replaced
@@ -54,4 +57,41 @@ func get_genre_options() ->Array:
 		return genres
 	else:
 		return genres
-	
+
+
+#FUNCTION: Get a Genre's Name
+#Params: the genre's id, as the library's options list spells it
+#Returns: the English name the library gives it, or "" when it has none
+#Notes: The id is what a game stores and what a module's text is tagged with;
+#	this is only what a screen shows. A genre the library has no name for has no
+#	name, and its id stands in for one.
+func get_genre_name(genre:String) ->String:
+	if(access_library() && genre_dictionary.has(genre_names_label)):
+		return str(genre_dictionary[genre_names_label].get(genre, ""))
+	else:
+		return ""
+
+
+#FUNCTION: A Genre as a Row Says It
+#Params: the genre's id
+#Returns: the name the library gives it, or the id when it has none
+#Notes: The same rule as a system's: a row says the name, the picker that offers
+#	the choice says the id and the name together.
+func get_genre_shown(genre:String) ->String:
+	var name = get_genre_name(genre)
+	if name == "":
+		return str(genre)
+	return name
+
+
+#FUNCTION: Get a Genre's Label
+#Params: the genre's id
+#Returns: the id and its name together, or the id alone when it has no name
+#Notes: One spelling for every screen that names a genre, as get_game_label is
+#	for systems
+func get_genre_label(genre:String) ->String:
+	var name = get_genre_name(genre)
+	if name == "":
+		return str(genre)
+	return str(genre) + "  —  " + name
+

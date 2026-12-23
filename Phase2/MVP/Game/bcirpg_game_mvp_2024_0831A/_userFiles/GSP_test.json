@@ -1,5 +1,80 @@
 {
 	"GAMES":["OPEND6", "BFRPG", "BCIRPG_PERCENTILE"],
+	"SYSTEM_NAMES":{
+		"OPEND6":"OpenD6 System",
+		"BFRPG":"Basic Fantasy RPG",
+		"BCIRPG_PERCENTILE":"BCI Native System"
+	},
+	"SYSTEM_SHEETS":{
+		"OPEND6":{
+			"format":"#D+#",
+			"roll":"",
+			"generation":{
+				"attribute_pool":{"dice":18,"floor":1,"ceiling":5,"die":6}
+			},
+			"abilities":{
+				"AGILITY":"Agility",
+				"COORDINATION":"Coordination",
+				"PHYSIQUE":"Physique",
+				"CHARISMA":"Charisma",
+				"INTELLECT":"Intellect",
+				"ACUMEN":"Acumen"
+			},
+			"professions":["Fool","Healer","Scholar","Pilot","Smuggler","Diplomat","Scout","Scientist"],
+			"name_parts":{
+				"given_start":["Al","Car","Dev","Em","Fran","Hor","Ja","Le","Mar","Na","Ot","Ro"],
+				"given_end":["bert","den","dra","la","mus","na","ric","son","ta","ver","win","ya"],
+				"family_start":["Ash","Black","Bright","Car","Fen","Gold","Hart","Long","North","Red","Stone","West"],
+				"family_end":["","brook","by","field","ford","hall","mark","ton","way","wick"]
+			}
+		},
+		"BFRPG":{
+			"format":"1-20",
+			"roll":"D6,D6,D6",
+			"abilities":{
+				"STR":"Strength",
+				"INT":"Intelligence",
+				"WIS":"Wisdom",
+				"DEX":"Dexterity",
+				"CON":"Constitution",
+				"CHR":"Charisma"
+			},
+			"professions":["Cleric","Fighter","Magic-User","Thief","Assassin","Bard","Druid","Illusionist","Paladin","Ranger"],
+			"name_parts":{
+				"given_start":["Ad","Bran","Cor","Dor","Fen","Gar","Hal","Mer","Ral","The","Wil","Yar"],
+				"given_end":["dan","dir","gan","las","mir","ric","ron","thas","wick","wyn"],
+				"family_start":["Ash","Black","Cold","Dawn","Fern","Grey","Hollow","Long","Oak","River","Stone","Thorn"],
+				"family_end":["","brook","dale","ford","hall","marsh","stone","wood"]
+			}
+		},
+		"BCIRPG_PERCENTILE":{
+			"format":"0-99",
+			"roll":"D10,D10",
+			"abilities":{
+				"AG":"Agility",
+				"APP":"Appearance",
+				"CO":"Constitution",
+				"QU":"Quickness",
+				"MD":"Manual Dexterity",
+				"ST":"Strength",
+				"CH":"Chutzpah",
+				"EM":"Empathy",
+				"IN":"Intuition",
+				"ME":"Memory",
+				"MX":"Moxie",
+				"PR":"Presence",
+				"RE":"Reasoning",
+				"SD":"Self Discipline"
+			},
+			"professions":["Burglar","Wizard","Ranger","Healer","Sage","Sellsword","Hunter","Tinker"],
+			"name_parts":{
+				"given_start":["Ad","Bran","Cor","Dor","Fen","Gar","Hal","Mer","Ral","The","Wil","Yar"],
+				"given_end":["dan","dir","gan","las","mir","ric","ron","thas","wick","wyn"],
+				"family_start":["Ash","Black","Cold","Dawn","Fern","Grey","Hollow","Long","Oak","River","Stone","Thorn"],
+				"family_end":["","brook","dale","ford","hall","marsh","stone","wood"]
+			}
+		}
+	},
 	"CONVERSION":{
 		"OPEND6":{
 			"IN":"",

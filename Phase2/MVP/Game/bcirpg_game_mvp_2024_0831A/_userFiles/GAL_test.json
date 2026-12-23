@@ -1,5 +1,10 @@
 {
 	"GENRES":["FANTASY", "SCIENCE_FICTION", "MYSTERY"],
+	"GENRE_NAMES":{
+		"FANTASY":"Fantasy",
+		"SCIENCE_FICTION":"Science Fiction",
+		"MYSTERY":"Mystery"
+	},
 	"REPLACEMENTS":{
 		"FANTASY":{
 			"boat":"frigate",
