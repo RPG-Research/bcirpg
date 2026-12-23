@@ -302,10 +302,11 @@ func remove(id: String) -> bool:
 #FUNCTION: What still places a record
 #Params: the record's id
 #Returns: how many placements name it
-#Notes: A provision places an item by tag, so removing a definition - or renaming
-#	it, which drops the old tag just as surely - would leave the document unable
-#	to load. The walk behind the answer is the validator's, so the refusal and the
-#	validator's complaint about the same tag cannot end up disagreeing.
+#Notes: A provision places an item by tag, so removing a definition would leave
+#	the document unable to load. A rename is not refused: keep rewrites the
+#	placements that name the old tag. The walk behind the answer is the
+#	validator's, so the refusal and the validator's complaint about the same tag
+#	cannot end up disagreeing.
 func place_refusal(id: String, verb: String) -> String:
 	if id == "":
 		return ""
@@ -322,25 +323,32 @@ func place_refusal(id: String, verb: String) -> String:
 #Notes: The one place a record is merged into the tree, whether it comes from the
 #	section window's form or from a window opened on the node itself, so the rule
 #	is one rule: a record replaces the one holding its tag, and a tag that was
-#	changed on a loaded record is a rename, which takes the old record with it. A
-#	rename the document still places is refused the way a removal is, and the
-#	record is kept under the tag the file still defines, so the rest of the edit
-#	survives and the tag the author is shown is the tag that was kept. A record
-#	with no tag, or none with a default name, is not kept at all: there is nothing
-#	to write and nothing to write it under.
+#	changed on a loaded record is a rename. A rename takes every placement that
+#	names the old tag with it, a person's kit among them, so the references follow
+#	the record rather than being left behind (removal is still refused while
+#	something places it: place_refusal). A rename onto a tag the section already
+#	holds is refused, and the record is kept under the tag the file still defines,
+#	so the rest of the edit survives and the tag the author is shown is the tag
+#	that was kept. A rename leaves the record where the section holds it rather
+#	than at the end, so the list the author works in does not move under them. A
+#	record with no tag, or none with a default name, is not kept at all: there is
+#	nothing to write and nothing to write it under.
 func keep(was_id: String, definition: Dictionary) -> Dictionary:
 	var id = str(definition.get("id", ""))
 	if id == "" or str(definition.get("name", {}).get("default", "")) == "":
 		return {"kept": "", "refusal": ""}
-	if index_of(id) >= 0:
-		merge(id, definition)
-		return {"kept": id, "refusal": ""}
 	if was_id != "" and was_id != id:
-		var refusal = place_refusal(was_id, "rename")
-		if refusal != "":
+		if index_of(id) >= 0:
 			definition["id"] = was_id
 			merge(was_id, definition)
-			return {"kept": was_id, "refusal": refusal}
+			return {"kept": was_id,
+				"refusal": "Cannot rename %s: '%s' is already used" % [was_id, id]}
+		for placed in api.placements_of(doc, was_id):
+			placed["id"] = id
+		var was_at = index_of(was_id)
+		if was_at >= 0:
+			definitions()[was_at] = definition
+			return {"kept": id, "refusal": ""}
 		remove(was_id)
 	merge(id, definition)
 	return {"kept": id, "refusal": ""}
@@ -401,8 +409,9 @@ func remove_creature(id: String) -> bool:
 #FUNCTION: What still places a creature
 #Params: the creature's id
 #Returns: how many occupants name it
-#Notes: An occupant is placed from a creature definition, so removing or renaming
-#	one would leave the document unable to load (ModuleSchemas.md §3). The walk is
+#Notes: An occupant is placed from a creature definition, so removing one would
+#	leave the document unable to load (ModuleSchemas.md §3); a rename is not
+#	refused, since keep_creature rewrites the occupants that name it. The walk is
 #	the validator's, so the refusal and the validator's complaint cannot disagree.
 func creature_place_refusal(id: String, verb: String) -> String:
 	if id == "":
@@ -416,19 +425,26 @@ func creature_place_refusal(id: String, verb: String) -> String:
 #FUNCTION: Keep a creature an editor made
 #Params: the tag the form was filled from, and the record
 #Returns: {kept, refusal} - the creature rule of `keep`, one noun over
+#Notes: A rename rewrites every occupant that names the old tag, the way the item
+#	rule rewrites every placement; a rename onto a tag the section already holds is
+#	refused and the record kept under the tag the file defines. As with an item, a
+#	rename leaves the record where the section holds it rather than at the end.
 func keep_creature(was_id: String, definition: Dictionary) -> Dictionary:
 	var id = str(definition.get("id", ""))
 	if id == "" or str(definition.get("name", {}).get("default", "")) == "":
 		return {"kept": "", "refusal": ""}
-	if creature_index_of(id) >= 0:
-		merge_creature(id, definition)
-		return {"kept": id, "refusal": ""}
 	if was_id != "" and was_id != id:
-		var refusal = creature_place_refusal(was_id, "rename")
-		if refusal != "":
+		if creature_index_of(id) >= 0:
 			definition["id"] = was_id
 			merge_creature(was_id, definition)
-			return {"kept": was_id, "refusal": refusal}
+			return {"kept": was_id,
+				"refusal": "Cannot rename %s: '%s' is already used" % [was_id, id]}
+		for person in api.occupants_of(doc, was_id):
+			person["creature"] = id
+		var was_at = creature_index_of(was_id)
+		if was_at >= 0:
+			creatures()[was_at] = definition
+			return {"kept": id, "refusal": ""}
 		remove_creature(was_id)
 	merge_creature(id, definition)
 	return {"kept": id, "refusal": ""}

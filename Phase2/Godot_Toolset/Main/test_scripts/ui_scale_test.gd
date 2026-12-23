@@ -48,6 +48,36 @@ func _ready() -> void:
 	var drawn = Label.new()
 	drawn.theme = built
 	_check(drawn.get_font("font") == built.default_font, "and a control in it draws with that font")
+	# A default theme's icons keep the size they were drawn at however large the
+	# type grows; a spin box's up-down arrows and a picker's arrow are redrawn at
+	# the step instead, so they stay part of the field they sit in. The bitmap is
+	# asked of a control, which is the only thing that has it: an empty theme hands
+	# back a blank placeholder, which is the bug this holds shut.
+	var built_spin = SpinBox.new()
+	var default_arrows = built_spin.get_icon("updown")
+	built_spin.free()
+	var arrows = built.get_icon("updown", "SpinBox")
+	_check(arrows != null and arrows.get_size() == default_arrows.get_size()
+		and arrows.get_data().get_data() == default_arrows.get_data().get_data(),
+		"a spin box's up-down arrows are the default theme's own bitmap at the built-in size")
+	var built_picker = OptionButton.new()
+	var default_arrow = built_picker.get_icon("arrow")
+	built_picker.free()
+	var picker_arrow = built.get_icon("arrow", "OptionButton")
+	_check(picker_arrow != null and picker_arrow.get_size() == default_arrow.get_size()
+		and picker_arrow.get_data().get_data() == default_arrow.get_data().get_data(),
+		"and so is the arrow a picker draws")
+	# The arrow sits in a frame of its own - a bitmap whose right-hand end is the
+	# well the arrow is drawn in - and two constants place it against that well.
+	# At the built size the theme hands back the default's own frame and gaps.
+	var built_frame = built.get_stylebox("normal", "OptionButton")
+	_check(built_frame is StyleBoxTexture and built_frame.get_margin(MARGIN_LEFT) == 6
+		and built_frame.get_margin(MARGIN_RIGHT) == 9
+		and built_frame.get_expand_margin_size(MARGIN_LEFT) == 2,
+		"an option field's frame is the default theme's own at the built-in size")
+	_check(built.get_constant("arrow_margin", "OptionButton") == 2
+		and built.get_constant("hseparation", "OptionButton") == 2,
+		"with the arrow placed against the well as the default theme places it")
 
 	# Dialogs draw a title bar of their own, and its height, its title's font and
 	# the close button's offset are theme items too, so they follow the type.
@@ -90,6 +120,35 @@ func _ready() -> void:
 		"and the band the frame draws is as tall as the title the type asks for")
 	_check(large_title.get_constant("margin", "Dialogs") == 16,
 		"and the content's padding follows the scale and is no wider for the band")
+	var big_arrows = large_title.get_icon("updown", "SpinBox")
+	_check(big_arrows.get_width() == 32 and big_arrows.get_height() == 32,
+		"and the up-down arrows of a spin box are drawn as large as the doubled type")
+	var spin = SpinBox.new()
+	spin.theme = large_title
+	_check(spin.get_icon("updown").get_height() == 32,
+		"which is the arrows a spin box drawn with the theme takes")
+	spin.free()
+	var big_picker_arrow = large_title.get_icon("arrow", "OptionButton")
+	_check(big_picker_arrow.get_width() == 24 and big_picker_arrow.get_height() == 24,
+		"and a picker's arrow is drawn as large as the field that grew around it")
+	var picker = OptionButton.new()
+	picker.theme = large_title
+	_check(picker.get_icon("arrow").get_height() == 24,
+		"which is the arrow an option field drawn with the theme takes")
+	# Drawn at the built size, the frame stays a narrow strip while the arrow grows
+	# and the arrow spills out over the text: the frame is redrawn at the step - its
+	# bitmap, the cuts that keep the well whole, the margins that place the text and
+	# the arrow, and the gaps between them - so the well is the size the arrow needs.
+	var big_frame = picker.get_stylebox("normal")
+	_check(big_frame is StyleBoxTexture and big_frame.get_margin(MARGIN_LEFT) == 12
+		and big_frame.get_margin(MARGIN_RIGHT) == 18
+		and big_frame.get_margin_size(MARGIN_RIGHT) == 42
+		and big_frame.get_expand_margin_size(MARGIN_LEFT) == 4
+		and big_frame.texture.get_width() == 64 and big_frame.texture.get_height() == 32,
+		"and the frame the arrow sits in is redrawn at the same step, well and all")
+	_check(picker.get_constant("arrow_margin") == 4 and picker.get_constant("hseparation") == 4,
+		"with the gaps that place the arrow against the well doubled with it")
+	picker.free()
 	UiScale.step_up()
 	_check(UiScale.scale == 2.0, "and stays there")
 	UiScale.step_down()

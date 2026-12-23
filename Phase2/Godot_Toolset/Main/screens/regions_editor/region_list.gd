@@ -37,9 +37,14 @@ onready var empty_label = get_node("../EmptyLabel")
 func _ready() -> void:
 	._ready()
 	configure(["Region name", "Contents"], EMPTY_HINT)
-	edit_button.connect("pressed", self, "_on_edit_pressed")
-	add_button.connect("pressed", self, "_on_add_pressed")
-	remove_button.connect("pressed", self, "_on_remove_pressed")
+	# A closed window's panel is put back rather than made again, so these are wired
+	# once rather than at every visit.
+	if not edit_button.is_connected("pressed", self, "_on_edit_pressed"):
+		edit_button.connect("pressed", self, "_on_edit_pressed")
+	if not add_button.is_connected("pressed", self, "_on_add_pressed"):
+		add_button.connect("pressed", self, "_on_add_pressed")
+	if not remove_button.is_connected("pressed", self, "_on_remove_pressed"):
+		remove_button.connect("pressed", self, "_on_remove_pressed")
 
 
 #FUNCTION: Rows

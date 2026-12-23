@@ -105,6 +105,7 @@ func _run() -> void:
 	# the checks below are about the sections a session did not touch.
 	var placed_doc = api.empty_document()
 	api.definitions_of(placed_doc).append(_wand())
+	api.definitions_of(placed_doc).append(_arrow())
 	placed_doc["regions"] = [_region()]
 	_check(api.save_path(PLACED, api.empty_document(), "", placed_doc, ["items", "regions"]).ok,
 		"a file that holds a space placing an item is written")
@@ -113,6 +114,27 @@ func _run() -> void:
 	_check(api.placements_of(placed.doc, "wand_of_sparking").size() == 1,
 		"what still places a record is counted from the document")
 	_check(api.placements_of(placed.doc, "arrow").empty(), "and a record nothing places is not counted")
+	# A person's kit places its things the same way a space's provisions do.
+	placed.doc["regions"][0]["locations"][0]["spaces"][0]["occupants"] = [{
+		"id": "islander", "creature": "guard001",
+		"provisions": [{"id": "wand_of_sparking", "quantity": 2}],
+	}]
+	_check(api.placements_of(placed.doc, "wand_of_sparking").size() == 2,
+		"with the kit a person carries counted too")
+	var renamed_placed = placed.keep("wand_of_sparking",
+		{"id": "wand_of_stars", "name": {"default": "Wand of Stars"}})
+	_check(renamed_placed["kept"] == "wand_of_stars" and renamed_placed["refusal"] == "",
+		"renaming a record a place holds renames it")
+	_check(str(placed.doc["regions"][0]["locations"][0]["spaces"][0]["provisions"][0]["id"])
+		== "wand_of_stars", "and the provision that placed it follows the new tag")
+	var kit = placed.doc["regions"][0]["locations"][0]["spaces"][0]["occupants"][0]
+	_check(str(kit["provisions"][0]["id"]) == "wand_of_stars", "the person's kit among them")
+	_check(placed.index_of("wand_of_sparking") < 0, "with nothing left under the old tag")
+	var held_name = placed.keep("wand_of_stars",
+		{"id": "arrow", "name": {"default": "Arrow"}})
+	_check(held_name["refusal"].find("already used") >= 0
+		and held_name["kept"] == "wand_of_stars",
+		"and a rename onto a tag another record holds is refused")
 
 	# The mark is said once per change
 	marks = []
@@ -209,10 +231,15 @@ func _run() -> void:
 	var kept_creature = folk.keep_creature("guard", {"id": "guard", "name": {"default": "Sentry"}})
 	_check(kept_creature["kept"] == "guard" and kept_creature["refusal"] == "",
 		"keeping a record under its own tag is that record")
-	var refused_rename = folk.keep_creature("guard",
+	var renamed_creature = folk.keep_creature("guard",
 		{"id": "sentinel", "name": {"default": "Sentry"}})
-	_check(refused_rename["kept"] == "guard" and refused_rename["refusal"].find("still place it") >= 0,
-		"renaming one an occupant places is refused and the record stays")
+	_check(renamed_creature["kept"] == "sentinel" and renamed_creature["refusal"] == "",
+		"renaming one an occupant places renames it")
+	_check(str(folk.doc["regions"][0]["locations"][0]["spaces"][0]["occupants"][0]["creature"])
+		== "sentinel", "and the occupant that placed it follows the new tag")
+	var held_creature = folk.keep_creature("sentinel",
+		{"id": "guard", "name": {"default": "Sentry"}})
+	_check(held_creature["kept"] == "guard", "with the old tag free to be taken again")
 	folk.merge_creature("crab", {"id": "crab", "name": {"default": "Crab"}})
 	_check(folk.remove_creature("crab"), "a creature nothing places is removed")
 	_check(not folk.remove_creature("crab"), "and removing it again says it was not there")

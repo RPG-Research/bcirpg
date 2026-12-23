@@ -126,14 +126,14 @@ func _ready() -> void:
 	# Add makes the record and opens its window, since that window is the one place
 	# a creature is typed.
 	editor._on_add_creature()
-	_check(session.creature_index_of("new_creature") >= 0, "Add makes a record the file can hold")
-	_check(session.creature_for("new_creature")["name"]["default"] == "New creature",
+	_check(session.creature_index_of("creature_1") >= 0, "Add makes a record the file can hold")
+	_check(session.creature_for("creature_1")["name"]["default"] == "New creature",
 		"with the default name a new creature starts with")
-	var new_window = _creature_window(host, "new_creature")
-	_check(new_window != null and new_window.get_parent().window_title() == "Creature - new_creature",
+	var new_window = _creature_window(host, "creature_1")
+	_check(new_window != null and new_window.get_parent().window_title() == "Creature - creature_1",
 		"Add opens the window on what it made")
 	editor._on_add_creature()
-	_check(session.creature_index_of("new_creature_2") >= 0, "a second Add takes the next tag")
+	_check(session.creature_index_of("creature_2") >= 0, "a second Add takes the next tag")
 	_check(_row_count(editor) == 5, "both records are in the list")
 	_check(editor.get_node(LIST_MODIFIED).visible, "and the file is marked unwritten")
 
@@ -143,7 +143,7 @@ func _ready() -> void:
 	_check(editor._on_save(), "the creatures window saves with its creature windows open")
 	var written = api.load_path(path)
 	_check(written.ok, "and the file it writes can be read back")
-	_check(_creature_name(written.doc, "new_creature") == "A Creature of the Deep",
+	_check(_creature_name(written.doc, "creature_1") == "A Creature of the Deep",
 		"with what the creature window held")
 	_check(api.creatures_of(written.doc).size() == 5,
 		"the file holds every creature the list showed")
@@ -279,18 +279,41 @@ func _ready() -> void:
 		"two overrides of one genre are refused: " + str(problems))
 	twice.get_parent().free()
 
-	# A creature an occupant was placed from cannot be renamed away: the document
-	# would not load, so the refusal is the session's own.
+	# A creature an occupant was placed from is renamed with its occupant: the
+	# session rewrites the person standing in the space, so the document still
+	# loads under the new tag.
 	var placed = _open_window(host, second.session, "guard001")
 	_type(placed, ID_EDIT, "sebastian")
-	var refused = placed.keep_draft()
-	_check(refused.size() == 1 and str(refused[0]).find("still place it") >= 0,
-		"renaming a creature an occupant names is refused: " + str(refused))
-	_check(second.session.creature_index_of("guard001") >= 0
-		and second.session.creature_index_of("sebastian") < 0,
-		"and the record stays under the tag the document still defines")
-	_check(placed.has_draft(), "with the window still holding what the author typed")
+	_check(placed.keep_draft().empty(), "renaming a creature an occupant names keeps it")
+	_check(second.session.creature_index_of("sebastian") >= 0
+		and second.session.creature_index_of("guard001") < 0,
+		"under the tag the window now holds")
+	_check(str(second.session.doc["regions"][0]["locations"][0]["spaces"][0]["occupants"][0]["creature"])
+		== "sebastian", "and the occupant that placed it follows the new tag")
 	placed.get_parent().free()
+
+	# The tag it came from is free again, so the fixture is put back for the checks
+	# below, the occupant following a second time.
+	var back = _open_window(host, second.session, "sebastian")
+	_type(back, ID_EDIT, "guard001")
+	_check(back.keep_draft().empty() and second.session.creature_index_of("guard001") >= 0,
+		"and a rename back to the tag it came from is taken")
+	back.get_parent().free()
+
+	# The tag is checked as it is typed, so a blank or a tag another creature holds
+	# shows beside the row before the window is kept: early news, the same rule the
+	# session enforces when it is kept.
+	var marked = _open_window(host, second.session, "guard001")
+	_type(marked, ID_EDIT, "seer")
+	_check(marked.id_mark.visible
+		and marked.id_mark.text.find("already used by another creature") >= 0,
+		"the mark beside the tag says another creature holds it: " + marked.id_mark.text)
+	_type(marked, ID_EDIT, "  ")
+	_check(marked.id_mark.visible and marked.id_mark.text.find("missing or empty") >= 0,
+		"and that a blank tag is no tag at all")
+	_type(marked, ID_EDIT, "guard001")
+	_check(not marked.id_mark.visible, "while the record's own tag is not a duplicate of itself")
+	marked.get_parent().free()
 
 	# A creature nothing places may be renamed, and the window holds it under the
 	# tag that was kept. A tag is read in lower case, so typing it back in capitals
@@ -444,16 +467,16 @@ func _ready() -> void:
 		"a creature written in one window is in the other's tree")
 	# A Save is a save of the module in memory: typing still held in another open
 	# window is merged into the tree before this window's write.
-	var typing = _open_window(host, creatures.session, "new_creature")
+	var typing = _open_window(host, creatures.session, "creature_1")
 	_type(typing, NAME_EDIT, "Newcomer")
 	_check(creatures._on_save(), "either editor saves the file")
 	var both = api.load_path(path).doc
-	_check(_creature_name(both, "new_creature") == "Newcomer",
+	_check(_creature_name(both, "creature_1") == "Newcomer",
 		"including what a window still held, merged by this window's Save")
 	var held_ids = []
 	for record in api.creatures_of(both):
 		held_ids.append(str(record.get("id", "")))
-	_check(held_ids == ["guard001", "new_creature", "new_creature_2", "extra_person"],
+	_check(held_ids == ["guard001", "creature_1", "creature_2", "extra_person"],
 		"with the creatures the session held, in its order: " + str(held_ids))
 	_check(api.definitions_of(both).size() == 1 and both["items"].has("item_definitions"),
 		"and the items section beside them")
@@ -510,7 +533,7 @@ func _ready() -> void:
 		"a module with no creatures says so")
 	_check(_row_count(empty_editor) == 0, "and has no rows")
 	empty_editor._on_add_creature()
-	_check(empty_editor.session.creature_index_of("new_creature") >= 0,
+	_check(empty_editor.session.creature_index_of("creature_1") >= 0,
 		"the first Add makes the section")
 	_check(empty_editor._on_save(), "and Save writes a file that had no creatures section")
 	var made = api.load_path(empty_path)

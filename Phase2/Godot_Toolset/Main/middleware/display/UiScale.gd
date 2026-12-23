@@ -14,7 +14,10 @@
 #	the size the last one was left at.
 #	The app carries no theme of its own; this built one is the app's. The
 #	default font is all it needs: the engine falls back to it for every control
-#	that asks for a font, embedded dialogs' own buttons and labels included.
+#	that asks for a font, embedded dialogs' own buttons and labels included. The
+#	bitmaps it redraws are the ones the default theme keeps at the size the app was
+#	built at however large the type grows: a spin box's up-down arrows, the arrow
+#	that says a field is a picker, and the frame the arrow sits in.
 
 extends Node
 
@@ -36,6 +39,12 @@ const SETTINGS_KEY := "scale"
 # follow the scale with everything else.
 const TITLE_HEIGHT := 20.0
 const TITLE_CLOSE_OFFSET := 18.0
+# An option field's arrow is placed by two constants of the default theme, both
+# two pixels at the built size: the gap from the field's right edge, and the
+# gap between the field's text and what it draws beside it. They follow the
+# scale with the frame the arrow sits in.
+const ARROW_MARGIN := 2.0
+const ARROW_SEPARATION := 2.0
 # The default theme's dialog frame is one bitmap: its band keeps one height
 # whatever the type, which is what crowds a title drawn larger. The app's theme
 # draws the frame instead - a light band over the dark the panels draw in - and
@@ -111,7 +120,73 @@ func make_theme() -> Theme:
 	built.set_constant("margin", "Dialogs", int(round(DIALOG_MARGIN * scale)))
 	built.set_constant("button_margin", "Dialogs", int(round(DIALOG_BUTTON_MARGIN * scale)))
 	built.set_stylebox("panel", "WindowDialog", make_dialog_frame(title))
+	# The default theme's icons are bitmaps drawn for the 14px type the app was
+	# built around and do not follow a type drawn larger: a spin box's up-down
+	# arrows, and the arrow that says a field is a picker, stay a speck beside a
+	# field that has grown around them. The two the app's forms use are redrawn at
+	# the step, so they stay part of the line they sit in. The bitmap is asked of a
+	# control of the kind that draws it: the theme built here is empty of icons, and
+	# asking it would hand back the engine's placeholder - a blank square - instead.
+	var spin = SpinBox.new()
+	built.set_icon("updown", "SpinBox", scaled_icon(spin.get_icon("updown")))
+	spin.free()
+	var field = OptionButton.new()
+	built.set_icon("arrow", "OptionButton", scaled_icon(field.get_icon("arrow")))
+	# An option field's own frame is a bitmap as well, and its right-hand end is
+	# the dark well the arrow sits in: drawn at the built size, it stays a narrow
+	# strip while the arrow grows, so the arrow spills out over the text beside it.
+	# The frame is redrawn at the step - its bitmap, its margins and the two
+	# constants that place the arrow - so the well is the size the arrow needs.
+	for name in ["normal", "hover", "pressed", "disabled", "focus"]:
+		built.set_stylebox(name, "OptionButton", scaled_field_box(field.get_stylebox(name)))
+	built.set_constant("arrow_margin", "OptionButton", int(round(ARROW_MARGIN * scale)))
+	built.set_constant("hseparation", "OptionButton", int(round(ARROW_SEPARATION * scale)))
+	field.free()
 	return built
+
+
+#FUNCTION: An option field's frame, drawn at the current step
+#Params: the stylebox as a live option field hands it out
+#Returns: the stylebox with its bitmap and margins redrawn at the scale
+#Notes: The step the app was built at is the engine's own frame, handed back as it
+#	is. A stylebox that is not a bitmap is left alone: none of the engine's are.
+#	The copy is made before anything is changed, since what a control hands out is
+#	the frame every option field draws from.
+func scaled_field_box(base: StyleBox) -> StyleBox:
+	if scale == 1.0 or not (base is StyleBoxTexture):
+		return base
+	var box = base.duplicate()
+	var region = base.region_rect
+	box.texture = scaled_icon(base.texture)
+	box.region_rect = Rect2(region.position * scale, region.size * scale)
+	# A bitmap frame keeps two sets of margins, and both have to follow: the
+	# nine-patch's, which say where the bitmap is cut so the well is drawn whole
+	# rather than stretched, and the content's, which place the field's text and
+	# arrow. The content margins the theme sets are redrawn with the rest; one it
+	# leaves unset (-1) is left so, and goes on following the nine-patch's.
+	for side in [MARGIN_LEFT, MARGIN_TOP, MARGIN_RIGHT, MARGIN_BOTTOM]:
+		box.set_margin_size(side, int(round(base.get_margin_size(side) * scale)))
+		box.set_expand_margin_size(side, int(round(base.get_expand_margin_size(side) * scale)))
+		if base.get_default_margin(side) >= 0.0:
+			box.set_default_margin(side, int(round(base.get_default_margin(side) * scale)))
+	return box
+
+
+#FUNCTION: An icon of the default theme, drawn at the current step
+#Params: the icon as the control that draws it hands it out
+#Returns: the icon redrawn at the scale, or null when there was no icon
+#Notes: The image is copied before it is resized: what a control hands out is the
+#	one image every control draws from, and scaling it in place would scale the
+#	default theme itself.
+func scaled_icon(base: Texture) -> Texture:
+	if base == null:
+		return null
+	var image = base.get_data().duplicate()
+	image.resize(max(1, int(round(base.get_width() * scale))),
+		max(1, int(round(base.get_height() * scale))), Image.INTERPOLATE_BILINEAR)
+	var drawn = ImageTexture.new()
+	drawn.create_from_image(image)
+	return drawn
 
 
 # The frame a dialog draws around itself: a light band above the dialog's rect,

@@ -288,6 +288,17 @@ type it is drawn with tall, measured from the type rather than fixed at 72 pixel
 the fields the game reads, its choices and the two lists it holds. `rename_place` writes a named
 place's name and description together, so the one call is the whole of a region's or a location's
 edit.
+Each passage box — a space's text and parameters, a region's or a location's description — is
+three lines of the app's type tall and wraps its lines, so a long passage is read by scrolling
+down rather than running off the right edge; a wrapping box in Godot 3.5 has no horizontal bar, and
+there is nothing to scroll sideways. Getting there turned up a fault in the box itself: Godot 3.5
+measures a line's width once and keeps the measurement when a theme swaps the font underneath it,
+and a box filled before it joined the tree was measured in the default theme's small font, so at
+the app's own type it believed every line fitted — the prose was clipped at the right edge, the box
+never wrapped, and neither scroll bar came up. `place_form._fill_passage` puts the text in after the
+box is in the tree, and `_remeasure_passage`, run from the form's own theme notification, puts it in
+again when the type changes, keeping the caret and refitting the box to three lines of the new type.
+(Godot 4 has no such cache; the second fill would not be needed there.)
 The window is named by what names the place rather than by where it sits: a region by its name, a
 location by its region's name and its own, a space by its region's, its location's and its id,
 with the address in the arrays only as a fallback for a record the document gives no name. The
@@ -305,7 +316,8 @@ author has raised or dragged them. The step is in `WindowOpener.open_or_raise`, 
 creature windows step out alike. Keeping the draft
 runs the mutations in the order the third pass
 fixed: a space's name first, since a rename is what rewrites the choices and `ChangeLocation`
-parameters that name it, then its fields, its choices and its placements.
+parameters that name it, then its fields and its choices. What the space holds is not this
+window's to write: each placement's window edits its own record in the session's tree.
 
 **A place's window lists what is under it.** A region's window holds the locations it is divided
 into, and a location's the spaces in it: a heading with the count and the button that makes another,
@@ -315,7 +327,33 @@ window — which holds the session — makes or removes the place through `add_l
 or `remove_place`, under a name that is not taken and opened in its own window, the way the list's
 Add works. A removal the document refuses — a space something names, or the space the module starts
 in — is shown on the bar in the document's own words. The window keeps its own draft first: the
-record a new place goes under is the one this window's name belongs to.
+record a new place goes under is the one this window's name belongs to. The list is the last thing
+on a region's and a location's form, so it takes the room the form has left and runs down to the
+bottom of the window rather than stopping at a handful of rows. A region does not total up what its
+locations hold: each location's row says that, and the total is not the region's business.
+
+**A name is a reference, so it is checked where it is typed and swept where it is written.** A
+region's name, a location's name, a space's id, an item's tag and a creature's tag are each
+something else in the document names: a `ChangeLocation` names a region and a location by name, a
+choice's `goto` and a `ChangeLocation`'s third parameter name a space by id, a provision names an
+item by tag, and an occupant names a creature by tag. Each is a reference in both directions, so
+the row beside the field checks it as it is typed — missing or empty, or a name another record at
+the same level already holds — and the document refuses the same two when the window is kept, the
+mark being early news rather than a rule of its own (`place_form._name_row`, `item_form._check_id`,
+`creature_editor._check_id`). A name is checked at the level it is unique at: a region's among the
+regions, a location's among its own region's locations, both matched without case the way the
+engine matches them; a file that already holds duplicates still loads and is warned about, so an
+imported module can be repaired. The name a record is made under before the author has named it is
+nobody's: `Ids.fresh` (`middleware/module/Ids.gd`) counts the kind's numbers anywhere in the
+document as JSON — a `space_21345` a dangling goto still writes is counted too, so that number is
+not given out again — and hands back one past the highest, `region_1`, `location_1`, `space_1`,
+`item_1`, `creature_1`. Keeping a changed name runs the sweep the same call writes: a space's id
+rewrites every `goto` and every `ChangeLocation` parameter 3, a region's or a location's name
+rewrites the `ChangeLocation` parameters that name it, an item's tag rewrites every provision that
+places it — nested `contents` and a person's kit among them — and a creature's tag rewrites every
+occupant placed from it. A rename onto a tag the section already holds is the one rename refused:
+the record stays under the tag the file defines and the rest of the edit is kept with it. A renamed
+record keeps its place in its section's list rather than moving to the end.
 
 **The file has one tree.** The regions side used to keep its own `base`, `doc` and `revision`,
 outside the session the other editors share; with two doors into a place and a tree that has to
@@ -329,22 +367,38 @@ this window through the session's `flush` and `open`, which is why `save_module`
 are gone.
 The module tree draws that session and follows `changed`, `creatures_changed` and now
 `regions_changed`, so a place committed in a window redraws the row wherever the author is looking;
-its region, location and space rows open the same place windows by the same key, and its rows for
-what a space holds are still there to be read.
+its region, location and space rows open the same place windows by the same key, and its rows
+for what a space holds — a person, their kit, a thing and what it holds — are doors to the same
+placement windows the space's own lists open, by the same key, so a placement is typed in one
+window whichever door the author came through.
 
-**A space's window also edits what is under it** (q5, q8). Under the choices, `place_form.gd` draws
-two sections: the people standing in the space (`occupants`), each with its tag, the creature
-definition it was placed from, a name and a conversation picked from the document's dialogues, and
-its own kit; and the things placed in the space (`provisions`), each with the item definition it is
-an instance of, a quantity, and its `contents`, recursively, so a quiver holds arrows and a chest
-holds a torch and another chest. A placement naming a definition the module does not hold is kept
-and marked "not in the module" beside its picker, the way a choice whose goto names no space is
-marked: the items side's self-containment rule is what reports it, and the frame's fresh-fault rule
-refuses a save that would introduce one while tolerating one the file already carried. Each row
-keeps the record it was built from, so keys the form does not draw ride through, and an empty
-section erases its key. `RegionsDocument.set_placed` is the API's twentieth public method — the
-limit under `.gdlintrc` — and it validates the shape in the game's own words before writing both
-lists onto the space by id.
+**A space's window lists the people and the things; each row is their window** (q5, q8). Under
+the choices, `place_form.gd` draws the people standing in the space (`occupants`) and the things
+placed in it (`provisions`) as two lists in the same table a region's locations or a location's
+spaces are listed in (`place_table.gd`): the same headings with the count and the buttons that work
+on a picked row, the same picked-first-row rule, and the same double-click, Enter or Edit. The
+People table says each person's tag and the creature definition they were placed from; the Things
+table says each placement's definition and quantity, and a container's contents are rows nested
+under it, as deep as the document goes. The rows are doors rather than fields: a picked row opens
+that placement's own window (`screens/regions_editor/placement_editor.gd`), where a person's tag,
+creature, name and conversation (picked from the document's dialogues) and their kit are typed,
+and a thing's definition, quantity and contents are, the kit and the contents being the same list
+of doors one level down. Add appends an empty record and opens its window on it; Remove takes the
+picked record and everything under it away; and an empty list erases its key. The window edits the
+very record the session's tree holds, in place, so what it keeps is File > Save's to write; it
+finds the record by identity, so a sibling added or removed above it moves its path without moving
+the window, and a record the tree no longer holds closes it. What it keeps is checked first by
+`RegionsDocument.set_placed` on a copy of the document, so a refusal — a person with no creature, a
+quantity that is not a number — is in the document's own words and leaves the record as it was. A
+record Add made that nothing was written in is taken out again when its window closes, and
+File > Save's merge asks every window first for the same reason. A placement naming a definition
+the module does not hold is kept and marked "not in the module" beside its picker, the way a choice
+whose goto names no space is marked: the items side's self-containment rule is what reports it, and
+the frame's fresh-fault rule refuses a save that would introduce one while tolerating one the file
+already carried. Each window keeps the record it was built from, so keys the form does not draw
+ride through. `RegionsDocument.set_placed` is the API's twentieth public method — the limit under
+`.gdlintrc` — and it validates the shape in the game's own words before writing both lists onto the
+space by id.
 
 **A conversation is a reference, not a word** (q3). A creature definition and an occupant placement
 carry `conversation` by the resref of a dialogue, and the module holds the dialogue as the spaces
@@ -442,9 +496,12 @@ Adding a region still makes one and opens its window; removing one takes it and 
 a region's locations and spaces are added, opened and removed in the window above them.
 One table script (`user_interface/place_table.gd`) draws all three: the Regions list derives from
 it (`region_list.gd`), and a place window's child list is it, so a later drag-and-drop reorder is
-added there once and every list of places moves a row the same way. `regions_editor_test` drives
-the places under a region through that child table rather than through list rows — 173 checks with
-the table's second form.
+added there once and every list of places moves a row the same way. A space window's people and
+things are that table too — a list of things nests a container's contents as rows under it, so the
+one table draws what is placed as well as what a place is divided into — and the picked row's
+fields are shown under its table, as a place's window is under the list. `regions_editor_test`
+drives the places under a region through that child table rather than through list rows — 173
+checks with the table's second form.
 
 **The canvas is carried over rather than dropped** (§7 q6, decided). Containment is a strict tree
 — a region holds locations, a location holds spaces, one parent each — so a tree of rows can
@@ -548,6 +605,18 @@ raises its eight resize borders above the content when it takes a scene in, and 
 close row above the top-right border, where the chrome suite holds it, so the borders are always
 what is picked at the frame.
 
+**A maximised window fills the room below the header, and the header is not that room.** The menu
+row is the app's header: it is where the window was opened from, it stays readable while a window
+fills what is below it, and nothing is drawn over it. A maximised panel starts under the row — the
+panel asks its host how far down the header reaches (`main_menu.header_height`, the menu bar's own
+measured height, so a larger type moves the window further down) and keeps its chrome's room below
+that — where it used to fill the whole rect and cover the menus. Maximising is also asking to be
+seen: `toggle_maximize` raises the panel, so the title bar's doubled click, the window button and a
+screen's own call all bring the window being filled to the front rather than leaving it behind one
+it was opened beside. A panel whose host keeps nothing above its windows — a test's bare control —
+is given no header and keeps the whole rect. Dragging a window by its title bar can still carry it
+over the row; clamping a dragged window at the header is a separate gesture and is not done.
+
 What the map **writes** is the edges, and nothing else. A choice row dragged up or down in its
 list is the space's new order of options; a row dragged onto another card points that choice at
 that card's space, with the space's other choices as the document has them — a drop is not also a
@@ -628,14 +697,28 @@ than repairing one:
   doors compute; the lists a region and a location hold — each row opening its place's window under
   the key the list uses, Add making a place under a name that is not taken and opening it where it
   is named, a removal the document refuses shown by name, and a space nothing names removed; and
-  the placements — the people, their kit, the things and their nested contents read, an undefined
-  definition marked rather than erased, the additions and removals, an empty section erasing its
-  key, a person with no creature refused by name, a region's and a location's description
-  typed and kept beside the name, and a person's conversation picked from the document's
-  conversations, marked when the file names one it does not hold, and opened in the window of its
-  first entry; every reference picker carrying Open to what it names — a choice's destination to
-  its space, an item or a creature placement to that definition's window — and a name the document
-  holds nothing for marked with Open disabled — 163 checks;
+  the placements — the people and the things read into two lists in the same table the places are
+  listed in, each row opening that placement's own window under the key the lists use, Add making a
+  record and opening its window, a thing added inside a container, a person added with the creature
+  and tag typed, the lists emptied and their keys erased, an undefined definition marked rather than
+  erased, a person's conversation picked from the document's conversations, marked when the file
+  names one it does not hold, and opened in the window of its first entry, an item placement
+  opening the item's window, a person with no creature refused by name, and a region's and a
+  location's description typed and kept beside the name; every reference picker carrying Open to
+  what it names — a choice's destination to its space, an item or a creature placement to that
+  definition's window — and a name the document holds nothing for marked with Open disabled — 204
+  checks;
+- a `placement_editor_test` for the one window a person or a thing is typed in, opened the way
+  both doors open it: the keys and titles both doors compute; a person read into the form by tag,
+  creature, name, conversation and kit, a thing by item, quantity and contents; a draft typed and
+  kept onto the session's record in place, the key following a tag typed over; a quantity the
+  document refuses leaving the record as it was; a draft dropped on close putting the record back;
+  a record Add made taken out again when it is closed unwritten, or when File > Save's merge asks
+  it, and left in the tree while its window corrects a refusal; a sibling added above moving the
+  window's path and key without moving the record, and a record removed elsewhere closing the
+  window; a stale address closing it; the same record asked for twice keeping the author's typing;
+  the kit's Add opening the new thing's window; the conversation and item doors; and no module, or
+  a file that cannot be read, said on the bar — 78 checks;
 - `item_session_test`'s regions half: a save through `save_regions` claiming only that section, the
   regions rules in the frame's fresh-fault comparison (a fault the run introduced refusing the
   write, a fault the file carried tolerated), and a placement that names no definition in the
@@ -703,10 +786,11 @@ The three existing suites that mention this window (`main_menu_test`, `module_tr
 `window_chrome_test`) keep passing: they open the panel and read its title. `module_tree_test` also
 checks the fourth pass's second door — a region's, a location's and a space's row opening the same
 place window the Regions list opens, by the same key, with a row for what a space holds opening
-nothing, a place committed in a window redrawing the tree's row, a module opened on the app's own
+that placement's window under the key the space's lists use, a place committed in a window
+redrawing the tree's row, a module opened on the app's own
 screen bringing the tree up, and the module the app remembers at the start putting the tree up when
 the screen opens — its title bar below the menu row, not over it, even when the type is drawn at a
-larger step — 103 checks. The Regions row
+larger step — 119 checks. The Regions row
 opens the new list; the XML editor is opened by Tools > Module Creation, until the canvas is ported
 and it is retired.
 
@@ -725,10 +809,10 @@ so.
 | 2 | Does XML stay as an export from the document, with its losses stated, or does the toolset stop writing it? §5 of `ModuleSchemas.md` argues for the second. | #120 |
 | 3 | The two legacy shapes: refuse, or import by wrapping their elements as spaces in a named location? `ModuleSchemas.md` §7 q2 asks the same. | #120 |
 | 4 | Is this editor the regions section editor of the current module (like the items wizard), or does it keep working on a file of its own? The Module Tree's Regions row and View > Regions now open the new list, which is that section editor; the XML editor keeps its own file, opened by Tools > Module Creation. | #120 |
-| 5 | **Decided: in the space's own window.** The fourth pass put the people and the things a space holds under the choices in the place window's form, with Add and Remove, a person's kit and a container's contents nested to whatever depth the document goes, and the definition pickers over the items and creatures sections; `RegionsDocument.set_placed` writes both lists. No item-side screen is involved: a placement names a definition, it does not edit one, and the items side's self-containment rule is what reports a name the module does not hold. Reordering placements is still not a gesture — Add appends, Remove takes out, and document order is otherwise kept. | #125 |
+| 5 | **Decided: in the space's own window, one window per placement.** The fourth pass put the people and the things a space holds under the choices in the place window's form, with Add and Remove, a person's kit and a container's contents nested to whatever depth the document goes, and the definition pickers over the items and creatures sections; the fifth pass drew both lists in the same table the places are listed in; the sixth pass made each row a door to that placement's own window (`placement_editor.gd`), so a person's fields and kit and a thing's fields and contents are typed where the record is, the kit and the contents being the same list of doors one level down, and the module tree's holdings rows open the same windows. `RegionsDocument.set_placed` writes both lists. No item-side screen is involved: a placement names a definition, it does not edit one, and the items side's self-containment rule is what reports a name the module does not hold. Reordering placements is still not a gesture — Add appends, Remove takes out, and document order is otherwise kept. | #125 |
 | 6 | **Decided: the canvas survives.** Containment is a tree and navigation is a digraph: in the module the repository ships, one space is named by eleven others, two name each other, one names itself, and some are named by nothing. A tree can draw that only by repeating a row under every parent that names it, and a cycle in it reads as two unrelated rows. So the canvas is copied into the new editor and rebound to the document, where a drag lands on `rename_place` or `set_options` rather than on the file-shaped dict — and it is what makes the new editor a superset of the old one before the old one is retired. | #120 |
 | 7 | **Decided: what you own refuses, what you do not own you report.** A save names the section it claims, checks that section's rules, and writes through `ItemDocument.write_path`; what the other sections are missing comes back to the screen as problems rather than as a refusal (§6). It is why module 004's regions are editable at all. `changed_sections` still needs no declared owner: what a save claims is the section the screen edited, and the same section may be edited by two screens at different times. | #120 |
-| 8 | **Decided: the regions side reads what a space holds, and edits it.** The list's space rows count the people and the things; the space's own window shows and edits both (§6), resolving each placement against the module's definitions and marking one the module does not hold rather than erasing it. One gap stays: what leads to a space is read from the options naming it, so a `ChangeLocation` that lands in it is not counted, though the walk follows it. | #125 |
+| 8 | **Decided: the regions side reads what a space holds, and edits it.** The list's space rows count the people and the things; the space's own window lists both and opens each record's own window to edit it (§6), resolving each placement against the module's definitions and marking one the module does not hold rather than erasing it. One gap stays: what leads to a space is read from the options naming it, so a `ChangeLocation` that lands in it is not counted, though the walk follows it. | #125 |
 | 9 | **Decided: a region's and a location's description is written.** The place window types it in a wrapping box beside the name, and `rename_place` writes both: a name and a description are the two fields a region or a location owns. A description passed for a space is refused by name — a space's prose is its `text`, which `set_space` writes — and so is one that is not a string. The schema allows the field on both named kinds and the corpus uses it; the editing pass had left it read-only because there was no setter, and the setter is the signature's optional fourth argument rather than a twenty-first public method. | #120 |
 | 10 | **Decided: the map is the gesture.** View > Space Map draws the spaces and the choices between them, and the two edge gestures are there: a choice row dragged up or down is the space's new order, a row dragged onto another card points that choice there — both written through `set_options`, which took the whole list and needed nothing new. The place window still lists the choices in document order and edits them in place; the map is where order is a gesture rather than a form, and a refusal draws the rows back where the document has them (§6). | #120 |
 | 11 | `move_space` moves a space between locations in the API and no gesture reaches it; a space is added where the author wants it and removed where it is, so nothing yet needs the move. | #120 |
@@ -737,6 +821,10 @@ so.
 | 14 | **Decided: a level's pane writes its own fields and its child list, and nothing that belongs to a child.** A node's pane edits its own attributes and may add or remove its children; a child's attributes are written on the child's pane one level down — in the same window, or in a window of that node's own that joins the same session (`ItemSchemas.md` §11 q25) — because a save claims a section rather than a node (q7) and a second window on the same section is a writer `ItemDocument.write_path` refuses. A child earns a pane when it can hold children of its own — a region, a location, a space, a provision, an occupant, and the things a container holds — while an item's `uses`, a space's `options` and a genre override never nest and stay rows of the form they appear in. The three editors read this way: the items window's list is the items section's child list and nothing else (add, remove, select, a row opening the item's own window, which is where the record is typed), the creatures window (`screens/creatures_editor`) is `creatures`'s list the same way (a row opening the window on that person, `screens/creature_editor`, where that record is typed), and this window's list of regions and the place windows are the same pair — a region's and a location's
 window holds their own name and `description`, both written by `rename_place` (q9). So a space's
 `provisions` and `occupants` are its child list in its own
-window, with Add and Remove, and a provision's own `quantity` and `contents` a row under it: the
-space's window draws that depth and edits it, and `RegionsDocument.set_placed` writes it (q5, q8),
-where the fourth pass found a gap. The placements are the subtree the document has and no editor does. Read one window out, the same rule says what a window opened on a node may be: its root is that node, loaded from the tree, and closing it merges its result back into the tree the session holds — a window on a node and never a second writer of the section, which is what keeps this rule true whichever window the author is standing in (`ItemSchemas.md` §11 q25). The creature and item windows are the ones that can stand alone: the module tree opens either with no list raised, so it reads the file itself, holds the session and saves its own section through the same save its list window makes (the creatures section save, q12, or the items window's save), which is the same write when both are open. | #125 |
+window, with Add and Remove, in the same table the places are listed in; a row is the door to that
+record's own window, where a person's fields and kit and a provision's own `quantity` and `contents`
+are typed, the kit and the contents being the same list of doors one level down, and
+`RegionsDocument.set_placed` writes what those windows keep (q5, q8),
+where the fourth pass found a gap.
+Read one window out, the same rule says what a window opened on a node may be: its root is that node, loaded from the tree, and closing it merges its result back into the tree the session holds — a window on a node and never a second writer of the section, which is what keeps this rule true whichever window the author is standing in (`ItemSchemas.md` §11 q25). The creature and item windows are the ones that can stand alone: the module tree opens either with no list raised, so it reads the file itself, holds the session and saves its own section through the same save its list window makes (the creatures section save, q12, or the items window's save), which is the same write when both are open. | #125 |
+| 15 | **Decided: every referenceable name is checked as it is typed and swept when it is renamed.** A region's name, a location's name, a space's id, an item's tag and a creature's tag are references the document writes elsewhere, so each row says as it is typed what the document would refuse — missing or empty, or a name another record at that level holds, matched without case — and the document refuses the same when the window is kept. A region's or a location's duplicate name is refused on write while a file that already holds one still loads and is warned about, so an imported module can be repaired. The name a new record is made under is `Ids.fresh`'s `<kind>_<n>`, the sequential scheme rather than a random number, one past the highest the document uses anywhere — a number only a dangling reference still writes counts, so it is not handed out again. A rename sweeps what names the record: every `goto` and `ChangeLocation` parameter 3 for a space, the `ChangeLocation` parameters for a region or a location, every provision (nested `contents` and a person's kit among them) for an item, and every occupant for a creature; a rename onto a tag the section already holds is refused, and the record keeps its place in its section's list. | #125 |

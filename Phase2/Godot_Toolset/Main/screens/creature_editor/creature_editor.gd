@@ -38,6 +38,7 @@ extends Control
 const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const GameGenres = preload("res://middleware/genres/GameGenres.gd")
 const Conversations = preload("res://middleware/module/Conversations.gd")
+const Ids = preload("res://middleware/module/Ids.gd")
 const PlaceEditor = preload("res://screens/regions_editor/place_editor.gd")
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 const UserPath = preload("res://user_interface/user_path.gd")
@@ -67,6 +68,13 @@ var loaded_conversation := ""
 var draft = false
 # Set while the form is being filled, so a fill is not read as an edit.
 var populating = false
+# What the tag row is checked against as the author types: the tag the form was
+# filled from (not a duplicate of itself) and the tags the section holds. The
+# mark beside the row is early news; the session refuses the same tags when the
+# window is kept.
+var id_own := ""
+var id_taken := []
+var id_mark = null
 # Genres the file used that the built-in list does not know, kept so a row offers
 # them as well.
 var extra_genres = []
@@ -98,7 +106,12 @@ onready var problems_list = get_node("ProblemsDialog/List")
 
 
 func _ready() -> void:
-	id_edit.connect("text_changed", self, "_on_field_changed")
+	# The tag row gets a mark beside it: what is typed is checked as it is typed,
+	# so a blank or a tag another creature holds shows before the window is kept.
+	id_mark = Label.new()
+	id_mark.visible = false
+	id_edit.get_parent().add_child(id_mark)
+	id_edit.connect("text_changed", self, "_on_id_typed")
 	name_edit.connect("text_changed", self, "_on_field_changed")
 	# The conversation is picked from what the document holds and followed by the
 	# button beside the picker, rather than typed.
@@ -332,18 +345,31 @@ func _refresh_from_tree() -> void:
 	if session.creature_index_of(loaded_id) < 0:
 		close_now()
 		return
-	populate(session.creature_for(loaded_id))
+	populate(session.creature_for(loaded_id), _creature_ids())
 	draft = false
 
 
+# The tags the section holds, for the form's tag check: every tag is a name no
+# other creature may take, which is what the session enforces when the window is
+# kept.
+func _creature_ids() -> Array:
+	var ids = []
+	for definition in session.creatures():
+		if typeof(definition) == TYPE_DICTIONARY:
+			ids.append(str(definition.get("id", "")))
+	return ids
+
+
 #FUNCTION: Fill the form
-#Params: the record
+#Params: the record, and the tags the section's other creatures hold
 #Notes: Filling is not an edit, so it clears the draft rather than setting it. The
 #	genre rows are the record's overrides one each, and a genre the toolset's list
 #	does not carry is offered again rather than renamed.
-func populate(definition: Dictionary) -> void:
+func populate(definition: Dictionary, taken := []) -> void:
 	populating = true
 	loaded_record = definition.duplicate(true)
+	id_own = str(definition.get("id", ""))
+	id_taken = taken
 	id_edit.text = str(definition.get("id", ""))
 	var name = definition.get("name", {})
 	name_edit.text = str(name.get("default", ""))
@@ -360,19 +386,47 @@ func populate(definition: Dictionary) -> void:
 			"genre": _genre_of(override),
 			"name": str(override.get("value", ""))
 		})
+	_check_id()
 	populating = false
 
 
 func _clear_form() -> void:
 	populating = true
 	loaded_record = {}
+	id_own = ""
+	id_taken = []
 	id_edit.text = ""
 	name_edit.text = ""
 	loaded_conversation = ""
 	_fill_conversations()
 	extra_genres = []
 	_clear_overrides()
+	if id_mark != null:
+		id_mark.text = ""
+		id_mark.visible = false
 	populating = false
+
+
+# What the mark beside the tag says about what is typed: nothing when the tag is
+# there and no other creature holds it. The session refuses the same two when the
+# window is kept, so the mark is early news rather than the rule. Tags are
+# matched exactly: the form writes them lower case, and so do the documents.
+func _check_id() -> void:
+	if id_mark == null:
+		return
+	var typed = id_edit.text.strip_edges().to_lower()
+	var problem = ""
+	if typed == "":
+		problem = "tag: missing or empty"
+	elif Ids.held(typed, id_taken, id_own):
+		problem = "tag: '%s' is already used by another creature" % typed
+	id_mark.text = problem
+	id_mark.visible = problem != ""
+
+
+func _on_id_typed(_value = null) -> void:
+	_check_id()
+	_on_field_changed()
 
 
 func _genre_of(override) -> String:

@@ -7,7 +7,11 @@
 #	RegionsDocument, refusing what the document refuses in its own words. Every
 #	picker that names another record carries Open, and the suite follows each door
 #	to the window it raises: a choice's destination, an item or a creature
-#	placement, and a person's conversation.
+#	placement, and a person's conversation. What a space holds is two lists of
+#	doors - the people standing in it and the things placed in it - so the suite
+#	opens a person's and a thing's own window (placement_editor.gd) and follows a
+#	kit and a container into the windows their rows open. A choice's destination
+#	field is sized from the ids its menu offers and stops at a third of the row.
 #	It is opened here the way both doors open it - a panel holding the scene, with
 #	the session in hand and, for the module tree's door, with none - so the session
 #	the window joins or reads for itself is checked where a user would find it.
@@ -17,12 +21,15 @@ extends Node
 
 const PLACE = preload("res://screens/regions_editor/place_editor.tscn")
 const PlaceEditor = preload("res://screens/regions_editor/place_editor.gd")
+const PlaceForm = preload("res://screens/regions_editor/place_form.gd")
+const PLACEMENT = preload("res://screens/regions_editor/placement_editor.tscn")
 const PANEL = preload("res://user_interface/PersistentWindow.tscn")
 const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const Regions = preload("res://middleware/module/RegionsDocument.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
 
 const PLACE_SCENE := "res://screens/regions_editor/place_editor.tscn"
+const PLACEMENT_SCENE := "res://screens/regions_editor/placement_editor.tscn"
 const ITEM_SCENE := "res://screens/wizards/item_creation/item_description.tscn"
 const CREATURE_SCENE := "res://screens/creature_editor/creature_editor.tscn"
 
@@ -30,6 +37,7 @@ var failures = 0
 var home = ""
 var path = ""
 var placed_path = ""
+var wide_path = ""
 var bad = ""
 var api = Regions.new()
 
@@ -50,9 +58,11 @@ func _ready() -> void:
 
 	path = home + "/Module_A.json"
 	placed_path = home + "/Module_P.json"
+	wide_path = home + "/Module_W.json"
 	bad = home + "/Bad.json"
 	_write_json(path, _module())
 	_write_json(placed_path, _placed_module())
+	_write_json(wide_path, _wide_module())
 	_write_text(bad, "{ not json")
 
 	CurrentModule.open(path)
@@ -61,6 +71,8 @@ func _ready() -> void:
 	add_child(host)
 	var session = ItemSession.new()
 	_check(session.open(path), "the fixture reads")
+	var wide_session = ItemSession.new()
+	_check(wide_session.open(wide_path), "and the fixture with a long id beside it")
 
 	# ============================================================
 	# Reading a place
@@ -81,7 +93,6 @@ func _ready() -> void:
 		"and its bar says what it is on, and nothing more")
 	_check(_typed(form, "Space") == "Boat_000", "the id is shown")
 	_check(_typed(form, "Action") == "ShowText", "and the action it runs")
-	_check(_typed(form, "Parameters") == "", "and says nothing where the action was given nothing")
 	# The four the play-through's own state is changed by are offered beside the
 	# ones the module's own prose is drawn with, since the picker is the schema's
 	# own list of actions (RegionsDocument.ACTIONS).
@@ -91,9 +102,21 @@ func _ready() -> void:
 		offered.append(str(action_picker.get_item_metadata(index)))
 	for state_action in ["SetFlag", "MovePerson", "KillPerson", "DamagePlayer"]:
 		_check(offered.has(state_action), "the picker offers %s" % state_action)
+	_check(_typed(form, "Parameters") == "", "and says nothing where the action was given nothing")
 	_check(_widget(form, "Start").pressed, "and that the module starts here")
 	_check(_typed(form, "Choices") == "1", "and how many choices it offers")
 	_check(_choices(form) == ["Look around -> Boat_001"], "with each choice's destination named")
+	# The destination field is the width of the widest id its menu offers rather
+	# than a room fixed for every module: these ids are short, so it is narrower
+	# than the 180 the field starts at. The fit waits for the form to be laid out.
+	yield(get_tree(), "idle_frame")
+	yield(get_tree(), "idle_frame")
+	var destination = form.choice_rows[0]["destination"]
+	var longest = destination.get_font("font").get_string_size("Boat_orphan").x
+	_check(destination.rect_min_size.x >= longest and destination.rect_min_size.x < longest + 40.0,
+		"a choice's destination is as wide as the widest id its menu offers")
+	_check(destination is OptionButton,
+		"and drawn as a picker, with the arrow that says a list opens from it")
 	# A choice's destination is a reference to a space, so the row carries Open:
 	# pressing it raises the window on the space the choice leads to.
 	_check(not form.choice_rows[0]["open"].disabled,
@@ -113,10 +136,73 @@ func _ready() -> void:
 	var prose_line = prose.get_font("font").get_height() + prose.get_constant("line_spacing")
 	_check(prose.rect_min_size.y == float(prose_line * 3),
 		"in a box three lines of the current type tall")
+	# The box has to wrap its lines in the type it is drawn with. The app's type is
+	# larger than the default theme's, and a box measured before it joined the tree
+	# kept the default's measurements: the prose ran off the right edge and neither
+	# scroll bar came up, because the box believed every line fitted. A long line in
+	# a box under the app's theme wraps, and the one bar it has - the vertical one -
+	# carries what the three lines do not hold. (Godot 3.5 measures a line once and
+	# keeps it; the form fills the box after it is in the tree for that reason.)
+	UiScale.set_scale(2.0)
+	var themed = Control.new()
+	themed.theme = UiScale.make_theme()
+	themed.rect_size = Vector2(900, 600)
+	add_child(themed)
+	var passage_form = PlaceForm.new()
+	passage_form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	themed.add_child(passage_form)
+	var passage = passage_form._text_row(
+		"A familiar-looking figure races up on you from the woods. He screams: \"A pox o'"
+		+ " your throat, you bawling, blasphemous, incharitable dog!\" It looks like he's"
+		+ " going to charge right into you. Do you:")
+	yield(get_tree(), "idle_frame")
+	yield(get_tree(), "idle_frame")
+	_check(passage.get_total_visible_rows() > passage.get_line_count(),
+		"a passage box wraps a long line at the app's type")
+	_check(_scroll_bar(passage, "VScrollBar").visible,
+		"and the vertical scroll bar is there for the rest")
+	_check(not _scroll_bar(passage, "HScrollBar").visible, "with no horizontal one to scroll")
+	UiScale.set_scale(1.0)
+	themed.queue_free()
 	_check(window.get_meta(ItemSession.SESSION_META) == session,
 		"the window holds the session it was handed")
 	_check(ItemSession.find(host, path) == session, "which is the file's one session")
 	_check(window.get_parent().rect_min_size == window.MIN_SIZE, "the window keeps a minimum size")
+
+	# A long id is read whole up to a third of the row and no further: the field
+	# widens past the 180 it starts at for an id that needs it, and stops there so
+	# what the choice says keeps the rest of the row. The rows are one column, so
+	# they are given the one width.
+	var wide_window = _place(host, "space", {"region": 0, "location": 0, "space": 0},
+		wide_session)
+	yield(get_tree(), "idle_frame")
+	yield(get_tree(), "idle_frame")
+	var wide_form = wide_window.form
+	var wide_destination = wide_form.choice_rows[0]["destination"]
+	var room = wide_form.get_parent().get_parent().rect_size.x
+	_check(wide_form.choice_rows.size() == 2, "the wide fixture offers two choices")
+	_check(wide_destination.rect_min_size.x > 180.0,
+		"a long id widens the destination past the room the field starts at")
+	_check(abs(wide_destination.rect_min_size.x - room / 3.0) <= 1.0,
+		"and stops at a third of the row it sits in")
+	_check(wide_form.choice_rows[1]["destination"].rect_min_size
+		== wide_destination.rect_min_size, "with every row of the column the same width")
+	# A placement's picker naming a longer id than its share widens the same way,
+	# in the placement's own window.
+	var wide_thing = _placement(host, "thing",
+		{"region": 0, "location": 0, "space": 0, "path": ["provisions", 0]}, wide_session)
+	yield(get_tree(), "idle_frame")
+	yield(get_tree(), "idle_frame")
+	var wide_picker = wide_thing.form.item_picker["picker"]
+	var picker_room = wide_thing.form.get_parent().get_parent().rect_size.x
+	_check(wide_picker.rect_min_size.x > 180.0,
+		"and a placement's picker naming a longer id than its share widens past the room it starts at")
+	_check(abs(wide_picker.rect_min_size.x - picker_room / 3.0) <= 1.0,
+		"stopping at a third of the row, as the destination does")
+	wide_thing.close_now()
+	yield(get_tree(), "idle_frame")
+	wide_window.close_now()
+	yield(get_tree(), "idle_frame")
 
 	# A region and a location are their own windows, titled by where they sit.
 	var region_window = _place(host, "region", {"region": 0}, session)
@@ -126,7 +212,8 @@ func _ready() -> void:
 	_check(_typed(region_form, "Region") == "Realm", "showing the name it is written by")
 	_check(_typed(region_form, "Description") == "A sea", "and the description it already has")
 	_check(region_form.child_count.text == "2", "counting the locations it is divided into")
-	_check(_fields(region_form)["Spaces"] == "4", "and the spaces they hold between them")
+	_check(not _fields(region_form).has("Spaces"),
+		"and no total of the spaces under those locations: a location's row already says what it holds")
 	var location_window = _place(host, "location", {"region": 0, "location": 0}, session)
 	_check(location_window.get_parent().window_title() == "Location - Realm / Island",
 		"a location's window says where it sits")
@@ -181,6 +268,33 @@ func _ready() -> void:
 	_check(_child_texts(location_window.form, 1) ==
 		["0 people, 0 things", "0 people, 0 things", "0 people, 0 things"],
 		"with a row's second column counting the people and things in it")
+	# A region's and a location's form is short, so the list does not stop at the
+	# rows it holds: the form takes the window's leftover height and the table grows
+	# into it, running down to the bottom of the form.
+	_check(region_form.size_flags_vertical == Control.SIZE_EXPAND_FILL
+		and location_window.form.size_flags_vertical == Control.SIZE_EXPAND_FILL,
+		"a place window's form takes the room under its rows")
+	_check(region_form.child_table.size_flags_vertical == Control.SIZE_EXPAND_FILL
+		and location_window.form.child_table.size_flags_vertical == Control.SIZE_EXPAND_FILL,
+		"and the list of places it holds grows to the bottom of the form")
+	# And the frame lays it out that way: a location's form ends in its list, so
+	# the table's foot is the form's foot, taller than the three rows it holds.
+	yield(get_tree(), "idle_frame")
+	yield(get_tree(), "idle_frame")
+	var list = location_window.form.child_table
+	_check(list.rect_size.y > list.rect_min_size.y,
+		"the list of spaces is drawn taller than the rows it holds")
+	_check(abs(list.rect_position.y + list.rect_size.y
+		- location_window.form.rect_size.y) <= 1.0,
+		"right down to the foot of the form")
+	# The rows keep the same padding on both sides of the window: they stop as far
+	# from the right edge as from the left, rather than running out to the frame on
+	# the side the scrollbar lives on.
+	var frame = location_window.get_parent().get_node("Panel").get_global_rect()
+	var contents = location_window.form.get_global_rect()
+	_check(is_equal_approx(contents.position.x - frame.position.x,
+		frame.end.x - contents.end.x),
+		"with the form padded on the right as much as on the left")
 
 	# The lists are also how a place's window makes and removes what is under it:
 	# a row says what was asked for and the window, which holds the document, does
@@ -207,11 +321,11 @@ func _ready() -> void:
 	_check(_child_texts(child_form) == ["Island"], "and stays where it was")
 	_button(child_form, "Add location").emit_signal("pressed")
 	yield(get_tree(), "idle_frame")
-	_check(_child_texts(child_form) == ["Island", "New location"],
+	_check(_child_texts(child_form) == ["Island", "location_1"],
 		"Add location makes one under a name that is not taken")
-	var made_panel = WindowOpener.find_scene(host, PLACE_SCENE, "location:Realm/New location")
+	var made_panel = WindowOpener.find_scene(host, PLACE_SCENE, "location:Realm/location_1")
 	_check(made_panel != null and
-		_typed(made_panel.get_node("place_editor").form, "Location") == "New location",
+		_typed(made_panel.get_node("place_editor").form, "Location") == "location_1",
 		"and opens the window on it, where its name is given")
 	var made_form = made_panel.get_node("place_editor").form if made_panel != null else null
 	_check(made_form != null and made_form.child_table.row_count() == 0
@@ -225,9 +339,9 @@ func _ready() -> void:
 	_button(child_location.form, "Add space").emit_signal("pressed")
 	yield(get_tree(), "idle_frame")
 	_check(_child_texts(child_location.form) ==
-		["Boat_000", "Boat_001", "Boat_orphan", "New_space"],
+		["Boat_000", "Boat_001", "Boat_orphan", "space_1"],
 		"Add space makes one the same way")
-	_check(WindowOpener.find_scene(host, PLACE_SCENE, "space:Realm/Island/New_space") != null,
+	_check(WindowOpener.find_scene(host, PLACE_SCENE, "space:Realm/Island/space_1") != null,
 		"and opens the window where its id is given")
 	_remove_child(child_location.form, 3)
 	yield(get_tree(), "idle_frame")
@@ -418,6 +532,15 @@ func _ready() -> void:
 	window = _place(host, "space", {"region": 0, "location": 0, "space": 0}, session)
 	form = window.form
 	_type(form, "Space", "Boat_orphan")
+	_check(form.name_mark.visible
+		and form.name_mark.text.find("already used by another space") >= 0,
+		"the mark beside the row says so as it is typed: " + form.name_mark.text)
+	_type(form, "Space", "  ")
+	_check(form.name_mark.visible and form.name_mark.text.find("missing or empty") >= 0,
+		"and a blank id is marked as no id at all")
+	_type(form, "Space", "Boat_010")
+	_check(not form.name_mark.visible, "while the record's own id is not a duplicate of itself")
+	_type(form, "Space", "Boat_orphan")
 	var problems = window.keep_draft()
 	_check(not problems.empty(), "an id another space already has is refused")
 	_check(str(problems[0]).find("already used") >= 0, "in the document's own words for it")
@@ -456,6 +579,10 @@ func _ready() -> void:
 	_check(ItemSession.find(lone_host, path) == window.session,
 		"and the file's session is the one it read, held where the next window finds it")
 	_check(_typed(form, "Region") == "Realm", "showing the place it was opened on")
+	_type(form, "Region", "harbour")
+	_check(form.name_mark.visible
+		and form.name_mark.text.find("already used by another region") >= 0,
+		"a name another region holds is marked as it is typed, without case")
 	# The same place asked for again is the node this window already holds: what is
 	# typed is not filled over.
 	_type(form, "Region", "Ongoing")
@@ -473,30 +600,83 @@ func _ready() -> void:
 	_check(placed_session.open(placed_path), "the placement fixture reads")
 	var placed_window = _place(host, "space", {"region": 0, "location": 0, "space": 0}, placed_session)
 	var placed = placed_window.form
-	_check(_typed(placed, "People") == "1", "the person standing here is a row, and the heading counts them")
-	_check(placed.occupant_rows.size() == 1, "one row for the one person")
-	_check(placed.occupant_rows[0]["tag"].text == "Guard_01",
-		"with the tag the module placed them under")
-	_check(placed.occupant_rows[0]["creature"]["picker"].text == "guardbody",
+	var people = placed.placement_tables[0]
+	var things = placed.placement_tables[1]
+	_check(str(people["kind"]) == "person" and str(things["kind"]) == "thing",
+		"a space's form lists the people standing in it and the things placed in it")
+	_check(people["count"].text == "1" and things["count"].text == "2",
+		"each heading counting the rows under it, a container's contents included")
+	# The people and the things are listed in the same table the places are listed
+	# in, with the same headings and a row picked when the table is filled. A row is
+	# a door to that placement's own window rather than a form under the table.
+	_check(_table_texts(people["table"]) == [["Guard_01", "guardbody"]],
+		"the person listed in the same table the places are listed in")
+	_check(people["table"].column_titles_visible
+		and people["table"].get_column_title(0) == "Person"
+		and people["table"].get_column_title(1) == "Creature",
+		"with the table's headings over the person and the creature they were placed from")
+	_check(_table_texts(things["table"]) == [["quiver", ""], ["arrow", "10"]],
+		"and the things, with what the container holds nested under it")
+	_check(things["table"].get_column_title(0) == "Thing"
+		and things["table"].get_column_title(1) == "Quantity",
+		"counted in a column of its own")
+	_check(not people["empty"].visible and not things["empty"].visible,
+		"nothing said about an empty list where there are rows")
+	_check(people["table"].selected_index() == 0 and not people["edit"].disabled
+		and not people["remove"].disabled,
+		"the first row picked, with Edit and Remove standing for it")
+	_check(not people["add"].disabled, "and Add standing for a new person")
+
+	# A row is a door: a double-click or Enter - and Edit - opens the person's own
+	# window, the same one the module tree's holdings row opens, so a person is one
+	# window whichever door asked.
+	_activate_table_row(people["table"], 0)
+	yield(get_tree(), "idle_frame")
+	var person_at = {"region": 0, "location": 0, "space": 0, "path": ["occupants", 0]}
+	var person_key = PlaceEditor.placement_key("person", person_at, placed_session.doc)
+	var person_panel = WindowOpener.find_scene(host, PLACEMENT_SCENE, person_key)
+	_check(person_panel != null, "a person's row opens that person's window")
+	_check(person_panel != null and person_panel.window_title() == "Person - Guard_01",
+		"titled by the tag the module places them under")
+	var person = person_panel.get_node("placement_editor") if person_panel != null else null
+	_check(person.form.tag_edit.text == "Guard_01", "showing the tag the module looks them up by")
+	_check(person.form.creature_picker["picker"].text == "guardbody",
 		"and the creature they were placed from")
-	_check(not placed.occupant_rows[0]["creature"]["mark"].visible,
+	_check(person.form.creature_picker["picker"] is OptionButton,
+		"drawn as a picker, as a choice's destination is")
+	_check(not person.form.creature_picker["mark"].visible,
 		"which the module defines, so nothing is marked")
-	_check(placed.occupant_rows[0]["name"].text == "Guard",
+	_check(person.form.placement_name.text == "Guard",
 		"and the name their placement carries over the definition")
-	_check(placed.occupant_rows[0]["conversation"]["picker"].text == "guardtalk",
-		"and their conversation, picked from the document's conversations")
-	_check(not placed.occupant_rows[0]["conversation"]["mark"].visible,
+	_check(person.form.conversation_picker["picker"].text == "guardtalk",
+		"and their conversation, picked from the document's")
+	_check(not person.form.conversation_picker["mark"].visible,
 		"which the spaces hold, so nothing is marked")
-	_check(placed.occupant_rows[0]["conversation"]["picker"].get_popup().get_item_count() == 3,
-		"the picker offers the empty answer and both conversations the document holds")
-	_check(not placed.occupant_rows[0]["conversation_open"].disabled,
-		"and Open has somewhere to go")
+	_check(person.form.conversation_picker["picker"].get_popup().get_item_count() == 3,
+		"the picker offering the empty answer and both conversations the document holds")
+	_check(not person.form.conversation_picker["open"].disabled,
+		"with Open having somewhere to go")
+	# A definition picker is fitted to the ids its own menu offers, as a choice's
+	# destination is: as wide as the widest of them, so the id is read whole rather
+	# than cut to a few letters. The fit waits for the form to be laid out.
+	yield(get_tree(), "idle_frame")
+	yield(get_tree(), "idle_frame")
+	var creature_picker = person.form.creature_picker["picker"]
+	var creature_room = _widest_item(creature_picker)
+	_check(creature_picker.rect_min_size.x >= creature_room
+		and creature_picker.rect_min_size.x < creature_room + 40.0,
+		"a definition picker is as wide as the widest id its menu offers")
+	var talk_picker = person.form.conversation_picker["picker"]
+	var talk_room = _widest_item(talk_picker)
+	_check(talk_picker.rect_min_size.x >= talk_room
+		and talk_picker.rect_min_size.x < talk_room + 40.0,
+		"a conversation's as wide as the widest resref its menu offers")
 
 	# Open follows the reference to the conversation's first entry: its own place
 	# window, joined to the same session, titled for the space it is.
-	var talk_key = "space:Realm/Island/Boat_000__guardtalk_e00"
-	placed.occupant_rows[0]["conversation_open"].emit_signal("pressed")
-	var talk_window = WindowOpener.find_scene(host, PLACE_SCENE, talk_key)
+	person.form.conversation_picker["open"].emit_signal("pressed")
+	var talk_window = WindowOpener.find_scene(host, PLACE_SCENE,
+		"space:Realm/Island/Boat_000__guardtalk_e00")
 	_check(talk_window != null, "Open opens the conversation's first entry")
 	_check(talk_window != null
 		and talk_window.window_title() == "Space - Boat_000__guardtalk_e00",
@@ -507,143 +687,251 @@ func _ready() -> void:
 	# The creature and the item a placement was made from are references too: each
 	# picker carries Open, and it raises the window on that definition, keyed and
 	# titled as the module tree's rows open it.
-	_check(not placed.occupant_rows[0]["creature"]["open"].disabled,
-		"Open beside the creature has somewhere to go")
-	placed.occupant_rows[0]["creature"]["open"].emit_signal("pressed")
+	person.form.creature_picker["open"].emit_signal("pressed")
 	var creature_window = WindowOpener.find_scene(host, CREATURE_SCENE, "guardbody")
 	_check(creature_window != null, "Open opens the creature definition's window")
 	_check(creature_window != null and creature_window.window_title() == "Creature - guardbody",
 		"titled for the definition it is on")
 	if creature_window != null:
 		creature_window.free()
-	_check(not placed.space_things[0]["item"]["open"].disabled,
-		"Open beside a thing's definition has somewhere to go")
-	placed.space_things[0]["item"]["open"].emit_signal("pressed")
+
+	# A person's kit is a list of things in that person's own window, each row a door
+	# to the thing's window in turn.
+	var kit = person.form.placement_tables[0]
+	_check(str(kit["kind"]) == "thing" and _table_texts(kit["table"]) == [["sword", "1"]],
+		"their kit is a list of things in the same table, holding what they start with")
+	_check(kit["table"].get_column_title(0) == "Thing"
+		and kit["table"].get_column_title(1) == "Quantity",
+		"counted in a column of its own")
+	_activate_table_row(kit["table"], 0)
+	yield(get_tree(), "idle_frame")
+	var kit_key = PlaceEditor.placement_key("thing",
+		{"region": 0, "location": 0, "space": 0, "path": ["occupants", 0, "provisions", 0]},
+		placed_session.doc)
+	var kit_panel = WindowOpener.find_scene(host, PLACEMENT_SCENE, kit_key)
+	_check(kit_panel != null and kit_panel.window_title() == "Thing - sword",
+		"a kit row opens the thing's window, nested under the person")
+	if kit_panel != null:
+		kit_panel.get_node("placement_editor").close_now()
+	person.close_now()
+	yield(get_tree(), "idle_frame")
+
+	# The thing placed in the space is a row of its own, with what it holds nested
+	# under it; its window is the thing's fields and a list of its contents.
+	_activate_table_row(things["table"], 0)
+	yield(get_tree(), "idle_frame")
+	var thing_at = {"region": 0, "location": 0, "space": 0, "path": ["provisions", 0]}
+	var thing_key = PlaceEditor.placement_key("thing", thing_at, placed_session.doc)
+	var thing_panel = WindowOpener.find_scene(host, PLACEMENT_SCENE, thing_key)
+	_check(thing_panel != null and thing_panel.window_title() == "Thing - quiver",
+		"a thing's row opens the thing's window")
+	var thing = thing_panel.get_node("placement_editor") if thing_panel != null else null
+	_check(thing.form.item_picker["picker"].text == "quiver",
+		"naming the definition it was placed from")
+	_check(not thing.form.item_picker["mark"].visible,
+		"and nothing marked against an id the module defines")
+	_check(not thing.form.item_picker["open"].disabled,
+		"with Open having somewhere to go")
+	var thing_contents = thing.form.placement_tables[0]
+	_check(_table_texts(thing_contents["table"]) == [["arrow", "10"]],
+		"with what the container holds listed in its own window")
+	var item_picker = thing.form.item_picker["picker"]
+	var item_room = _widest_item(item_picker)
+	_check(item_picker.rect_min_size.x >= item_room
+		and item_picker.rect_min_size.x < item_room + 40.0,
+		"an item's picker is as wide as the widest id the items section holds")
+	# A quantity box is as wide as the word it says when it is empty, in the type it
+	# is drawn with rather than a number fixed here: drawn larger, it grows with the
+	# word instead of cutting it to "quantit".
+	var quantity_box = thing.form.quantity_edit
+	var small_face = quantity_box.get_font("font")
+	var word = small_face.get_string_size("quantity").x
+	_check(quantity_box.rect_min_size.x >= word,
+		"a quantity box is as wide as the word it says when it is empty")
+	var big_face = DynamicFont.new()
+	big_face.font_data = load(UiScale.FONT_PATH)
+	big_face.size = 28
+	quantity_box.add_font_override("font", big_face)
+	thing.form.refit()
+	var big_word = big_face.get_string_size("quantity").x
+	_check(big_word > word and quantity_box.rect_min_size.x >= big_word,
+		"drawn in a larger type, the box is fitted to the word in that type")
+	quantity_box.add_font_override("font", small_face)
+	thing.form.refit()
+	thing.form.item_picker["open"].emit_signal("pressed")
 	var item_window = WindowOpener.find_scene(host, ITEM_SCENE, "quiver")
-	_check(item_window != null, "Open opens the item definition's window")
+	_check(item_window != null, "Open beside a thing's definition opens the item's window")
 	_check(item_window != null and item_window.window_title() == "Item - quiver",
 		"titled for the definition it is on")
 	if item_window != null:
 		item_window.free()
-	_check(placed.occupant_rows[0]["things"].size() == 1, "and their kit, nested under them")
-	_check(placed.occupant_rows[0]["things"][0]["item"]["picker"].text == "sword",
-		"holding what they start with")
-	_check(placed.space_things.size() == 1, "the thing placed in the space is a row")
-	_check(placed.space_things[0]["item"]["picker"].text == "quiver",
-		"naming the definition it was placed from")
-	_check(placed.space_things[0]["contents"].size() == 1, "with what the container holds nested under it")
-	_check(placed.space_things[0]["contents"][0]["item"]["picker"].text == "arrow", "named in its own row")
-	_check(placed.space_things[0]["contents"][0]["quantity"].text == "10", "with how many")
-	_check(not placed.space_things[0]["item"]["mark"].visible,
-		"and nothing marked against an id the module defines")
-	placed_window.close_now()
+	thing.close_now()
 	yield(get_tree(), "idle_frame")
 
 	# A record naming a definition the module does not hold is kept and marked
 	# beside the id it names rather than being rewritten: the author may be working
 	# ahead of the definition, and the save is what refuses it.
-	placed_session.doc["regions"][0]["locations"][0]["spaces"][0]["provisions"].append({"id": "mystery"})
-	placed_window = _place(host, "space", {"region": 0, "location": 0, "space": 0}, placed_session)
-	placed = placed_window.form
-	_check(placed.space_things.size() == 2, "a thing placed from an undefined id is a row too")
-	_check(placed.space_things[1]["item"]["mark"].visible,
+	placed_session.doc["regions"][0]["locations"][0]["spaces"][0]["provisions"].append(
+		{"id": "mystery"})
+	var mystery = _placement(host, "thing",
+		{"region": 0, "location": 0, "space": 0, "path": ["provisions", 1]}, placed_session)
+	_check(mystery.form.item_picker["picker"].text == "mystery",
+		"a thing placed from an undefined id is shown as the file names it")
+	_check(mystery.form.item_picker["mark"].visible,
 		"marked beside it as not in the module")
-	_check(placed.space_things[1]["item"]["open"].disabled,
+	_check(mystery.form.item_picker["open"].disabled,
 		"with Open disabled, since the module defines nothing to open")
-	_check(placed.space_things[1]["item"]["picker"].text == "mystery",
-		"and keeping the id it names")
+	mystery.close_now()
+	yield(get_tree(), "idle_frame")
 
-	# Typing and pressing the buttons is a draft; keeping it writes both lists the
-	# way the schema holds them - nested contents, a person's kit, and a key the
-	# form does not draw riding through the record it was built from.
-	placed.space_things[0]["contents"][0]["quantity"].text = "5"
-	placed.space_things[0]["contents"][0]["quantity"].emit_signal("text_changed", "5")
-	_button(placed.space_things[0]["line"], "Add inside").emit_signal("pressed")
-	var coin_row = placed.space_things[0]["contents"][1]
-	_pick(coin_row["item"], "coin")
-	_button(placed.space_things[1]["line"], "Remove").emit_signal("pressed")
-	_widget(placed, "Things").emit_signal("pressed")
-	var lamp_row = placed.space_things[placed.space_things.size() - 1]
-	_pick(lamp_row["item"], "lamp")
-	_button(placed.occupant_rows[0]["lines"][2], "Add thing").emit_signal("pressed")
-	_pick(placed.occupant_rows[0]["things"][1]["item"], "shield")
-	_button(placed, "Add person").emit_signal("pressed")
-	_check(placed.occupant_rows.size() == 2, "Add person adds a row")
-	placed.occupant_rows[1]["tag"].text = "Walker"
-	placed.occupant_rows[1]["tag"].emit_signal("text_changed", "Walker")
-	_pick(placed.occupant_rows[1]["creature"], "guardbody")
-	_check(placed_window.has_draft(), "what was added and typed is a change the window holds")
-	var held = placed_window.keep_draft()
-	_check(held.empty(), "keeping it takes the lists")
+	# Typing writes the record where it sits: each placement is its own window's,
+	# and keeping one writes it onto the tree the space's lists read.
+	var arrow = _placement(host, "thing",
+		{"region": 0, "location": 0, "space": 0, "path": ["provisions", 0, "contents", 0]},
+		placed_session)
+	_type(arrow.form, "Quantity", "5")
+	_check(arrow.has_draft(), "typing a quantity holds a draft in the thing's window")
+	_check(arrow.keep_draft().empty(), "and keeping it takes the number")
 	var held_space = placed_session.doc["regions"][0]["locations"][0]["spaces"][0]
-	_check(held_space["provisions"].size() == 2, "the things placed here are the rows the form held")
-	_check(str(held_space["provisions"][0]["id"]) == "quiver", "first the container")
-	_check(held_space["provisions"][0]["contents"].size() == 2, "with both things inside it")
 	_check(int(held_space["provisions"][0]["contents"][0]["quantity"]) == 5,
 		"the quantity typed over the one the file held")
-	_check(str(held_space["provisions"][0]["contents"][1]["id"]) == "coin", "and the one added inside it")
+	arrow.close_now()
+	yield(get_tree(), "idle_frame")
+
+	# Add inside a container appends a record and opens its window; a thing picked
+	# there is what the container holds.
+	var quiver = _placement(host, "thing",
+		{"region": 0, "location": 0, "space": 0, "path": ["provisions", 0]}, placed_session)
+	var held_contents = quiver.form.placement_tables[0]
+	_check(held_contents["count"].text == "1", "the container counts what it holds")
+	held_contents["add"].emit_signal("pressed")
+	yield(get_tree(), "idle_frame")
+	var inside_key = PlaceEditor.placement_key("thing",
+		{"region": 0, "location": 0, "space": 0, "path": ["provisions", 0, "contents", 1]},
+		placed_session.doc)
+	var inside_panel = WindowOpener.find_scene(host, PLACEMENT_SCENE, inside_key)
+	_check(inside_panel != null, "Add inside appends a row and opens that thing's window")
+	var inside = inside_panel.get_node("placement_editor") if inside_panel != null else null
+	_pick(inside.form.item_picker, "coin")
+	_check(inside.keep_draft().empty(), "a thing picked in it is kept")
+	_check(str(held_space["provisions"][0]["contents"][1]["id"]) == "coin",
+		"and the container holds what was put in it")
+	inside.close_now()
+	quiver.close_now()
+	yield(get_tree(), "idle_frame")
+
+	# A thing added to the space itself, and a person, come the same way: the space's
+	# list makes the record and the placement's window writes it.
+	placed = placed_window.form
+	things = placed.placement_tables[1]
+	things["add"].emit_signal("pressed")
+	yield(get_tree(), "idle_frame")
+	var lamp_key = PlaceEditor.placement_key("thing",
+		{"region": 0, "location": 0, "space": 0, "path": ["provisions", 2]},
+		placed_session.doc)
+	var lamp_panel = WindowOpener.find_scene(host, PLACEMENT_SCENE, lamp_key)
+	_check(lamp_panel != null, "Add thing makes a row and opens the new thing's window")
+	var lamp = lamp_panel.get_node("placement_editor") if lamp_panel != null else null
+	_pick(lamp.form.item_picker, "lamp")
+	_check(lamp.keep_draft().empty(), "a definition picked there is kept")
+	_check(str(held_space["provisions"][2]["id"]) == "lamp", "and the space holds it")
+	lamp.close_now()
+	yield(get_tree(), "idle_frame")
+
+	placed = placed_window.form
+	people = placed.placement_tables[0]
+	people["add"].emit_signal("pressed")
+	yield(get_tree(), "idle_frame")
+	var walker_key = PlaceEditor.placement_key("person",
+		{"region": 0, "location": 0, "space": 0, "path": ["occupants", 1]},
+		placed_session.doc)
+	var walker_panel = WindowOpener.find_scene(host, PLACEMENT_SCENE, walker_key)
+	_check(walker_panel != null, "Add person makes a row and opens the new person's window")
+	var walker = walker_panel.get_node("placement_editor") if walker_panel != null else null
+	_type(walker.form, "Tag", "Walker")
+	_pick(walker.form.creature_picker, "guardbody")
+	_check(walker.has_draft(), "what was added and typed is a change the window holds")
+	_check(walker.keep_draft().empty(), "keeping it takes the person")
+	_check(held_space["provisions"][0]["contents"].size() == 2, "the container holds both things inside it")
+	_check(str(held_space["provisions"][0]["contents"][1]["id"]) == "coin", "the one added inside it")
 	_check(str(held_space["provisions"][0]["note"]) == "kept",
-		"with a key the form does not draw riding through the record")
-	_check(str(held_space["provisions"][1]["id"]) == "lamp", "and the thing added to the space")
-	_check(held_space["occupants"].size() == 2, "and both people are placed")
-	_check(held_space["occupants"][0]["provisions"].size() == 2, "the first with their kit as added to")
-	_check(int(held_space["occupants"][0]["provisions"][0]["quantity"]) == 1, "holding what they started with")
-	_check(str(held_space["occupants"][0]["provisions"][1]["id"]) == "shield", "and what was added")
+		"with a key the window does not draw riding through the record")
 	_check(str(held_space["occupants"][1]["id"]) == "Walker"
 		and str(held_space["occupants"][1]["creature"]) == "guardbody",
-		"the second placed from the creature picked")
+		"the second person placed from the creature picked")
 	_check(not held_space["occupants"][1].has("name"),
 		"with the words that were left blank absent rather than empty")
-	placed_window.close_now()
+	walker.close_now()
 	yield(get_tree(), "idle_frame")
 
 	# Emptying both lists leaves the space saying nothing about what is in it: the
 	# keys go rather than being written as lists holding nothing.
-	placed_window = _place(host, "space", {"region": 0, "location": 0, "space": 0}, placed_session)
 	placed = placed_window.form
-	while not placed.occupant_rows.empty():
-		_button(placed.occupant_rows[0]["lines"][0], "Remove").emit_signal("pressed")
-	while not placed.space_things.empty():
-		_button(placed.space_things[0]["line"], "Remove").emit_signal("pressed")
-	_check(placed.occupant_rows.empty() and placed.space_things.empty(),
-		"Remove takes a person and a thing out, with what they held")
-	_check(placed_window.keep_draft().empty(), "keeping the empty lists takes them")
-	_check(not placed_session.doc["regions"][0]["locations"][0]["spaces"][0].has("occupants")
-		and not placed_session.doc["regions"][0]["locations"][0]["spaces"][0].has("provisions"),
+	people = placed.placement_tables[0]
+	while people["table"].row_count() > 0:
+		_select_table_row(people["table"], 0)
+		people["remove"].emit_signal("pressed")
+		yield(get_tree(), "idle_frame")
+		placed = placed_window.form
+		people = placed.placement_tables[0]
+	things = placed.placement_tables[1]
+	while things["table"].row_count() > 0:
+		_select_table_row(things["table"], 0)
+		things["remove"].emit_signal("pressed")
+		yield(get_tree(), "idle_frame")
+		placed = placed_window.form
+		things = placed.placement_tables[1]
+	# Every write refills the form, so both lists are read again from the form as
+	# it stands rather than from the tables the loops emptied.
+	placed = placed_window.form
+	people = placed.placement_tables[0]
+	things = placed.placement_tables[1]
+	_check(people["table"].row_count() == 0 and things["table"].row_count() == 0,
+		"Remove takes every row out, with what it held")
+	_check(not held_space.has("occupants") and not held_space.has("provisions"),
 		"which erases the keys rather than leaving a space saying it holds nothing")
-	placed_window.close_now()
-	yield(get_tree(), "idle_frame")
+	_check(people["empty"].visible and things["empty"].visible,
+		"and each list says to press Add where it holds nothing")
 
 	# A person carrying a conversation the document does not hold is shown and
 	# marked rather than rewritten: the name the file was written with is kept, and
 	# Open has nowhere to go until the spaces it names are there.
-	placed_session.doc["regions"][0]["locations"][0]["spaces"][0]["occupants"] = [
+	held_space["occupants"] = [
 		{"id": "Ghost_01", "creature": "guardbody", "conversation": "ghosttalk"}]
-	placed_window = _place(host, "space", {"region": 0, "location": 0, "space": 0}, placed_session)
-	placed = placed_window.form
-	_check(placed.occupant_rows[0]["conversation"]["picker"].text == "ghosttalk",
+	var ghost = _placement(host, "person",
+		{"region": 0, "location": 0, "space": 0, "path": ["occupants", 0]}, placed_session)
+	_check(ghost.form.conversation_picker["picker"].text == "ghosttalk",
 		"a conversation the document does not hold is shown as the file names it")
-	_check(placed.occupant_rows[0]["conversation"]["mark"].visible,
+	_check(ghost.form.conversation_picker["mark"].visible,
 		"and marked beside the picker")
-	_check(placed.occupant_rows[0]["conversation_open"].disabled,
+	_check(ghost.form.conversation_picker["open"].disabled,
 		"with Open disabled, since there is nowhere to go")
-	placed_session.doc["regions"][0]["locations"][0]["spaces"][0].erase("occupants")
-	placed_window.close_now()
+	ghost.close_now()
 	yield(get_tree(), "idle_frame")
+	held_space.erase("occupants")
 
 	# A person with a tag and no creature is refused where the document refuses it.
-	placed_window = _place(host, "space", {"region": 0, "location": 0, "space": 0}, placed_session)
 	placed = placed_window.form
-	_button(placed, "Add person").emit_signal("pressed")
-	placed.occupant_rows[0]["tag"].text = "Nameless"
-	placed.occupant_rows[0]["tag"].emit_signal("text_changed", "Nameless")
-	var nameless = placed_window.keep_draft()
-	_check(not nameless.empty() and str(nameless[0]).find("creature") >= 0,
-		"a person placed without a creature is refused")
-	placed_window._on_close_action("keep")
+	people = placed.placement_tables[0]
+	people["add"].emit_signal("pressed")
 	yield(get_tree(), "idle_frame")
-	_check(is_instance_valid(placed_window) and placed_window.status_label.text.find("Not kept:") == 0,
+	var nameless_key = PlaceEditor.placement_key("person",
+		{"region": 0, "location": 0, "space": 0, "path": ["occupants", 0]}, placed_session.doc)
+	var nameless_panel = WindowOpener.find_scene(host, PLACEMENT_SCENE, nameless_key)
+	_check(nameless_panel != null, "Add person opens the new person's window")
+	var nameless = nameless_panel.get_node("placement_editor") if nameless_panel != null else null
+	_type(nameless.form, "Tag", "Nameless")
+	var refused_person = nameless.keep_draft()
+	_check(not refused_person.empty() and str(refused_person[0]).find("creature") >= 0,
+		"a person placed without a creature is refused")
+	nameless._on_close_action("keep")
+	yield(get_tree(), "idle_frame")
+	_check(is_instance_valid(nameless) and nameless.status_label.text.find("Not kept:") == 0,
 		"and closing the window keeping the refusal leaves it up to be corrected")
+	nameless.close_now()
+	yield(get_tree(), "idle_frame")
+	_check(not held_space.has("occupants"),
+		"closing it again takes the empty record out, leaving the space saying nothing")
 	placed_window.close_now()
 	yield(get_tree(), "idle_frame")
 
@@ -684,10 +972,22 @@ func _place(host: Node, kind: String, at: Dictionary, held = null):
 	return content
 
 
+# A placement window in a panel of its own, the way a row of a space's list or a
+# holdings row of the module tree opens it.
+func _placement(host: Node, kind: String, address: Dictionary, held, added := false):
+	var panel = PANEL.instance()
+	host.add_child(panel)
+	var content = PLACEMENT.instance()
+	panel.add_child(content)
+	content.show_placement(kind, address, held, added)
+	return content
+
+
 func _close_all(host: Node) -> void:
-	for content in WindowOpener.all_scenes(host, PLACE_SCENE):
-		if content.has_method("close_now"):
-			content.close_now()
+	for scene in [PLACE_SCENE, PLACEMENT_SCENE]:
+		for content in WindowOpener.all_scenes(host, scene):
+			if content.has_method("close_now"):
+				content.close_now()
 
 
 # The key a window holds, as the app sets it when it opens or renames one.
@@ -734,6 +1034,58 @@ func _child_texts(form: Node, column := 0) -> Array:
 		texts.append(row.get_text(column))
 		row = row.get_next()
 	return texts
+
+
+# What a table says, row by row at any depth, as [name, contents].
+func _table_texts(table: Node) -> Array:
+	var texts = []
+	if table == null or table.get_root() == null:
+		return texts
+	var row = table.get_root().get_children()
+	while row != null:
+		_gather_table_texts(row, texts)
+		row = row.get_next()
+	return texts
+
+
+func _gather_table_texts(row, texts: Array) -> void:
+	texts.append([row.get_text(0), row.get_text(1)])
+	var child = row.get_children()
+	while child != null:
+		_gather_table_texts(child, texts)
+		child = child.get_next()
+
+
+# One row picked in a table, the way a click picks it: the row's selection moving
+# is what the table reports.
+func _select_table_row(table: Node, index: int) -> void:
+	var row = _table_row_of(table.get_root(), index)
+	if row == null:
+		return
+	row.select(0)
+	table.emit_signal("item_selected")
+
+
+# A picked row opened, the way a double-click or Enter opens it: the table reports
+# the pick again as an activation, and the window behind it opens that row's door.
+func _activate_table_row(table: Node, index: int) -> void:
+	_select_table_row(table, index)
+	table.emit_signal("item_activated")
+
+
+func _table_row_of(item, index: int):
+	if item == null:
+		return null
+	if item.get_parent() != null and item.get_metadata(0) != null \
+			and int(item.get_metadata(0)) == index:
+		return item
+	var child = item.get_children()
+	while child != null:
+		var found = _table_row_of(child, index)
+		if found != null:
+			return found
+		child = child.get_next()
+	return null
 
 
 # One row of a place's table, picked and opened the way a doubled click or Enter
@@ -811,6 +1163,15 @@ func _widget(form: Node, name: String):
 	return null
 
 
+# The scroll bar of a kind that a passage box holds: the box keeps both and shows
+# the one its lines need.
+func _scroll_bar(edit: Node, kind: String) -> Control:
+	for child in edit.get_children():
+		if child.get_class() == kind:
+			return child
+	return null
+
+
 func _typed(form: Node, name: String) -> String:
 	var widget = _widget(form, name)
 	if widget == null:
@@ -881,6 +1242,25 @@ func _space(id: String, text: String, options: Array, start := false) -> Diction
 	return space
 
 
+# The fixture with a destination longer than a third of the window's row, and a
+# second choice beside it, so the one width a column takes can be checked against
+# the row rather than against the widest id alone. A thing placed from an item id
+# too long for its share gives a picker the same question to answer.
+func _wide_module() -> Dictionary:
+	var doc = _module()
+	var spaces = doc["regions"][0]["locations"][0]["spaces"]
+	var long_id = "Dock_000_at_the_end_of_a_very_long_pier"
+	spaces[0]["options"] = [
+		{"label": "The long way", "goto": long_id},
+		{"label": "Back", "goto": "Boat_000"},
+	]
+	spaces.append(_space(long_id, "", []))
+	var long_item = "the_lantern_the_pier_keeper_left_behind_for_the_winter_festival"
+	doc["items"]["item_definitions"] = [{"id": long_item, "name": {"default": "Lantern"}}]
+	spaces[0]["provisions"] = [{"id": long_item}]
+	return doc
+
+
 # The same module with the definitions placements may name, a person standing in
 # the first space holding a thing, and two things placed there - one a container
 # with something inside it, one naming a definition the module does not hold.
@@ -932,3 +1312,13 @@ func _check(condition: bool, label: String) -> void:
 	else:
 		failures += 1
 		print("FAIL  " + label)
+
+
+# The widest of a picker's own menu items, in the type the field is drawn in: the
+# width the field has to show whole.
+func _widest_item(picker: OptionButton) -> float:
+	var font = picker.get_font("font")
+	var widest = -1.0
+	for index in range(picker.get_item_count()):
+		widest = max(widest, font.get_string_size(picker.get_item_text(index)).x)
+	return widest

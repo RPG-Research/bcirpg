@@ -102,14 +102,6 @@ func _with_container_slots(doc: Dictionary) -> Dictionary:
 	for entry in _space_provisions(doc):
 		if typeof(entry["value"]) == TYPE_ARRAY:
 			_count_contents(entry["value"], holds)
-	for entry in _space_occupants(doc):
-		if typeof(entry["value"]) != TYPE_ARRAY:
-			continue
-		for person in entry["value"]:
-			if typeof(person) != TYPE_DICTIONARY:
-				continue
-			if typeof(person.get("provisions")) == TYPE_ARRAY:
-				_count_contents(person["provisions"], holds)
 	for definition in definitions:
 		if typeof(definition) != TYPE_DICTIONARY:
 			continue
@@ -804,12 +796,15 @@ func _validate_placements_in(doc: Dictionary, ids: Dictionary) -> Array:
 	return errors
 
 
-#FUNCTION: The spaces' provision lists
+#FUNCTION: The places' provision lists
 #Params: a document
-#Returns: a {path, value} entry for every space that holds a provisions key
+#Returns: a {path, value} entry for every holder that carries a provisions key
 #Notes: What the two walks below need to reach a holder that hangs four levels
-#	down. An entry is kept for a value that is not an array as well, so the
-#	validator can complain about the shape where the holder is.
+#	down. A person's kit is held by the person and is a placement list by the same
+#	shape and the same rule as a space's (ModuleSchemas.md §4), so it is a holder
+#	here too: whatever the validator and the editors ask of a space's provisions,
+#	they ask of a kit. An entry is kept for a value that is not an array as well,
+#	so the validator can complain about the shape where the holder is.
 func _space_provisions(doc: Dictionary) -> Array:
 	var found = []
 	var regions = doc.get("regions")
@@ -831,13 +826,26 @@ func _space_provisions(doc: Dictionary) -> Array:
 				continue
 			for s in range(spaces.size()):
 				var space = spaces[s]
-				if typeof(space) != TYPE_DICTIONARY or not space.has("provisions"):
+				if typeof(space) != TYPE_DICTIONARY:
 					continue
-				found.append({
-					"path": "regions[%d].locations[%d].spaces[%d].provisions" % [r, l, s],
-					"value": space["provisions"],
-				})
+				if space.has("provisions"):
+					found.append({
+						"path": "regions[%d].locations[%d].spaces[%d].provisions" % [r, l, s],
+						"value": space["provisions"],
+					})
+				var occupants = space.get("occupants")
+				if typeof(occupants) != TYPE_ARRAY:
+					continue
+				for o in range(occupants.size()):
+					var person = occupants[o]
+					if typeof(person) == TYPE_DICTIONARY and person.has("provisions"):
+						found.append({
+							"path": "regions[%d].locations[%d].spaces[%d].occupants[%d].provisions"
+								% [r, l, s, o],
+							"value": person["provisions"],
+						})
 	return found
+
 
 
 #FUNCTION: Placements

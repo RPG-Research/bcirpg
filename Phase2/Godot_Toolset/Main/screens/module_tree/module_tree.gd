@@ -1,10 +1,14 @@
 #MODULE TREE:
 #	The current module's contents, read-only. The app works on one module at a time
 #	(CurrentModule), and this window draws what that module holds: its two sections
-#	of definitions - the items and the creatures, each by tag and name - and its
-#	regions, down to their locations and the spaces in them. A space is drawn with
+#	of definitions - the items and the creatures, each by the name it is shown by,
+#	with the tag it is addressed by in the row's tooltip - and its regions, down to
+#	their locations and the spaces in them. A space is drawn with
 #	what it holds beside it: the people standing in it and the things placed in it,
 #	each a row of its own under the space, and a thing's contents under the thing.
+#	Every row of the module itself says in its tooltip what kind of record it stands
+#	for and the name or tag the document addresses it by, so a row that reads as a
+#	name still says which record it is.
 #	The tree is the module document in memory (ModuleSchemas.md): when an editor
 #	holds the module's session it draws that tree, and redraws when a window
 #	commits a change to it, so every open window is one instance of the module;
@@ -19,12 +23,15 @@
 #	so the row's window is the only one the row opens. A place's row - a region, a
 #	location or a space - opens that place's window, the same one the Regions list
 #	opens for the same place, so a place is typed in one window whichever door the
-#	author came through; the rows for what a space holds are there to be read, as
-#	are the rows of a person's kit and a container's contents. The editors are the
-#	scenes the app already has - the items wizard, the creatures list, the window a
-#	node opens in, the place window, and the regions list the Regions section row
-#	opens - so this window never changes them. A person placed in a space reads as
-#	the creature definition they were placed from.
+#	author came through. The rows for what a space holds are doors too: a person's
+#	row, a placed thing's row, and a row of a person's kit or a container's
+#	contents open that placement's own window, the one the space's People and
+#	Things lists open on it, so a placement is typed in one window as well. The
+#	editors are the scenes the app already has - the items wizard, the creatures
+#	list, the window a node opens in, the place and placement windows, and the
+#	regions list the Regions section row opens - so this window never changes them.
+#	A person placed in a space reads as the creature definition they were placed
+#	from.
 #	It opens with the module: the frame shows it when a module is opened, and
 #	View > Module Tree brings it back. With no module, or a document that cannot
 #	be read, the window says so in place of a tree of contents.
@@ -45,6 +52,7 @@ const CREATURE_SCENE := "res://screens/creature_editor/creature_editor.tscn"
 const REGIONS_SCENE := "res://screens/regions_editor/regions_editor.tscn"
 const MODULE_SCENE := "res://screens/module_editor/module_editor.tscn"
 const PLACE_SCENE := "res://screens/regions_editor/place_editor.tscn"
+const PLACEMENT_SCENE := "res://screens/regions_editor/placement_editor.tscn"
 const ITEMS_TITLE := "Items"
 # The item window's title is the item it holds, since one of these windows is
 # opened per item and two of them side by side have to be told apart.
@@ -69,10 +77,15 @@ const CREATURE_META := "creature"
 const SECTION_CREATURES := "creatures"
 # What a region, a location or a space row says it is, and where it sits in the
 # document's arrays: a place row is a door into that place's own window, the one
-# the Regions list opens, and the address is what the window is opened on. A row
-# for what a space holds carries neither.
+# the Regions list opens, and the address is what the window is opened on.
 const PLACE_META := "place"
 const PLACE_AT := "at"
+# The same for a person or a thing a space holds: whether it is a person or a
+# thing, and its address - the space and the path in it - so the row is a door
+# into that placement's own window (placement_editor.gd), the one the space's
+# People and Things lists open.
+const PLACEMENT_META := "placement"
+const PLACEMENT_AT := "at"
 const NO_MODULE_TEXT := "No module is open.\nOpen one from File > Open module..."
 
 # The tree asks for the room it wants at the size the type is drawn, never more
@@ -223,28 +236,36 @@ func _fill_items(parent: TreeItem, definitions: Array) -> void:
 		if typeof(definition) != TYPE_DICTIONARY:
 			continue
 		var tag = _text_of(definition, "id", "")
+		var named = _definition_name(definition)
 		var row = contents.create_item(section)
-		row.set_text(0, _tagged_text(tag if tag != "" else "(no tag)", _definition_name(definition)))
-		# The one kind of row that names what it stands for as well as reading as
-		# it: an item's row is the door to that item's own window, which edits the
-		# record the tag names and nothing else. A record with no tag stands for
-		# nothing a window could be opened on, so its row is there to be read.
+		# A definition reads as the name a player is shown; when it has none, the
+		# tag is all there is to read. The tag the record is addressed by - which
+		# the row no longer says - is the row's tooltip.
+		row.set_text(0, named if named != "" else (tag if tag != "" else "(no tag)"))
+		row.set_tooltip(0, "item definition: " + (tag if tag != "" else "(no tag)"))
+		# The one kind of row that is a door to a record of its own: an item's row
+		# opens that item's window, which edits the record the tag names and
+		# nothing else. A record with no tag stands for nothing a window could be
+		# opened on, so its row is there to be read.
 		if tag != "":
 			row.set_metadata(0, {ITEM_META: tag})
 
 
 # The creatures the module defines, drawn the way the items are: a person is a
-# definition like a thing is, and reads as its tag and its name. The section is
-# drawn whether the document holds it or not - a module written before creatures
-# existed says "Creatures (0)" rather than leaving the reader to wonder.
+# definition like a thing is, and reads as the name it is shown by, with its tag
+# in the tooltip. The section is drawn whether the document holds it or not - a
+# module written before creatures existed says "Creatures (0)" rather than leaving
+# the reader to wonder.
 func _fill_creatures(parent: TreeItem, definitions: Array) -> void:
 	var section = _section(parent, "Creatures (%d)" % definitions.size(), SECTION_CREATURES)
 	for definition in definitions:
 		if typeof(definition) != TYPE_DICTIONARY:
 			continue
 		var tag = _text_of(definition, "id", "(no tag)")
+		var named = _definition_name(definition)
 		var row = contents.create_item(section)
-		row.set_text(0, _tagged_text(tag, _definition_name(definition)))
+		row.set_text(0, named if named != "" else tag)
+		row.set_tooltip(0, "creature definition: " + tag)
 		if tag != "(no tag)":
 			row.set_metadata(0, {CREATURE_META: tag})
 
@@ -255,7 +276,11 @@ func _fill_regions(parent: TreeItem, regions: Array, catalogue: Dictionary) -> v
 		if typeof(regions[r]) != TYPE_DICTIONARY:
 			continue
 		var region_row = contents.create_item(section)
-		region_row.set_text(0, _named(regions[r], "(unnamed region)"))
+		var region_name = _named(regions[r], "(unnamed region)")
+		region_row.set_text(0, region_name)
+		# The tooltip names the kind of record and the name the document addresses
+		# it by, so a row that reads as a name still says what it is.
+		region_row.set_tooltip(0, "region: " + region_name)
 		region_row.set_metadata(0, _place_meta("region", {"region": r}))
 		var locations = regions[r].get("locations")
 		if typeof(locations) != TYPE_ARRAY:
@@ -264,7 +289,9 @@ func _fill_regions(parent: TreeItem, regions: Array, catalogue: Dictionary) -> v
 			if typeof(locations[l]) != TYPE_DICTIONARY:
 				continue
 			var location_row = contents.create_item(region_row)
-			location_row.set_text(0, _named(locations[l], "(unnamed location)"))
+			var location_name = _named(locations[l], "(unnamed location)")
+			location_row.set_text(0, location_name)
+			location_row.set_tooltip(0, "location: " + location_name)
 			location_row.set_metadata(0, _place_meta("location", {"region": r, "location": l}))
 			var spaces = locations[l].get("spaces")
 			if typeof(spaces) != TYPE_ARRAY:
@@ -275,9 +302,11 @@ func _fill_regions(parent: TreeItem, regions: Array, catalogue: Dictionary) -> v
 				var space_row = contents.create_item(location_row)
 				var tag = _text_of(spaces[s], "id", "(no id)")
 				space_row.set_text(0, _holder_text(spaces[s], tag))
+				space_row.set_tooltip(0, "space: " + tag)
 				space_row.set_metadata(0, _place_meta("space",
 					{"region": r, "location": l, "space": s}))
-				_fill_holdings(space_row, spaces[s], catalogue)
+				_fill_holdings(space_row, spaces[s], catalogue,
+					{"region": r, "location": l, "space": s})
 
 
 # What a place row says it is, and where the place sits: a region, a location or a
@@ -288,38 +317,66 @@ func _place_meta(kind: String, at: Dictionary) -> Dictionary:
 
 
 #FUNCTION: What a space holds
-#Params: the row to hang them under, the space, and the definitions a placement
-#	names
+#Params: the row to hang them under, the space, the definitions a placement names,
+#	and the space's address
 #Returns: nothing
 #Notes: The people come first and then the things, which is the order the document
 #	writes them in. A placement is held by its holder and only the holder differs
 #	(ModuleSchemas.md §4), so a person's kit is read here as well - but under the
 #	key the schema gives it, `provisions`, while a placed container's insides are
 #	`contents`. A person holding a thing is not the walk repeating: the holder is
-#	a different kind of record.
-func _fill_holdings(parent: TreeItem, holder: Dictionary, catalogue: Dictionary) -> void:
-	for person in _records(holder, "occupants"):
+#	a different kind of record. Each row carries the placement's address - the
+#	space and the path in it, list key and index alternating - and is a door into
+#	that placement's own window, the one the space's People and Things lists open.
+func _fill_holdings(parent: TreeItem, holder: Dictionary, catalogue: Dictionary,
+		at: Dictionary) -> void:
+	for entry in _placed_records(holder, "occupants"):
+		var person = entry["record"]
 		var person_row = contents.create_item(parent)
 		person_row.set_text(0, _person_text(person, catalogue))
-		for kit in _records(person, "provisions"):
-			_fill_thing(person_row, kit, catalogue)
-	for thing in _records(holder, "provisions"):
-		_fill_thing(parent, thing, catalogue)
+		person_row.set_tooltip(0, "person: " + _text_of(person, "id", "(no id)"))
+		person_row.set_metadata(0, _placement_meta("person",
+			_with_path(at, ["occupants", entry["index"]])))
+		for kit in _placed_records(person, "provisions"):
+			_fill_thing(person_row, kit["record"], catalogue,
+				_with_path(at, ["occupants", entry["index"], "provisions", kit["index"]]))
+	for entry in _placed_records(holder, "provisions"):
+		_fill_thing(parent, entry["record"], catalogue,
+			_with_path(at, ["provisions", entry["index"]]))
 
 
 #FUNCTION: A placed thing
-#Params: the row to hang it under, the placement, and the definitions a placement
-#	names
+#Params: the row to hang it under, the placement, the definitions a placement names,
+#	and the placement's address
 #Returns: nothing
 #Notes: Its own row here, and a row under it for each placement inside it - a
 #	quiver's arrows, a chest's torch - to whatever depth the document nests them.
 #	The walk ends because `contents` are nested records rather than references to
-#	records, so a thing cannot be inside itself.
-func _fill_thing(parent: TreeItem, thing: Dictionary, catalogue: Dictionary) -> void:
+#	records, so a thing cannot be inside itself. Every row is a door into that
+#	thing's own window, as a person's row is.
+func _fill_thing(parent: TreeItem, thing: Dictionary, catalogue: Dictionary,
+		at: Dictionary) -> void:
 	var thing_row = contents.create_item(parent)
 	thing_row.set_text(0, _thing_text(thing, catalogue))
-	for inside in _records(thing, "contents"):
-		_fill_thing(thing_row, inside, catalogue)
+	thing_row.set_tooltip(0, "thing: " + _text_of(thing, "id", "(no id)"))
+	thing_row.set_metadata(0, _placement_meta("thing", at))
+	for entry in _placed_records(thing, "contents"):
+		_fill_thing(thing_row, entry["record"], catalogue,
+			_with_path(at, ["contents", entry["index"]]))
+
+
+# What a placement row says it is, and where the placement sits: a person or a
+# thing row is the door to that placement's own window, opened by the same key the
+# space's list asks for, so both doors raise the one window.
+func _placement_meta(kind: String, at: Dictionary) -> Dictionary:
+	return {PLACEMENT_META: kind, PLACEMENT_AT: at}
+
+
+# The address of a placement: the space's and the path in it.
+func _with_path(at: Dictionary, steps: Array) -> Dictionary:
+	var address = at.duplicate()
+	address["path"] = steps
+	return address
 
 
 # What a space reads as: the id it is addressed by, and what it holds counted. A
@@ -460,15 +517,31 @@ func _records(record: Dictionary, key: String) -> Array:
 	return records
 
 
+# The same list with each record's own place in it kept: [{index, record}], an
+# entry that is not a record passed over. The index is what a placement's address
+# is made of - a record the document does not give a name is told apart by where
+# it sits - so the walk that draws the rows carries it.
+func _placed_records(record: Dictionary, key: String) -> Array:
+	var value = record.get(key)
+	if typeof(value) != TYPE_ARRAY:
+		return []
+	var entries = []
+	for index in range(value.size()):
+		if typeof(value[index]) == TYPE_DICTIONARY:
+			entries.append({"index": index, "record": value[index]})
+	return entries
+
+
 #FUNCTION: A row was opened
 #Notes: Double-clicking is the tree's one action. The root row - the module
 #	itself - opens the window on the file's own fields, which is also the way to
 #	the section editors from there. A section row opens that section's editor, an
 #	item row opens a window on that item alone, a creature row a window on that
-#	creature alone, and a place row the place's own window - the one the Regions
-#	list opens on the same place. The other rows carry no door, so their activation
-#	does nothing: the tree shows the module, and its editors are the scenes that
-#	edit it.
+#	creature alone, a place row the place's own window - the one the Regions list
+#	opens on the same place - and a place's holdings row the window on that person
+#	or thing, the one the space's People and Things lists open on it. A row with no
+#	door says nothing: the tree shows the module, and its editors are the scenes
+#	that edit it.
 func _on_item_activated() -> void:
 	var section = _selected_section()
 	if section == SECTION_MODULE:
@@ -490,6 +563,9 @@ func _on_item_activated() -> void:
 	var place = _selected_place()
 	if not place.empty():
 		_open_place(str(place["kind"]), place["at"])
+	var placement = _selected_placement()
+	if not placement.empty():
+		_open_placement(str(placement["kind"]), placement["at"])
 
 
 func _selected_section() -> String:
@@ -521,6 +597,19 @@ func _selected_place() -> Dictionary:
 	if typeof(kind) != TYPE_STRING or kind == "":
 		return {}
 	var at = value.get(PLACE_AT)
+	return {"kind": kind, "at": at if typeof(at) == TYPE_DICTIONARY else {}}
+
+
+# The kind of placement a selected row stands for and its address, or an empty
+# dictionary for any other row.
+func _selected_placement() -> Dictionary:
+	var value = _selected_metadata()
+	if typeof(value) != TYPE_DICTIONARY:
+		return {}
+	var kind = value.get(PLACEMENT_META, "")
+	if typeof(kind) != TYPE_STRING or kind == "":
+		return {}
+	var at = value.get(PLACEMENT_AT)
 	return {"kind": kind, "at": at if typeof(at) == TYPE_DICTIONARY else {}}
 
 
@@ -613,6 +702,38 @@ func _open_place(kind: String, at: Dictionary) -> void:
 			break
 	# The window has read or joined the file's session by now; the tree follows it
 	# so a commit made there is drawn here.
+	follow_session()
+
+
+#FUNCTION: A placement's own window
+#Params: whether it is a person or a thing, and the address the row carries - the
+#	space and the path in it
+#Returns: nothing
+#Notes: The same door the space's People and Things lists have: the window is
+#	asked for by the key the list asks for (place_editor.placement_key), so the
+#	same person or thing opens one window whichever door the author came through,
+#	and opening it again raises that window rather than stacking a second. The
+#	window joins the session a window already holds for the file when there is one,
+#	and reads the file itself when there is none, so this row is the only window it
+#	opens.
+func _open_placement(kind: String, at: Dictionary) -> void:
+	var host = _host()
+	if host == null:
+		return
+	var doc = _drawn_doc()
+	if doc.empty():
+		return
+	var key = PlaceEditor.placement_key(kind, at, doc)
+	var window = WindowOpener.open_or_raise(host, PLACEMENT_SCENE,
+		PlaceEditor.placement_title(kind, at, doc), key)
+	if window == null:
+		return
+	for content in window.get_children():
+		if content.has_method("show_placement"):
+			content.show_placement(kind, at, held)
+			break
+	# The window has joined the file's session by now; the tree follows it so a
+	# commit made there is drawn here.
 	follow_session()
 
 

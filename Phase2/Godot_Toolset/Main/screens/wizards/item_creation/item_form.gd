@@ -25,6 +25,7 @@ const GameGenres = preload("res://middleware/genres/GameGenres.gd")
 # The slots an item can be worn in, for the same reason: the names are the
 # toolset's, and a card that offers them does not get to spell them differently.
 const EquipSlots = preload("res://middleware/slots/EquipSlots.gd")
+const Ids = preload("res://middleware/module/Ids.gd")
 
 # Genres the file used that the built-in list does not know, kept so a card can
 # offer them as well.
@@ -41,6 +42,13 @@ var populating = false
 # with the record being filled.
 var override_cards = null
 var use_cards = null
+# What the tag row is checked against as the author types: the tag the form was
+# filled from (not a duplicate of itself) and the tags the section holds. The
+# mark beside the row is early news; the document refuses the same tags when the
+# window keeps it.
+var id_own := ""
+var id_taken := []
+var id_mark = null
 
 onready var id_edit = get_node("Rows/IdRow/IdEdit")
 onready var name_edit = get_node("Rows/NameRow/NameEdit")
@@ -80,7 +88,13 @@ func _ready() -> void:
 	override_cards.connect("removed", self, "_on_changed")
 	use_cards = CardGroup.new(UseCard, uses_container)
 	use_cards.connect("removed", self, "_on_changed")
-	for field in [id_edit, name_edit, desc_edit, damage_edit]:
+	# The tag row gets a mark beside it: what is typed is checked as it is
+	# typed, so a blank or an item's tag shows before the window is kept.
+	id_mark = Label.new()
+	id_mark.visible = false
+	id_edit.get_parent().add_child(id_mark)
+	id_edit.connect("text_changed", self, "_on_id_typed")
+	for field in [name_edit, desc_edit, damage_edit]:
 		field.connect("text_changed", self, "_on_changed")
 	max_range_spin.connect("value_changed", self, "_on_changed")
 	slot_option.connect("item_selected", self, "_on_changed")
@@ -105,14 +119,43 @@ func _on_switch_toggled(_pressed: bool) -> void:
 	_on_changed()
 
 
+# What the mark beside the tag says about what is typed: nothing when the tag is
+# there and no other item holds it. The document refuses the same two when the
+# window is kept, so the mark is early news rather than the rule. Tags are
+# matched exactly: the form writes them lower case, and so do the documents.
+func _check_id() -> void:
+	if id_mark == null:
+		return
+	var typed = id_edit.text.strip_edges().to_lower()
+	var problem = ""
+	if typed == "":
+		problem = "tag: missing or empty"
+	elif Ids.held(typed, id_taken, id_own):
+		problem = "tag: '%s' is already used by another item" % typed
+	id_mark.text = problem
+	id_mark.visible = problem != ""
+
+
+func _on_id_typed(_value = null) -> void:
+	_check_id()
+	_on_changed()
+
+
 # Puts the cursor on the tag, which is the first thing a new item needs.
 func focus_tag() -> void:
 	id_edit.grab_focus()
 
 
-func populate(definition: Dictionary) -> void:
+#FUNCTION: Fill the form
+#Params: the definition to show, and the tags the section's other items hold
+#Notes: The tag is checked against the others from the first fill onward, so a
+#	rename onto one shows at once; as a new item, the form is filled with a tag
+#	nobody holds and the check passes.
+func populate(definition: Dictionary, taken := []) -> void:
 	populating = true
 	loaded_record = definition.duplicate(true)
+	id_own = str(definition.get("id", ""))
+	id_taken = taken
 	id_edit.text = str(definition.get("id", ""))
 
 	var name = definition.get("name", {})
@@ -192,12 +235,15 @@ func populate(definition: Dictionary) -> void:
 		charges_spin.value = int(aspects["charges"].get("max", 1))
 
 	_refresh_aspect_rows()
+	_check_id()
 	populating = false
 
 
 func clear() -> void:
 	populating = true
 	loaded_record = {}
+	id_own = ""
+	id_taken = []
 	id_edit.text = ""
 	name_edit.text = ""
 	desc_edit.text = ""
@@ -215,6 +261,9 @@ func clear() -> void:
 	charges_check.pressed = false
 	charges_spin.value = 1
 	_refresh_aspect_rows()
+	if id_mark != null:
+		id_mark.text = ""
+		id_mark.visible = false
 	populating = false
 
 

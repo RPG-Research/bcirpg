@@ -673,6 +673,18 @@ func is_apps_own_screen() -> bool:
 	return get_parent() == get_tree().root
 
 
+#FUNCTION: The app's header
+#Params: nothing
+#Returns: how far down the menu row reaches, in pixels
+#Notes: The menu row is the app's header rather than room for its windows: the
+#	room is what is below the row, and a window that fills the app fills that
+#	room and no more, so the menus a window was opened from stay readable. The
+#	row's height follows the theme with everything else, so it is read rather
+#	than fixed.
+func header_height() -> float:
+	return get_node("MenuBar").rect_size.y
+
+
 # Reports whether this menu has to ask for a module.
 func wants_module() -> bool:
 	return CurrentModule.needs_choice() and is_apps_own_screen()

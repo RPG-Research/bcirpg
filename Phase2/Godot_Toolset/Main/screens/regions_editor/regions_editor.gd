@@ -43,6 +43,7 @@ extends Control
 
 const Regions = preload("res://middleware/module/RegionsDocument.gd")
 const ItemSession = preload("res://middleware/items/ItemSession.gd")
+const Ids = preload("res://middleware/module/Ids.gd")
 const PlaceEditor = preload("res://screens/regions_editor/place_editor.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
@@ -62,8 +63,8 @@ const FRAME_ALLOWANCE := Vector2(30, 40)
 const STATUS_BAR_MARGIN := 3.0
 const STATUS_BAR_GAP := 6.0
 # What a region made by Add is called until the author names it. A name is what
-# the validator asks for and what a list row reads as, so a new region has one.
-const NEW_REGION := "New region"
+# the validator asks for and what a list row reads as, so a new region has one,
+# and one no other region and no reference already uses.
 
 var api = Regions.new()
 # The file's working state, held by whichever window opened the file first and
@@ -632,7 +633,7 @@ func _on_add_region() -> void:
 	if session == null or session.path == "":
 		_set_status("No module open - open one from File > Open module...")
 		return
-	var name = _fresh_name(NEW_REGION, _region_names(), " ")
+	var name = Ids.fresh(doc, "region")
 	var added = api.add_region(doc, name)
 	if not added.ok:
 		_show_errors(added.errors)
@@ -663,26 +664,6 @@ func _on_remove() -> void:
 	_place_wrote("")
 	_show_places({})
 	_set_status("Removed %s - File > Save writes it" % label)
-
-
-# A name for a place that is about to be made rather than the one it will keep: the
-# validator refuses a name that is missing, and a row has to be there before the
-# author can type over it. The number is what makes it the only one.
-func _fresh_name(name: String, taken: Array, join: String) -> String:
-	if not taken.has(name):
-		return name
-	var n = 2
-	while taken.has(name + join + str(n)):
-		n += 1
-	return name + join + str(n)
-
-
-func _region_names() -> Array:
-	var names = []
-	for region in api.regions_of(doc):
-		if typeof(region) == TYPE_DICTIONARY:
-			names.append(str(region.get("name", "")))
-	return names
 
 
 # What an address is called: a region's or a location's name, a space's id.

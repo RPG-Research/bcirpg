@@ -144,17 +144,55 @@ func _ready() -> void:
 	_check(renamed.keep_draft().empty() and session.index_of("lantern") >= 0,
 		"keeping again with nothing typed keeps the same record")
 
-	# An item a placement names cannot be renamed: the document would not load, so
-	# the refusal is the session's own, in the words a removal is refused in.
+	# An item a placement names is renamed with what places it: the session rewrites
+	# the provisions, so the document still loads under the new tag.
 	var placed = _open_window(host, session, "sword")
 	_type(placed, ID_EDIT, "bright_sword")
-	var refused = placed.keep_draft()
-	_check(refused.size() == 1 and str(refused[0]).find("still place it") >= 0,
-		"renaming an item a placement names is refused: " + str(refused))
-	_check(session.index_of("sword") >= 0 and session.index_of("bright_sword") < 0,
-		"and the record stays under the tag the document still defines")
-	_check(placed.has_draft(), "with the window still holding what the author typed")
+	var swept = placed.keep_draft()
+	_check(swept.empty(), "renaming an item a placement names keeps it: " + str(swept))
+	_check(session.index_of("bright_sword") >= 0 and session.index_of("sword") < 0,
+		"under the tag the window now holds")
+	_check(str(session.doc["regions"][0]["locations"][0]["spaces"][0]["provisions"][0]["id"])
+		== "bright_sword", "and the provision that placed it follows the new tag")
+	_check(not placed.has_draft(), "with the window holding nothing more")
 	placed.get_parent().free()
+
+	# A rename onto a tag another item holds is the one rename refused: the record
+	# stays where the file defines it, and the author's other change is kept with it.
+	var taken = _open_window(host, session, "bright_sword")
+	_type(taken, ID_EDIT, "gem")
+	_type(taken, NAME_EDIT, "Bright Sword of Ash")
+	var refused = taken.keep_draft()
+	_check(refused.size() == 1 and str(refused[0]).find("already used") >= 0,
+		"renaming an item onto another's tag is refused: " + str(refused))
+	_check(session.index_of("bright_sword") >= 0 and session.index_of("gem") >= 0,
+		"and both records stay under the tags the document defines")
+	_check(str(session.definition_for("bright_sword")["name"]["default"]) == "Bright Sword of Ash",
+		"with the rest of the edit kept")
+	taken.get_parent().free()
+
+	# The tag it came from is free again, so the fixture is put back as it was for
+	# the checks below, the provision following the name a second time.
+	var restored = _open_window(host, session, "bright_sword")
+	_type(restored, ID_EDIT, "sword")
+	_check(restored.keep_draft().empty() and session.index_of("sword") >= 0,
+		"and a rename back to the tag it came from is taken")
+	restored.get_parent().free()
+
+	# The tag is checked as it is typed, so a blank or a tag another item holds
+	# shows beside the row before the window is kept: early news, the same rule the
+	# session enforces when it is kept.
+	var marked = _open_window(host, session, "sword")
+	_type(marked, ID_EDIT, "gem")
+	_check(marked.form.id_mark.visible
+		and marked.form.id_mark.text.find("already used by another item") >= 0,
+		"the mark beside the tag says another item holds it: " + marked.form.id_mark.text)
+	_type(marked, ID_EDIT, "")
+	_check(marked.form.id_mark.visible and marked.form.id_mark.text.find("missing or empty") >= 0,
+		"and that a blank tag is no tag at all")
+	_type(marked, ID_EDIT, "sword")
+	_check(not marked.form.id_mark.visible, "while the record's own tag is not a duplicate of itself")
+	marked.get_parent().free()
 
 	# A form that is not ready keeps nothing: the window stays with the problems on
 	# the bar, and the question comes down rather than covering the form to be fixed.

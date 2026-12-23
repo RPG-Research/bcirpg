@@ -277,8 +277,9 @@ func report(doc: Dictionary) -> Dictionary:
 #Params: the document and the region's name
 #Returns: {ok, errors}; the region is appended to the document
 #Notes: A region is created as the validator wants one: a name, and a locations
-#	array holding nothing yet. A name another region already has is not refused -
-#	the engine takes the first match, which report() warns about instead.
+#	array holding nothing yet. A name another region already has is refused, where
+#	report() only warns about one a file already holds: a ChangeLocation naming a
+#	duplicated region could land in either, so the editor does not make another.
 func add_region(doc: Dictionary, name: String) -> Dictionary:
 	var errors = []
 	if typeof(doc) != TYPE_DICTIONARY:
@@ -287,6 +288,8 @@ func add_region(doc: Dictionary, name: String) -> Dictionary:
 		errors.append("name: missing or empty")
 	if doc.has("regions") and typeof(doc["regions"]) != TYPE_ARRAY:
 		errors.append("regions: not an array")
+	if _name_held(doc, regions_of(doc).size(), -1, name):
+		errors.append("name: '" + name + "' is already used by another region")
 	if not errors.empty():
 		return {"ok": false, "errors": errors}
 	if not doc.has("regions"):
@@ -298,6 +301,8 @@ func add_region(doc: Dictionary, name: String) -> Dictionary:
 #FUNCTION: Add a location to a region
 #Params: the document, which region, and the location's name
 #Returns: {ok, errors}; the location is appended to the region
+#Notes: The name rule is add_region's, one level down: a ChangeLocation names a
+#	location with its region, so a duplicate within the region is refused.
 func add_location(doc: Dictionary, region_index: int, name: String) -> Dictionary:
 	var regions = regions_of(doc)
 	if not _in_range(region_index, regions.size()) or typeof(regions[region_index]) != TYPE_DICTIONARY:
@@ -307,6 +312,8 @@ func add_location(doc: Dictionary, region_index: int, name: String) -> Dictionar
 	var region = regions[region_index]
 	if region.has("locations") and typeof(region["locations"]) != TYPE_ARRAY:
 		return _refusal("locations: not an array")
+	if _name_held(doc, region_index, locations_of(doc, region_index).size(), name):
+		return _refusal("name: '" + name + "' is already used by another location")
 	if not region.has("locations"):
 		region["locations"] = []
 	region["locations"].append({"name": name, "description": "", "spaces": []})
@@ -414,8 +421,15 @@ func remove_place(doc: Dictionary, at: Dictionary) -> Dictionary:
 #	space's prose is its `text`, which set_space writes. A description passed for
 #	a space is refused rather than quietly dropped, and so is one that is not a
 #	string, so a caller's mistake is visible where it was made.
-#	Names are matched exactly here, and matched case-insensitively by the engine:
-#	a destination written in another case than the name it means is left as it is.
+#	A place's name is a reference like a space id is: a ChangeLocation names a
+#	region and a location by name, so a name another place at the same level holds
+#	makes every destination written with it ambiguous. A rename onto one is refused
+#	before anything is written, matched without case as the engine matches names;
+#	a file that already holds duplicates still loads and is reported on rather than
+#	refused, so an imported module can be repaired.
+#	Names are matched exactly when the destinations are rewritten, and matched
+#	case-insensitively by the engine: a destination written in another case than the
+#	name it means is left as it is.
 func rename_place(doc: Dictionary, at: Dictionary, name: String, description = null) -> Dictionary:
 	var resolved = _place_at(doc, at)
 	if resolved.empty():
@@ -431,6 +445,10 @@ func rename_place(doc: Dictionary, at: Dictionary, name: String, description = n
 	var key = "location" if resolved.has("location") else "region"
 	var index = DESTINATION_LOCATION if resolved.has("location") else DESTINATION_REGION
 	var record = resolved[key]
+	if _name_held(doc, int(resolved["at"]["region"]),
+			int(resolved["at"]["location"]) if resolved.has("location") else -1, name):
+		return _refusal("name: '" + name + "' is already used by another "
+			+ key)
 	var old = str(record.get("name", ""))
 	record["name"] = name
 	if description != null:
@@ -1145,6 +1163,28 @@ func _rewrite_destinations(doc: Dictionary, index: int, old: String, new: String
 			continue
 		if str(params[index]) == old:
 			params[index] = new
+
+
+# Whether another place at the same level already holds this name: regions in the
+# document, or locations under the same region, matched without case the way the
+# engine matches a ChangeLocation's parameters. The place being renamed is not a
+# duplicate of itself, which is what its own index in `at_location` (a location)
+# or `region_index` (a region) is for: -1 names a place that is being made.
+func _name_held(doc: Dictionary, region_index: int, at_location: int, name: String) -> bool:
+	var wanted = name.to_lower()
+	if at_location >= 0:
+		var locations = locations_of(doc, region_index)
+		for l in range(locations.size()):
+			if l != at_location and typeof(locations[l]) == TYPE_DICTIONARY \
+					and str(locations[l].get("name", "")).to_lower() == wanted:
+				return true
+		return false
+	var regions = regions_of(doc)
+	for i in range(regions.size()):
+		if i != region_index and typeof(regions[i]) == TYPE_DICTIONARY \
+				and str(regions[i].get("name", "")).to_lower() == wanted:
+			return true
+	return false
 
 
 # Flag or unflag a space as the one the module starts in: one at a time, and an

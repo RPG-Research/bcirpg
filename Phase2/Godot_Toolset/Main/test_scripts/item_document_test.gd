@@ -321,6 +321,17 @@ func _run() -> void:
 	_check(api.placements_of(api.empty_document(), "wand_of_sparking").empty(),
 		"a document with no provisions places nothing")
 
+	# A person's kit is a placement too: the things a person carries are placed
+	# from definitions the same way, so a rename has to sweep them as well.
+	var kit_placed = placed.duplicate(true)
+	kit_placed["regions"][0]["locations"][0]["spaces"][0]["occupants"] = [{
+		"id": "guard_place", "creature": "guard001",
+		"provisions": [{"id": "wand_of_sparking", "quantity": 1}],
+	}]
+	var with_kit = api.placements_of(kit_placed, "wand_of_sparking")
+	_check(with_kit.size() == 4, "a person's kit counts as a placement")
+	_check(with_kit[3].get("quantity") == 1, "and comes back as the record the kit holds")
+
 	var legacy_placed = api.empty_document()
 	api.definitions_of(legacy_placed).append(_wand())
 	legacy_placed["provisions"] = [{"space": "River_001", "items": [

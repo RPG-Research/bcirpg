@@ -4,9 +4,12 @@
 #	one a place row of the module tree opens, so a place is typed in one window
 #	whichever door the author came through. A region and a location are typed here
 #	as far as their own fields go: the name and the description. A space is typed
-#	here in full: the fields the game reads, its choices, and the two lists §4 keeps
-#	on it - the people standing in it, each with their own kit, and the things
-#	placed in it, nested as deep as a container's contents go.
+#	here in full: the fields the game reads and its choices. What a space holds is
+#	not typed here: the people standing in it and the things placed in it are two
+#	lists of doors, each row opening that placement's own window
+#	(placement_editor.gd), where a person's fields and kit and a container's
+#	contents are edited in turn. Emptying a list erases the key, so a space the
+#	author emptied says it holds nothing.
 #	The file still has one writer. This window joins the session the list (or
 #	another window) holds (ItemSession) and resolves its node in that one tree;
 #	opened on its own - the module tree's place row opens it with no list beside it
@@ -32,16 +35,24 @@
 #	window, and a person's conversation opens the window on its first entry. They
 #	go through the same scene, keys and windows the list and the module tree use,
 #	so a record already open is raised rather than stacked.
+#	A placement's window opens and is keyed the same way, from this window or from
+#	the module tree's holdings rows: open_placement is the one door to it, so a
+#	person or a thing is one window however it was reached.
 
 extends Control
 
 const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const Regions = preload("res://middleware/module/RegionsDocument.gd")
 const Conversations = preload("res://middleware/module/Conversations.gd")
+const Ids = preload("res://middleware/module/Ids.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 
 const PLACE_SCENE := "res://screens/regions_editor/place_editor.tscn"
+# The window on one person or thing a space holds, opened from a row of its
+# People or Things list (or from the module tree's holdings) and keyed the same
+# way by both doors.
+const PLACEMENT_SCENE := "res://screens/regions_editor/placement_editor.tscn"
 # The windows a picker's Open raises for a definition the form names: the same
 # scenes and titles the module tree's item and creature rows use, so one record
 # is one window whichever door asked for it.
@@ -62,9 +73,8 @@ const OPEN_ACROSS := 0.4
 const TOP_GUTTER := 64.0
 # The names a place is made under before the author gives it its own: a new record
 # has to exist before its window can be opened on it, and the validator refuses
-# one with no name at all.
-const NEW_LOCATION := "New location"
-const NEW_SPACE := "New_space"
+# one with no name at all. Ids.fresh gives the number, so the name is one the
+# document does not already write.
 # The status bar keeps 3px above and below its row, and the form above it stops 6px
 # before the bar.
 const STATUS_BAR_MARGIN := 3.0
@@ -114,6 +124,14 @@ func _ready() -> void:
 	# Picking a row of that table says on the bar what Edit will do with it, the
 	# way the Regions list's bar says it for a region.
 	form.connect("child_selected", self, "_on_child_selected")
+	# What a space holds is a list of doors too: a person's or a thing's own window
+	# is opened on one row, and Add makes a record in the space for the new window
+	# to write. The window, which holds the document, is what opens, adds and
+	# removes.
+	form.connect("placement_opened", self, "_on_placement_opened")
+	form.connect("placement_added", self, "_on_placement_added")
+	form.connect("placement_removed", self, "_on_placement_removed")
+	form.connect("placement_selected", self, "_on_placement_selected")
 	# A picker's Open is a reference to another record: a choice's destination
 	# space, an item or creature definition, or a conversation's first entry. The
 	# row asks for its window, and this window, which holds the session, opens it.
@@ -181,10 +199,11 @@ func has_draft() -> bool:
 #	tree
 #Notes: What this window does instead of saving. The name goes first for a space,
 #	since every other field is addressed by its id and a rename is what rewrites
-#	the choices that name it, then the fields, the choices and the placements the
-#	space holds that differ from what the tree holds. The window says the tree moved
-#	(regions_changed) so the list and the module tree draw it and any other window
-#	on the place reads it again.
+#	the choices that name it, then the fields and the choices that differ from what
+#	the tree holds. What the space holds is not written here: each placement is its
+#	own record, written by its own window, and this one only reads it again. The
+#	window says the tree moved (regions_changed) so the list and the module tree
+#	draw it and any other window on the place reads it again.
 func keep_draft() -> Array:
 	if not has_draft():
 		return []
@@ -205,6 +224,7 @@ func keep_draft() -> Array:
 	draft = false
 	session.set_modified(true)
 	_settle()
+	_set_status("Editing %s" % _label())
 	session.emit_signal("regions_changed", _signal_id())
 	return []
 
@@ -288,6 +308,102 @@ static func open_place(host: Node, held, place_kind: String, address: Dictionary
 			content.show_place(place_kind, address, held)
 			break
 	return window
+
+
+#FUNCTION: The key a placement's window is opened under
+#Params: whether it is a person or a thing, its address (the space and the path in
+#	it) and the document
+#Returns: a key saying which placement the window is on
+#Notes: Used by both doors before they open the window, so a person or a thing
+#	asks for the same window from a place's list and from the module tree. A person
+#	is named by the tag the module places them under, so their window follows a
+#	rename; a thing has no name of its own, so its key is the path it sits at.
+static func placement_key(placement_kind: String, address: Dictionary,
+		doc: Dictionary) -> String:
+	var scope = window_key("space", address, doc)
+	var path = address.get("path", [])
+	if placement_kind == "person":
+		var tag = str(_placement_at(address, doc).get("id", ""))
+		return "person:%s/%s" % [scope, tag if tag != "" else "at." + _path_text(path)]
+	return "thing:%s/%s" % [scope, _path_text(path)]
+
+
+#FUNCTION: The title a placement's window is opened with
+#Notes: Read from the document the same way a place's title is, so both doors
+#	name the window alike before it exists to name itself.
+static func placement_title(placement_kind: String, address: Dictionary,
+		doc: Dictionary) -> String:
+	var record = _placement_at(address, doc)
+	var id = str(record.get("id", ""))
+	if placement_kind == "person":
+		return "Person - %s" % (id if id != "" else "(no tag)")
+	return "Thing - %s" % (id if id != "" else "(no item)")
+
+
+#FUNCTION: Open the window on one placement
+#Params: the host windows live in, the session the placement belongs to, whether it
+#	is a person or a thing, its address, and whether it was just made
+#Returns: the panel showing the window, or null when there is nowhere to show it
+#Notes: Every door to a placement goes through here - a row of a space's People or
+#	Things list, a row of a person's kit or a container's contents, and the module
+#	tree's holdings rows - so a placement is one window whichever door asked. A
+#	record that was just added opens with `added` set: until the author writes
+#	something in it, closing it takes it out again.
+static func open_placement(host: Node, held, placement_kind: String,
+		address: Dictionary, added := false) -> Control:
+	if host == null or held == null:
+		return null
+	var key = placement_key(placement_kind, address, held.doc)
+	var window = WindowOpener.open_or_raise(host, PLACEMENT_SCENE,
+		placement_title(placement_kind, address, held.doc), key)
+	if window == null:
+		return null
+	for content in window.get_children():
+		if content.has_method("show_placement"):
+			content.show_placement(placement_kind, address, held, added)
+			break
+	return window
+
+
+# The record an address names, by walking the space's placement arrays: the path
+# is a list key and an index, alternating to any depth.
+static func _placement_at(address: Dictionary, doc: Dictionary) -> Dictionary:
+	var places = Regions.new()
+	var r = int(address.get("region", -1))
+	if r < 0 or r >= places.regions_of(doc).size():
+		return {}
+	var l = int(address.get("location", -1))
+	var locations = places.locations_of(doc, r)
+	if l < 0 or l >= locations.size():
+		return {}
+	var spaces = places.spaces_of(doc, r, l)
+	var s = int(address.get("space", -1))
+	if s < 0 or s >= spaces.size() or typeof(spaces[s]) != TYPE_DICTIONARY:
+		return {}
+	return _walk_placement(spaces[s], address.get("path", []))
+
+
+# The record a path names in a space: the list key and the index in it, taken a
+# pair at a time. Empty when the path runs off the records it was drawn from.
+static func _walk_placement(record: Dictionary, path: Array) -> Dictionary:
+	var here = record
+	var step = 0
+	while step + 1 < path.size():
+		var list = here.get(str(path[step]))
+		var index = int(path[step + 1])
+		if typeof(list) != TYPE_ARRAY or index < 0 or index >= list.size() \
+				or typeof(list[index]) != TYPE_DICTIONARY:
+			return {}
+		here = list[index]
+		step += 2
+	return here
+
+
+static func _path_text(path: Array) -> String:
+	var parts = []
+	for step in path:
+		parts.append(str(step))
+	return PoolStringArray(parts).join(".")
 
 
 # ============================================================
@@ -483,43 +599,134 @@ func _on_child_removed(child_kind: String, child_at: Dictionary) -> void:
 	_set_status("Removed %s - File > Save writes it" % label)
 
 
+# ============================================================
+# What the space holds
+# ============================================================
+
+#FUNCTION: Open the window on one placement
+#Notes: A person's or a thing's own window, keyed by the path the row stands for,
+#	so the module tree's holdings row for the same record raises this one rather
+#	than stacking a second.
+func _on_placement_opened(placement_kind: String, path: Array) -> void:
+	if session == null:
+		return
+	open_placement(_host(), session, placement_kind, _placement_address(path))
+
+
+#FUNCTION: A placement row was picked
+#Notes: The bar says what Edit will do with it, the same sentence a list of places
+#	gives a picked row.
+func _on_placement_selected(_placement_kind: String, _path: Array, label: String) -> void:
+	if session == null:
+		return
+	_set_status("%s - double-click it, or press Edit, to edit it" % label)
+
+
+#FUNCTION: Make a placement in this space
+#Notes: The record has to exist before its window can edit it, so an empty one is
+#	appended and its window opened on it; the window writes the fields. A record
+#	the author leaves empty - or drops by closing without keeping - is taken out
+#	again by that window.
+func _on_placement_added(placement_kind: String) -> void:
+	var refused = keep_draft()
+	if not refused.empty():
+		_show_errors(refused)
+		return
+	if session == null:
+		return
+	var space = _record_at(at, "space")
+	if space.empty():
+		return
+	var key = "occupants" if placement_kind == "person" else "provisions"
+	var list = space.get(key)
+	if typeof(list) != TYPE_ARRAY:
+		list = []
+		space[key] = list
+	list.append({})
+	var path = [key, list.size() - 1]
+	session.set_modified(true)
+	_announce()
+	_fill()
+	open_placement(_host(), session, placement_kind, _placement_address(path), true)
+	_set_status("Added a %s - name it in its window, then File > Save writes it"
+		% placement_kind)
+
+
+#FUNCTION: Take a placement out of this space
+#Notes: Everything a container holds goes with it, since the row is the record.
+#	The list's key is erased when it is left empty, so a space the author emptied
+#	says it holds nothing. A window open on the removed record resolves it as gone
+#	and closes itself.
+func _on_placement_removed(placement_kind: String, path: Array) -> void:
+	var refused = keep_draft()
+	if not refused.empty():
+		_show_errors(refused)
+		return
+	if session == null or path.size() < 2:
+		return
+	var space = _record_at(at, "space")
+	var record = _walk_placement(space, path)
+	if record.empty():
+		return
+	var label = _placement_label(placement_kind, record)
+	var parent = _placement_parent(space, path)
+	var key = str(path[path.size() - 2])
+	var list = parent.get(key)
+	if typeof(list) != TYPE_ARRAY:
+		return
+	list.remove(int(path[path.size() - 1]))
+	if list.empty():
+		parent.erase(key)
+	session.set_modified(true)
+	_announce()
+	_fill()
+	_set_status("Removed %s - File > Save writes it" % label)
+
+
+# The address the placement window is opened with: the space this window is on and
+# the path the row stands for.
+func _placement_address(path: Array) -> Dictionary:
+	var address = at.duplicate()
+	address["path"] = path
+	return address
+
+
+# The record a path hangs from: the space itself for a first-level row, or the
+# placement holding the list below it.
+func _placement_parent(space: Dictionary, path: Array) -> Dictionary:
+	var steps = []
+	for index in range(path.size() - 2):
+		steps.append(path[index])
+	if steps.empty():
+		return space
+	return _walk_placement(space, steps)
+
+
+# What a placement reads as: a person's tag, a thing's definition.
+func _placement_label(placement_kind: String, record: Dictionary) -> String:
+	var id = str(record.get("id", ""))
+	if id != "":
+		return id
+	return "(no tag)" if placement_kind == "person" else "(no item)"
+
+
 func _add_child(child_kind: String, found: Dictionary) -> Dictionary:
 	var doc = session.doc
 	var r = int(found.get("region", -1))
 	if child_kind == "location":
-		var name = _fresh_name(NEW_LOCATION, _location_names(r), " ")
+		var name = Ids.fresh(doc, "location")
 		var added = api.add_location(doc, r, name)
 		if not added.ok:
 			_show_errors(added.errors)
 			return {}
 		return {"region": r, "location": api.locations_of(doc, r).size() - 1}
 	var l = int(found.get("location", -1))
-	var id = _fresh_name(NEW_SPACE, _space_ids(), "_")
+	var id = Ids.fresh(doc, "space")
 	var added = api.add_space(doc, {"region": r, "location": l}, id)
 	if not added.ok:
 		_show_errors(added.errors)
 		return {}
 	return {"region": r, "location": l, "space": api.spaces_of(doc, r, l).size() - 1}
-
-
-# A name for a place that is about to be made rather than the one it will keep:
-# the validator refuses a name that is missing, and a row has to exist before the
-# author can name it. The number is what makes it the only one.
-func _fresh_name(name: String, taken: Array, join: String) -> String:
-	if not taken.has(name):
-		return name
-	var n = 2
-	while taken.has(name + join + str(n)):
-		n += 1
-	return name + join + str(n)
-
-
-func _location_names(region_index: int) -> Array:
-	var names = []
-	for location in api.locations_of(session.doc, region_index):
-		if typeof(location) == TYPE_DICTIONARY:
-			names.append(str(location.get("name", "")))
-	return names
 
 
 # The tree moved because of this window's own change: say so on the session for
@@ -673,25 +880,16 @@ func _fill() -> void:
 	if record.empty():
 		return
 	if kind == "region":
-		form.fill_region(record, at, _region_counts(),
-			api.locations_of(session.doc, int(at["region"])))
+		form.fill_region(record, at,
+			api.locations_of(session.doc, int(at["region"])), _region_names())
 	elif kind == "location":
 		var location = _record_at(at, "location")
 		form.fill_location(_record_at(at, "region"), location, at,
-			api.spaces_of(session.doc, int(at["region"]), int(at["location"])))
+			api.spaces_of(session.doc, int(at["region"]), int(at["location"])),
+			_location_names(int(at["region"])))
 	else:
 		form.fill_space(record, at, _space_context(record))
 	draft = false
-
-
-# How much is under a region: what its row reads as, and what the form shows.
-func _region_counts() -> Dictionary:
-	var r = int(at["region"])
-	var locations = api.locations_of(session.doc, r)
-	var spaces = 0
-	for l in range(locations.size()):
-		spaces += api.spaces_of(session.doc, r, l).size()
-	return {"locations": locations.size(), "spaces": spaces}
 
 
 # What the form cannot work out from the record: where the walk from the start
@@ -742,6 +940,24 @@ func _space_ids() -> Array:
 	return ids
 
 
+# The region names the document holds, and one region's location names: what a
+# name row is checked against, since a ChangeLocation names a place by them.
+func _region_names() -> Array:
+	var names = []
+	for region in api.regions_of(session.doc):
+		if typeof(region) == TYPE_DICTIONARY:
+			names.append(str(region.get("name", "")))
+	return names
+
+
+func _location_names(region_index: int) -> Array:
+	var names = []
+	for location in api.locations_of(session.doc, region_index):
+		if typeof(location) == TYPE_DICTIONARY:
+			names.append(str(location.get("name", "")))
+	return names
+
+
 # ============================================================
 # Writing the tree
 # ============================================================
@@ -782,18 +998,6 @@ func _keep_space(edited: Dictionary) -> Array:
 	if JSON.print([] if typeof(options) != TYPE_ARRAY else options) \
 			!= JSON.print(edited["options"]):
 		errors.append_array(api.set_options(session.doc, id, edited["options"]).errors)
-	# What the space holds is written together, the way the form holds it: the
-	# people standing here and the things placed here. An empty list erases the key,
-	# which set_placed does, so a space the author emptied says it holds nothing.
-	var occupants = space.get("occupants")
-	var provisions = space.get("provisions")
-	var same_people = JSON.print([] if typeof(occupants) != TYPE_ARRAY else occupants) \
-		== JSON.print(edited["occupants"])
-	var same_things = JSON.print([] if typeof(provisions) != TYPE_ARRAY else provisions) \
-		== JSON.print(edited["provisions"])
-	if not same_people or not same_things:
-		errors.append_array(api.set_placed(session.doc, id, {
-			"occupants": edited["occupants"], "provisions": edited["provisions"]}).errors)
 	return errors
 
 

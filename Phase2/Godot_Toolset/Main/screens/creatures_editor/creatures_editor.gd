@@ -39,6 +39,7 @@
 extends Control
 
 const ItemSession = preload("res://middleware/items/ItemSession.gd")
+const Ids = preload("res://middleware/module/Ids.gd")
 const JsonPreview = preload("res://screens/wizards/item_creation/json_preview.tscn")
 const UserPath = preload("res://user_interface/user_path.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
@@ -382,7 +383,7 @@ func _on_add_creature() -> void:
 	if session.path == "":
 		_set_status("No module open - open one from File > Open module...")
 		return
-	var id = _fresh_tag()
+	var id = Ids.fresh(session.doc, "creature")
 	writing = true
 	session.merge_creature(id, {"id": id, "name": {"default": "New creature"}})
 	writing = false
@@ -390,16 +391,6 @@ func _on_add_creature() -> void:
 	_show_document(id)
 	_set_status("Added %s - it opens in its own window" % id)
 	_open_creature(id)
-
-
-func _fresh_tag() -> String:
-	var base := "new_creature"
-	if session.creature_index_of(base) < 0:
-		return base
-	var n = 2
-	while session.creature_index_of("%s_%d" % [base, n]) >= 0:
-		n += 1
-	return "%s_%d" % [base, n]
 
 
 func _on_remove_creature() -> void:

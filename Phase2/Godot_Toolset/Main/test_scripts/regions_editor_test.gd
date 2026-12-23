@@ -138,8 +138,8 @@ func _ready() -> void:
 	_check(window.get_parent().window_title() == "Region - Realm", "with its name in the title")
 	_check(_typed(form, "Region") == "Realm", "showing its name")
 	_check(_typed(form, "Description") == "A sea", "and what it says about itself")
-	_check(form.child_count.text == "2" and _fields(form)["Spaces"] == "4",
-		"and how much is under it")
+	_check(form.child_count.text == "2" and not _fields(form).has("Spaces"),
+		"and how many locations it holds, with no total of the spaces under them")
 	_check(_button(form, "Add location") != null,
 		"with the button that makes a location under it, since the list adds only regions")
 	_check(form.child_table != null and form.child_table.columns == 2
@@ -400,12 +400,12 @@ func _ready() -> void:
 	add_region_button.emit_signal("pressed")
 	yield(get_tree(), "idle_frame")
 	_check(editor.doc["regions"].size() == 3, "Add adds a region to the document")
-	_check(_row(2).get_text(0) == "New region" and _row(2).get_text(1) == "0 locations, 0 spaces",
+	_check(_row(2).get_text(0) == "region_1" and _row(2).get_text(1) == "0 locations, 0 spaces",
 		"with a row of its own saying what it holds")
-	_check(str(editor.doc["regions"][2]["name"]) == "New region", "under a name the document can load")
+	_check(str(editor.doc["regions"][2]["name"]) == "region_1", "under a name the document can load")
 	window = _place_window(editor)
 	form = window.form
-	_check(window.kind == "region" and _typed(form, "Region") == "New region",
+	_check(window.kind == "region" and _typed(form, "Region") == "region_1",
 		"and opens the window on the region it made, asking to be typed in")
 	_check(status_label.text.find("name it in its window") >= 0, "with the bar saying what to do next")
 	_type(form, "Region", "Deep")
@@ -427,14 +427,14 @@ func _ready() -> void:
 		"Add location in a region's window adds a location to that region")
 	window = _place_window(editor)
 	_check(window.kind == "location"
-		and window.get_parent().window_title() == "Location - Deep / New location",
+		and window.get_parent().window_title() == "Location - Deep / location_1",
 		"and its own window opens on it")
 	_button(window.form, "Add space").emit_signal("pressed")
 	yield(get_tree(), "idle_frame")
 	_check(editor.doc["regions"][2]["locations"][0]["spaces"].size() == 1,
 		"Add space in a location's window adds a space to that location")
 	var made = editor.doc["regions"][2]["locations"][0]["spaces"][0]
-	_check(str(made["id"]) == "New_space" and str(made["action"]) == "ShowText" and made["options"].empty(),
+	_check(str(made["id"]) == "space_1" and str(made["action"]) == "ShowText" and made["options"].empty(),
 		"a space the toolset made is one the game can load: an id, an action and nothing else")
 	_check(_row(2).get_text(1) == "1 location, 1 space",
 		"and the region's row counts what it now holds")
@@ -442,14 +442,14 @@ func _ready() -> void:
 	# Removing: what nothing points at goes, and what something points at is refused
 	# with the reference named - the one thing a list row cannot show. A window open
 	# on the place goes with it.
-	var location_window = _window_titled(editor, "Location - Deep / New location")
+	var location_window = _window_titled(editor, "Location - Deep / location_1")
 	_remove_child(location_window.form, 0)
 	yield(get_tree(), "idle_frame")
 	_check(editor.doc["regions"][2]["locations"][0]["spaces"].empty(),
 		"a place's Remove in its parent's window takes it out")
-	_check(location_window.status_label.text.find("Removed New_space") >= 0,
+	_check(location_window.status_label.text.find("Removed space_1") >= 0,
 		"and the bar says what went")
-	_check(_count_scene_titled(editor, "Space - New_space") == 0,
+	_check(_count_scene_titled(editor, "Space - space_1") == 0,
 		"with the window opened on it gone too")
 	_check(_row(2).get_text(1) == "1 location, 0 spaces", "and the region's row counting it gone")
 

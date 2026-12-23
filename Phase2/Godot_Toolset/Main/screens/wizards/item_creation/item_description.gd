@@ -334,8 +334,18 @@ func _refresh_from_tree() -> void:
 	if session.index_of(loaded_id) < 0:
 		close_now()
 		return
-	form.populate(session.definition_for(loaded_id))
+	form.populate(session.definition_for(loaded_id), _item_ids())
 	draft = false
+
+
+# The tags the section holds, for the form's tag check: every tag is a name no
+# other item may take, which is what the document enforces when the window is kept.
+func _item_ids() -> Array:
+	var ids = []
+	for definition in session.definitions():
+		if typeof(definition) == TYPE_DICTIONARY:
+			ids.append(str(definition.get("id", "")))
+	return ids
 
 
 #FUNCTION: The tree moved under this window

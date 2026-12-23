@@ -291,16 +291,16 @@ func _ready() -> void:
 	# not hold and a default name - and opens its window, since that is the one
 	# place the record is typed.
 	owner._on_add_item()
-	_check(owner.session.index_of("new_item") >= 0, "Add makes a record the file can hold")
-	_check(owner.session.definition_for("new_item")["name"]["default"] == "New item",
+	_check(owner.session.index_of("item_1") >= 0, "Add makes a record the file can hold")
+	_check(owner.session.definition_for("item_1")["name"]["default"] == "New item",
 		"with the default name a new record starts with")
 	_check(owner.get_node(STATUS).text.find("opens in its own window") >= 0,
 		"and says where it is edited: " + owner.get_node(STATUS).text)
-	var new_window = _item_window(doors_host, "new_item")
-	_check(new_window != null and new_window.get_parent().window_title() == "Item - new_item",
+	var new_window = _item_window(doors_host, "item_1")
+	_check(new_window != null and new_window.get_parent().window_title() == "Item - item_1",
 		"Add opens the window on what it made")
 	owner._on_add_item()
-	_check(owner.session.index_of("new_item_2") >= 0, "a second Add takes the next tag")
+	_check(owner.session.index_of("item_2") >= 0, "a second Add takes the next tag")
 	_check(_row_count(owner) == 4, "both records are in the list")
 	_check(owner.get_node(MODIFIED).visible, "and the file is marked unwritten")
 
@@ -309,7 +309,7 @@ func _ready() -> void:
 	_type(new_window, "Rows/NameRow/NameEdit", "New Item of the Deep")
 	_check(owner._on_save(), "the items window saves with its item windows open")
 	var written = api.load_path(ProjectSettings.globalize_path(PATH)).doc
-	_check(_name_of(written, "new_item") == "New Item of the Deep",
+	_check(_name_of(written, "item_1") == "New Item of the Deep",
 		"with what the item window held")
 	_check(not owner.get_node(MODIFIED).visible, "saving clears the modified mark")
 	_check(owner.get_node(STATUS).text.find("Saved") >= 0,
@@ -366,7 +366,7 @@ func _ready() -> void:
 	_check(preview_text.text.begins_with("{\n") and preview_text.text.find("\n  \"") >= 0,
 		"the JSON is pretty-printed")
 	_check(preview_text.text.find("item_definitions") >= 0 and
-		preview_text.text.find("new_item") >= 0,
+		preview_text.text.find("item_1") >= 0,
 		"the view shows the items section and no other section")
 	_check(preview_text.text.find("regions") < 0 and preview_text.text.find("creatures") < 0,
 		"and nothing of the file outside it")
@@ -522,7 +522,7 @@ func _ready() -> void:
 	_check(in_module.session.path == module_path,
 		"the wizard opens on the current module")
 	in_module._on_add_item()
-	_check(in_module.session.index_of("new_item") >= 0, "Add makes its record in that module's tree")
+	_check(in_module.session.index_of("item_1") >= 0, "Add makes its record in that module's tree")
 	_check(in_module._on_save(), "and Save writes it into the module")
 	_check(module_dirs.file_exists(module_path), "which writes the module's own file")
 	_check(api.definitions_of(api.load_path(module_path).doc).size() == 1,

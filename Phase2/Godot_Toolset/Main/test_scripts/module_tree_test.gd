@@ -10,10 +10,11 @@
 #	creatures section is a door one noun over: its row opens the creatures editor,
 #	and a creature's row opens the window on that creature. A place's row - a
 #	region, a location or a space - opens that place's own window, the one the
-#	Regions list opens, so both doors raise one window; a row for what a space
-#	holds opens nothing. The frame half - the window opening with the module and
-#	following a change - is checked here on the app's own screen, and the View menu
-#	itself in main_menu_test.
+#	Regions list opens, so both doors raise one window; a row for what a space holds
+#	- a person, a thing, or a container's contents nested under it - opens that
+#	placement's own window, again the one the space's lists open. The frame half -
+#	the window opening with the module and following a change - is checked here on
+#	the app's own screen, and the View menu itself in main_menu_test.
 #	Run: godot3 --no-window --path Main res://test_scripts/module_tree_test.tscn
 
 extends Node
@@ -33,6 +34,7 @@ const REGIONS_SCENE := "res://screens/regions_editor/regions_editor.tscn"
 const MODULE_SCENE := "res://screens/module_editor/module_editor.tscn"
 const MODULE_TREE_SCENE := "res://screens/module_tree/module_tree.tscn"
 const PLACE_SCENE := "res://screens/regions_editor/place_editor.tscn"
+const PLACEMENT_SCENE := "res://screens/regions_editor/placement_editor.tscn"
 
 var failures = 0
 var home = ""
@@ -87,9 +89,13 @@ func _ready() -> void:
 	_check(sections[0].get_metadata(0) == "items", "and says what section it is")
 	var items = _rows(sections[0])
 	_check(items.size() == 4, "with one row per definition")
-	_check(items[0].get_text(0) == "sword - Iron Sword",
-		"an item reads as its tag and its default name")
-	_check(items[1].get_text(0) == "torch - Torch", "and so does the next")
+	_check(items[0].get_text(0) == "Iron Sword",
+		"an item reads as the name a player is shown")
+	_check(items[0].get_tooltip(0) == "item definition: sword",
+		"and its tooltip names the record it stands for")
+	_check(items[1].get_text(0) == "Torch", "and so does the next")
+	_check(items[1].get_tooltip(0) == "item definition: torch",
+		"with its own tag on the tooltip too")
 	_check(items[3].get_text(0) == "gem", "and one the module never named reads as its tag alone")
 
 	# The creatures are the items section one noun over: a person is a definition
@@ -98,23 +104,37 @@ func _ready() -> void:
 	_check(sections[1].get_metadata(0) == "creatures", "and says what section it is")
 	var creatures = _rows(sections[1])
 	_check(creatures.size() == 2, "with one row per definition")
-	_check(creatures[0].get_text(0) == "guard - Town Guard", "a creature reads as its tag and its name")
-	_check(creatures[1].get_text(0) == "crab", "and one the module never named reads as its tag alone")
+	_check(creatures[0].get_text(0) == "Town Guard",
+		"a creature reads as the name it is shown by")
+	_check(creatures[0].get_tooltip(0) == "creature definition: guard",
+		"with the record it stands for on the tooltip")
+	_check(creatures[1].get_text(0) == "crab",
+		"and one the module never named reads as its tag alone")
+	_check(creatures[1].get_tooltip(0) == "creature definition: crab",
+		"its tooltip naming it the same way")
 
 	_check(sections[2].get_text(0) == "Regions (2)", "Regions counts the regions")
 	_check(sections[2].get_metadata(0) == "regions", "and says what section it is")
 	var regions = _rows(sections[2])
 	_check(regions.size() == 2, "with one row per region")
 	_check(regions[0].get_text(0) == "Realm", "a region is named by its name")
+	_check(regions[0].get_tooltip(0) == "region: Realm",
+		"with its kind and its name on the tooltip")
 	_check(regions[1].get_text(0) == "Faerun", "and the next one too")
 	var locations = _rows(regions[0])
 	_check(locations.size() == 1 and locations[0].get_text(0) == "Island",
 		"a location hangs under its region")
+	_check(locations[0].get_tooltip(0) == "location: Island",
+		"its tooltip saying which location it is")
 	var spaces = _rows(locations[0])
 	_check(spaces.size() == 2 and spaces[1].get_text(0) == "Boat_001 (2 people)",
 		"a space hangs under its location, and says what it holds in the plural")
+	_check(spaces[1].get_tooltip(0) == "space: Boat_001",
+		"with the id it is addressed by on the tooltip, whatever the row says it holds")
 	_check(spaces[0].get_text(0) == "Boat_000 (1 person, 1 thing)",
 		"a space holding both counts both, each in its own number")
+	_check(spaces[0].get_tooltip(0) == "space: Boat_000",
+		"its tooltip naming it by id alone")
 
 	# What a space holds: the people first and then the things, each a row of its
 	# own, and a holder's own holdings under the holder.
@@ -122,7 +142,11 @@ func _ready() -> void:
 	_check(boat.size() == 2, "the people and the things in a space are rows under it")
 	_check(boat[0].get_text(0) == "Boat_000_GUARD - Town Guard",
 		"a person reads as their tag and the name of the creature they were placed from")
+	_check(boat[0].get_tooltip(0) == "person: Boat_000_GUARD",
+		"with the tag the placement is looked up by on the tooltip")
 	_check(boat[1].get_text(0) == "torch - Torch", "and a placed thing as its tag and its name")
+	_check(boat[1].get_tooltip(0) == "thing: torch",
+		"its tooltip naming the placed thing by tag")
 	var stowaways = _rows(spaces[1])
 	_check(stowaways[0].get_text(0) == "BOAT001_CRAB - Crab",
 		"a person the placement itself names is shown by that name")
@@ -140,6 +164,8 @@ func _ready() -> void:
 	var chest = _rows(dock[0])
 	_check(chest.size() == 1 and chest[0].get_text(0) == "chest - Sea Chest",
 		"the thing reads as its tag and the name of the definition it is an instance of")
+	_check(chest[0].get_tooltip(0) == "thing: chest",
+		"with the tag it was placed under on the tooltip")
 	var chest_rows = _rows(chest[0])
 	_check(chest_rows.size() == 3, "and what is inside it hangs under it")
 	_check(chest_rows[0].get_text(0) == "gem", "a thing the module never named")
@@ -282,13 +308,40 @@ func _ready() -> void:
 	_check(boat_window != null and boat_window.window_title() == "Space - Boat_000",
 		"a space's row opens the window on that space")
 	_check(_count_scene(place_host, PLACE_SCENE) == 3, "each place is a window of its own")
-	# What a space holds is drawn under it, but a person or a thing placed in a
-	# space is not a place: those are edited in the space's own window.
+	# A row for what a space holds - a person, a thing, and a container's contents
+	# nested under it - is a door to that placement's own window, the same window
+	# the space's People and Things lists open.
+	var person_row = _rows(boat_row)[0]
+	var person_meta = person_row.get_metadata(0)
+	_check(person_meta["placement"] == "person"
+		and person_meta["at"]["path"] == ["occupants", 0],
+		"a person's row says it is a placement and where it sits")
 	var open_windows = place_host.get_child_count()
-	_rows(boat_row)[0].select(0)
+	person_row.select(0)
 	place_tree._on_item_activated()
-	_check(place_host.get_child_count() == open_windows,
-		"a row for what a space holds opens nothing")
+	var person_window = WindowOpener.find_scene(place_host, PLACEMENT_SCENE,
+		"person:space:Realm/Island/Boat_000/Boat_000_GUARD")
+	_check(person_window != null and person_window.window_title() == "Person - Boat_000_GUARD",
+		"a person's row opens the window on that person")
+	_check(place_host.get_child_count() == open_windows + 1, "one window for it, opened once")
+	var kit_row = _rows(person_row)[0]
+	var kit_meta = kit_row.get_metadata(0)
+	_check(kit_meta["placement"] == "thing"
+		and kit_meta["at"]["path"] == ["occupants", 0, "provisions", 0],
+		"with their kit listed under them as things")
+	kit_row.select(0)
+	place_tree._on_item_activated()
+	var kit_window = WindowOpener.find_scene(place_host, PLACEMENT_SCENE,
+		"thing:space:Realm/Island/Boat_000/occupants.0.provisions.0")
+	_check(kit_window != null and kit_window.window_title() == "Thing - torch",
+		"and a kit row opens the window on that thing")
+	var thing_row = _rows(boat_row)[1]
+	thing_row.select(0)
+	place_tree._on_item_activated()
+	var thing_window = WindowOpener.find_scene(place_host, PLACEMENT_SCENE,
+		"thing:space:Realm/Island/Boat_000/provisions.0")
+	_check(thing_window != null and thing_window.window_title() == "Thing - torch",
+		"and a thing placed in the space opens the window on its record")
 
 	# The Regions list is the other door, and it asks for the same window: its row
 	# comes up on the window the tree opened rather than stacking a second.
@@ -320,8 +373,9 @@ func _ready() -> void:
 		place_tree.get_node("Contents").get_root())[2])[0])[0])[0]
 	_check(boat_row_again.get_text(0) == "Boat_000",
 		"a place committed in a window redraws its row here")
-	_check(boat_window.get_node("place_editor").form.occupant_rows.empty() and
-		boat_window.get_node("place_editor").form.thing_rows.empty(),
+	var empty_form = boat_window.get_node("place_editor").form
+	_check(empty_form.placement_tables[0]["table"].row_count() == 0
+		and empty_form.placement_tables[1]["table"].row_count() == 0,
 		"and the window on it reads the place the session now holds")
 	place_host.queue_free()
 	yield(get_tree(), "idle_frame")
@@ -416,7 +470,8 @@ func _ready() -> void:
 	held.merge_creature("guard", {"id": "guard", "name": {"default": "Gate Warden"}})
 	var live_creatures = _rows(_rows(contents.get_root())[1])
 	_check(live_creatures.size() == 2 and
-		live_creatures[0].get_text(0) == "guard - Gate Warden",
+		live_creatures[0].get_text(0) == "Gate Warden"
+		and live_creatures[0].get_tooltip(0) == "creature definition: guard",
 		"a creature committed in a window redraws its row in the tree")
 	held.remove_creature("crab")
 	live_creatures = _rows(_rows(contents.get_root())[1])
@@ -561,7 +616,9 @@ func _module_a() -> Dictionary:
 		"regions": [
 			{"name": "Realm", "description": "", "locations": [
 				{"name": "Island", "description": "", "spaces": [
-					_held_space("Boat_000", [_person("Boat_000_GUARD", "guard")], [{"id": "torch"}]),
+					_held_space("Boat_000",
+						[_person("Boat_000_GUARD", "guard", "", [{"id": "torch"}])],
+						[{"id": "torch"}]),
 					_held_space("Boat_001", [
 						_person("BOAT001_CRAB", "crab", "Crab", [{"id": "gem"}]),
 						_person("STOWAWAY", "crab"),

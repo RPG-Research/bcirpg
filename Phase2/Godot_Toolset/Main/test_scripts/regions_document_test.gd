@@ -543,6 +543,9 @@ func _spaces() -> void:
 	_check(rd.report(doc)["errors"].empty(), "a document with a new region still loads")
 	_check(_same(rd.add_region(_module(), "  ")["errors"], ["name: missing or empty"]),
 		"a region with no name is refused")
+	_check(_same(rd.add_region(_module(), "tempest")["errors"],
+		["name: 'tempest' is already used by another region"]),
+		"a region named the way another is spelled is refused, without case")
 	var stringy = _module()
 	stringy["regions"] = "none"
 	_check(_same(rd.add_region(stringy, "Wilds")["errors"], ["regions: not an array"]),
@@ -558,6 +561,9 @@ func _spaces() -> void:
 		"a location added to a region that is not there is refused")
 	_check(_same(rd.add_location(_module(), 0, "")["errors"], ["name: missing or empty"]),
 		"a location with no name is refused")
+	_check(_same(rd.add_location(_module(), 0, "boat")["errors"],
+		["name: 'boat' is already used by another location"]),
+		"a location named the way another in its region is spelled is refused")
 
 	# A new space is one the engine can load the moment it exists.
 	doc = _module()
@@ -732,6 +738,14 @@ func _places() -> void:
 	_check(_json(rd.spaces_of(doc, 0, 1)[0]["action_params"]) == _json(["Haven", "Dock", "Dock_000"]),
 		"and the journey that named it was rewritten")
 	_check(rd.report(doc)["errors"].empty(), "a renamed region keeps the module loadable")
+	_check(_same(rd.rename_place(_module(), {"region": 1}, "tempest")["errors"],
+		["name: 'tempest' is already used by another region"]),
+		"renaming a region onto another's name is refused, without case")
+	_check(_same(rd.rename_place(_module(), {"region": 0, "location": 1}, "boat")["errors"],
+		["name: 'boat' is already used by another location"]),
+		"renaming a location onto another's in the same region is refused")
+	_check(rd.rename_place(_module(), {"region": 0, "location": 1}, "Sea").ok,
+		"while a location's own name is not a duplicate of itself")
 
 	# A region's and a location's description is written with the name: the two
 	# are the record's own fields. A space's prose is its `text`, so a

@@ -51,10 +51,15 @@ func _ready() -> void:
 	set_column_expand(0, false)
 	set_column_min_width(0, min_name_width)
 	fitting.measure(self)
-	connect("resized", self, "_fit_name_column")
+	# A panel that is taken out of the app and put back is readied again, so the
+	# wires are made once rather than once a visit.
+	if not is_connected("resized", self, "_fit_name_column"):
+		connect("resized", self, "_fit_name_column")
 	_fit_name_column()
-	connect("item_selected", self, "_on_item_selected")
-	connect("item_activated", self, "_on_item_activated")
+	if not is_connected("item_selected", self, "_on_item_selected"):
+		connect("item_selected", self, "_on_item_selected")
+	if not is_connected("item_activated", self, "_on_item_activated"):
+		connect("item_activated", self, "_on_item_activated")
 
 
 #FUNCTION: The table's headings and the words an empty one says
@@ -106,6 +111,42 @@ func show_rows(rows: Array, select_index := -1) -> void:
 	filling = false
 
 
+#FUNCTION: Rows nested under their parents
+#Params: one dictionary per row - {index, name, contents, depth}, the depth being
+#	how far under the table's first level the row sits (1 for a row of its own) -
+#	and the index to select, if any
+#Notes: A container's contents are shown under it, as a tree shows what a thing
+#	holds, so a list of things reads as what is placed and what each one holds
+#	rather than as one flat run of indented rows. The table is the same code every
+#	list uses; only where a row sits differs.
+func show_nested_rows(rows: Array, select_index := -1) -> void:
+	filling = true
+	clear()
+	var root = create_item()
+	var parents = [root]
+	var chosen = null
+	for row_data in rows:
+		var depth = int(row_data.get("depth", 1))
+		while parents.size() > depth:
+			parents.pop_back()
+		var parent = parents[parents.size() - 1]
+		var index = int(row_data.get("index", -1))
+		var row = create_item(parent)
+		row.set_text(0, str(row_data.get("name", "")))
+		row.set_text(1, str(row_data.get("contents", "")))
+		row.set_metadata(0, index)
+		parents.append(row)
+		if index == select_index:
+			chosen = row
+	_size(rows.size())
+	_fit_name_column()
+	if not rows.empty():
+		if chosen == null:
+			chosen = root.get_children()
+		chosen.select(0)
+	filling = false
+
+
 #FUNCTION: No rows
 #Notes: For a host that has something to say instead of rows - a file it could not
 #	read - so the table is cleared and sized to nothing the same way a fill does it.
@@ -124,6 +165,40 @@ func selected_index() -> int:
 	return int(row.get_metadata(0))
 
 
+#FUNCTION: One row's words
+#Params: the row's index, what the name column says and what the contents column
+#	says
+#Notes: For a host whose fields are shown under the table: the row says what its
+#	fields now hold while the author types, without a fill that would move the pick
+#	off the row being worked on.
+func set_row_texts(index: int, name: String, contents: String) -> void:
+	var row = _row_with_index(get_root(), index)
+	if row == null:
+		return
+	row.set_text(0, name)
+	row.set_text(1, contents)
+	_fit_name_column()
+
+
+# The row a fill gave this index, at any depth. The root is the tree's hidden one
+# and carries no index, so a row is what has a parent.
+func _row_with_index(item: TreeItem, index: int) -> TreeItem:
+	if item == null:
+		return null
+	if item.get_parent() != null and item.get_metadata(0) != null \
+			and int(item.get_metadata(0)) == index:
+		return item
+	var child = item.get_children()
+	while child != null:
+		var found = _row_with_index(child, index)
+		if found != null:
+			return found
+		child = child.get_next()
+	return null
+
+
+# Every row, at any depth: what a container holds is as much a row of the table as
+# what is placed, and the table has to make room for both.
 func row_count() -> int:
 	var root = get_root()
 	if root == null:
@@ -131,8 +206,17 @@ func row_count() -> int:
 	var count = 0
 	var row = root.get_children()
 	while row != null:
-		count += 1
+		count += 1 + _rows_under(row)
 		row = row.get_next()
+	return count
+
+
+func _rows_under(item: TreeItem) -> int:
+	var count = 0
+	var child = item.get_children()
+	while child != null:
+		count += 1 + _rows_under(child)
+		child = child.get_next()
 	return count
 
 
@@ -167,12 +251,23 @@ func _fit_name_column() -> void:
 	if root != null:
 		var row = root.get_children()
 		while row != null:
-			widest = max(widest, _text_width(row.get_text(0)))
+			widest = max(widest, _widest_name(row))
 			row = row.get_next()
 	var width = int(max(min_name_width, widest + int(get_constant("item_margin")) * 2))
 	if rect_size.x > 0.0:
 		width = int(min(width, rect_size.x * name_width_share))
 	set_column_min_width(0, width)
+
+
+# The widest name at or under a row: a container's contents are rows too, and the
+# column has to show what they say as well.
+func _widest_name(item: TreeItem) -> int:
+	var widest = _text_width(item.get_text(0))
+	var child = item.get_children()
+	while child != null:
+		widest = max(widest, _widest_name(child))
+		child = child.get_next()
+	return widest
 
 
 func _text_width(text: String) -> int:

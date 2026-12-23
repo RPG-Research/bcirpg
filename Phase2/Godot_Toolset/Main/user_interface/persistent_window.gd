@@ -14,6 +14,11 @@
 #	cut them off. The bar, the panel's body, the window's edge and the top borders
 #	are fitted to the buttons whenever the theme changes, and a maximised panel
 #	keeps the bar's height above it.
+#	A maximised panel fills the room below its host's header and no more: the
+#	app's menu row is the header, the window was opened from it, and it stays
+#	readable while a window fills the app. Maximising is also asking to be seen,
+#	so the panel comes to the front as it fills the room, however the toggle was
+#	reached.
 
 extends Control
 
@@ -119,7 +124,24 @@ func fit_chrome() -> void:
 	get_node("Row").margin_top = -(height + CHROME_ROW_MARGIN)
 	chrome_bezel_top = height + CHROME_BAR_MARGIN + CHROME_BEZEL_GAP
 	if is_maximized():
-		margin_top = chrome_bezel_top
+		margin_top = maximized_top()
+
+
+# The room a maximised panel takes at the top: the title bar's own room below the
+# host's header. The header is what the host keeps above its windows - the app's
+# menu row - and no window reaches over it; a host that keeps nothing above its
+# windows, as a test's does, leaves the bar's room alone.
+func maximized_top() -> float:
+	return _header_height() + chrome_bezel_top
+
+
+# How far down the host's header reaches, as the host reports it: only a host
+# that keeps something above its windows says.
+func _header_height() -> float:
+	var host = get_parent()
+	if host != null and host.has_method("header_height"):
+		return float(host.header_height())
+	return 0.0
 
 
 # The height of the window buttons under the theme in effect. The close button
@@ -202,9 +224,13 @@ func toggle_maximize() -> bool:
 		anchor_right = 1.0
 		anchor_bottom = 1.0
 		margin_left = CHROME_BEZEL
-		margin_top = chrome_bezel_top
+		margin_top = maximized_top()
 		margin_right = -CHROME_BEZEL
 		margin_bottom = -CHROME_BEZEL
+		# The window the author maximised is the one they are working in, so the
+		# window it was opened from does not stay over it.
+		if get_parent() != null:
+			raise()
 	else:
 		anchor_left = normal_state["anchor_left"]
 		anchor_top = normal_state["anchor_top"]

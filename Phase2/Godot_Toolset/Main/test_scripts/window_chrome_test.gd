@@ -459,6 +459,41 @@ func _ready() -> void:
 	_check(left_panel.get_index() > right_panel.get_index(), "and the press reaches the window again once it is gone")
 	yield(_release_at(left_body), "completed")
 
+	# A window is maximised by its title bar, and maximising is a command on that
+	# window: it fills the room below the app's header and comes to the front of
+	# the windows in it. The menu row is the header - where the window was opened
+	# from - so a maximised window starts under it and never draws over the menus.
+	yield(_move_to(right_body), "completed")
+	yield(_press_at(right_body), "completed")
+	yield(_release_at(right_body), "completed")
+	_check(right_panel.get_index() > left_panel.get_index(), "the other window is in front to begin with")
+	yield(_move_to(left_bar), "completed")
+	yield(_press_at(left_bar), "completed")
+	yield(_release_at(left_bar), "completed")
+	yield(_press_at(left_bar, BUTTON_LEFT, true), "completed")
+	_check(left_panel.is_maximized(), "a double-click on the title bar maximises the window")
+	yield(_release_at(left_bar), "completed")
+	var menu_bottom = menu.get_node("MenuBar").get_global_rect().end.y
+	_check(left_panel.get_node("move").get_global_rect().position.y >= menu_bottom,
+		"and the maximised window starts below the menu row")
+	_check(left_panel.margin_left >= 10.0 and left_panel.margin_bottom <= -10.0,
+		"while the chrome's bezel is kept on the other sides")
+
+	# The toggle brings the panel forward by itself rather than relying on a press
+	# having raised it already: the window button and a screen's own call reach the
+	# same toggle, and the window the author just filled the app with is the one
+	# they are working in.
+	left_panel.toggle_maximize()
+	_check(not left_panel.is_maximized(), "the maximised window toggles back to its place")
+	yield(_move_to(right_body), "completed")
+	yield(_press_at(right_body), "completed")
+	yield(_release_at(right_body), "completed")
+	_check(right_panel.get_index() > left_panel.get_index(), "with the other window in front")
+	left_panel.toggle_maximize()
+	_check(left_panel.is_maximized() and left_panel.get_index() > right_panel.get_index(),
+		"and maximising it brings it to the front")
+	left_panel.toggle_maximize()
+
 	print("--- %d failure(s) ---" % failures)
 	if failures > 0:
 		OS.exit_code = 1
