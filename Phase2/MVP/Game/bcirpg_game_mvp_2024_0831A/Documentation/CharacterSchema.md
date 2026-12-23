@@ -169,23 +169,130 @@ It does not start a game: the new game
 screen chooses the module, the genre and the character, and carries the **Start Game** button, so a
 character prepared here is played from there. The picker is its only door — the main menu carries
 no Characters entry — so **Back** returns to whatever opened it (`GameCurrent.return_path`), which
-is the picker. Its actions are one stack down the left side, the game's screen convention, with the
-system picker and the sheet beside it:
+is the picker. Its actions are one stack down the left side, the game's screen convention — **Roll
+Character** first, then **Open**, **Save**, **Export CSV** and **Back** — with the system picker
+and the sheet beside it:
 
 - the **system picker** comes from `GSP.get_game_options()`, starting on the character's own
   system, or the player's setting for a character that does not have one yet. Switching systems
   rebuilds the sheet, because the rows and what they mean differ; values are not carried across.
+  A row says the id and the English name together — `BCIRPG_PERCENTILE  —  BCI Native System` —
+  because the id is the notation the sheet is written in and the name is what a player calls it;
+  the names are a `SYSTEM_NAMES` map in `_userFiles/GSP_test.json`, beside the `GAMES` list the
+  picker is built from, and the same two functions (`get_game_name`, `get_game_label`) spell them
+  wherever a screen names a system. What the picker answers with is the id, which rides along as
+  the item's metadata rather than being read back out of the text, so a document still stores
+  `"system": "BCIRPG_PERCENTILE"` (`get_game_shown` is the name alone, which is what a list row
+  has room for). A system the library gives no name is shown as its id, the notation a character
+  was written in — the same rule as `_select_system`'s. The genre library is the twin of this:
+  `GENRE_NAMES` in `_userFiles/GAL_test.json`, offered the same way on the new game screen and in
+  the settings screen's default.
 - the **sheet** is the chosen system's rows for a blank character (the backend list for
   percentile, the system's own abilities otherwise) and the character's own rows for a character
   that already has capabilities, with capacity panels for the capabilities that carry panel
   fields. Converted backend values (`Game_Name` of `NA`) are not rows: the conversion writes them
   again when the sheet is read.
+- a **row** of the sheet is the id it is read back by, what the ability means and the format its
+  value takes, and the value itself — `ST (Strength)  —  0-99  0`. The id rides along as the label's
+  `row_key` metadata rather than being read back out of the words shown, and the value's box is
+  named `Row_Value`, so a sheet is read by what each row *is* and the words beside it are free to
+  change. Where the words come from is the library, a per-system `SYSTEM_SHEETS` block in
+  `_userFiles/GSP_test.json` beside `GAMES` and `SYSTEM_NAMES` (`get_ability_name`,
+  `get_ability_format`, `get_ability_label`, `get_ability_roll`, `get_attribute_pool`): the id a
+  document keeps, the word a player reads (`GSAL_Root.gd`'s fourteen for the BCI system, the
+  standard six for the others), and the format a value is written in (`0-99`, `1-20`, `#D+#`), with
+  a system that fixes a pool of dice saying so in a `generation` block among them. A row the
+  library does not name has no word and no format — a foreign column another table's sheet carries
+  (`COMEDY`, `LUCK`) and a value the sheet derives rather than enters (a percentile `Health`, read
+  off `CO`) are not written in this system's notation. The third thing a row says, in that last
+  place, is **the value it already carries** when it carries one: the format (`#D+#`) is what a
+  value that has still to be entered is written in, so a row whose value is a dice expression states
+  the dice instead, and the row reads as the character — `AGILITY (Agility)  —  2D+0` beside the
+  `10` those two dice came to (`get_ability_label`'s third parameter, `_row_notation`). A sheet
+  written by hand, and every row whose value is a plain number (BFRPG's `1-20`, the percentile
+  sheet's `0-99`), keeps the format, which is still what the player types in.
+- **Roll Character** is the one button that generates values, and it makes a whole character: the
+  system's dice are rolled or dealt across the sheet, a profession is drawn from the system's own
+  list, and a name is assembled from its own parts. This is the screen a player with BCI equipment
+  uses, where typing is the worst part of the sheet, so a character is made in one press rather
+  than a field at a time; the keyboard comes back to the button afterwards, so a roll that did not
+  please is one more press. **A new character form opens with that roll already made** — this
+  screen is where a character is made, so the sheet it opens is a character rather than blanks to
+  be filled — and only a form with no document behind it is rolled: a character the picker's
+  **Edit…** hands over is opened as it is. Changing the system picker is not a new form: it rebuilds
+  the sheet for that system's rows, and says which, rather than rolling a character the player has
+  not asked for in that system. What it makes is what `SYSTEM_SHEETS` says the system has:
+  - the **rule** belongs to the system, not to the ability — a BFRPG sheet rolls three d6 for any
+    of its six, a percentile sheet its two d10s for any of its fourteen — and it is written the
+    way the roller takes dice, one die per entry (`D6,D6,D6`, `D10,D10`). It runs through a
+    `DieManager` of the screen's own (not the game's `DiceRoller`, which belongs to a play that has
+    begun): a percentile rule is read the way the game reads one, two d10s as tens and ones,
+    **0–99**, and any other rule is the sum of the dice it names. A row the library does not name
+    has no rule, and a system that states no rule per row rolls nothing row by row.
+  - the **pool** is the other way a system generates its values, and it is the whole character's
+    rather than any row's: OpenD6 hands out **eighteen dice** for six attributes with no attribute
+    below **1D** or above **5D**, so the dice are dealt across the sheet once (`generation.
+    attribute_pool`, read by `get_attribute_pool`) instead of being rolled per row. The dealing is
+    one function for any system that fixes a pool (`globalScripts/Character_Roller.gd`): every row
+    starts at the pool's floor and what is left over is dealt a die at a time to a row with room,
+    which is a table's "roll again if that one is at its cap" with the rerolling taken out, and
+    cannot spin on a pool that is nearly full. Dealing chooses the dice, and a second pass **rolls
+    them**: what the row's box shows is the number its dice came to (`roll_totals`, the sum of the
+    faces), so a dealt row is a value the player can read rather than a pool to interpret — and the
+    dice are not lost by being summed. They stay on the character as the row's pool, which is what
+    the system's conversion reads whenever the sheet is read and what the exported csv writes in the
+    system's own notation (`2D+1`), so the same `PHYSIQUE 3D+0` converts to the same `STR` before
+    and after this changed. Nothing at play reads a die: the fourteen play values are integers the
+    conversion made once. A pool that does not fit the sheet — more dice than
+    its rows can hold, or fewer than their floors — is refused and said, not clamped: clamping
+    would spend only some of the dice the system hands out, and leave the character holding dice it
+    was given but never dealt. A system that rolls each row itself states no pool, and one the
+    library lists with nothing known about it rolls nothing at all, which the screen says rather
+    than leaving blank rows.
+  - the **professions** are the system's list. What a character of a system *is* belongs to the
+    system, so the value is a draw from its own list rather than a word the player invents.
+  - a **name** is assembled rather than listed: four lists of syllables (`given_start`,
+    `given_end`, `family_start`, `family_end`) make a given name and a family name, so the names a
+    system can make are its own and are not exhausted by any list of them.
+  - **QUOTE** is not generated: nothing in the library is a source of one, and a quote is the
+    player's own words about the character.
+  The sheet is then **built again from what was rolled** rather than patched row by row — what was
+  rolled is read back into the character the way **Save** reads it, and the rows are rebuilt the
+  way **Open** builds them. That is what makes a derived value follow the value it comes from (a
+  percentile sheet's `Health`, read off `CO`), and it is why a roll leaves a sheet the shape an
+  opened document has (a percentile character gains its `Health`, `Defense` and `Vision` rows).
+  A roll only ever fills a value in: a system with no list to draw on leaves what was there alone.
+  What it overwrites is everything it can: a character opened from a document is re-rolled whole,
+  name and profession included.
 - **Open** takes a `.json` document (applied to the character, picker follows its system) or a
   `.csv` sheet (shown in rows, to be read in on Save). **Save** writes the document, and **Export
   CSV** writes the sheet in its notation — so a document that was opened, or a sheet that was
   saved, is what play begins from when the new game screen starts it. What a character carries is
   not the sheet's: a document's `inventory` comes in with it and goes out with the next save of it,
   because the sheet is the sheet.
+- the screen is shown in the **player's theme**, at the player's text size, the way every screen is:
+  `GlobalSaveInstance.apply_display` puts the chosen theme on each `Control` as it enters the tree,
+  and the scene carries the game's Dark theme as its own, so a run that shows this screen with no
+  singleton to ask — the scene preview in the editor, anything that instances it — draws in the
+  game's theme rather than in Godot's default one. This screen was the one screen that carried no
+  theme of its own.
+- the screen's **chrome** is set off from the sheet by two bars — `TitleBand` across the top and
+  `StatusBand` across the bottom, each a `Panel` over the background, `mouse_filter = 2` (nothing to
+  click, nothing to swallow), spanning the window's full width, with the title and the status line
+  centered in their own bar. Both are drawn in **one** surface, so "a bar" has one answer rather
+  than one per bar: the theme's own panel (`Panel/styles/panel`), its colour raised a little toward
+  the colour that theme writes text in (`CharacterEditor._bar_style`). That is read from the theme
+  rather than written here, because a colour written here is a bar only in the themes it suits — the
+  bars were a white wash, which is no bar at all over the Light theme's white ground.
+  The bars and the action column are **fitted to the theme** as the screen is shown and again
+  whenever the theme changes (`_fit_the_chrome`, from `_ready` and from
+  `NOTIFICATION_THEME_CHANGED` — a text size is a font put into the theme, not a setting a screen is
+  told about, which is how the player changing it arrives). Each bar is **one line** of the theme's
+  font plus the air the bars were drawn with at the size the game ships, and the column is as wide
+  as its longest word ("Roll Character" needs 230px of the 240 it has at the shipped size, and half
+  again as much at the largest size the player can choose), with the header row, the sheet and the
+  status line all beginning where it ends. A message that wraps is clipped by the one-line bar,
+  which is what the validation errors do (see the open questions).
 
 ## Not here yet
 
@@ -202,3 +309,6 @@ system picker and the sheet beside it:
 | 1 | A character is listed and picked on the picker, which is where one is made and where the editor is reached from. Should a character also be editable from that list — the way the saves list is only a list, and editing one is the game's business — rather than only replaceable by importing another document? **Answered: yes, Edit… on the list.** Everything editing needed was already on the screen — the selected document's path (`chosen_path()`) and the trip back (`return_path`) — and the alternative was not editing at all: importing a document makes a second file where the first was the character. What the saves list does not have is the same thing for the same reason in reverse: a save is the game's, and the game is where one is picked up, while a character is the player's and this screen is the only place the player meets one. So **Edit…** stands beside **New Character…**, both hand the editor one thing — which document to open, `GameCurrent.edit_character_path`, empty for a blank sheet — and the editor is one screen with two doors rather than two doors with two behaviours. |
 | 2 | Does `system` belong in the document at all, or should the sheet record the notation per capability? One per character matches one per module, and a foreign sheet imports in one system at a time. |
 | 3 | The editor's system picker offers `GSP.get_game_options()` — the systems the library lists, which may have no converter (`ItemSchemas.md` §11, question 13). Should the game refuse a system it cannot convert, or accept it as a notation it displays unchanged? |
+| 4 | What are a system's ability numbers when they are generated? BFRPG's three d6 is that table's own rule and is taken as it stands. For the BCI system the numbers are taken to be **0–99**, which is a choice rather than a finding: the engine's percentile roll is two d10s and is read as 0–99, while `GSAL_Root.gd`'s sheet range is 0–100 (and the crit bands `make_player_check` reads, `≤5` and `≥95`, are lopsided in the way a 1–100 reading would not be) — and nothing in the repo states a generation rule anywhere, so no reading is better founded than another yet. It lives in the data, so it can be revised as information surfaces. **Answered for OpenD6 (2026-12-22):** its eighteen attribute dice, 1D to 5D each, are stated in the library's `generation` block (`Character_Roller.gd` deals them) — the rulebooks' own fixed allocation, which is a pool rather than a dice expression, so what a rolled OpenD6 character's numbers *are* is settled. What that leaves is the **pips**: the rulebooks let a die be converted into three +1 bonuses, and the sheet's `#D+#` format has room for them, while the pool as written deals whole dice only — so a rolled OpenD6 attribute has no bonus, and whether one should is open. **Also settled (2026-12-22): the dealt dice are rolled, and the total is what the box shows** — `roll the total, keep the dice count`. The row reads `11` for `3d6`, because a row's value is the character's value and at play that value is an integer, no matter how it was arrived at; the dice stay on the character as the row's pool, which is the generation record and what the conversion reads, so `PHYSIQUE 3D+0` converts to the same `STR` whether or not the number beside it is on screen. A value the player *types* in the notation is a pool and carries no rolled number, and the exported csv keeps Phase 1's pool form. What is still open is whether the sheet should *show* the pool beside the number — **answered (2026-12-22): yes, in the label.** A row that carries a value in the system's notation says that value where the format was (`AGILITY (Agility)  —  2D+0`, box `10`), so the row reads as the character rather than as a form with a number typed into it; a row whose value is a plain number, and a sheet written by hand, keep the format a value is typed in (`#D+#`, `1-20`, `0-99`). |
+| 5 | Are the lists a rolled character is made from the right ones, and are they the tool's or the system's? The professions are the repo's own examples (`characterFiles_2025_1123ABU`: Bilbo the Burglar, Gandalf the Wizard, Falstaff the Fool, Justy the Healer), and the name parts are a first draft written to show the mechanism — the BCI and BFRPG lists are the same twelve syllables today, which nothing requires. |
+| 6 | The status bar holds one line, and this screen writes messages longer than that: a document that will not validate is refused with every reason it has, and only the first line is readable. **Answered (2026-12-22): one line is what a bar holds, and one line is enough.** The bar is one line of the theme's font and grows with the player's text size, so what it holds is never cut off — but a message that *wraps* still is, and this screen writes wrapped messages. What to do with a message longer than a line — shorten it to what fits, or put the long ones where a player can read them (a log, a panel, the file picker's own error) — is a problem for later. **Measured (2026-12-22):** at the shipped text size the bar reads about **45 characters**, and the line first written for a pool roll, `Rolled a name, a profession, 18 dice across 6 abilities.` (54), was cut off after "across 6" — so that line was shortened to what the bar holds (`…18 dice spent.`, 43), which is the shortening half of this question being used rather than answered. |

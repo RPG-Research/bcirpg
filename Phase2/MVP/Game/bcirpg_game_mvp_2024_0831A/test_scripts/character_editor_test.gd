@@ -15,19 +15,27 @@ extends Node
 
 const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
 const Editor_Scene = preload("res://Screens/CharacterEditor.tscn")
+const Game_Layer := preload("res://globalScripts/GSP_Lookups.gd")
 
 const OD6_SHEET = "res://_userFiles/characterFiles_2025_1123ABU/FalstaffOD6_data.csv"
+#The six attributes OpenD6's pool is dealt across, in the order the sheet shows.
+const OD6_ABILITIES = ["AGILITY", "COORDINATION", "PHYSIQUE", "CHARISMA",
+	"INTELLECT", "ACUMEN"]
 const PLAYER_SETTING = "OPEND6"
 const PERCENTILE = "BCIRPG_PERCENTILE"
 const SHEET_DIR = "user://characters"
 #Where this screen is opened from, and where it goes when nothing opened it.
 const PICKER_PATH = "res://Screens/CharacterPicker.tscn"
 const MENU_SCENE = "res://Screens/MenuScreen.tscn"
+#The theme whose ground is the colour a white wash was, which is the one the bars
+#	used to disappear into.
+const LIGHT_THEME = "res://assets/Themes/Light Theme/ui_controlNode_light_theme.tres"
 
 var failures = 0
 var editor = null
 var pc = null
 var settings = null
+var GSP = null
 
 
 func _ready() -> void:
@@ -40,6 +48,7 @@ func _run() -> void:
 	print("--- character editor test ---")
 	pc = get_node("/root/PlayerCharacter").pc
 	settings = get_node("/root/GlobalSaveInstance").settingsInstance
+	GSP = Game_Layer.new()
 	_empty_dir(SHEET_DIR)
 	_check(settings.game_selection == PLAYER_SETTING,
 		"the player's setting is the OpenD6 default this test assumes")
@@ -50,9 +59,110 @@ func _run() -> void:
 		"the picker lists the library's three systems")
 	_check(_picker_system() == PLAYER_SETTING,
 		"a character with no system of its own is edited in the player's setting")
+	_check(_picker_row() == PLAYER_SETTING + "  —  OpenD6 System",
+		"and the row it rests on says the id and the English name the library gives it")
+	#What a screen shows about a system: the id is the notation a document stores
+	#	and what the picker answers with, the name is what a player reads.
+	_check(GSP.get_game_name(PERCENTILE) == "BCI Native System"
+			and GSP.get_game_label(PERCENTILE) == PERCENTILE + "  —  BCI Native System",
+		"a system the library names is shown with its name")
+	_check(GSP.get_game_name("GURPS") == "" and GSP.get_game_shown("GURPS") == "GURPS"
+			and GSP.get_game_label("GURPS") == "GURPS",
+		"and one the library has no name for shows as its id, the notation it is written in")
 	_check(_labels() == ["NAME", "PROFESSION", "QUOTE", "AGILITY", "COORDINATION",
 		"PHYSIQUE", "CHARISMA", "INTELLECT", "ACUMEN"],
 		"a blank OpenD6 sheet is the identity rows and the system's six abilities")
+
+	#What a row says about itself comes from the library: the word an ability has
+	#	in the BCI system, the format a value is written in, and the rule that
+	#	generates one. The rule is the system's, so it is answered for the system
+	#	rather than for each ability, and an id the library does not name has none.
+	_check(GSP.get_ability_name(PERCENTILE, "ST") == "Strength" and
+		GSP.get_ability_format(PERCENTILE) == "0-99" and
+		GSP.get_ability_roll(PERCENTILE, "ST") == "D10,D10" and
+		GSP.get_ability_roll(PERCENTILE, "HEALTH") == "" and
+		GSP.get_ability_roll("GURPS", "ST") == "" and
+		GSP.get_ability_format("GURPS") == "",
+		"the library is where an ability's word, format and generation rule live")
+	_check(GSP.get_ability_label("BFRPG", "STR") == "STR (Strength)  —  1-20" and
+		GSP.get_ability_label("BFRPG", "LUCK") == "LUCK",
+		"a row's words come from it too, and a row it does not name is its own id")
+	#A row of a sheet that opens is a row of a character, not of a form: it says
+	#	what the ability is, and the dice the roll dealt to it, in place of the
+	#	format (#D+#) a value that has still to be entered is written in.
+	_check(_says_for("AGILITY").begins_with("AGILITY (Agility)  —  ") and
+		_notation_for("AGILITY").ends_with("D+0") and
+		int(_notation_for("AGILITY").get_slice("D", 0)) >= 1,
+		"a row says what the ability is, and the dice the roll dealt to it")
+	#A system generates its values one of two ways. OpenD6 takes the other one: no
+	#	rule runs down its rows, because the dice are the whole character's --
+	#	eighteen of them, dealt across the six attributes.
+	var od6_pool = GSP.get_attribute_pool(PLAYER_SETTING)
+	_check(GSP.get_ability_roll(PLAYER_SETTING, "AGILITY") == "" and
+		int(od6_pool.get("dice", 0)) == 18 and int(od6_pool.get("floor", -1)) == 1 and
+		int(od6_pool.get("ceiling", -1)) == 5 and int(od6_pool.get("die", 0)) == 6,
+		"OpenD6 states no rule for a row: the library fixes a pool of eighteen d6 for it, 1D to 5D")
+	_check(GSP.get_attribute_pool("BFRPG").empty() and GSP.get_attribute_pool("GURPS").empty(),
+		"and a system that rolls each row itself, or is not in the library at all, fixes no pool")
+	_check(_roll_buttons() == [],
+		"and no row of a sheet carries a button of its own: one button rolls the character")
+
+	#One press fills a whole character in. This is the screen a player with BCI
+	#	equipment uses, where typing is the worst part of it, so what a roll makes
+	#	is what the system keeps: its own name parts, its own professions, and its
+	#	own dice dealt across the sheet. What is checked of the deal is the property
+	#	the pool promises rather than one particular spread, since dice cannot be
+	#	seeded from outside the roller.
+	_roll_character()
+	_check(_status() == "Rolled a name, a profession, 18 dice spent.",
+		"a roll says what the pool spent, not how many rows it filled in")
+	_check(_value_for("PROFESSION") in GSP.get_professions(PLAYER_SETTING),
+		"the profession it rolls is one of the system's own")
+	_check(_name_made_of(_value_for("NAME"), GSP.get_name_parts(PLAYER_SETTING)),
+		"and the name it rolls is assembled from the system's own parts")
+	var dealt = _pool_per_row(OD6_ABILITIES)
+	_check(dealt.size() == 6 and _dice_sum(dealt) == 18,
+		"with all eighteen dice of the pool landing on the six attributes")
+	_check(_every_within(dealt, 1, 5),
+		"and nothing below the 1D an attribute starts at or above the 5D a human is capped at")
+	#What the sheet shows of a rolled row is the number its dice came to rather than
+	#	the dice: the dice are how the character was made, and a number is what every
+	#	other sheet in this game shows. So a row dealt 3D reads 3 to 18, and never
+	#	the notation it would be typed in.
+	var totals = _totals_per_row(OD6_ABILITIES)
+	_check(totals.size() == 6 and _within_its_dice(dealt, totals),
+		"and each attribute reads the number its own dice came to, not the dice themselves")
+	#What the row says beside that number is the dice it was dealt: a row that
+	#	carries a value in the system's notation states the value where the format
+	#	was, so the label and the box together are the character (3D, and the number
+	#	those three dice came to) rather than a form with a number typed into it.
+	var said = []
+	var pools = []
+	for i in range(OD6_ABILITIES.size()):
+		said.append(_notation_for(OD6_ABILITIES[i]))
+		pools.append(str(dealt[i]) + "D+0")
+	_check(said == pools,
+		"and each row says its own dice in place of the #D+# it would be typed in")
+	#What was dealt reaches the numbers the game plays with: the conversion reads
+	#	the pool rather than the number the sheet shows, so a dealt 3D is 50 on the
+	#	backend scale the percentile system keeps, which is how any #D+# value is
+	#	read. Nothing at play cares what dice a value came from: the character keeps
+	#	its backend values as integers, and the dice are how they were arrived at.
+	_check(dealt.size() == 6 and
+		_cap_score(CharacterDocument.document(editor.character), "AG") == (dealt[0] - 1) * 25,
+		"and a dealt pool converts to the same backend value the hand-typed notation would")
+
+	#A sheet the pool does not fit: eighteen dice across three abilities caps at
+	#	fifteen, so nothing is dealt rather than the pool being clamped, and the
+	#	screen says so instead of leaving the rows blank and unexplained.
+	var short_path = SHEET_DIR + "/three_abilities.csv"
+	_write_text(short_path, "NAME,PROFESSION,QUOTE,AGILITY,COORDINATION,PHYSIQUE\nShorty,,,1D+0,2D+0,1D+0\n")
+	editor._on_FileDialog_file_selected(short_path)
+	_roll_character()
+	_check(_status() == "No dice dealt: the pool of 18 does not fit.",
+		"a pool the sheet cannot take is refused, and the screen says which pool")
+	_check(_dice_per_row(["AGILITY", "COORDINATION", "PHYSIQUE"]) == [1, 2, 1],
+		"and nothing is dealt: what the sheet already held is what it holds")
 
 	#A csv is another table's sheet: its columns become the rows to read in.
 	editor._on_FileDialog_file_selected(OD6_SHEET)
@@ -61,6 +171,10 @@ func _run() -> void:
 		"opening a csv shows the columns the file has, in its order")
 	_check(_value_for("AGILITY") == "2D+1" and _value_for("ACUMEN") == "4D+0",
 		"with the values the sheet gives")
+	_check(_says_for("COMEDY") == "COMEDY" and _says_for("NAME") == "NAME",
+		"a column that is not this system's is its own id, with nothing to roll")
+	_check(_says_for("AGILITY") == "AGILITY (Agility)  —  #D+#",
+		"while a column the picker's system names says its word and its format")
 
 	editor._on_Save_Button_pressed()
 	var path = SHEET_DIR + "/falstaff.json"
@@ -90,16 +204,80 @@ func _run() -> void:
 		"and the sheet comes back as the rows it was saved from")
 	_check(_value_for("PHYSIQUE") == "2D+2" and _value_for("NAME") == "Falstaff",
 		"with the values it was saved with")
+	_check(_notation_for("AGILITY") == "2D+1" and _notation_for("PHYSIQUE") == "2D+2",
+		"and a row that carries dice says them where the format to type in was")
 	editor._on_Save_Button_pressed()
 	_check(_cap_summary(CharacterDocument.load_path(path).doc) == first_save,
 		"saving a character that was just opened writes the same document")
 
+	#A character that was rolled is kept as it was rolled: the sheet shows the
+	#	numbers the dice came to, and the dice themselves are the character's own
+	#	record of how it was made. So a roll survives a save and an open -- the
+	#	numbers come back as they were, the dice behind them stay the same, and the
+	#	values the game plays with convert from those dice and not from the numbers.
+	yield(_new_character(), "completed")
+	var rolled_dealt = _pool_per_row(OD6_ABILITIES)
+	var rolled_totals = _totals_per_row(OD6_ABILITIES)
+	_check(rolled_dealt.size() == 6 and rolled_totals.size() == 6,
+		"a character opened as a new form arrives rolled, with six attributes dealt and rolled")
+	var rolled_path = SHEET_DIR + "/" + \
+		CharacterDocument.default_id(str(editor.character.name)) + ".json"
+	editor._on_Save_Button_pressed()
+	_check(File.new().file_exists(rolled_path),
+		"and a rolled character is a character Save writes like any other")
+	var rolled_doc = CharacterDocument.load_path(rolled_path)
+	_check(rolled_doc.ok, "with a document that validates")
+	_check(_cap_pool(rolled_doc.doc, "AGILITY") == rolled_dealt[0] and
+		_cap_rolled(rolled_doc.doc, "AGILITY") == rolled_totals[0],
+		"which carries both the dice the attribute was dealt and the number they came to")
+	editor._on_FileDialog_file_selected(rolled_path)
+	_check(_totals_per_row(OD6_ABILITIES) == rolled_totals,
+		"opening it shows the numbers the dice came to, not the dice")
+	_check(_pool_per_row(OD6_ABILITIES) == rolled_dealt,
+		"and the dice it was made of come back with it")
+	var said_back = []
+	var pools_back = []
+	for i in range(OD6_ABILITIES.size()):
+		said_back.append(_notation_for(OD6_ABILITIES[i]))
+		pools_back.append(str(rolled_dealt[i]) + "D+0")
+	_check(said_back == pools_back,
+		"and each row says those same dice beside the number, as it did when it was rolled")
+	_check(_cap_score(CharacterDocument.document(editor.character), "AG") ==
+		(rolled_dealt[0] - 1) * 25,
+		"so the values the game plays with are the same integers they were before the round trip")
+
 	#A percentile sheet keeps its numbers under their own labels.
 	yield(_new_character(), "completed")
 	_select_system(PERCENTILE)
+	_check(_status() == "Sheet rebuilt for " + PERCENTILE + "  —  BCI Native System.",
+		"switching system says it by id and name, the way the picker offers it")
 	_check(_labels() == ["NAME", "PROFESSION", "QUOTE", "AG", "APP", "CO", "QU", "MD",
 		"ST", "CH", "EM", "IN", "ME", "MX", "PR", "RE", "SD"],
 		"a blank percentile sheet is the identity rows and the backend abilities")
+	_check(_says_for("ST") == "ST (Strength)  —  0-99",
+		"a percentile row says the ability's word and the 0-99 its numbers are in")
+	#The rule is the system's: any of the fourteen rolls the same way. Dice cannot
+	#	be seeded from outside the roller, so what is checked is the range the
+	#	library's rule promises, and that the name and the profession came out of
+	#	the lists the system keeps.
+	_roll_character()
+	_check(_values_between(["AG", "APP", "CO", "QU", "MD", "ST", "CH", "EM", "IN", "ME",
+		"MX", "PR", "RE", "SD"], 0, 99),
+		"rolling a percentile character fills all fourteen abilities with 0 to 99")
+	_check(_status() == "Rolled a name, a profession, 14 values.",
+		"and the screen says how much of the character it filled in")
+	_check(_value_for("PROFESSION") in GSP.get_professions(PERCENTILE) and
+		_name_made_of(_value_for("NAME"), GSP.get_name_parts(PERCENTILE)),
+		"with a profession and a name of this system's own")
+	#The sheet is built again from what was rolled rather than patched row by row,
+	#	so a value the system derives follows the value it is derived from.
+	_check(_value_for("HEALTH") == _value_for("CO") and _value_for("CO") != "",
+		"and Health, which a percentile sheet derives rather than enters, follows the rolled CO")
+	yield(get_tree(), "idle_frame")
+	_check(editor.get_node("Actions/But_RollCharacter").has_focus(),
+		"with the keyboard back on the button, so a roll that did not please is one press away")
+	_check(_tab_walks_the_screen(),
+		"and Tab walks the buttons down the left and the sheet's own controls, and comes back round")
 	_set_value("NAME", "Tester")
 	_set_value("PROFESSION", "Prover")
 	_set_value("QUOTE", "It works.")
@@ -144,6 +322,10 @@ func _run() -> void:
 	_check(_value_for("SD") == "140" and _value_for("AG") == "10",
 		"and the scores come back under their own labels")
 	_check(_value_for("HEALTH") == "30", "with the derived value the document carries")
+	_check(GSP.get_ability_roll(PERCENTILE, "HEALTH") == "" and
+		GSP.get_ability_roll(PERCENTILE, "SD") == "D10,D10" and
+		_says_for("HEALTH") == "HEALTH",
+		"a value the sheet derives is no ability of the system's, so no rule generates it")
 	panel = _panel_named("FIREBALL")
 	_check(panel != null, "the capacity comes back as a panel, not as a row")
 	if panel != null:
@@ -160,6 +342,12 @@ func _run() -> void:
 			panel.get_node(rows + "Impact_Amount").text == "4" and
 			panel.get_node(rows + "Impact_Target").text == "one target",
 			"and its range, duration and impact")
+	#Rolling a character that was opened rolls the whole sheet again, and what the
+	#	character carries is the character's: the sheet is rebuilt, so a capacity
+	#	has to come back as the panel it went in as.
+	_roll_character()
+	_check(_panel_named("FIREBALL") != null and _value_for("SD") != "140",
+		"rolling an opened character rolls its sheet again and keeps its capacities")
 
 	#A document somebody else wrote: the sheet it describes is a row per
 	#capability, and only a capability that carries a use's fields is a panel.
@@ -178,6 +366,13 @@ func _run() -> void:
 		_check(panel.get_node(rows + "Uses_Max").text == "2" and
 			panel.get_node(rows + "Impact_Amount").text == "8",
 			"and the panel comes up with the use the document describes")
+	#What a roll does with a row is the library's answer, not the sheet's: a BFRPG
+	#	character's six abilities come off three d6, and a column the system does
+	#	not name -- a table's own, like this one's LUCK -- is no value of the
+	#	system's and is left as it was.
+	_check(GSP.get_ability_roll("BFRPG", "STR") == "D6,D6,D6" and
+		GSP.get_ability_roll("BFRPG", "LUCK") == "",
+		"a BFRPG character's abilities roll the system's three d6; a foreign column does not")
 	#What the character carries is the character's, not the sheet's: it comes in
 	#	with the document and goes out with the next save of it.
 	editor._on_Save_Button_pressed()
@@ -188,6 +383,22 @@ func _run() -> void:
 		int(inventory[0].get("charges_current")) == 2,
 		"the character's inventory comes with the character it was opened from")
 
+	#A system whose rule is a handful of dice: six abilities off three d6, and
+	#	nothing else on its sheet to generate. Dice cannot be seeded from outside
+	#	the roller, so what is checked is the range the library's rule promises.
+	yield(_new_character(), "completed")
+	_select_system("BFRPG")
+	_roll_character()
+	_check(_values_between(["STR", "INT", "WIS", "DEX", "CON", "CHR"], 3, 18),
+		"a BFRPG character's six abilities are rolled on three d6, 3 to 18")
+	_check(_status() == "Rolled a name, a profession, 6 values.",
+		"a roll says how many values of the sheet it filled in")
+	_check(_says_for("STR") == "STR (Strength)  —  1-20",
+		"and a row of a system whose values are plain numbers keeps the format to type in")
+	_check(_value_for("PROFESSION") in GSP.get_professions("BFRPG") and
+		_name_made_of(_value_for("NAME"), GSP.get_name_parts("BFRPG")),
+		"and the name and profession it makes are this system's own")
+
 	#A file that is not a character document is refused, not read halfway.
 	var bad_path = SHEET_DIR + "/not_a_character.json"
 	_write_text(bad_path, "{\"character_version\": 1, \"id\": \"broken\"}")
@@ -197,8 +408,10 @@ func _run() -> void:
 	_check(_labels().size() > 0, "and the sheet that was open is left alone")
 
 	#A new character, asked for the way the character picker asks for one. The
-	#	character a game is playing is not this screen's to edit, and a new one is
-	#	blank rather than an inheritance from whoever was made last.
+	#	character a game is playing is not this screen's to edit, and a new one
+	#	arrives already rolled -- this screen is where a character is made, so the
+	#	sheet it opens is a character rather than blanks to be filled -- rather
+	#	than an inheritance from whoever was made last.
 	var session = get_node("/root/GameCurrent")
 	pc.name = "In Play"
 	pc.id = "in_play"
@@ -213,10 +426,19 @@ func _run() -> void:
 	yield(_reopen(), "completed")
 	_check(_labels() == ["NAME", "PROFESSION", "QUOTE", "AGILITY", "COORDINATION",
 		"PHYSIQUE", "CHARISMA", "INTELLECT", "ACUMEN"] and
-		_value_for("NAME") == "" and _panel_named("") == null,
-		"a new character starts blank, not as whoever was made last")
+		_name_made_of(_value_for("NAME"), GSP.get_name_parts(PLAYER_SETTING)) and
+		_value_for("NAME") != "In Play" and _panel_named("") == null,
+		"a new character arrives already rolled, and not as whoever was made last")
+	var fresh = _pool_per_row(OD6_ABILITIES)
+	var fresh_totals = _totals_per_row(OD6_ABILITIES)
+	_check(fresh.size() == 6 and _dice_sum(fresh) == 18 and _every_within(fresh, 1, 5) and
+		_within_its_dice(fresh, fresh_totals) and
+		_value_for("PROFESSION") in GSP.get_professions(PLAYER_SETTING),
+		"and the pool is dealt and rolled across it as it opens, as pressing the button once would")
 	_check(_picker_system() == PLAYER_SETTING,
 		"and is edited in the player's setting, having no system of its own")
+	_check(editor.get_node("Actions/But_RollCharacter").has_focus(),
+		"with the keyboard on rolling a character, which is how one is made here")
 	_check(editor.get_node("Actions/But_Cancel").next_scene_path == PICKER_PATH,
 		"Back goes where this screen was opened from")
 	_check(session.edit_character_path == "" and session.return_path == "",
@@ -235,6 +457,8 @@ func _run() -> void:
 	_check(_value_for("NAME") == "Tester" and _value_for("SD") == "140",
 		"a character handed over to edit is opened, not started blank")
 	_check(_picker_system() == PERCENTILE, "in the system its document is written in")
+	_check(_status() == "Opened Tester (" + PERCENTILE + "  —  BCI Native System).",
+		"and the screen says which system it is, by id and name")
 	_check(editor.get_node("Actions/Save_Button").has_focus(),
 		"with the keyboard on saving the change, which is what this door is for")
 	_check(session.edit_character_path == "" and session.return_path == "",
@@ -246,6 +470,49 @@ func _run() -> void:
 	yield(_reopen(), "completed")
 	_check(editor.get_node("Actions/But_Cancel").next_scene_path == MENU_SCENE,
 		"a screen nothing opened goes back to the menu")
+
+	#The screen is shown in the player's own theme, and its chrome is drawn out of
+	#	that theme rather than out of numbers written here. The bars were a white
+	#	wash, which is no bar at all over a ground that is white - and they were one
+	#	height, measured against one font at one text size.
+	var title_bar = _bar_style("TitleBand")
+	var status_bar = _bar_style("StatusBand")
+	_check(title_bar == status_bar,
+		"the title bar and the status bar are drawn in one and the same surface")
+	_check(title_bar != _ground() and not _same_colour(title_bar.bg_color, _ground().bg_color),
+		"and that surface is set off from the ground the sheet is drawn on")
+	_check(_raised_from_the_ground(title_bar),
+		"being that ground itself, raised a step toward the colour the theme writes text in")
+	_check(editor.get_node("TitleBand").rect_size.y >= editor.get_node("Title").get_minimum_size().y
+			and editor.get_node("StatusBand").rect_size.y >= editor.get_node("Status").get_minimum_size().y,
+		"and each bar is tall enough for the one line of the theme's font it holds")
+
+	#And it is the theme's answer rather than this screen's: the bars change with the
+	#	theme the screen is put into, and come back with the one the player chose.
+	var player_theme = editor.theme
+	editor.theme = load(LIGHT_THEME)
+	yield(get_tree(), "idle_frame")
+	_check(_bar_style("TitleBand") != null and
+			_bar_style("TitleBand").bg_color.r < _ground().bg_color.r,
+		"a bar follows the theme: over the Light theme's white ground it is drawn darker")
+	editor.theme = player_theme
+	yield(get_tree(), "idle_frame")
+	_check(_same_colour(_bar_style("TitleBand").bg_color, title_bar.bg_color),
+		"and it comes back with the theme the player chose")
+
+	#The action column is as wide as the words in it - the words are what a player
+	#	with BCI equipment picks from - and the sheet begins where the column ends.
+	var column = editor.get_node("Actions")
+	var cut_off = []
+	for button in editor._action_controls():
+		if _words_width(button) > column.rect_size.x + 0.5:
+			cut_off.append(str(button.text))
+	_check(cut_off.empty(),
+		"no button in the action column is wider than the column it is in")
+	_check(_same_number(editor.get_node("Header").margin_left, column.margin_right + 16.0) and
+			_same_number(editor.get_node("Status").margin_left, column.margin_right + 16.0) and
+			_same_number(editor.get_node("ScrollContainer").margin_left, column.margin_right + 16.0),
+		"and the header, the sheet and the status line all begin where the column ends")
 
 	print("--- %d failure(s) ---" % failures)
 
@@ -298,31 +565,248 @@ func _sheet() -> Array:
 	return editor.get_node("ScrollContainer/VBoxContainer").get_children()
 
 
+#The id a row is read back by: what its label carries, not the words it shows.
+func _row_key(child) -> String:
+	var label = child.get_node_or_null("Row_Label")
+	if label == null || not label.has_meta("row_key"):
+		return ""
+	return str(label.get_meta("row_key"))
+
+
 func _labels() -> Array:
 	var out = []
 	for child in _sheet():
-		if child.get_class() == "Label":
-			out.append(child.text)
+		var key = _row_key(child)
+		if key != "":
+			out.append(key)
 	return out
 
 
-func _value_for(label: String) -> String:
-	var children = _sheet()
-	for i in range(children.size()):
-		if children[i].get_class() == "Label" and children[i].text == label:
-			if i + 1 < children.size() and children[i+1].get_class() == "LineEdit":
-				return children[i+1].text
+func _value_for(key: String) -> String:
+	for child in _sheet():
+		if _row_key(child) == key:
+			return str(child.get_node("Row_Value").text)
 	return ""
 
 
-func _set_value(label: String, value: String) -> void:
-	var children = _sheet()
-	for i in range(children.size()):
-		if children[i].get_class() == "Label" and children[i].text == label:
-			if i + 1 < children.size() and children[i+1].get_class() == "LineEdit":
-				children[i+1].text = value
-				return
-	_check(false, "the sheet has a row for " + label)
+func _set_value(key: String, value: String) -> void:
+	for child in _sheet():
+		if _row_key(child) == key:
+			child.get_node("Row_Value").text = value
+			return
+	_check(false, "the sheet has a row for " + key)
+
+
+#What a row says beside its value: the word the library gives the ability and the
+#	format a value is written in.
+func _says_for(key: String) -> String:
+	for child in _sheet():
+		if _row_key(child) == key:
+			return str(child.get_node("Row_Label").text)
+	return ""
+
+
+#What a row says its dice are: the value the row carries in the system's notation
+#	("3D+0"), which is what a label states in place of the format, or "" when the
+#	row says a format instead (#D+#, 1-20, 0-99).
+func _notation_for(key: String) -> String:
+	var says = _says_for(key)
+	if not ("—" in says):
+		return ""
+	return says.get_slice("—", 1).strip_edges()
+
+
+#The Roll button a row would carry, if rows still carried their own: there is one
+#	button for the whole character now, so nothing should be found.
+func _roll_buttons() -> Array:
+	var found = []
+	for child in _sheet():
+		if child.get_node_or_null("Roll_Button") != null:
+			found.append(str(_row_key(child)))
+	return found
+
+
+#Roll the whole character the way a player does, by pressing the button that is
+#	there for it. The sheet is built again by the press, so what lands in the rows
+#	is read back from the sheet after it.
+func _roll_character() -> void:
+	editor.get_node("Actions/But_RollCharacter").emit_signal("pressed")
+
+
+#FUNCTION: The surface a bar is drawn in
+#Params: the bar's name
+#Returns: the stylebox it draws itself with, which is the theme's own where the
+#	screen has not put one of its own on it
+func _bar_style(name: String):
+	return editor.get_node(name).get_stylebox("panel")
+
+
+#FUNCTION: The ground the sheet is drawn on
+#Params: None
+#Returns: the theme's own panel - what the screen's background is, and what a bar
+#	has to be set off from
+func _ground():
+	return editor.get_stylebox("panel", "Panel")
+
+
+#FUNCTION: Whether a bar is the ground raised a step toward the theme's text
+#Params: the bar's stylebox
+#Returns: true when it has moved off the ground, and by a small part of the way to
+#	the colour the theme writes text in - which is what "subtle" means here, and
+#	what a wash of one theme's colour would not be in another theme
+func _raised_from_the_ground(bar) -> bool:
+	var ground = _ground().bg_color
+	var ink = editor.get_color("font_color", "Label")
+	var step = abs(bar.bg_color.r - ground.r) + abs(bar.bg_color.g - ground.g) \
+		+ abs(bar.bg_color.b - ground.b)
+	var span = abs(ink.r - ground.r) + abs(ink.g - ground.g) + abs(ink.b - ground.b)
+	return step > 0.0 and step < span * 0.25
+
+
+#FUNCTION: How wide a button's own words are
+#Params: the button
+#Returns: the width it needs to draw them, measured with clip_text off, since a
+#	button that clips answers with the width of its arrow instead
+func _words_width(button) -> float:
+	button.clip_text = false
+	var width = button.get_combined_minimum_size().x
+	button.clip_text = true
+	return width
+
+
+func _same_colour(one: Color, other: Color) -> bool:
+	return abs(one.r - other.r) < 0.02 and abs(one.g - other.g) < 0.02 \
+		and abs(one.b - other.b) < 0.02
+
+
+func _same_number(one: float, other: float) -> bool:
+	return abs(one - other) < 0.5
+
+
+#Whether every named row holds a whole number in a range. Dice cannot be seeded
+#	from outside the roller, so a range is what a rule promises and all a test can
+#	ask for.
+func _values_between(keys: Array, low: int, high: int) -> bool:
+	for key in keys:
+		var value = _value_for(key)
+		if not value.is_valid_integer() or int(value) < low or int(value) > high:
+			_check(false, "the row for " + key + " holds " + str(low) + " to " + str(high) +
+				", not " + value)
+			return false
+	return true
+
+
+#The dice each named row holds. The sheet is built again from the character after
+#	a roll, so a row shows the notation the character keeps ("3D+0" in a #D+#
+#	system) rather than the value as it was dealt ("3D"): the dice are what stands
+#	before the plus.
+func _dice_per_row(keys: Array) -> Array:
+	var dice = []
+	for key in keys:
+		var value = _value_for(key)
+		var count = value.get_slice("D", 0) if "D" in value else value
+		if not count.is_valid_integer():
+			_check(false, "the row for " + key + " holds dice dealt from a pool, not " + value)
+			return []
+		dice.append(int(count))
+	return dice
+
+
+#The dice each row was dealt, read from the character rather than from the sheet:
+#	a rolled row shows the number its dice came to, and the dice are the record the
+#	character keeps of how it was made.
+func _pool_per_row(keys: Array) -> Array:
+	var dice = []
+	for key in keys:
+		var dealt = -1
+		for cap in editor.character.player_capabilities:
+			if str(cap.name).to_upper() == key:
+				dealt = int(cap.Game_Value)
+		if dealt < 0:
+			_check(false, "the character keeps dice for " + key)
+			return []
+		dice.append(dealt)
+	return dice
+
+
+#The number each row's dice came to, read the way a player reads the sheet: every
+#	row of a rolled sheet is a number, and a row dealt 3D reads 3 to 18.
+func _totals_per_row(keys: Array) -> Array:
+	var totals = []
+	for key in keys:
+		var value = _value_for(key)
+		if not value.is_valid_integer():
+			_check(false, "the row for " + key + " reads as the number its dice came to, not " + value)
+			return []
+		totals.append(int(value))
+	return totals
+
+
+#Whether every total is one its own dice could have come to.
+func _within_its_dice(dice: Array, totals: Array) -> bool:
+	if dice.size() != totals.size():
+		return false
+	for i in range(dice.size()):
+		if totals[i] < dice[i] or totals[i] > dice[i] * 6:
+			return false
+	return true
+
+
+func _dice_sum(dice: Array) -> int:
+	var total = 0
+	for count in dice:
+		total = total + count
+	return total
+
+
+func _every_within(dice: Array, low: int, high: int) -> bool:
+	for count in dice:
+		if count < low or count > high:
+			return false
+	return true
+
+
+#Whether a name is one the system's parts can make: a given name and a family
+#	name, each a first syllable and a last. A name is assembled rather than drawn
+#	from a list of names, so this is exactly the set of names the system has.
+func _name_made_of(name: String, parts: Dictionary) -> bool:
+	if parts.empty():
+		return false
+	var words = name.split(" ")
+	if words.size() != 2:
+		return false
+	return _assembled(str(words[0]), parts.get("given_start", []), parts.get("given_end", [])) \
+		and _assembled(str(words[1]), parts.get("family_start", []), parts.get("family_end", []))
+
+
+func _assembled(word: String, starts: Array, ends: Array) -> bool:
+	for head in starts:
+		for tail in ends:
+			if word == str(head) + str(tail):
+				return true
+	return false
+
+
+#Whether Tab reaches every control of the screen and comes back to where it
+#	started. This screen is played with two keys, so the chain is the interface:
+#	the buttons down the left first, then the sheet's own controls, then round.
+func _tab_walks_the_screen() -> bool:
+	var first = editor.get_node("Actions/But_RollCharacter")
+	var buttons = ["Actions/But_RollCharacter", "Actions/But_OpenFile", "Actions/Save_Button",
+		"Actions/But_ExportCSV", "Actions/But_Cancel"]
+	var walked = []
+	var here = first
+	while here != null and not walked.has(here):
+		walked.append(here)
+		here = null if here.focus_next.is_empty() else editor.get_node(here.focus_next)
+	for i in range(buttons.size()):
+		if walked.size() <= i or walked[i] != editor.get_node(buttons[i]):
+			_check(false, "Tab reaches " + buttons[i] + " at step " + str(i + 1))
+			return false
+	if here != first or walked.size() <= buttons.size():
+		_check(false, "Tab comes back round to the roll after the sheet's own controls")
+		return false
+	return true
 
 
 #The first capacity panel whose name matches, upper case; "" matches a new one.
@@ -335,17 +819,31 @@ func _panel_named(cap_name: String):
 	return null
 
 
+#The system the picker is on. It is the row's metadata, not its text: a row says
+#	the id and the English name together, and what the screen acts on is the id.
 func _picker_system() -> String:
+	var picker = editor.get_node("Header/SystemRow/SystemOption")
+	if picker.get_selected() < 0:
+		return ""
+	return str(picker.get_item_metadata(picker.get_selected()))
+
+
+func _picker_row() -> String:
 	var picker = editor.get_node("Header/SystemRow/SystemOption")
 	if picker.get_selected() < 0:
 		return ""
 	return picker.get_item_text(picker.get_selected())
 
 
+#What the screen says back to the player about the sheet it is showing
+func _status() -> String:
+	return str(editor.get_node("Status").text)
+
+
 func _select_system(system: String) -> void:
 	var picker = editor.get_node("Header/SystemRow/SystemOption")
 	for i in range(picker.get_item_count()):
-		if picker.get_item_text(i) == system:
+		if str(picker.get_item_metadata(i)) == system:
 			picker.select(i)
 			editor._on_SystemOption_item_selected(i)
 			return
@@ -371,6 +869,23 @@ func _cap_score(doc: Dictionary, cap_name: String):
 	for cap in doc.get("player_capabilities", []):
 		if str(cap.get("name")).to_upper() == cap_name.to_upper():
 			return int(cap.get("score"))
+	return -1
+
+
+#The dice a capability was dealt, as the document carries them: the pool the
+#	system's conversion reads, which the sheet itself does not show.
+func _cap_pool(doc: Dictionary, cap_name: String) -> int:
+	for cap in doc.get("player_capabilities", []):
+		if str(cap.get("name")).to_upper() == cap_name.to_upper():
+			return int(cap.get("Game_Value", -1))
+	return -1
+
+
+#The number a rolled capability's dice came to, as the document carries it.
+func _cap_rolled(doc: Dictionary, cap_name: String) -> int:
+	for cap in doc.get("player_capabilities", []):
+		if str(cap.get("name")).to_upper() == cap_name.to_upper():
+			return int(cap.get("Game_Rolled", -1))
 	return -1
 
 

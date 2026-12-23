@@ -24,11 +24,18 @@ var Game_Name
 var Game_Value = 0
 var Game_Extras
 
+#The number a dealt pool came to, for a value that was rolled: the sheet shows
+#	this in place of the dice, and the dice it came from stay in Game_Raw and
+#	Game_Value, which is what the system's conversion reads. A value that has not
+#	been rolled carries NO_ROLLED, and so does a value typed in by hand.
+const NO_ROLLED = -1
+var Game_Rolled = NO_ROLLED
+
 #The fields a save carries, in one place for to_dict() and from_dict().
 const PERSISTED_FIELDS = ["name", "score", "attack", "defend", "use_range",
 	"duration", "impact_target", "impact_amount", "uses_max", "uses_current",
 	"recharge", "reload", "modifier", "Game_toDisplay", "Game_Raw", "Game_Name",
-	"Game_Value", "Game_Extras"]
+	"Game_Value", "Game_Extras", "Game_Rolled"]
 
 func to_string() -> String:
 	var output_text = "name:" + str(name)
