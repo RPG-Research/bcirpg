@@ -130,6 +130,11 @@ GameCurrent="*res://globalScripts/gameCurrent.gd"
 JavaScriptFileManager="*res://globalScripts/JavaScriptFileManager.gd"
 Brightness="*res://globalScripts/brightness.gd"
 
+[display]
+
+window/size/width=1280
+window/size/height=720
+
 [input]
 
 open_file_hotkey={
