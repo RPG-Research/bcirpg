@@ -39,6 +39,14 @@
 #	a placement's, so the move is kept here as the fact it is and replayed onto
 #	the module document on load (Game.gd, _replay_moves) rather than the document
 #	being rewritten.
+#	The character's hit points are the third: `character_state` is {hp: number},
+#	what this play-through has done to the character that is not on their sheet.
+#	Health on the sheet is the character's own value - what their CO comes to, and
+#	the most a fight may bring them back to - while a wound is the
+#	play-through's, kept here beside the flags and for the same reason
+#	(Documentation/CharacterSchema.md q10). The character file therefore stays
+#	whole: a new game starts the character at the Health its sheet carries,
+#	whatever this save spent.
 #	Nothing here touches the scene tree or an autoload, so the reader can be
 #	exercised by a headless MainLoop (test_scripts/).
 
@@ -61,7 +69,9 @@ const AUTOSAVE_NAME = "Autosave"
 #	for the player at the keyboard, the character template, the world's
 #	instance list, the places with the state the play-through has for them,
 #	each {region, location, space, ...}, what the play-through has marked
-#	({name: number}), and the people its actions have moved, each {person, to}
+#	({name: number}), the people its actions have moved, each {person, to}, and
+#	what the play-through has done to the character that is not on their sheet
+#	({hp: number})
 #Returns: the document save_to() writes
 #Notes: The genre is the game's, not the player's: a game (and in a
 #	multiplayer session, every participant) plays in the genre it was started
@@ -70,7 +80,8 @@ const AUTOSAVE_NAME = "Autosave"
 #	validated by save_to() before it is written.
 static func build(save_name: String, module_info: Dictionary, place: Dictionary,
 		genre: String, player: Dictionary, character, instances: Array,
-		places: Array = [], flags: Dictionary = {}, moves: Array = []) -> Dictionary:
+		places: Array = [], flags: Dictionary = {}, moves: Array = [],
+		character_state: Dictionary = {}) -> Dictionary:
 	var character_data = {}
 	if character != null and character.has_method("to_dict"):
 		character_data = CharacterDocument.document(character)
@@ -86,6 +97,7 @@ static func build(save_name: String, module_info: Dictionary, place: Dictionary,
 		"flags": flags.duplicate(true),
 		"moves": moves.duplicate(true),
 		"character": character_data,
+		"character_state": character_state.duplicate(true),
 		"instances": instances.duplicate(true)
 	}
 
@@ -118,6 +130,7 @@ static func validate(doc) -> Array:
 	_validate_flags(doc.get("flags"), errors)
 	_validate_moves(doc.get("moves"), errors)
 	CharacterDocument.validate(doc.get("character"), errors, "character")
+	_validate_character_state(doc.get("character_state"), errors)
 
 	var instances = doc.get("instances")
 	if typeof(instances) != TYPE_ARRAY:
@@ -248,6 +261,38 @@ static func _validate_moves(moves, errors: Array) -> void:
 			for k in range(to.size()):
 				if not ItemInstance.non_empty_string(to[k]):
 					errors.append("moves[%d].to[%d]: not a non-empty string" % [i, k])
+
+
+#FUNCTION: Check the block recording what the play-through has done to the
+#	character that is not on their sheet
+#Params: the block, and the error list to add to
+#Returns: None
+#Notes: Optional like the others: a save written before the game kept hit points
+#	of its own holds none, and loads - the wound it wrote into the character's
+#	sheet is the Health that play-through starts from (Game._start_character_state).
+#	Hit points are the only field today, and they must be a whole number for the
+#	reason a flag must: they are compared and spent rather than measured. What
+#	they come to is not checked - a fight takes them below 0 rather than stopping
+#	at it, and a save is read for what it says, so the count is the game's
+#	business (PcConflictStats.find_start_problem refuses a character at 0).
+#	An empty block records nothing and is tolerated: the game starts a character
+#	whose state holds no hit points from their sheet, which is what it does for a
+#	save holding no block at all, so there is nothing there to be strict about.
+static func _validate_character_state(state, errors: Array) -> void:
+	if state == null:
+		return
+	if typeof(state) != TYPE_DICTIONARY:
+		errors.append("character_state: not an object")
+		return
+	if state.empty():
+		return
+	var hp = state.get("hp")
+	if hp == null:
+		errors.append("character_state.hp: missing")
+	elif typeof(hp) != TYPE_INT and typeof(hp) != TYPE_REAL:
+		errors.append("character_state.hp: not a number")
+	elif int(hp) != hp:
+		errors.append("character_state.hp: not a whole number")
 
 
 #FUNCTION: Check the block recording who was at the keyboard

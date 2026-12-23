@@ -196,6 +196,51 @@ func _run() -> void:
 	_check(_mentions(GameSave.validate(not_a_list), "places: not an array"),
 		"a places list that is not a list is refused")
 
+	# What the play-through has done to the character that is not on their sheet:
+	#	the hit points a fight has spent. Health on the sheet is the character's own
+	#	value - what their CO comes to, and the most a fight may bring them back to
+	#	- while the wound is the play-through's, so it rides here beside the flags
+	#	and the character block is left whole (CharacterSchema.md q10).
+	var spent = GameSave.build("Spent", module_info, place, "FANTASY", PLAYER, pc, [], [],
+		{}, [], {"hp": 12})
+	_check(GameSave.validate(spent).empty(),
+		"a save carrying the character's hit points validates")
+	_check(_same(spent.character, empty.character),
+		"and the character block is the one a save with no fight behind it holds")
+	var spent_path = SAVES + "/spent.json"
+	_check(GameSave.save_to(spent_path, spent).ok, "and writes")
+	var stored_state = GameSave.load_path(spent_path).doc.get("character_state")
+	_check(typeof(stored_state) == TYPE_DICTIONARY and
+		int(stored_state.get("hp", -1)) == 12,
+		"coming back through the file as the number the fight left")
+	#Removed again, so the listing further down counts what it means to.
+	Directory.new().remove(spent_path)
+
+	var no_hp = GameSave.build("No hp", module_info, place, "FANTASY", PLAYER, pc, [])
+	no_hp.erase("character_state")
+	_check(GameSave.validate(no_hp).empty(),
+		"a save from before the game kept hit points of its own still validates")
+	var blank_hp = GameSave.build("Blank hp", module_info, place, "FANTASY", PLAYER, pc, [])
+	blank_hp["character_state"] = {}
+	_check(GameSave.validate(blank_hp).empty(),
+		"an empty state block records nothing, and is read as one holding none")
+	var not_a_block = GameSave.build("Not a block", module_info, place, "FANTASY", PLAYER, pc, [])
+	not_a_block["character_state"] = 12
+	_check(_mentions(GameSave.validate(not_a_block), "character_state: not an object"),
+		"a state that is not an object is refused")
+	var missing_hp = GameSave.build("Missing hp", module_info, place, "FANTASY", PLAYER, pc, [])
+	missing_hp["character_state"] = {"hits": 12}
+	_check(_mentions(GameSave.validate(missing_hp), "character_state.hp: missing"),
+		"a state with no hit points is refused")
+	var text_hp = GameSave.build("Text hp", module_info, place, "FANTASY", PLAYER, pc, [])
+	text_hp["character_state"] = {"hp": "twelve"}
+	_check(_mentions(GameSave.validate(text_hp), "character_state.hp: not a number"),
+		"hit points that are not a number are refused")
+	var partial_hp = GameSave.build("Partial hp", module_info, place, "FANTASY", PLAYER, pc, [])
+	partial_hp["character_state"] = {"hp": 12.5}
+	_check(_mentions(GameSave.validate(partial_hp), "character_state.hp: not a whole number"),
+		"and a count that is not whole is refused")
+
 	# The genre a save names is one the genre library knows, and it is what
 	# substitutes the module's generics at play.
 	var genre_layer = Genre_Layer.new()

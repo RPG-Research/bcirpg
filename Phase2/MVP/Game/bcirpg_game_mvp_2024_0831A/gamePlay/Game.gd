@@ -199,6 +199,17 @@ var flags = {}
 #	(GameSave.gd's `moves`).
 var people_moved = []
 
+#Name: character_state
+#Use: What this play-through has done to the character that is not on their
+#	sheet: {hp: number}, the hit points a fight has spent. Health on the sheet is
+#	the character's own value - what their CO comes to, and the most a fight may
+#	bring them back to - while a wound is the play-through's, so it rides in the
+#	save beside `place` and `flags` (GameSave.gd's `character_state`) rather than
+#	in the character document, which is the player's and travels from game to game
+#	(Documentation/CharacterSchema.md q10). A conflict spends it through
+#	PcConflictStats, which is given this Dictionary rather than a copy of it.
+var character_state = {}
+
 #Name: autosave_armed
 #Use: Whether arriving at a space writes the game's own save (GameCurrent's
 #	autosave slot). Armed at the end of _ready(), because the space a game opens
@@ -251,7 +262,11 @@ func _ready() -> void:
 			game_singleton.pending_module_path = ""
 		nodeArray = runJSON_NodeBuilder(module_file_path)
 		#nodeArray = runXML_NodeBuilder(module_file_path_xml)
-	
+		#A new play-through has no fight behind it: the character starts whole,
+		#	at the Health their sheet carries. A loaded game's hit points come
+		#	from the save instead (load_game_save).
+		_start_character_state()
+
 	current_text.show()
 	#Load character sheet: the character's own system says how the sheet is
 	#	shown, not the player's setting (#127's rule for the genre's sibling
@@ -262,11 +277,7 @@ func _ready() -> void:
 		pSingleton.pc.system = settings.game_selection
 	if pSingleton.pc.id == "":
 		pSingleton.pc.id = CharacterDocument.default_id(pSingleton.pc.name)
-	if (pSingleton.pc.system == "BCIRPG_PERCENTILE"):
-		pSingleton.pc.to_string_perc_PC()
-	else:
-		pSingleton.pc.to_string_output_PC()
-	charSheet.text = pSingleton.pc.pcText
+	_draw_character_sheet()
 	_record_player_settings()
 
 	#The game is up and the character is what the save would record, so from here
@@ -301,6 +312,25 @@ const SIDE_COLUMN_MIN = 294.0
 func _fit_side_column() -> void:
 	var column = get_node("Screen/Columns/Con_SideColumn")
 	column.rect_min_size.x = max(SIDE_COLUMN_MIN, rect_size.x * SIDE_COLUMN_SHARE)
+
+
+#FUNCTION: Draw the character's sheet in the column beside the play
+#Params: None
+#Returns: Nothing; the sheet box's text is written from the character in play and
+#	from what this play-through has done to them
+#Notes: Written again rather than once, because a fight spends the character's hit
+#	points while it runs and this box is where a player reads them: the sheet
+#	itself is the character's and does not change at play, while the hit points
+#	its head states are the play-through's (character_state). A game with no state
+#	- a save that would not load - states no hit points at all rather than the
+#	whole Health its sheet carries, which would be read as a character who has
+#	taken no hurt in a play there is none of.
+func _draw_character_sheet() -> void:
+	if (pSingleton.pc.system == "BCIRPG_PERCENTILE"):
+		pSingleton.pc.to_string_perc_PC(character_state.get("hp"))
+	else:
+		pSingleton.pc.to_string_output_PC(character_state.get("hp"))
+	charSheet.text = pSingleton.pc.pcText
 
 
 #The side boxes' title bars: "Character Sheet" and "Chat", each a Label on the
@@ -596,12 +626,16 @@ func runXML_NodeBuilder(module_file_path:String)->Array:
 #	missing or malformed says why, in the output and in the console, and loads
 #	nothing: there is then no option to press, so play stops at the message.
 func runJSON_NodeBuilder(module_file_path:String)->Array:
-	#Reading a module is a play-through beginning: the flags a play-through sets
-	#	and the people it moves are its own, and a save restores them after this
-	#	(GameSave.gd's `flags` and `moves`). Nothing from the last one is carried
-	#	into this one, and the module document's own state is where each begins.
+	#Reading a module is a play-through beginning: the flags a play-through sets,
+	#	the people it moves and what it does to its character are its own, and a
+	#	save restores them after this (GameSave.gd's `flags`, `moves` and
+	#	`character_state`). Nothing from the last one is carried into this one, and
+	#	the module document's own state is where each begins. The character's hit
+	#	points are started by the caller, once the character is settled onto the
+	#	singleton (Game._ready, _start_character_state).
 	flags = {}
 	people_moved = []
+	character_state = {}
 	var read = ModuleDocument.load_path(module_file_path)
 	if not read.ok:
 		return _module_load_failed(module_file_path, read.errors)
@@ -1131,7 +1165,11 @@ func _start_conflict(session_source: GDScript, start_locale: Locale) -> void:
 		create_response("[Conflict error] " + msg)
 		return
 	var rules = Conflict_Rules_Source.new()
-	var pc_stats = Pc_Conflict_Stats_Source.new(pSingleton.pc)
+	#The character's hit points are handed over as the play-through's own state and
+	#	not as part of the character: a conflict spends them in the Dictionary the
+	#	game holds and the save carries, so the character document is not written to
+	#	(PcConflictStats, Documentation/CharacterSchema.md q10).
+	var pc_stats = Pc_Conflict_Stats_Source.new(pSingleton.pc, character_state)
 	active_conflict = session_source.new(rules, pc_stats, self)
 	active_conflict.connect("finished", self, "_on_conflict_finished")
 	active_conflict.start(start_locale.locale_action_params, start_locale.destinations_array[0])
@@ -1149,6 +1187,11 @@ func _forward_conflict_choice(token: String) -> void:
 		create_response("[Conflict error] " + msg)
 		return
 	session.handle_token(token)
+	#The turn draws its own screen; the hit points it spent are written beside it
+	#	in the same breath. This is the one thing at play that changes what the
+	#	sheet box says, and it changes it while the fight is still running, so the
+	#	box cannot be written once and left (_draw_character_sheet).
+	_draw_character_sheet()
 
 #FUNCTION: On Conflict Finished
 #Params: the module space to return to
@@ -1366,7 +1409,7 @@ func get_save_state(save_name: String) -> Dictionary:
 	return {"ok": true, "errors": [],
 		"doc": GameSave.build(save_name, loaded_module, doc_place, game_genre,
 			played_player, pSingleton.pc, instances, place_states(), flags,
-			people_moved)}
+			people_moved, character_state)}
 
 
 #FUNCTION: The state of the places this play-through has been in
@@ -1481,6 +1524,11 @@ func load_game_save(path: String) -> void:
 	#	values the game reads beside its sheet, which a save written before they
 	#	were derived for its system does not carry. See CharacterDocument.apply.
 	CharacterDocument.apply(save.character, pSingleton.pc)
+	#The hit points come after the character does: a save written before the game
+	#	kept them of its own has none, and the wound it wrote into the character's
+	#	sheet has only just been applied, so starting from the sheet's Health is
+	#	what resumes that play-through. See _start_character_state.
+	_start_character_state(save.get("character_state"))
 	_set_place(found["region"], found["location"], found["location"].contained_subLocations)
 	show_space(found["space"])
 
@@ -1549,12 +1597,32 @@ func take_focus() -> void:
 	focus_first_option()
 
 
+#FUNCTION: Start this play-through's state for the character
+#Params: the character_state block a save carries, or null for a new game
+#Returns: Nothing; character_state is set
+#Notes: Every door onto a character comes through here, so the hit points a
+#	conflict reads are always this play-through's. Health on the sheet is the
+#	character's own value - what their CO comes to, and the most a fight may bring
+#	them back to - and it is also where a new play-through starts them: whole,
+#	unless a save written before the game kept hit points of its own wrote a wound
+#	into the sheet, which reading the character back must not heal
+#	(playerCharacterTemplate.health).
+func _start_character_state(recorded = null) -> void:
+	if typeof(recorded) == TYPE_DICTIONARY and recorded.has("hp"):
+		character_state = {"hp": int(recorded["hp"])}
+	else:
+		character_state = {"hp": pSingleton.pc.health()}
+
+
 #FUNCTION: Give a new game the character it was started with
 #Params: the character document's path
 #Returns: Nothing; the character replaces what the singleton was holding
 #Notes: The picker lists only files that read, so a document that will not read
 #	here is one that changed underneath the game. Saying so beats playing on with
 #	whoever the singleton happened to be holding.
+#	The character's hit points are started by the caller, once the document is on
+#	the singleton (Game._ready), because they are the play-through's and not the
+#	document's.
 func _apply_character_document(path: String) -> void:
 	var read = CharacterDocument.load_path(path)
 	if not read.ok:
@@ -1601,4 +1669,5 @@ func _show_load_error(kind: String, path: String, what: String, errors: Array) -
 	#	what is left on screen is the message, with no options to press.
 	flags = {}
 	people_moved = []
+	character_state = {}
 	clear_prior_options()

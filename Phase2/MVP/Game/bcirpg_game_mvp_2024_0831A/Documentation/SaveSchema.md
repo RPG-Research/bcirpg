@@ -4,10 +4,11 @@ Design note for the file a play-through is kept in. One JSON document per named 
 `gamePlay/GameSave.gd`, in `user://saves/<name>.json`. The single-player screen lists the
 directory and plays one; the Save Game screen writes a slot and leaves the game.
 
-**Status:** implemented for position, where the play-through has been, what it has marked and who
-its actions have moved, the character document and the world's item instances. Instances are
-carried and validated but the game creates none yet — #125 places items and #126 shows an
-inventory. Output history, conflict state and provision-drawing bookkeeping are not in this save.
+**Status:** implemented for position, where the play-through has been, what it has marked, who
+its actions have moved and what it has done to its character, the character document and the
+world's item instances. Instances are carried and validated but the game creates none yet — #125
+places items and #126 shows an inventory. Output history, the state of a fight in progress and
+provision-drawing bookkeeping are not in this save.
 
 ## A save is a checkpoint
 
@@ -73,6 +74,7 @@ one checkpoint of a play: the world's state, and the character as that checkpoin
   "character": { "id": "gandalf", "name": "Gandalf", "profession": "Wizard",
                  "system": "OPEND6", "player_capabilities": [ ... ],
                  "inventory": [ ... ] },
+  "character_state": { "hp": 34 },
   "instances": [ ... ]
 }
 ```
@@ -150,7 +152,22 @@ one checkpoint of a play: the world's state, and the character as that checkpoin
   hands its character back to that file (`CharacterSchema.md`, "The file is the character; a play
   borrows it"), guarded so that finishing an older checkpoint cannot replace a character later
   sessions have moved on — and nothing writes that hand-back yet, because nothing in play changes a
-  character until #125 and #126.
+  character until #125 and #126. What a play-through does to the character without changing the
+  character is in `character_state`, below, and no longer in this block: a fight used to spend
+  `Health` here, which made a wound part of what a checkpoint rewound.
+- **character_state** is what the play-through has done to the character that is not on their sheet:
+  `{ hp }`, the hit points a conflict has spent. The two healths are different things. `Health` in
+  the character block above is the character's own value — what their `CO` comes to, and the most a
+  fight may bring them back to (`health_max()` in `globalScripts/playerCharacterTemplate.gd`) —
+  while a wound belongs to this play-through, so it is kept here beside `flags` and for the same
+  reason: the character file is the player's and travels from game to game, and a character who was
+  beaten should not arrive at the next game wounded (`CharacterSchema.md` q10). The game seeds it
+  when it settles a character onto the singleton (`Game._start_character_state()`), from this block
+  where the save has one and from the Health the sheet carries where it does not — so a save written
+  before the game kept hit points of its own resumes at the wound that save wrote into the sheet. The
+  hand-over to a conflict is the state itself and not a copy of it (`PcConflictStats`), so damage a
+  fight deals is written here and travels to the next space with it. The block is optional like
+  `player`, and an empty one is read the way an absent one is: the character starts whole.
 - **instances** are the **world's** placements, following `ItemSchemas.md` §5:
   `{ id, definition_id, source_module, quantity, charges_current, equipped,
   container_contents, snapshot, placement }`. `placement` is one of
@@ -171,11 +188,13 @@ the game offers no options, so nothing is half-loaded.
 ## Save and load in the game
 
 - `Game.get_save_state(name)` captures the module reference, the current place, the character
-  singleton, the instance list, the flags the play has set and the moves it has made. It refuses
-  when no module or place is loaded.
+  singleton, the instance list, the flags the play has set, the moves it has made and the hit
+  points it has left the character. It refuses when no module or place is loaded.
 - `Game.load_game_save(path)` validates, resolves and rebuilds the module graph, restores the
-  character onto the singleton, and renders the saved space **without running its action** —
-  loading a save on a die-roll or conflict test must not reroll or restart it.
+  character onto the singleton — and then its hit points, because a save written before the game
+  kept them has the wound on the sheet and the sheet has only just been applied — and renders the
+  saved space **without running its action**: loading a save on a die-roll or conflict test must
+  not reroll or restart it.
 - The place is tracked through every move: `change_node()` for ordinary spaces, `_relocate_to()`
   for `ChangeLocation`. After a relocation, the destination location's spaces become
   `nodeArray`, which is why a "resume" option in the destination now resolves there.
@@ -212,10 +231,13 @@ the game offers no options, so nothing is half-loaded.
   instances. #125's job; it joins `instances` in this document.
 - Inventory UI and item consumption (#126); the character document carries the inventory, and
   nothing shows or uses one yet.
-- Output/chat history and conflict state, if they are to persist. History is real for the
+- Output/chat history, and a fight's own state, if they are to persist. History is real for the
   play-through — the game records every response it shows in the `History` singleton, and the
   history viewer pages through those same responses — but nothing writes it into a save, and a
-  new game or a loaded save starts with an empty history.
+  new game or a loaded save starts with an empty history. A conflict is not resumed either: what a
+  fight leaves on the character is `character_state`, but whose turn it was, how many rounds have
+  passed and what the other side has left of its hit points are not written, and a save taken
+  mid-fight opens on the space the fight started in (q2).
 - What has happened **to** the things in the world, which is the same kind of state a place now
   carries: nothing records a condition *on* an occupant — a space's `occupants` are carried from
   the module verbatim, and what a play-through changes about them is a `moves` record and, for
@@ -228,4 +250,5 @@ the game offers no options, so nothing is half-loaded.
 
 | # | question |
 | --- | --- |
-| 1 | A multiplayer session has several characters and one save; this document carries one `character` block. When that arrives it becomes `characters`, with a `save_version` bump and the reader keeping the old shape as a single participant (the way `ItemDocument._normalize` lifts the old items file). |
+| 1 | A multiplayer session has several characters and one save; this document carries one `character` block. When that arrives it becomes `characters`, with a `save_version` bump and the reader keeping the old shape as a single participant (the way `ItemDocument._normalize` lifts the old items file). `character_state` would go with it — its hit points are that character's play-through, not the game's. |
+| 2 | A fight is not resumed. What a play-through has spent of its own hit points is `character_state`, but whose turn it was, how many rounds have passed and what the other side has left are not written: a save taken mid-fight opens on the space the fight started in. The other side's condition has no home yet — an occupant's record in `places` or a block of its own beside `character_state` — and until one is chosen, no fight can outlive the save before it. |

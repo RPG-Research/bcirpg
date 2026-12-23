@@ -6,6 +6,12 @@ extends Resource
 class_name playerCharacterTemplate
 
 const Capability_Source := preload("res://globalScripts/Char_Capability.gd")
+#Where the words a sheet is read by come from, as the character screen reads
+#	them: the id a document stores is not the word a player reads. Named rather
+#	than preloaded, and loaded on the first ask (_library): the library writes
+#	this class' name in its own signatures, so a preload here would be two
+#	scripts each needing the other to parse.
+const GAME_LAYER_PATH := "res://globalScripts/GSP_Lookups.gd"
 var source_backend_capabilities = ["AG","APP", "CO","QU","MD","ST","CH","EM","IN","ME","MX","PR","RE","SD"]
 var player_capabilities = []
 
@@ -32,7 +38,10 @@ func populate_default_character() -> void:
 #	(CharacterDocument.apply).
 #	A capability the sheet already carries is left as it is rather than
 #	recomputed: that number is the character's, and a Health below CO is a wound
-#	(PcConflictStats.take_damage), which reading a character back must not heal.
+#	a save written before the game kept hit points of its own wrote into the
+#	sheet, which reading it back must not heal. What a play-through does to a
+#	character is the save's state now and not the sheet's
+#	(PcConflictStats.take_damage).
 #	On a sheet that is not the engine's own, what is added is marked the way the
 #	conversion marks the backend values it writes: Game_Name "NA", which says
 #	engine-side rather than a row. So the sheet goes on showing the system's own
@@ -62,14 +71,73 @@ func _add_capability(cap_name: String, engine_sheet: bool) -> bool:
 	player_capabilities.append(current)
 	return true
 
-func set_health () -> void: 
-	var health_calc = 0
-	for x in player_capabilities:
-		if x.name == "CO":
-			health_calc = health_calc + int(x.score) + int(x.modifier)
+#FUNCTION: Derive Health from CO and write it into the capability
+#Params: None
+#Returns: Nothing
+#Notes: Writes what CO comes to (_co_from_sheet) rather than asking
+#	health_max() for it: a sheet read into the editor recomputes the values the
+#	system derives instead of trusting them, so a Health row left over from what
+#	was on the screen -- the value a roll put there -- is replaced by the value
+#	the CO that is there now comes to. health_max() answers a different
+#	question, and the two differ only where the sheet's own Health is above what
+#	its CO states, which is a character the model does not have.
+func set_health () -> void:
 	for x in player_capabilities:
 		if x.name == "Health":
-			x.score = health_calc
+			x.score = _co_from_sheet()
+
+#FUNCTION: The Health the character's sheet carries
+#Params: None
+#Returns: the score of the capability named Health, 0 when the sheet has none
+#Notes: This is the number the sheet states: the whole value on a character that
+#	was just made, and on a character read from a save written before the game
+#	kept hit points of its own, the wound that was written into the sheet. It is
+#	where a play-through starts the character's hit points
+#	(Game._start_character_state). Once play has begun the hit points are the
+#	save's and the game asks the state, not this (PcConflictStats).
+func health() -> int:
+	for x in player_capabilities:
+		if str(x.name).to_upper() == "HEALTH":
+			return int(x.score)
+	return 0
+
+#FUNCTION: What the sheet's CO comes to
+#Params: None
+#Returns: the score plus the modifier of every capability named CO
+#Notes: The character's own value and what is active on it, summed -- a
+#	capability's score is the value the character was made with and its modifier
+#	is what an item or an effect adds while it is active, and the modifier goes
+#	away with its source. Nothing at play writes a modifier yet.
+func _co_from_sheet() -> int:
+	var total = 0
+	for x in player_capabilities:
+		if x.name == "CO":
+			total = total + int(x.score) + int(x.modifier)
+	return total
+
+#FUNCTION: The most Health this character's sheet gives them
+#Params: None
+#Returns: what the sheet's CO comes to, and never less than the Health the
+#	character carries
+#Notes: This is the most the character can be brought to, asked for at the
+#	moment it is needed rather than kept: Health is one capability whose score is
+#	the number the sheet states and nothing holds a ceiling beside it. So a level
+#	that raises CO raises the ceiling while a wound stays where it is, and "how
+#	far can I be healed?" is asked at the moment it matters. A character with
+#	10 CO, down to 7 Health, who is raised to 12 CO and drinks a potion of 10,
+#	comes to min(12, 17) = 12, not 17.
+#	Never less than the Health the character carries -- matched by name and
+#	case-insensitively (health()) the way PcConflictStats finds the capabilities
+#	it needs -- so a clamp against this can never take Health away. A sheet
+#	carrying its own Health and no CO has no headroom rather than a ceiling below
+#	the number it holds; a converted sheet carries CO, so this is CO for every
+#	character the game reads in, and 0 for a sheet with neither.
+#	Nothing asks for this yet: no use's effect resolves at play, so nothing
+#	heals, and the clamp itself belongs where that resolver lands.
+func health_max() -> int:
+	#int(), because Godot 3's max() is typed as returning a float even for two
+	#	whole numbers; Godot 4's maxi() is the integer one.
+	return int(max(_co_from_sheet(), health()))
 
 func set_defense () -> void: 
 	var def_calc = 0
@@ -119,21 +187,88 @@ var system = ""
 var inventory = []
 
 
+#The lookup layer this sheet asks for words, made once and kept: a Resource has
+#	no onready, and asking per row would read the library's file once a row.
+var _game_layer = null
+
+
+#FUNCTION: The word a player reads for a value this sheet writes
+#Params: the name the sheet writes it under -- the capability's own name, or the
+#	code its system's conversion gave it
+#Returns: the word the character's system gives that name, or that name itself
+#	when the system has none (a value the library does not name, or a system the
+#	library knows nothing about)
+#Notes: One reading for the sheet beside a play, the way the character screen
+#	reads its rows: the name is what a document stores and what a character is
+#	read back by, and the word is only what a sheet *shows*
+#	(GSP_Lookups.get_ability_name). The fuller spelling -- the id, the word and
+#	the format a value is written in -- is get_ability_label, which a screen with
+#	a row to itself uses; a sheet states its values in one line each, so it has
+#	the word alone.
+func display_label(wrote) -> String:
+	if wrote == null:
+		return ""
+	var written = str(wrote).strip_edges(true, true)
+	var word = str(_library().get_ability_name(system, written)).strip_edges(true, true)
+	if word == "":
+		return written
+	return word
+
+
+#FUNCTION: The lookup layer this sheet reads its system's words from
+#Params: None
+#Returns: the layer, loaded on the first ask and kept after it
+func _library():
+	if _game_layer == null:
+		_game_layer = load(GAME_LAYER_PATH).new()
+	return _game_layer
+
+
+#FUNCTION: The first lines of the sheet, and the play-through's own number
+#Params: the hit points the character has left, or null when the character is not
+#	being played (a play-through that has spent none, or no play-through at all)
+#Returns: the name and profession, with the hit points under them and above the
+#	values that do not change at play
+#Notes: Where the play-through's hit points are stated: under the character's
+#	name, so the one number a fight moves is read without hunting for it. The word
+#	for them goes through display_label like every other name on the sheet, which
+#	is the capability a fight reads and refuses a character without ("Health",
+#	playerCharacterTemplate.health()); a system that ever names it is followed.
+#	The ceiling is health_max(), asked for at the moment it is written rather than
+#	kept, because it is what the sheet's CO comes to: it moves with the sheet and
+#	not with the play.
+func _sheet_head(hit_points) -> String:
+	var head = "NAME: " + str(name) + "\nPROF: " + str(profession) + "\n"
+	if hit_points != null:
+		head = head + display_label("Health") + ": " + str(int(hit_points)) \
+			+ "/" + str(health_max()) + "\n"
+	return head
+
+
 #Simple print from backend percentile stats; saved to template's PC text field.
-func to_string_perc_PC() -> String:
-	pcText = "NAME: " + str(name) + "\nPROF: " + str(profession) + "\n"
+#Params: the play-through's hit points, or null when there is none to state (see
+#	_sheet_head)
+func to_string_perc_PC(hit_points = null) -> String:
+	pcText = _sheet_head(hit_points)
 	for cap in player_capabilities:
 		if (cap.name != null && cap.Game_toDisplay != false):
-			pcText = pcText + str(cap.name) + ": " + str(int(cap.score) + int(cap.modifier)) + "\n"
+			#The Health row is the head's own line while the character is being
+			#	played: the score is the whole value the hit points are read out
+			#	of, so stating it beside "health/max" would say it twice.
+			if hit_points != null and str(cap.name).to_upper() == "HEALTH":
+				continue
+			pcText = pcText + display_label(cap.name) + ": " + str(int(cap.score) + int(cap.modifier)) + "\n"
 	pcText = pcText + "QUOTE: " + str(quote)
 	return pcText
 
 
-func to_string_output_PC() -> String:
-	pcText = "NAME: " + str(name) + "\nPROF: " + str(profession) + "\n"
+#Params: the play-through's hit points, or null when there is none to state (see
+#	_sheet_head)
+func to_string_output_PC(hit_points = null) -> String:
+	pcText = _sheet_head(hit_points)
 	for cap in player_capabilities:
 		if cap.Game_Name != null && cap.Game_Name != "NA":
-			pcText = pcText + str(cap.Game_Name) + ": "
+			pcText = pcText + display_label(cap.Game_Name) + ": "
 			if cap.Game_Raw != null:
 				pcText = pcText + cap.Game_Raw
 			else:

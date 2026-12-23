@@ -197,8 +197,28 @@ func _run() -> void:
 	_check(_capability(from_foreign, "Defense") != null and
 		_capability(from_foreign, "Vision") != null,
 		"and Defense and Vision beside it")
-	_check(PcConflictStats.new(from_foreign).find_start_problem(["AG", "ST", "IN"]) == "",
+	#The play-through's own state for that character, as the game holds and saves
+	#	it. Nothing of the document is in it: a character is read from whatever
+	#	sheet a game is playing, and the hit points a fight spends are the save's.
+	var start_state = {"hp": from_foreign.health()}
+	var stats = PcConflictStats.new(from_foreign, start_state)
+	_check(stats.find_start_problem(["AG", "ST", "IN"]) == "",
 		"so a conflict starts against a character of any system, which is what it refused")
+	#The wound is the play-through's, so a fight writes the state and not the
+	#	character: the sheet's Health is what the character is, and a new game
+	#	starts from it however this save ended (Game._start_character_state).
+	var sheet_health = int(_capability(from_foreign, "Health").score)
+	var start_hp = int(start_state["hp"])
+	stats.take_damage(12)
+	_check(stats.get_hp() == start_hp - 12 and start_hp == 80,
+		"damage lowers the hit points the play state carries")
+	_check(int(_capability(from_foreign, "Health").score) == sheet_health,
+		"and leaves the character's own Health where it was")
+	#A character at no hit points is refused before the fight starts, from the
+	#	state and not from the sheet.
+	start_state["hp"] = 0
+	_check(stats.find_start_problem(["AG", "ST", "IN"]).find("hit points") >= 0,
+		"a play-through with no hit points left is refused, whatever the sheet says")
 
 	# A character that carries Health carries the number it has: a Health below
 	#	CO is a wound, and reading the character back must not heal it.
@@ -212,6 +232,41 @@ func _run() -> void:
 	_check(_capability(wounded, "Health") == null and
 		wounded.player_capabilities.size() == from_foreign.player_capabilities.size(),
 		"and no second one is added beside it, whatever case it is written in")
+
+	# The ceiling a heal asks for, at the moment it heals. Health is one number
+	#	-- its score is the current value and nothing holds the maximum -- so
+	#	what a heal may raise the character to is re-derived from CO when it is
+	#	asked for, while a wound stays where the character left it.
+	_check(wounded.health_max() == 80,
+		"the ceiling is what the sheet's CO comes to, not the Health carried")
+	_capability(wounded, "CO").score = 120
+	_check(wounded.health_max() == 120,
+		"and it is re-derived when a level raises CO")
+	_check(int(_capability(wounded, "HEALTH").score) == 30,
+		"while the wound is where the character left it")
+
+	# A potion of 10 drunk at 7 Health with 10 CO brings the character to the
+	#	ceiling, 10, and not to 17. Nothing heals yet -- no use's effect
+	#	resolves at play -- so this is the question the clamp will ask.
+	var hurt_doc = _foreign_character_document()
+	hurt_doc["player_capabilities"] = [
+		_made_cap("CON", 10, "CON", false, "10").to_dict(),
+		_made_cap("CO", 10, "NA").to_dict(),
+		_made_cap("HEALTH", 7, "NA").to_dict()]
+	var hurt = CharacterSheet.new()
+	CharacterDocument.apply(hurt_doc, hurt)
+	_check(min(int(_capability(hurt, "HEALTH").score) + 10, hurt.health_max()) == 10,
+		"so a heal of 10 on a character of 7 Health comes to 10, not 17")
+
+	# The ceiling is never below the Health the character carries: a clamp
+	#	against it cannot take Health away, and a sheet carrying Health and no CO
+	#	has no headroom rather than a ceiling of 0 to clamp down to.
+	var own_doc = hurt_doc.duplicate(true)
+	own_doc["player_capabilities"] = [_made_cap("HEALTH", 30, "NA").to_dict()]
+	var own = CharacterSheet.new()
+	CharacterDocument.apply(own_doc, own)
+	_check(own.health_max() == 30,
+		"a sheet carrying its own Health and no CO has no headroom, not 0")
 
 	# The engine's own sheet is the one sheet these values are a part of: there
 	#	they are rows, as they are on the sheet the editor draws.

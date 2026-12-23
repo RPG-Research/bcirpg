@@ -1,8 +1,15 @@
 #PC CONFLICT STATS:
-#	Gives the conflict sessions read/write access to the player character's
-#	capabilities (scores, Health, damage), so the sessions do not reach into
-#	the PlayerCharacter singleton directly.
+#	Gives the conflict sessions the player character's capabilities (the scores
+#	and the Health a fight reads) and the play-through's own state (hit points,
+#	damage), so the sessions do not reach into the PlayerCharacter singleton or
+#	into the game's state directly.
 #	Capability names are matched case-insensitively ("Health" == "HEALTH").
+#	The two healths are different things. Health on the sheet is the character's
+#	own value -- what their CO comes to, and the most a fight may bring them back
+#	to -- while the hit points a fight spends belong to the play-through: they
+#	are kept in the save, beside the flags and the place the character is in,
+#	rather than written into the character document, which is the player's and
+#	travels from game to game (SaveSchema.md, CharacterSchema.md q10).
 #	A missing capability is reported loudly instead of being treated as 0. The
 #	earlier version returned 0, which is why some characters started a fight
 #	with 0 HP: Health and the abilities a conflict needs were derived for a
@@ -19,10 +26,17 @@ const HEALTH_CAP = "Health"
 #The playerCharacterTemplate being read (PlayerCharacter.pc).
 var _pc
 
+#The play state the game owns and this reads and writes: {hp: number}, the
+#	character's current hit points. Held as the game's Dictionary rather than
+#	copied, so what a conflict spends is in the save and outlives the session.
+var _state
+
 #FUNCTION: Init
-#Params: the playerCharacterTemplate to read from and write to
-func _init(pc):
+#Params: the playerCharacterTemplate to read, and the play state to keep the
+#	character's hit points in
+func _init(pc, state):
 	_pc = pc
+	_state = state
 
 #FUNCTION: Find start problem
 #Params: Array of capability names the conflict needs
@@ -43,8 +57,10 @@ func find_start_problem(required_caps: Array) -> String:
 			"into them -- so open this character in the editor and save it, or make " +
 			"one there and choose it.") % [str(_pc.name), PoolStringArray(missing).join(", ")]
 	if get_hp() <= 0:
-		return ("The character '%s' has %d Health. Health is read off CO when the " +
-			"character's sheet is read in, so check the CO score.") % [str(_pc.name), get_hp()]
+		return ("The character '%s' has %d hit points. Hit points are the " +
+			"play-through's, and a play-through starts the character at the Health " +
+			"the sheet carries, so this is a character whose Health is 0 or a save " +
+			"whose hit points are already spent.") % [str(_pc.name), get_hp()]
 	return ""
 
 #FUNCTION: Has capability
@@ -62,18 +78,23 @@ func get_percent(cap_name: String) -> int:
 
 #FUNCTION: Get HP
 #Params: none
-#Returns: the PC's current Health score
+#Returns: the character's current hit points, as the play state holds them
+#Notes: Read from the state and not from the sheet: Health on the sheet is the
+#	character's own value, and the wound is the hit points this play-through has
+#	spent, which the save carries (SaveSchema.md's character_state).
 func get_hp() -> int:
-	return int(_require_cap(HEALTH_CAP).score)
+	return int(_require_hp())
 
 #FUNCTION: Take damage
 #Params: damage amount
-#Returns: nothing; lowers the PC's Health score
-#Notes: this changes the loaded character itself, as in the original design,
-#	so damage carries over after the conflict ends.
+#Returns: nothing; lowers the character's hit points in the play state
+#Notes: The character document is not touched, so damage carries over after the
+#	conflict ends -- in the save, as the original design had it carry over on the
+#	character -- while the character file itself stays whole, which is what a new
+#	game starts from (CharacterSchema.md, "The file is the character; a play
+#	borrows it").
 func take_damage(damage: int) -> void:
-	var cap = _require_cap(HEALTH_CAP)
-	cap.score = int(cap.score) - damage
+	_state["hp"] = _require_hp() - damage
 
 #FUNCTION: Find capability (internal)
 #Params: capability name
@@ -97,3 +118,17 @@ func _require_cap(cap_name: String):
 		push_error(msg)
 		assert(false, msg)
 	return cap
+
+#FUNCTION: Require the play state's hit points (internal)
+#Returns: the character's current hit points
+#Notes: reaching the error here means the game settled a character without
+#	starting its hit points, which every door onto a character does
+#	(Game._start_character_state). Reported the way a missing capability is
+#	rather than read as 0, so an unseeded state is not mistaken for a spent one.
+func _require_hp() -> int:
+	if not _state.has("hp"):
+		var msg = "PcConflictStats: the play state carries no hit points for character '%s'; the game starts them when it settles a character onto the singleton (Game._start_character_state)." % str(_pc.name)
+		push_error(msg)
+		assert(false, msg)
+		return 0
+	return int(_state["hp"])
