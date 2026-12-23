@@ -22,7 +22,11 @@ What it maps
     NWN                                   bcirpg module document
     ------------------------------------  ----------------------------------------
     one ARE area                          one location (name = area tag)
-    one DLG dialogue                      one location (name = dialogue resref)
+    one DLG dialogue                      a run of spaces inside the location
+                                          (area) it plays in, each entry space
+                                          saying `conversation` = its resref; one
+                                          nothing starts goes to "Unplaced
+                                          conversations"
     a DLG Entry (an NPC line)             a space, action ShowText, text = the line
     a DLG Reply (a player choice)         an option on that space; its label is the
                                           reply text, its goto the space the reply
@@ -1849,7 +1853,8 @@ def _object_label(obj, dialogue):
     return _opening_line(dialogue)
 
 
-def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None):
+def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None,
+                         conversation=""):
     """One dialogue as spaces, ids prefixed by `branch` so they stay unique
     across the whole document.
 
@@ -1857,6 +1862,12 @@ def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None):
     the space of the entry it names, or back out when it leads nowhere: to
     `back_goto`, which is the place the conversation was entered from - or, for a
     conversation a door carries, through that door, which is where using it led.
+
+    Each entry space says in `conversation` which dialogue it belongs to
+    (`conversation` is that dialogue's resref). The branch only keeps the ids
+    unique, and is not the dialogue's name: a resref may hold a double
+    underscore, which the branch separates with the id's `__` and `_eNN`, so a
+    reader spelling the resref out of the id would cut it in the wrong place.
 
     A conversation has no end space. The original ended one by having a reply
     with no follow-up entry - the engine closed the dialogue and ran the DLG's
@@ -1951,6 +1962,8 @@ def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None):
             options.append({"label": "Say nothing more.", "goto": back_goto})
         space = {"id": space_id(i), "action": "ShowText", "action_params": [],
                  "text": text, "options": options}
+        if conversation:
+            space["conversation"] = conversation
         # What the conversation's own scripts do, read out of the name of each
         # (CONVERSATION_SCRIPTS). A script that set a flag ran as the line was
         # spoken, and the space is the line: SetFlag shows its space the way
@@ -2551,7 +2564,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             locations_by_name[names[resref]]["spaces"].extend(
                 _conversation_spaces(dialogues[convo], "%s__%s" % (slug, convo),
                                      door_through.get(convo, hub_of(resref)), report,
-                                     carrier.get(convo, "")))
+                                     carrier.get(convo, ""), convo))
 
     report["placed_conversations"] = sorted(placed)
 
@@ -2569,7 +2582,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         for resref in unplaced:
             _record_scripts(dialogues[resref], report)
             u_spaces.extend(_conversation_spaces(dialogues[resref], "unplaced__%s" % resref,
-                                                 u_hub, report))
+                                                 u_hub, report, conversation=resref))
             # Named by what it opens with, not by its resref: a player picking
             # from this list should read the line, and the run names the resref
             # it came from for whoever has to go and place it properly. Nothing
