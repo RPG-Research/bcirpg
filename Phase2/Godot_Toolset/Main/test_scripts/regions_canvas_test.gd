@@ -1,11 +1,14 @@
 #REGIONS CANVAS TEST:
-#	Checks the map View > Map opens: the card per space with its badges, names,
-#	action, prose and choice rows, the prose cut at a word with an ellipsis when
-#	the card's lines cannot hold it; the walk from the start laying out the columns
+#	Checks the Space Map View > Space Map opens: the card per space with its
+#	badges, names, action, prose and choice rows, the prose cut at a word with an
+#	ellipsis when the card's lines cannot hold it and kept whole for a tooltip the
+#	card and its prose hand back drawn at the app's scale rather than the canvas's
+#	zoom; the walk from the start laying out the columns
 #	and a cycle ending; the spaces nothing reaches in a row below the walk, saying
 #	so on their cards; a module with no start drawing every space there; the
 #	lines - one a choice, one a
-#	landing, two choices to one space two lines, each leaving the side of its
+#	landing, two choices to one space two lines, a choice that names its own card
+#	drawn as a loop out of it and back into it, each leaving the side of its
 #	card at the choice's height and carrying a caret that points the way it runs
 #	and keeps its size when the canvas is zoomed out -
 #	and the brightening a picked card gives them; the card's three gestures (a
@@ -63,6 +66,7 @@ var module_a = ""
 var module_b = ""
 var module_c = ""
 var module_d = ""
+var module_e = ""
 var bad = ""
 
 
@@ -84,11 +88,13 @@ func _ready() -> void:
 	module_b = home + "/Module_B.json"
 	module_c = home + "/Module_C.json"
 	module_d = home + "/Module_D.json"
+	module_e = home + "/Module_E.json"
 	bad = home + "/Bad.json"
 	_write_json(module_a, _module())
 	_write_json(module_b, _no_start())
 	_write_json(module_c, _fan_module())
 	_write_json(module_d, _blank_goto())
+	_write_json(module_e, _loop_module())
 	_write_text(bad, "{ not json")
 
 	host = Control.new()
@@ -104,6 +110,7 @@ func _ready() -> void:
 	yield(get_tree(), "idle_frame")
 
 	_cards()
+	yield(_tooltips(), "completed")
 	_layout()
 	yield(_lines(), "completed")
 	yield(_gestures(), "completed")
@@ -111,6 +118,7 @@ func _ready() -> void:
 	yield(_redraws(), "completed")
 	yield(_writes(), "completed")
 	yield(_fan(), "completed")
+	yield(_loop(), "completed")
 	yield(_states(), "completed")
 	yield(_view(), "completed")
 	print("--- %d failure(s) ---" % failures)
@@ -138,6 +146,8 @@ func _cards() -> void:
 	_check(cards["Dock_000"].where_label.text == "Harbour / Dock", "wherever in the module it is")
 	_check(cards["Boat_000"].action_label.text == "ShowText", "and the action it runs")
 	_check(cards["Boat_000"].text_label.text == "The game has begun.", "and its prose")
+	_check(cards["Boat_000"].text_label.hint_tooltip == cards["Boat_000"].hint_tooltip,
+		"prose the card holds whole answers with the card's hint where it stands")
 	_check(cards["Boat_000"].choice_list.get_child_count() == 1,
 		"one row per choice")
 	_check(cards["Boat_001"].choice_list.get_child_count() == 2, "however many a space offers")
@@ -159,6 +169,59 @@ func _cards() -> void:
 		"prose wrapping to one line more than the card draws is cut as well")
 	_check(cards["Dock_000"].text_label.text.length() < THREE_LINE_PROSE.length(),
 		"shorter than that prose, too")
+
+
+# ============================================================
+# The tooltips
+# ============================================================
+
+# The engine draws a tooltip at the scale of the control under the pointer, which
+# inside the map is the canvas's zoom: zoomed out, the prose a card cuts short
+# cannot be read at all. The card and its prose answer with a tooltip scaled the
+# other way, so the engine's scale and the tooltip's cancel and the type is drawn
+# at the app's size whatever the map is zoomed to.
+func _tooltips() -> void:
+	var card = _by_id()["Boat_orphan"]
+	# The prose is the tooltip's owner only if the pointer stops on it, and a stop
+	# would keep the card from hearing the press: a pass goes on to the card, so the
+	# prose answers a hover and a press is still the card's.
+	_check(card.text_label.mouse_filter == Control.MOUSE_FILTER_PASS,
+		"the prose takes the hover's tooltip without keeping the card's presses")
+	_check(card._make_custom_tooltip("read me") == null,
+		"at zoom one the card leaves its tooltip to the engine")
+	_check(card.text_label._make_custom_tooltip(LONG_PROSE) == null,
+		"and so does its prose")
+
+	canvas.zoom.rect_scale = Vector2(0.5, 0.5)
+	yield(get_tree(), "idle_frame")
+	var popup = card._make_custom_tooltip("read me")
+	var read = _tooltip_read(popup)
+	_check(read != null, "zoomed out, the card hands back a tooltip of its own")
+	_check(read != null and read.rect_scale == Vector2(2, 2),
+		"drawn at twice the scale of the card, cancelling the canvas's half")
+	_check(read != null and read.get_font("font") == card.get_font("font", "Label"),
+		"in the type the app draws the card's words in, not the zoom's share of it")
+	_check(popup != null and read != null \
+		and popup.rect_min_size == read.rect_size * read.rect_scale,
+		"its box is the label as drawn, not as the zoom would leave it")
+	var prose = card.text_label._make_custom_tooltip(LONG_PROSE)
+	var prose_read = _tooltip_read(prose)
+	_check(prose_read != null and prose_read.text == LONG_PROSE,
+		"the prose's tooltip is the whole of the prose")
+
+	canvas.zoom.rect_scale = Vector2(2, 2)
+	yield(get_tree(), "idle_frame")
+	var big = card._make_custom_tooltip("read me")
+	var big_read = _tooltip_read(big)
+	_check(big_read != null and big_read.rect_scale == Vector2(0.5, 0.5),
+		"zoomed in, the tooltip is drawn at half the canvas's two")
+	canvas.zoom.rect_scale = Vector2.ONE
+	yield(get_tree(), "idle_frame")
+
+
+# The label inside a tooltip the app hands back, or null when there is none.
+func _tooltip_read(tooltip):
+	return tooltip.get_child(0) if tooltip != null and tooltip.get_child_count() > 0 else null
 
 
 # ============================================================
@@ -589,6 +652,72 @@ func _fan() -> void:
 	_check(at_a == 2, "two choices to one space are two lines")
 
 
+# ============================================================
+# A choice that names its own card
+# ============================================================
+
+# The shipped module offers a choice back to its own space (Water_001's "NA").
+# A line to the card it is offered on has nowhere to go, so it is drawn as a loop
+# out of the card's edge and back into it, beside the row, with the caret on the
+# far side of the circle - not a line of no length with a caret standing on the
+# card's edge, which is what it read as.
+func _loop() -> void:
+	CurrentModule.open(module_e)
+	canvas.refresh()
+	yield(get_tree(), "idle_frame")
+	var water = _by_id()["Water_000"]
+	var rect = ZoomAndDrag.drawn_rect(water)
+	var key = canvas._key(water.at)
+	var loop = null
+	var plain = null
+	for line in canvas._lines:
+		if str(line.get_meta("from")) == key and str(line.get_meta("to")) == key:
+			loop = line
+		elif plain == null:
+			plain = line
+	_check(loop != null, "a choice that names its own card draws a line")
+	_check(plain != null and plain.points.size() == 2,
+		"and a choice that names another space is still a line of two points")
+	if loop == null:
+		return
+	var xform = canvas.wires_holder.get_global_transform()
+	var middle = int(loop.points.size() / 2)
+	var from_at = xform.xform(loop.points[0])
+	var to_at = xform.xform(loop.points[loop.points.size() - 1])
+	var far_at = xform.xform(loop.points[middle])
+	_check(loop.points.size() > 2,
+		"the one that names its own card is drawn as a loop, not a sliver")
+	_check(is_equal_approx(from_at.x, rect.end.x) and is_equal_approx(to_at.x, rect.end.x),
+		"both of its ends are on the card's edge")
+	var row = water.row_rect(int(water.choice_list.get_child(0).get_meta("option")))
+	_check(is_equal_approx(from_at.y, row.position.y + row.size.y / 2.0),
+		"it leaves the card at the height of the choice's row")
+	_check(to_at.y > from_at.y and to_at.y <= rect.end.y,
+		"and comes back into the card below it")
+	_check(far_at.x > rect.end.x + 20.0,
+		"reaching out past the edge before it turns back")
+	_check(is_equal_approx(far_at.y, (from_at.y + to_at.y) / 2.0),
+		"on a circle whose far point is level with the middle of the two ends")
+	var caret = loop.get_node_or_null("Caret")
+	_check(caret != null and caret.position.distance_to(loop.points[middle]) < 0.5,
+		"the caret sits on the far point of the circle")
+	_check(caret != null and sin(caret.rotation) > 0.9,
+		"and is turned the way the circle runs - it comes back down into the card")
+
+	# A row near the bottom of the card has no room below it, so the loop goes
+	# above instead of running off the box: it is still drawn on the card.
+	var first = water.choice_list.get_child(0)
+	first.rect_min_size = Vector2(0, 600)
+	yield(get_tree(), "idle_frame")
+	from_at = xform.xform(loop.points[0])
+	to_at = xform.xform(loop.points[loop.points.size() - 1])
+	_check(from_at.y >= rect.position.y and to_at.y <= rect.end.y \
+		and from_at.y < to_at.y,
+		"a row too low for the loop under it draws the loop above, still on the card")
+	first.rect_min_size = Vector2.ZERO
+	yield(get_tree(), "idle_frame")
+
+
 func _states() -> void:
 	CurrentModule.open(module_b)
 	canvas.refresh()
@@ -815,6 +944,28 @@ func _blank_goto() -> Dictionary:
 						{"label": "Unfinished", "goto": ""},
 						{"label": "Back", "goto": "Start"},
 					]),
+				]}]},
+		],
+		"items": {"item_definitions": []},
+		"creatures": {"creature_definitions": []},
+	}
+
+
+# A space offering a choice back to itself, as the shipped module's water does
+# (Water_001's "NA"), and one leading elsewhere so a plain line is read beside it.
+func _loop_module() -> Dictionary:
+	return {
+		"version": "module-schema-draft-1",
+		"module": "Module_E",
+		"system": "OPEND6",
+		"regions": [
+			{"name": "Realm", "description": "", "locations": [
+				{"name": "Sea", "description": "", "spaces": [
+					_space("Water_000", "You try to survive but cannot.", [
+						{"label": "NA", "goto": "Water_000"},
+						{"label": "Leave", "goto": "Shore_000"},
+					], true),
+					_space("Shore_000", "The shore.", []),
 				]}]},
 		],
 		"items": {"item_definitions": []},

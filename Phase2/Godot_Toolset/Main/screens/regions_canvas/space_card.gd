@@ -20,6 +20,7 @@
 extends Panel
 
 const ZoomAndDrag = preload("res://screens/regions_canvas/zoom_and_drag.gd")
+const AppScaleTooltip = preload("res://user_interface/app_scale_tooltip.gd")
 
 # The space was opened: doubled-clicked, or Enter on the focused card.
 signal opened(at)
@@ -85,6 +86,10 @@ func show_card(card: Dictionary) -> void:
 	action_label.text = action if action != "" else "(no action)"
 	var prose = str(card["text"])
 	_text = prose
+	# The card's own hint is written before the prose is fitted: a prose the
+	# card's lines hold answers with this hint where the prose stands, and a cut
+	# one answers with the whole of itself instead (_fit_text).
+	hint_tooltip = "%s - double-click it, or press Enter, to edit it" % id_label.text
 	_fit_text()
 	text_label.visible = prose != ""
 	counts_label.text = _counts_text(int(card["people"]), int(card["things"]))
@@ -97,7 +102,6 @@ func show_card(card: Dictionary) -> void:
 		row.set_meta("option", int(choice["index"]))
 		row.hint_tooltip = "Drag to reorder, or onto another space to point there"
 		choice_list.add_row(row)
-	hint_tooltip = "%s - double-click it, or press Enter, to edit it" % id_label.text
 
 
 #FUNCTION: Draw the card as picked or not
@@ -170,6 +174,13 @@ func _on_row_dropped(row, point: Vector2) -> void:
 	emit_signal("choice_dropped", at, int(row.get_meta("option", -1)), point)
 
 
+# The card is inside the canvas's zoom, and the engine would draw the card's
+# tooltip at whatever the map is zoomed to; it is handed one drawn at the app's
+# scale instead (user_interface/app_scale_tooltip.gd).
+func _make_custom_tooltip(text: String) -> Control:
+	return AppScaleTooltip.build(self, text)
+
+
 #FUNCTION: Show as much of the space's prose as the card's lines hold
 #Notes: Called as the card is filled and again whenever the label is sized: a
 #	card filled as it is laid out has not been given its width yet, so the excerpt
@@ -183,7 +194,11 @@ func _fit_text() -> void:
 	var shown = _excerpt(_text)
 	if text_label.text != shown:
 		text_label.text = shown
-	text_label.hint_tooltip = _text if shown != _text else ""
+	# The prose is the label's tooltip only as far as the excerpt stops short: the
+	# text the card holds is then the useful thing to read over it. A prose that
+	# fits answers with the card's own hint instead, so the spot says what the rest
+	# of the card says rather than nothing.
+	text_label.hint_tooltip = _text if shown != _text else hint_tooltip
 	_fitting = false
 
 

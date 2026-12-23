@@ -169,7 +169,7 @@ func _ready() -> void:
 		view_items.get_item_text(2) == "Items" and
 		view_items.get_item_text(3) == "Creatures" and
 		view_items.get_item_text(4) == "Regions" and
-		view_items.get_item_text(5) == "Map", "with their names and no question mark")
+		view_items.get_item_text(5) == "Space Map", "with their names and no question mark")
 	_check(view_items.get_item_id(0) == menu.ACTION_VIEW_MODULE_TREE and
 		view_items.get_item_id(1) == menu.ACTION_VIEW_MODULE and
 		view_items.get_item_id(2) == menu.ACTION_VIEW_ITEMS and
@@ -216,8 +216,8 @@ func _ready() -> void:
 		"View > Regions brings up the regions list")
 	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_MAP)
 	var map_panel = WindowOpener.find_scene(menu, MAP_SCENE)
-	_check(map_panel != null and map_panel.window_title() == "Map",
-		"View > Map brings up the spaces and the choices between them")
+	_check(map_panel != null and map_panel.window_title() == "Space Map",
+		"View > Space Map brings up the spaces and the choices between them")
 	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_MAP)
 	_check(WindowOpener.all_scenes(menu, MAP_SCENE).size() == 1,
 		"and asking again carries on with the one map window")

@@ -29,9 +29,10 @@
 #	The View menu moves around the module: its Module Tree window shows what the
 #	module holds, is opened by View > Module Tree, when a module is opened, and at
 #	startup for a remembered module - down the left side, its title bar below the
-#	menu row rather than over it; its Module, Items, Creatures, Regions and Map
-#	items bring up the five windows. The Map is the spaces and the choices between
-#	them drawn, which is the one view of the regions a list cannot give. The Tools
+#	menu row rather than over it; its Module, Items, Creatures, Regions and Space
+#	Map items bring up the five windows. The Space Map is the spaces and the
+#	choices between them drawn, which is the one view of the regions a list
+#	cannot give. The Tools
 #	menu holds the two things that are
 #	not a view of the module's sections: genre substitution and the older module
 #	editor. Bringing one up raises the window that already holds it rather
@@ -82,7 +83,7 @@ const APP_ACTIONS := [
 	{"menu": "View", "id": ACTION_VIEW_ITEMS, "label": "Items", "accel": 0},
 	{"menu": "View", "id": ACTION_VIEW_CREATURES, "label": "Creatures", "accel": 0},
 	{"menu": "View", "id": ACTION_VIEW_REGIONS, "label": "Regions", "accel": 0},
-	{"menu": "View", "id": ACTION_VIEW_MAP, "label": "Map", "accel": 0},
+	{"menu": "View", "id": ACTION_VIEW_MAP, "label": "Space Map", "accel": 0},
 	{"menu": "Tools", "id": ACTION_GENRE_SUBSTITUTION, "label": "Genre Substitution", "accel": 0},
 	{"menu": "Tools", "id": ACTION_MODULE_CREATION, "label": "Module Creation", "accel": 0},
 	{"menu": "Help", "id": ACTION_ABOUT, "label": "About", "accel": 0},
@@ -136,7 +137,7 @@ const ITEMS_TITLE := "Items"
 const MODULE_TITLE := "Module"
 const CREATURES_TITLE := "Creatures"
 const REGIONS_TITLE := "Regions"
-const MAP_TITLE := "Map"
+const MAP_TITLE := "Space Map"
 const GENRE_TITLE := "Genre Substitution"
 const MODULE_CREATION_TITLE := "Module Editor"
 

@@ -2,7 +2,8 @@
 #	The module's spaces drawn as a map: a card for every space, a line for every
 #	choice that leads from one to another, and a line from a ChangeLocation's card
 #	to the space it lands in. It is the graphical half of the regions editor the
-#	XML editor had (View > Map; the XML editor itself is retired separately), drawn
+#	XML editor had (View > Space Map; the XML editor itself is retired separately),
+#	drawn
 #	from the JSON document rather than from XML: the cards and the wires are
 #	RegionsMap's reading of the one session tree every window on the file edits.
 #	The layout is a walk from the space the module flags as its start: a space's
@@ -47,7 +48,7 @@ const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 const CARD = preload("res://screens/regions_canvas/space_card.tscn")
 const ZoomAndDrag = preload("res://screens/regions_canvas/zoom_and_drag.gd")
 
-const TITLE := "Map"
+const TITLE := "Space Map"
 # The map's view - where the cards were dragged to, and how far the canvas is
 # zoomed and panned - kept in the settings file the app owns, one entry per
 # module under [map]. The module itself holds none of it: the game never reads a
@@ -74,6 +75,12 @@ const ROW_GAP := 26.0
 const ORIGIN := Vector2(40, 24)
 # How far below the last drawn card the spaces nothing reaches start.
 const ORPHAN_GAP := 76.0
+# How far a choice that names its own card reaches out of it, and in how many
+# steps its circle is drawn: a line to the card it is offered on has nowhere to
+# go, so it is drawn as a loop out of the row's height and back into the card,
+# and the circle says the choice returns here (_loop_points).
+const LOOP_REACH := 26.0
+const LOOP_STEPS := 16
 # The lines on the canvas: a choice, a flight of stairs a ChangeLocation's landing
 # is (there is no row to draw from, so it comes from the card's edge), and either
 # of them brightened while its card is picked.
@@ -512,11 +519,18 @@ func _paint_line(line: Line2D) -> void:
 
 # The points of every line, read from the cards it joins: the offering card's edge
 # on the side the target lies, at the choice's height, and the nearest corner or
-# side middle of the target. Read every frame so a dragged card's lines follow it,
-# and hidden rather than drawn to nowhere when a card has gone. The caret is put at
-# the middle of the line and turned to the way it runs, both in the line's own
-# coordinates since it is the line's child.
+# side middle of the target - or, for a choice that names its own card, a loop out
+# of it and back. Read every frame so a dragged card's lines follow it, and hidden
+# rather than drawn to nowhere when a card has gone. The caret is put at the middle
+# of the line and turned to the way it runs, both in the line's own coordinates
+# since it is the line's child.
 func _update_wires() -> void:
+	# Every point is put in the holder's own coordinates. Godot 3.5 has no
+	# to_local on a canvas item; the item's inverse transform does the same work
+	# (Godot 4 has CanvasItem.to_local, which would replace this). The inverse is
+	# read once for all the lines: the holder does not move while the cards drag,
+	# and a loop's sixteen steps would otherwise pay it sixteen times.
+	var to_line = wires_holder.get_global_transform().affine_inverse()
 	for line in _lines:
 		var from_card = _by_key.get(str(line.get_meta("from")))
 		var to_card = _by_key.get(str(line.get_meta("to")))
@@ -524,11 +538,10 @@ func _update_wires() -> void:
 			line.visible = false
 			continue
 		line.visible = true
-		var to_rect = ZoomAndDrag.drawn_rect(to_card)
-		var start = _line_start(from_card, to_rect, line)
-		var from_point = _local(wires_holder, start)
-		var to_point = _local(wires_holder, _line_end(to_rect, start))
-		line.points = PoolVector2Array([from_point, to_point])
+		var points = _wire_points(from_card, to_card, line)
+		for at in range(points.size()):
+			points[at] = to_line.xform(points[at])
+		line.points = points
 		var caret = line.get_node_or_null("Caret")
 		if caret != null:
 			# Zoomed out, the caret keeps the size it is drawn at zoom one: the
@@ -538,15 +551,47 @@ func _update_wires() -> void:
 			# with the line, as it did before.
 			var read = max(1.0, 1.0 / zoom.rect_scale.x)
 			caret.scale = Vector2(read, read)
-			caret.position = (from_point + to_point) / 2.0
-			caret.rotation = (to_point - from_point).angle()
+			if points.size() > 2:
+				# A loop's middle point is the far side of its circle, and the
+				# caret is turned by the points either side of it.
+				var middle = int(points.size() / 2)
+				caret.position = points[middle]
+				caret.rotation = (points[middle + 1] - points[middle - 1]).angle()
+			else:
+				caret.position = (points[0] + points[1]) / 2.0
+				caret.rotation = (points[1] - points[0]).angle()
 
 
-# A point on the canvas in a control's own coordinates. Godot 3.5 has no
-# to_local on a canvas item; the item's transform does the same work. (Godot 4
-# has CanvasItem.to_local, which would replace this.)
-func _local(control: Control, point: Vector2) -> Vector2:
-	return control.get_global_transform().affine_inverse().xform(point)
+# The points a line is drawn through, on the canvas: two for a line between two
+# cards, the arc for a choice that names the card it is offered on.
+func _wire_points(from_card, to_card, line: Line2D) -> PoolVector2Array:
+	if from_card == to_card:
+		return _loop_points(from_card, line)
+	var to_rect = ZoomAndDrag.drawn_rect(to_card)
+	var start = _line_start(from_card, to_rect, line)
+	return PoolVector2Array([start, _line_end(to_rect, start)])
+
+
+# A choice that names its own card has nowhere to go, so it is drawn as a circle
+# out of the card's right edge and back into it, beside the row it is offered on:
+# a line of no length with a caret standing on the card's edge reads as nothing.
+# The circle hangs below the row when the card has the room and above it when it
+# has not, and is kept on the card; it is scaled with the card, since it is an
+# edge between cards rather than a mark of its own.
+func _loop_points(card, line: Line2D) -> PoolVector2Array:
+	var rect = ZoomAndDrag.drawn_rect(card)
+	var scale = card.get_global_transform().get_scale().y
+	var reach = min(LOOP_REACH * scale, rect.size.y / 2.0)
+	var y = _line_height(card, rect, line)
+	var below = y + 2.0 * reach <= rect.end.y
+	var middle = y + reach if below else y - reach
+	var centre = Vector2(rect.end.x,
+		clamp(middle, rect.position.y + reach, rect.end.y - reach))
+	var points = PoolVector2Array()
+	for step in range(LOOP_STEPS + 1):
+		var angle = -PI / 2.0 + PI * step / LOOP_STEPS
+		points.append(Vector2(centre.x + reach * cos(angle), centre.y + reach * sin(angle)))
+	return points
 
 
 func _process(_delta: float) -> void:
@@ -564,17 +609,21 @@ func _process(_delta: float) -> void:
 # the canvas's zoom.
 func _line_start(card, to_rect: Rect2, line: Line2D) -> Vector2:
 	var rect = ZoomAndDrag.drawn_rect(card)
-	var scale = card.get_global_transform().get_scale().y
-	var top = rect.position.y
-	var bottom = rect.end.y
-	var y = top + 48.0 * scale
+	var right = to_rect.position.x + to_rect.size.x / 2.0 \
+		>= rect.position.x + rect.size.x / 2.0
+	return Vector2(rect.end.x if right else rect.position.x, _line_height(card, rect, line))
+
+
+# The height on its card a line leaves at: the middle of the choice's row, or a
+# fixed height for a landing, kept on the card so a row scrolled partly out of
+# view still starts its line at the card's bottom rather than below it.
+func _line_height(card, rect: Rect2, line: Line2D) -> float:
+	var y = rect.position.y + 48.0 * card.get_global_transform().get_scale().y
 	if str(line.get_meta("kind")) == "choice":
 		var row = card.row_rect(int(line.get_meta("index")))
 		if row.size != Vector2.ZERO:
 			y = row.position.y + row.size.y / 2.0
-	var right = to_rect.position.x + to_rect.size.x / 2.0 \
-		>= rect.position.x + rect.size.x / 2.0
-	return Vector2(rect.end.x if right else rect.position.x, clamp(y, top, bottom))
+	return clamp(y, rect.position.y, rect.end.y)
 
 
 # The point on the target card a line reaches: the nearest of its four corners and

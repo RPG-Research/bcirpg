@@ -499,6 +499,11 @@ from above or below the card's middle and the middle of the side otherwise — a
 frame, so they stay glued while a card is dragged or the canvas is zoomed and
 panned; both ends are read from the rectangle the card is drawn in, since 3.5's `get_global_rect()`
 reports the size unscaled and a zoomed card would otherwise put a line inside or outside it. A
+choice that names the card it is offered on has nowhere to go — the shipped module's `Water_001`
+offers one, its "NA" — so it is drawn as a circle out of the card's right edge and back into it
+beside its row, below the row when the card has the room and above it when it has not, with the
+caret on the far point of the circle, since a line of no length with a caret standing on the
+card's edge reads as nothing. A
 landing line is drawn in a colour of its own, since it is not a choice the player makes,
 and every line carries a caret at its middle turned the way it runs — a polygon child of the
 line, since a `Line2D` has no arrowhead of its own — drawn at the size it has at zoom one
@@ -506,7 +511,15 @@ however far the canvas is zoomed out, since the canvas's own scale would shrink 
 of that at the smallest zoom and it is the one mark on the map that is read as a mark, and
 grown with the line when the zoom is past one. A card's prose is the space's `text` only as
 far as the card's few lines hold: the excerpt ends at a word with an ellipsis, and the whole of it
-is the label's tooltip, since a 3.5 `Label` told to clip stops mid-word without one. The excerpt is
+is the label's tooltip, since a 3.5 `Label` told to clip stops mid-word without one — and the
+label lets the pointer through to the card, since 3.5 ends the mouse walk at a control that
+stops it and a stopping label would swallow the card's press. The tooltip is drawn at the app's
+type size however the canvas is zoomed, since 3.5 draws a tooltip at the scale of the control
+under the pointer, so it would shrink with the cards until the prose could not be read; the card
+and its label hand the engine one drawn at the app's scale and counter-scaled by the canvas's
+(`user_interface/app_scale_tooltip.gd`), and at zoom one they hand back nothing and the engine's
+own tooltip stands. A prose the card holds whole answers with the card's own hint where it
+stands, so the spot always says what the rest of the card says. The excerpt is
 fitted by asking the label how many lines it wraps the text to against how many it draws — the
 font's own line height leaves the theme's line spacing out, and so counts a line as room that the
 card does not have. The row of spaces no walk reaches carries no heading: each card wears its
@@ -549,7 +562,7 @@ choice row's press included — the list takes that press (the card must not als
 reports it, so the card the author is working on is the one whose lines are bright whichever part
 of it they grabbed; what the press then moves is the row when it landed on one, the box otherwise.
 The canvas opens from **View >
-Map** (`ACTION_VIEW_MAP` in `main_menu.gd`, through `WindowOpener.open_or_raise` like the other
+Space Map** (`ACTION_VIEW_MAP` in `main_menu.gd`, through `WindowOpener.open_or_raise` like the other
 View items); the XML editor stays where it is, untouched, until it is retired in a later pass.
 
 Size, roughly: the XML-shaped half of the 737 lines — reader, writer, `space_dict` construction,
@@ -640,13 +653,17 @@ than repairing one:
 - a `regions_canvas_test` for the canvas window, driving it the way the author does rather than by
   calling the document: a card per space with its badges, names, action, prose and choice rows in
   the space's order, prose too long for the card cut at a word with an ellipsis and kept whole as
-  the tooltip; the walk laying the start first, its destinations in the column beside it and
+  the tooltip a hover anywhere on the card answers with at the app's type size whatever the
+  canvas's zoom, the tooltip's box the label as drawn and the card's press still reaching the
+  card through the label; the walk laying the start first, its destinations in the column beside it and
   a cycle drawn once; the spaces nothing reaches in a row below the walk, saying so on their
   cards; a module with no start drawing every space in one row and saying so; the lines —
   one a choice, one a landing in its own colour, two choices to one space two lines, each leaving
   the side of its card the target lies on at the choice's height and never below it — a row taller
   than the card starting its line at the card's bottom — reaching the nearest corner or side
-  middle of the target, the cycle's way back leaving by the other side, with a caret at its
+  middle of the target, the cycle's way back leaving by the other side, a choice that names its
+  own card drawn as a loop out of the card's edge and back into it beside its row, below the row
+  or above it when the card has no room below, both ends on the edge, with a caret at its
   middle in the line's own colour and turned the way it runs, keeping the size it is drawn at
   when the canvas is zoomed out, and the brightening a picked card
   gives the lines at its ends; the card's gestures — a click picks, a press on a choice row picks
@@ -667,7 +684,7 @@ than repairing one:
   was left and at that scale, auto-arrange putting the scale back at one and the pan at its corner
   and the cards where the walk lays them, the settings holding that arrangement, and a saved place
   for a space the map no longer draws dropped by the next write; and the states with
-  no module, and with a file that cannot be read — 150 checks;
+  no module, and with a file that cannot be read — 171 checks;
 - a conversion check beside them: `Module_Demo_003_Loc.xml` and `Module_Demo_003_Loc.json`
   already agree as data (`ModuleSchemas.md` §5), so reading the document and writing it again is
   asserted to be a no-op, and the two legacy shapes of §3 are asserted to be refused (or
@@ -713,7 +730,7 @@ so.
 | 7 | **Decided: what you own refuses, what you do not own you report.** A save names the section it claims, checks that section's rules, and writes through `ItemDocument.write_path`; what the other sections are missing comes back to the screen as problems rather than as a refusal (§6). It is why module 004's regions are editable at all. `changed_sections` still needs no declared owner: what a save claims is the section the screen edited, and the same section may be edited by two screens at different times. | #120 |
 | 8 | **Decided: the regions side reads what a space holds, and edits it.** The list's space rows count the people and the things; the space's own window shows and edits both (§6), resolving each placement against the module's definitions and marking one the module does not hold rather than erasing it. One gap stays: what leads to a space is read from the options naming it, so a `ChangeLocation` that lands in it is not counted, though the walk follows it. | #125 |
 | 9 | **Decided: a region's and a location's description is written.** The place window types it in a wrapping box beside the name, and `rename_place` writes both: a name and a description are the two fields a region or a location owns. A description passed for a space is refused by name — a space's prose is its `text`, which `set_space` writes — and so is one that is not a string. The schema allows the field on both named kinds and the corpus uses it; the editing pass had left it read-only because there was no setter, and the setter is the signature's optional fourth argument rather than a twenty-first public method. | #120 |
-| 10 | **Decided: the map is the gesture.** View > Map draws the spaces and the choices between them, and the two edge gestures are there: a choice row dragged up or down is the space's new order, a row dragged onto another card points that choice there — both written through `set_options`, which took the whole list and needed nothing new. The place window still lists the choices in document order and edits them in place; the map is where order is a gesture rather than a form, and a refusal draws the rows back where the document has them (§6). | #120 |
+| 10 | **Decided: the map is the gesture.** View > Space Map draws the spaces and the choices between them, and the two edge gestures are there: a choice row dragged up or down is the space's new order, a row dragged onto another card points that choice there — both written through `set_options`, which took the whole list and needed nothing new. The place window still lists the choices in document order and edits them in place; the map is where order is a gesture rather than a form, and a refusal draws the rows back where the document has them (§6). | #120 |
 | 11 | `move_space` moves a space between locations in the API and no gesture reaches it; a space is added where the author wants it and removed where it is, so nothing yet needs the move. | #120 |
 | 12 | **Decided: `ItemDocument.save_path` is `validate` + `write_path`.** Found by driving the window: a save of the regions section was refused by eight pre-existing `items` errors in `Module_Demo_004_Tempestia.json`, so the module the conversion produced could not have its regions edited. `write_path` is the file half and `save_path` is that with the items side's own gate in front of it, so no caller changed and no rule moved. The regions window gates on its own rules, writes through `write_path`, and shows the rest of the document's problems; the bar says how many there are, and the button opens them. The creatures window follows the same rule one noun over: `ItemSession.save_creatures` gates on `ItemDocument.creature_errors` (the section's records and the people placed from them) and writes the `creatures` section through `write_path`, reporting the rest, so the same pre-existing items errors cannot make the people unwritable; the window on a single creature uses that same save when it is the one holding the file (the module tree opens it alone). §6 has the whole of it. | #120 |
 | 13 | **Decided: a section window's JSON view shows that section, not the whole file.** A save claims sections, and this window's work is its own section (q7, q12), so the view answers the same question — what will this window's work write — and printing the whole document from three windows made one file look like three different ones. The items wizard prints `items`, the creatures window `creatures`, and the regions window `regions`, and each titles its view for its section ("Items - current JSON", and so on). The two presentations stay as they were: the regions window shows it in its own exclusive `AcceptDialog`, the items and creatures windows in a floating `WindowOpener` panel (the items wizard's checks assert the panel deliberately: it lands in the app's scene, a second press refreshes it, it goes with the wizard). A view of the whole file has no window of its own; the module window holds the file's fields and is the place one would go, if a pass adds it. | #120 |
