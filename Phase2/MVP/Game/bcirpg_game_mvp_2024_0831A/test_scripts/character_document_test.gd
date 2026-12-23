@@ -1,7 +1,7 @@
 #CHARACTER DOCUMENT TEST:
 #	Headless test for the character document (Documentation/CharacterSchema.md):
 #	the round trip of a sheet and its inventory, the messages a malformed
-#	document gets, and the ids and listing a screen uses.
+#	document gets, and the ids, listing and deleting a screen uses.
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    -s res://test_scripts/character_document_test.gd
@@ -157,6 +157,26 @@ func _run() -> void:
 	_check(bad != null and not bad.ok and bad.error != "", "a broken file lists with its error")
 	_check(CharacterDocument.list_characters(DIR + "/nowhere").empty(),
 		"no directory lists nothing")
+
+	# Deleting a character's file, which is what the picker's Delete does. The
+	#	file is what goes, and it goes whether or not it reads: a file that
+	#	cannot be read is listed rather than hidden, and with nothing else to do
+	#	with it, this is the one thing left.
+	var gone = CharacterDocument.delete(DIR + "/gandalf.json")
+	_check(gone.ok, "a character that reads can be deleted")
+	_check(not File.new().file_exists(DIR + "/gandalf.json"), "and its file is gone")
+	_check(File.new().file_exists(DIR + "/broken.json"), "while the other file is left alone")
+	_check(CharacterDocument.list_characters(DIR).size() == 1,
+		"and the listing holds only what is left")
+	_check(CharacterDocument.delete(DIR + "/broken.json").ok,
+		"a file that cannot be read can be deleted too")
+	var missing = CharacterDocument.delete(DIR + "/gandalf.json")
+	_check(not missing.ok and str(missing.error) != "",
+		"deleting a character that is gone is refused, with a reason a screen can show")
+	_check(not CharacterDocument.delete(DIR).ok, "a directory is refused")
+	_check(not CharacterDocument.delete(DIR + "/notes.txt").ok,
+		"and so is a file that is not a .json")
+	_check(File.new().file_exists(DIR + "/notes.txt"), "which is left where it is")
 
 	_clean(DIR)
 	print("--- %d failure(s) ---" % failures)

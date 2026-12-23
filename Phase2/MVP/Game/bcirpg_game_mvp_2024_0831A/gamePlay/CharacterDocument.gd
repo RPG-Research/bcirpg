@@ -203,6 +203,31 @@ static func file_path(dir_path: String, character_id: String) -> String:
 	return dir_path + "/" + FileNames.safe_name(character_id) + ".json"
 
 
+#FUNCTION: Delete a character's file
+#Params: the path a record gave
+#Returns: {ok, error} - the file is gone, or why it is not
+#Notes: The file rather than the record, as a save's delete is: what a screen
+#	shows after this is what is on disk. A file that will not read can still be
+#	deleted - it is listed, and with nothing else to do with it that is the
+#	reason to - which is why this reads no document. A path that is not a
+#	character's file is refused rather than removed, so the one thing this
+#	function can do is the thing it is named for.
+static func delete(path: String) -> Dictionary:
+	var out = {"ok": false, "error": ""}
+	if not path.ends_with(".json"):
+		out["error"] = "not a character: " + path
+		return out
+	if not File.new().file_exists(path):
+		out["error"] = "there is no character at " + path
+		return out
+	var err = Directory.new().remove(path)
+	if err != OK:
+		out["error"] = "the character could not be deleted (error %d): %s" % [err, path]
+		return out
+	out["ok"] = true
+	return out
+
+
 #FUNCTION: An id for a character's display name
 #Params: the name the player typed
 #Returns: a lower-case id of [a-z0-9_], or "character" when the name has
