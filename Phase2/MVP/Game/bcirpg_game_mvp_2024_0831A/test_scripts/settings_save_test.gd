@@ -19,9 +19,9 @@ extends Node
 const Settings_Scene = preload("res://Screens/SettingsMenuControl.tscn")
 const TEST_SETTINGS = "user://test_saved_settings.cfg"
 const SHIPPED_SETTINGS = "res://_userFiles/PlayerPreferencesDefault.cfg"
-const NAME_EDIT = "Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances/DisplayNameLineEdit"
-const FONT_SLIDER = "Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsVBox/FontSizeSlider"
-const FONT_SIZE_LABEL = "Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsVBox/HBoxFontSize/FontLabel"
+const NAME_EDIT = "Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences/VBoxPlayerPreferances/DisplayNameLineEdit"
+const FONT_SLIDER = "Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox/FontSizeSlider"
+const FONT_SIZE_LABEL = "Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox/HBoxFontSize/FontLabel"
 const NOTICE = "Background/MarginContainer/Rows/Notice"
 
 var failures = 0

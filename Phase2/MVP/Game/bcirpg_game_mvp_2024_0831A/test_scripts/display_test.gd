@@ -157,17 +157,16 @@ func _run() -> void:
 	yield(get_tree(), "idle_frame")
 
 	#And Tab brings each setting in the options list into view at that size. The
-	#	list scrolls, and it scrolls a long way: on a 1024 wide window its three
-	#	columns come to 1871 by 764, drawn in a box 960 by 362, so most of them are
-	#	drawn outside it - and they are already past the box at the size the game
-	#	ships with (1227 by 524 in 960 by 422), so this is not only a defect of the
-	#	larger sizes. A mouse reaches them by dragging the bars; a player with two
-	#	keys has nothing to drag with, and the box stayed where it was while Tab
-	#	went from setting to setting - the theme selector held the focus with the
-	#	screen showing something else, so the player could not see what they were
-	#	changing. What moves the box is the scroller's follow_focus, which is how
-	#	the game's own options list and the character editor already behave; the
-	#	settings scroller did not carry it.
+	#	list scrolls: the settings sheet is two columns of groups and stands taller
+	#	than the box the scroller gives it - 576 in 542 in the theme the game ships
+	#	with, 816 at the largest text size - so the theme selector at the bottom of
+	#	the left column is drawn past the box until the focus reaches it. A mouse
+	#	reaches it by dragging the bar; a player with two keys has nothing to drag
+	#	with, and the box stayed where it was while Tab went from setting to setting:
+	#	the theme selector held the focus with the screen showing something else, so
+	#	the player could not see what they were changing. What moves the box is
+	#	the scroller's follow_focus, which is how the game's own options list and
+	#	the character editor already behave; the settings scroller did not carry it.
 	var big_settings = yield(_show("res://Screens/SettingsMenuControl.tscn"), "completed")
 	if big_settings == null:
 		_check(false, "the settings screen opens at the largest text size")
@@ -363,8 +362,17 @@ func _check_tab_reaches_every_setting(screen: Control) -> void:
 		"and each of them is drawn inside the scroller once it has the focus")
 	for control in hidden:
 		print("      (" + str(control.get_path()) + " held the focus while drawn outside it)")
-	#The theme selector is the one the player reported: at the largest size it is
-	#	the last setting in the list, and it was the one drawn past the edge.
+	#And the sheet is drawn no wider than the box: a sideways scroll carries a
+	#	column's edge out of the box even while the setting the player is on stays
+	#	inside it, which is how a focused slider's cue lost its left border.
+	var across = scroll.get_rect().size.x
+	if scroll.get_v_scrollbar().visible:
+		across -= scroll.get_v_scrollbar().rect_size.x
+	_check(scroll.scroll_horizontal == 0
+			and scroll.get_child(0).get_combined_minimum_size().x <= across,
+		"and the settings are drawn across the scroller, so nothing scrolls sideways")
+	#The theme selector is the one the player reported: at the largest size it sits
+	#	at the bottom of the sheet's left column, and it was the one drawn past the edge.
 	var picker = screen.get_node_or_null(screen.theme_dropdown_path)
 	_check(picker != null and reached.has(picker) and not hidden.has(picker),
 		"the theme selector among them, and drawn inside the list like the rest")

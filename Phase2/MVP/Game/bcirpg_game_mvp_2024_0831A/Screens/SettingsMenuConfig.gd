@@ -34,20 +34,20 @@ onready var GSP = Game_Layer.new()
 var themes_names_paths_dict = {}
 
 # Vars For UI Widgets
-onready var NameVar = get_node('Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances/DisplayNameLineEdit')
+onready var NameVar = get_node('Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences/VBoxPlayerPreferances/DisplayNameLineEdit')
 
-onready var NRiskVar = get_node('Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxRiskFactor/RiskSlider')
+onready var NRiskVar = get_node('Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxRiskFactor/RiskSlider')
 
-onready var FontVar = get_node("Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsVBox/FontSizeSlider")
+onready var FontVar = get_node("Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox/FontSizeSlider")
 
 #The label the slider is under, which says what the step it is on means.
-onready var FontSizeLabel = get_node("Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsVBox/HBoxFontSize/FontLabel")
+onready var FontSizeLabel = get_node("Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox/HBoxFontSize/FontLabel")
 
-onready var BrightnessVar = get_node('Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsVBox/BrightnessSlider')
+onready var BrightnessVar = get_node('Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox/BrightnessSlider')
 
-onready var VolumeVar = get_node("Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxGeneralSettings/VBoxContainer/VolumeSlider")
+onready var VolumeVar = get_node("Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxGeneralSettings/VBoxContainer/VolumeSlider")
 
-onready var ClosedCaptionsVar = get_node('Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxGeneralSettings/VBoxContainer/HBoxClosedCaptions/ClosedCaptionsCheckBox')
+onready var ClosedCaptionsVar = get_node('Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxGeneralSettings/VBoxContainer/HBoxClosedCaptions/ClosedCaptionsCheckBox')
 
 onready var saveButton = get_node("Background/MarginContainer/Rows/Header/SaveButton")
 

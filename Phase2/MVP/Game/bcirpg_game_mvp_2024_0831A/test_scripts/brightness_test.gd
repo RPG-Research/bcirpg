@@ -13,16 +13,16 @@ extends Node
 
 const Brightness_Script = preload("res://globalScripts/brightness.gd")
 const Settings_Scene = preload("res://Screens/SettingsMenuControl.tscn")
-const BRIGHTNESS_SLIDER = "Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsVBox/BrightnessSlider"
+const BRIGHTNESS_SLIDER = "Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox/BrightnessSlider"
 #The nodes whose controls were retired: nothing in the game read them. The theme
 #ItemList is here too - an empty list that sat above the theme dropdown, left from
 #when themes were chosen in a list.
 const RETIRED_NODES = [
-	"Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxGeneralSettings/VBoxContainer/HBoxDevConsole",
-	"Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls2/VBoxContainer/HBoxVirtualKeyboardEnabled",
-	"Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls2/VBoxContainer/HBoxKeyboardLayout",
-	"Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls2/VBoxContainer/LayoutItemList",
-	"Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls2/VBoxContainer/ThemeItemList",
+	"Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxGeneralSettings/VBoxContainer/HBoxDevConsole",
+	"Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox/HBoxVirtualKeyboardEnabled",
+	"Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox/HBoxKeyboardLayout",
+	"Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox/LayoutItemList",
+	"Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox/ThemeItemList",
 ]
 
 var failures = 0
@@ -84,7 +84,7 @@ func _run() -> void:
 			"the screen no longer offers " + retired.get_file())
 
 	#And the settings that remain are still read and written.
-	_check(screen.get_node_or_null("Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxGeneralSettings/VBoxContainer/HBoxClosedCaptions/ClosedCaptionsCheckBox") != null,
+	_check(screen.get_node_or_null("Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxGeneralSettings/VBoxContainer/HBoxClosedCaptions/ClosedCaptionsCheckBox") != null,
 		"while closed captions, which waits for the first sound, is still offered")
 
 

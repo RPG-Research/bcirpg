@@ -13,9 +13,9 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 theme = SubResource( 1 )
 script = ExtResource( 1 )
-genre_dropdown_path = NodePath("Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxContainer/OptionBut_Genre")
-game_dropdown_path = NodePath("Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxContainer/OptionBut_Game")
-theme_dropdown_path = NodePath("Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls2/VBoxContainer/OptionBut_Theme")
+genre_dropdown_path = NodePath("Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxContainer/OptionBut_Genre")
+game_dropdown_path = NodePath("Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxContainer/OptionBut_Game")
+theme_dropdown_path = NodePath("Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox/OptionBut_Theme")
 
 [node name="Background" type="PanelContainer" parent="."]
 anchor_right = 1.0
@@ -47,23 +47,27 @@ autowrap = true
 size_flags_vertical = 3
 follow_focus = true
 
-[node name="HBoxContainer" type="HBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll"]
-margin_right = 1018.0
-margin_bottom = 19.0
+[node name="GroupColumns" type="HBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll"]
+size_flags_horizontal = 3
 custom_constants/separation = 24
-alignment = 1
 
-[node name="RootVboxVisualControls" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer"]
-margin_left = 210.0
-margin_right = 308.0
-margin_bottom = 19.0
+[node name="ColumnLeft" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns"]
+size_flags_horizontal = 3
+custom_constants/separation = 24
 
-[node name="VisualControlsLabel" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls"]
+[node name="ColumnRight" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns"]
+size_flags_horizontal = 3
+custom_constants/separation = 24
+
+[node name="RootVboxVisualControls" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft"]
+
+[node name="VisualControlsLabel" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls"]
 margin_right = 98.0
 margin_bottom = 19.0
 text = "Visual Controls"
+autowrap = true
 
-[node name="VisualControlsVBox" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls"]
+[node name="VisualControlsVBox" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls"]
 anchor_left = 0.5
 anchor_right = 0.5
 margin_left = -77.5
@@ -71,16 +75,18 @@ margin_top = 30.0
 margin_right = 77.5
 margin_bottom = 52.0
 
-[node name="HBoxFontSize" type="HBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsVBox"]
+[node name="HBoxFontSize" type="HBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox"]
 margin_right = 155.0
 margin_bottom = 19.0
 
-[node name="FontLabel" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsVBox/HBoxFontSize"]
+[node name="FontLabel" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox/HBoxFontSize"]
+size_flags_horizontal = 3
 margin_right = 64.0
 margin_bottom = 19.0
 text = "Font Size:"
+autowrap = true
 
-[node name="FontSizeSlider" type="HSlider" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsVBox"]
+[node name="FontSizeSlider" type="HSlider" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox"]
 margin_top = 23.0
 margin_right = 280.0
 margin_bottom = 39.0
@@ -93,13 +99,14 @@ tick_count = 6
 ticks_on_borders = true
 script = ExtResource( 4 )
 
-[node name="BrightnessLabel" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsVBox"]
+[node name="BrightnessLabel" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox"]
 margin_top = 43.0
 margin_right = 155.0
 margin_bottom = 62.0
 text = "Brightness:"
+autowrap = true
 
-[node name="BrightnessSlider" type="HSlider" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls/VisualControlsVBox"]
+[node name="BrightnessSlider" type="HSlider" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox"]
 margin_top = 66.0
 margin_right = 155.0
 margin_bottom = 82.0
@@ -111,37 +118,37 @@ tick_count = 10
 ticks_on_borders = true
 script = ExtResource( 4 )
 
-[node name="RootVboxPlayerPreferences" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer"]
-margin_left = 368.0
-margin_right = 485.0
-margin_bottom = 19.0
+[node name="RootVboxPlayerPreferences" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight"]
 
-[node name="Label" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences"]
+[node name="Label" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences"]
 margin_right = 117.0
 margin_bottom = 19.0
 text = "Player Preferences"
+autowrap = true
 
-[node name="VBoxPlayerPreferances" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences"]
+[node name="VBoxPlayerPreferances" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences"]
 margin_left = -18.5
 margin_top = 30.0
 margin_right = 126.5
 margin_bottom = 125.0
 
-[node name="HBoxDisplayName" type="HBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances"]
+[node name="HBoxDisplayName" type="HBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences/VBoxPlayerPreferances"]
 margin_right = 145.0
 margin_bottom = 19.0
 
-[node name="DisplayNameLabel" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances/HBoxDisplayName"]
+[node name="DisplayNameLabel" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences/VBoxPlayerPreferances/HBoxDisplayName"]
+size_flags_horizontal = 3
 margin_right = 95.0
 margin_bottom = 19.0
 text = "Display Name:"
+autowrap = true
 
-[node name="DisplayNameLineEdit" type="LineEdit" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances"]
+[node name="DisplayNameLineEdit" type="LineEdit" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences/VBoxPlayerPreferances"]
 margin_top = 23.0
 margin_right = 145.0
 margin_bottom = 52.0
 
-[node name="VBoxRiskFactor" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances"]
+[node name="VBoxRiskFactor" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences/VBoxPlayerPreferances"]
 margin_top = 56.0
 margin_right = 145.0
 margin_bottom = 95.0
@@ -149,16 +156,18 @@ __meta__ = {
 "_edit_use_anchors_": false
 }
 
-[node name="HBoxRiskFactor" type="HBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxRiskFactor"]
+[node name="HBoxRiskFactor" type="HBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxRiskFactor"]
 margin_right = 145.0
 margin_bottom = 19.0
 
-[node name="RiskFactorLabel" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxRiskFactor/HBoxRiskFactor"]
+[node name="RiskFactorLabel" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxRiskFactor/HBoxRiskFactor"]
+size_flags_horizontal = 3
 margin_right = 145.0
 margin_bottom = 19.0
 text = "Risk Factor Threshold:"
+autowrap = true
 
-[node name="RiskSlider" type="HSlider" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxRiskFactor"]
+[node name="RiskSlider" type="HSlider" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxRiskFactor"]
 margin_top = 23.0
 margin_right = 145.0
 margin_bottom = 39.0
@@ -170,45 +179,47 @@ tick_count = 10
 ticks_on_borders = true
 script = ExtResource( 4 )
 
-[node name="VBoxContainer" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances"]
+[node name="VBoxContainer" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences/VBoxPlayerPreferances"]
 margin_top = 99.0
 margin_right = 145.0
 margin_bottom = 199.0
 
-[node name="Label" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxContainer"]
+[node name="Label" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxContainer"]
 margin_right = 145.0
 margin_bottom = 19.0
 text = "Genre Selection:"
+autowrap = true
 
-[node name="OptionBut_Genre" type="OptionButton" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxContainer"]
+[node name="OptionBut_Genre" type="OptionButton" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxContainer"]
 margin_top = 23.0
 margin_right = 145.0
 margin_bottom = 48.0
+clip_text = true
 script = ExtResource( 6 )
 
-[node name="LabelGS" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxContainer"]
+[node name="LabelGS" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxContainer"]
 margin_top = 52.0
 margin_right = 145.0
 margin_bottom = 71.0
 text = "Game System:"
+autowrap = true
 
-[node name="OptionBut_Game" type="OptionButton" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxContainer"]
+[node name="OptionBut_Game" type="OptionButton" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnRight/RootVboxPlayerPreferences/VBoxPlayerPreferances/VBoxContainer"]
 margin_top = 75.0
 margin_right = 145.0
 margin_bottom = 100.0
+clip_text = true
 script = ExtResource( 6 )
 
-[node name="RootVboxGeneralSettings" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer"]
-margin_left = 545.0
-margin_right = 649.0
-margin_bottom = 19.0
+[node name="RootVboxGeneralSettings" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft"]
 
-[node name="GeneralSettingsLabel" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxGeneralSettings"]
+[node name="GeneralSettingsLabel" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxGeneralSettings"]
 margin_right = 104.0
 margin_bottom = 19.0
 text = "General Settings"
+autowrap = true
 
-[node name="VBoxContainer" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxGeneralSettings"]
+[node name="VBoxContainer" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxGeneralSettings"]
 anchor_left = 0.5
 anchor_right = 0.5
 margin_left = -77.5
@@ -219,13 +230,14 @@ __meta__ = {
 "_edit_use_anchors_": false
 }
 
-[node name="Label" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxGeneralSettings/VBoxContainer"]
+[node name="Label" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxGeneralSettings/VBoxContainer"]
 margin_right = 155.0
 margin_bottom = 19.0
 rect_pivot_offset = Vector2( 62, 14 )
 text = "Volume:"
+autowrap = true
 
-[node name="VolumeSlider" type="HSlider" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxGeneralSettings/VBoxContainer"]
+[node name="VolumeSlider" type="HSlider" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxGeneralSettings/VBoxContainer"]
 margin_top = 23.0
 margin_right = 155.0
 margin_bottom = 39.0
@@ -235,56 +247,40 @@ tick_count = 10
 ticks_on_borders = true
 script = ExtResource( 4 )
 
-[node name="HBoxClosedCaptions" type="HBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxGeneralSettings/VBoxContainer"]
+[node name="HBoxClosedCaptions" type="HBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxGeneralSettings/VBoxContainer"]
 margin_top = 43.0
 margin_right = 155.0
 margin_bottom = 70.0
 
-[node name="ClosedCaptionsLabel" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxGeneralSettings/VBoxContainer/HBoxClosedCaptions"]
+[node name="ClosedCaptionsLabel" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxGeneralSettings/VBoxContainer/HBoxClosedCaptions"]
+size_flags_horizontal = 3
 margin_top = 4.0
 margin_right = 108.0
 margin_bottom = 23.0
 text = "Closed Captions:"
+autowrap = true
 
-[node name="ClosedCaptionsCheckBox" type="CheckBox" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxGeneralSettings/VBoxContainer/HBoxClosedCaptions"]
+[node name="ClosedCaptionsCheckBox" type="CheckBox" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxGeneralSettings/VBoxContainer/HBoxClosedCaptions"]
 margin_left = 112.0
 margin_right = 136.0
 margin_bottom = 27.0
 
-[node name="RootVboxVisualControls2" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer"]
-margin_left = 709.0
-margin_right = 807.0
-margin_bottom = 19.0
-
-[node name="Label2" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls2"]
-margin_right = 98.0
-margin_bottom = 19.0
-text = "Visual Controls"
-
-[node name="VBoxContainer" type="VBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls2"]
-anchor_left = 0.5
-anchor_right = 0.5
-margin_left = -77.5
-margin_top = 30.0
-margin_right = 77.5
-margin_bottom = 52.0
-__meta__ = {
-"_edit_use_anchors_": false
-}
-
-[node name="HBoxThemes" type="HBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls2/VBoxContainer"]
+[node name="HBoxThemes" type="HBoxContainer" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox"]
 margin_right = 155.0
 margin_bottom = 19.0
 
-[node name="ThemesLabel" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls2/VBoxContainer/HBoxThemes"]
+[node name="ThemesLabel" type="Label" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox/HBoxThemes"]
+size_flags_horizontal = 3
 margin_right = 119.0
 margin_bottom = 19.0
 text = "Theme Preference:"
+autowrap = true
 
-[node name="OptionBut_Theme" type="OptionButton" parent="Background/MarginContainer/Rows/SettingsScroll/HBoxContainer/RootVboxVisualControls2/VBoxContainer"]
+[node name="OptionBut_Theme" type="OptionButton" parent="Background/MarginContainer/Rows/SettingsScroll/GroupColumns/ColumnLeft/RootVboxVisualControls/VisualControlsVBox"]
 margin_top = 36.0
 margin_right = 155.0
 margin_bottom = 61.0
+clip_text = true
 script = ExtResource( 6 )
 
 [connection signal="button_up" from="Background/MarginContainer/Rows/Header/But_Back" to="." method="_on_But_Back_button_up"]

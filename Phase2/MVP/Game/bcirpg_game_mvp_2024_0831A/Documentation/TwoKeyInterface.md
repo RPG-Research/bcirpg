@@ -31,11 +31,13 @@ walks):
   two-button interface does not have;
 - **the options list and the settings screen are the ones that work**: every control in them takes
   the focus, and the scroller's `follow_focus` brings the focused one into view. On the settings
-  screen that is not a nicety: its three columns are laid out wider and taller than the box they are
-  drawn in — 1227×524 in a 960×422 box at the size the game ships with, 1871×764 in a 960×362 box at
-  the largest — so most of the settings are drawn outside it, and without `follow_focus` the focus
-  went to the theme selector with the screen still showing something else: the player could not see
-  what they were changing. That is the pattern the rest is missing.
+  screen that is not a nicety: the sheet is two columns of groups — how the game looks on the left,
+  the player's own preferences on the right — and at the size the game ships with (1280×720) it
+  stands taller than the box the scroller gives it: 576 in 542 in the theme the game ships with, and
+  816 at the largest text size. It scrolls a little and never sideways, but the theme selector sits
+  at the bottom of the left column, so without `follow_focus` the focus went there with the screen
+  still showing something else: the player could not see what they were changing. That is the
+  pattern the rest is missing.
 - **a dialog that is up holds the keys it is asked with** — the About dialog and the quit question
   are exclusive (`popup_exclusive`, set in their own scenes). A dialog that is only modal is
   dismissed by a click past it or by Escape, and its question goes with it, and a click that got
