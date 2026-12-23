@@ -4,16 +4,21 @@ Design note for how a game is started, and how it ends. It lives here because it
 the screens and the `GameCurrent` singleton rather than owned by any one of them, and because
 the rules it states are the ones the screens are checked against
 (`test_scripts/single_player_test.gd`, `session_test.gd`, `player_selection_test.gd`,
-`game_options_test.gd`).
+`game_options_test.gd`, `character_picker_test.gd`).
 
 **Status:** implemented. The editor's own redesign — rows as label-and-field pairs, and buttons
 for adding a character or a capacity — is not part of this.
 
 ## The menu
 
-`Screens/MenuScreen.tscn` carries four entries: **Single player**, **Multiplayer** (the existing
-screen, whose four options are greyed until it is built), **Settings**, and **Quit**. It says
-where to go and does nothing else: what a game needs is asked by the screen that starts one.
+`Screens/MenuScreen.tscn` carries six entries: **Single player**, **Characters**, **Multiplayer**
+(the existing screen, whose four options are greyed until it is built), **Settings**, **About**, and
+**Quit**. It says where to go and does nothing else: what a game needs is asked by the screen that
+starts one. Characters is the one entry that is not about starting a game — it opens the character
+picker with no game in hand, which is where characters are kept, made, changed and deleted
+(`Documentation/CharacterSchema.md`, "The picker, and the editor") — and it is the tool's addition
+rather than Phase 1's: in the module this recreates, a character was made inside the screen a game
+was started from.
 
 ## Single player
 
@@ -42,9 +47,13 @@ on — Enter chooses it and the buttons beside the list act on it, while a doubl
   supply the starting selection;
 - **the character** — chosen on `Screens/CharacterPicker.tscn`, which lists the documents in
   `user://characters` and is also where one is made and where one is changed (the editor's only
-  door). A row says the sheet's system by name (`OpenD6 System`), and the picker that offers the
-  choice says the id and the name together; the names are the libraries' own (`GENRE_NAMES`,
-  `SYSTEM_NAMES`), and what is stored is always the id.
+  door). It is the menu's Characters entry opened from the other side: reached from here it is the
+  character step, so it offers **Choose** and its **Back** returns here, while from the menu it is
+  the characters themselves — one screen with two ways in, saying which it is by the door it came
+  in by (`GameCurrent.characters_return_path`). A row says the sheet's system by name
+  (`OpenD6 System`), and the picker that offers the choice says the id and the name together; the
+  names are the libraries' own (`GENRE_NAMES`, `SYSTEM_NAMES`), and what is stored is always the
+  id.
 
 **Start Game** is disabled until there is a module and a character. A character whose file has
 gone is not a character: the row says "not chosen yet" and Start stays refused.

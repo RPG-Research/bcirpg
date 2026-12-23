@@ -147,6 +147,22 @@ func _run() -> void:
 		_check(title.rect_size.x >= title.get_minimum_size().x
 				and title.rect_size.y >= title.get_minimum_size().y,
 			"and has room to draw it without cutting the text off")
+		#And the entries stand below it rather than over it. The column is centered
+		#	in the area the title leaves - 140 down to the bottom of the window -
+		#	rather than on the window, and at this size the six entries ask 572 of
+		#	the 580 that area has. Centered on the window, the first entry was drawn
+		#	from 74, which is over the title's own text.
+		var column = big_menu.get_node("VBoxContainer")
+		var entries = column.get_children()
+		var title_bottom = title.get_global_rect().position.y \
+			+ title.get_global_rect().size.y
+		_check(entries.size() > 0
+				and entries[0].get_global_rect().position.y >= title_bottom,
+			"and the entries stand below the title rather than over it")
+		var window_bottom = big_menu.get_viewport().get_visible_rect().size.y
+		var last = entries[entries.size() - 1].get_global_rect()
+		_check(last.position.y + last.size.y <= window_bottom,
+			"with the last entry still on the screen at that size")
 		#And every screen opened after the size changed reads at the new size.
 		var bigger = yield(_show("res://Screens/SinglePlayer.tscn"), "completed")
 		_check(bigger != null and _reads_at(bigger.theme, largest, LUCIDA_SANS),

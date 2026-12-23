@@ -1,11 +1,19 @@
 #MENUSCREEN:
-#	The game's entry screen: play, the multiplayer screen, the settings screen,
-#	what this is, and quitting. What a game needs before it can start - a module,
-#	a genre, a character - is asked by the screen that starts one
-#	(Screens/SinglePlayer and Screens/PlayerSelection), not here: this screen only
-#	says where to go.
+#	The game's entry screen: play, the characters the player has, the multiplayer
+#	screen, the settings screen, what this is, and quitting. What a game needs
+#	before it can start - a module, a genre, a character - is asked by the screen
+#	that starts one (Screens/SinglePlayer and Screens/PlayerSelection), not here:
+#	this screen only says where to go.
+#	Characters is the one entry that is not about starting a game: it opens the
+#	picker with no game in hand, so a character can be made or changed without
+#	one being started - the picker says which it is by the door it came in by.
 #	Quit is the one entry that can end something: a game left set aside by More
 #	Options is still running, so quitting goes through GameCurrent's question.
+#	The entries stand in the area the title leaves - the column is anchored from
+#	the title's own bottom, 140, down to the bottom of the window - rather than
+#	centered on the whole window: six entries ask 572 of the 580 that area has at
+#	the largest text size the setting offers, and a column centered on the window
+#	was drawn from 74, over the title's text (test_scripts/display_test.gd).
 
 extends Control
 
