@@ -339,7 +339,7 @@ func _text_of(game) -> String:
 func _labels(game) -> Array:
 	var labels = []
 	for option in game.options_container.get_children():
-		labels.append(str(option.text))
+		labels.append(str(option.words()))
 	return labels
 
 

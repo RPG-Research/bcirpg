@@ -190,7 +190,7 @@ func _press(target, index: int) -> void:
 func _labels(target) -> Array:
 	var labels = []
 	for option in target.options_container.get_children():
-		labels.append(str(option.text))
+		labels.append(str(option.words()))
 	return labels
 
 

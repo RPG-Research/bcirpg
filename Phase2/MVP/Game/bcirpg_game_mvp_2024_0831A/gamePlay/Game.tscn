@@ -1,6 +1,6 @@
 [gd_scene load_steps=5 format=2]
 
-[ext_resource path="res://gamePlay/But_Option.tscn" type="PackedScene" id=1]
+[ext_resource path="res://UserInterface/Option.tscn" type="PackedScene" id=1]
 [ext_resource path="res://gamePlay/Game.gd" type="Script" id=2]
 [ext_resource path="res://assets/Themes/Dark Theme/ui_controlNode_dark_theme.tres" type="Theme" id=3]
 [ext_resource path="res://gamePlay/But_SetGameAside.tscn" type="PackedScene" id=9]
@@ -116,6 +116,9 @@ custom_constants/separation = 5
 
 [node name="option1" parent="Screen/Columns/Background/Rows/InputArea/ScrollContainer/OptionsMargin/OptionsContainer" instance=ExtResource( 1 )]
 margin_right = 108.0
+
+[node name="Words" parent="Screen/Columns/Background/Rows/InputArea/ScrollContainer/OptionsMargin/OptionsContainer/option1" index="0"]
+text = "Option 1"
 
 [node name="Con_SideColumn" type="VBoxContainer" parent="Screen/Columns"]
 rect_min_size = Vector2( 294, 0 )

@@ -126,7 +126,7 @@ func _start_game(session):
 # Press an option by its label, as the button's own button_up handler does.
 func _press(game, label: String) -> void:
 	for option in game.options_container.get_children():
-		if str(option.text) == label:
+		if str(option.words()) == label:
 			option.emit_signal("option_pressed", option.destinationLabel)
 			return
 	print("      (there is no option '%s' on this screen: %s)" % [label, str(_labels(game))])
@@ -135,7 +135,7 @@ func _press(game, label: String) -> void:
 func _labels(game) -> Array:
 	var labels = []
 	for option in game.options_container.get_children():
-		labels.append(str(option.text))
+		labels.append(str(option.words()))
 	return labels
 
 

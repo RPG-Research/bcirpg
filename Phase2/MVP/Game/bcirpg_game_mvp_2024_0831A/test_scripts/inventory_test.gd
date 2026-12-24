@@ -505,7 +505,7 @@ func _to_pc_turn() -> void:
 #	else the space offers, and the labels are what a player reads.
 func _press(target, label: String) -> void:
 	for option in target.options_container.get_children():
-		if str(option.text) == label:
+		if str(option.words()) == label:
 			option.emit_signal("option_pressed", option.destinationLabel)
 			return
 	print("      (there is no option '%s' on this screen: %s)" % [label, str(_labels(target))])
@@ -513,7 +513,7 @@ func _press(target, label: String) -> void:
 
 func _has_option(target, label: String) -> bool:
 	for option in target.options_container.get_children():
-		if str(option.text) == label:
+		if str(option.words()) == label:
 			return true
 	return false
 
@@ -521,7 +521,7 @@ func _has_option(target, label: String) -> bool:
 func _labels(target) -> Array:
 	var labels = []
 	for option in target.options_container.get_children():
-		labels.append(str(option.text))
+		labels.append(str(option.words()))
 	return labels
 
 

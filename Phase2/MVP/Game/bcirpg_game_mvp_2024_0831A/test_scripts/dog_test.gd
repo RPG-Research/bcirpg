@@ -285,7 +285,7 @@ func _start_game(session):
 #	what else the space offers, and the labels are what a player reads.
 func _press(game, label: String) -> void:
 	for option in game.options_container.get_children():
-		if str(option.text) == label:
+		if str(option.words()) == label:
 			option.emit_signal("option_pressed", option.destinationLabel)
 			return
 	print("      (there is no option '%s' on this screen: %s)" % [label, str(_labels(game))])
@@ -296,7 +296,7 @@ func _press(game, label: String) -> void:
 func _options_labelled(game, label: String) -> Array:
 	var out = []
 	for option in game.options_container.get_children():
-		if str(option.text) == label:
+		if str(option.words()) == label:
 			out.append(option)
 	return out
 
@@ -304,7 +304,7 @@ func _options_labelled(game, label: String) -> Array:
 func _labels(game) -> Array:
 	var labels = []
 	for option in game.options_container.get_children():
-		labels.append(str(option.text))
+		labels.append(str(option.words()))
 	return labels
 
 

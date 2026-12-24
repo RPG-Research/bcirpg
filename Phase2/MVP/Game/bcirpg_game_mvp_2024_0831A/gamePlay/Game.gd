@@ -2258,7 +2258,10 @@ func create_option(option: String, dest: String) -> void:
 	#print("Received request to make option for label: " + option +"; and destination: " + dest)
 	var optionNew = OptionOutput.instance()
 	optionNew.destinationLabel = dest
-	optionNew.text = display_text(option)
+	#The words, rather than the text: a 3.5 Button draws one line, so an option's
+	#	words are drawn by a Label inside it and wrap to the pane they are given
+	#	(UserInterface/Option.gd).
+	optionNew.set_words(display_text(option))
 	add_option_to_game(optionNew)
 
 func add_option_to_game(optionNew: Control) -> void:
