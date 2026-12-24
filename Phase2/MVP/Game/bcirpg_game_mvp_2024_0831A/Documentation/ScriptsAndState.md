@@ -1221,13 +1221,16 @@ before this work, with the charges a use spends drawn on the card beside the ver
 draws the other form of a cost as well — the box that spends the item itself
 (`Main/screens/wizards/item_creation/use_card.gd`, `ItemSchemas.md` §8).
 
-**What the tool proves with is its own.** The shield the fight numbers are proved with is not in
+**What the tool proves with is its own.** The shields the fight numbers are proved with are not in
 Tempestia and must not be: the source ships no shield, the converter writes only the container and
 plot aspects it can read, and a thing the tool added to a converted module would be dropped by the
-next run of the converter (`test_scripts/inventory_test.gd` writes its own module for this reason,
-the way `modules/Module_Demo_003_Loc.json` is a checked-in test module). So the shield is test data:
-`inventory_test`'s module holds one with a `weapon.damage_modifier`, an `equip` aspect and the
-`defense` level beside it, and the checks read the two tallies a fight rolls against it (§6 above).
+next run of the converter. So a shield lives in test data, and there are two kinds of that. The
+checked-in module `modules/Module_Demo_003_Loc.json` carries one — a `small_shield` definition with
+a `weapon.damage_modifier`, an `equip` aspect and the `defense` level beside it, lying on the shore
+as the module's one thing marked `takeable`, so a person can start a play there, take it and wear
+it. And `test_scripts/inventory_test.gd`, which writes its own module rather than reading one,
+holds a second, with the same three numbers: that one is what the checks read the two tallies of
+(§6 above).
 
 **What is not here.** Nothing *grants* or removes an item: `A_Params` still never names one, and a
 space that gives or takes a thing is §4 q7's door (the same arrival mechanism a person would use).

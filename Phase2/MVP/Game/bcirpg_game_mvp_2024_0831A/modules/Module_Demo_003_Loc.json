@@ -4,7 +4,10 @@
   "system": "OPEND6",
   "_notes": [
     "This file contains the definitions of the items which",
-    "belongs to the Demo 003 module."
+    "belongs to the Demo 003 module.",
+    "The small shield lying on the shore is not the author's: it is here so a",
+    "play has something to take and wear, and it is the module's one takeable",
+    "thing - the placement states `takeable` (module_schema.json, ScriptsAndState.md §9)."
   ],
   "regions": [
     {
@@ -147,6 +150,10 @@
                 },
                 {
                   "id": "driftwood"
+                },
+                {
+                  "id": "small_shield",
+                  "takeable": true
                 }
               ]
             },
@@ -559,6 +566,47 @@
             "id": "attack"
           }
         ]
+      },
+      {
+        "id": "small_shield",
+        "name": {
+          "default": "small shield",
+          "overrides": [
+            {
+              "genre": "SCIENCE_FICTION",
+              "value": "personal deflector"
+            },
+            {
+              "genre": "MYSTERY",
+              "value": "leather buckler"
+            }
+          ]
+        },
+        "description": {
+          "default": "A round shield of studded hide, with an iron boss at its centre.",
+          "overrides": [
+            {
+              "genre": "SCIENCE_FICTION",
+              "value": "A palm-sized deflector screen, humming as it turns a shot aside."
+            },
+            {
+              "genre": "MYSTERY",
+              "value": "A battered leather buckler, scarred by more than one knife."
+            }
+          ]
+        },
+        "aspects": {
+          "weapon": {
+            "damage_modifier": 10
+          },
+          "equip": {
+            "slot": "hand",
+            "defense": {
+              "raw": "+2",
+              "backend": 20
+            }
+          }
+        }
       }
     ]
   }

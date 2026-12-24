@@ -98,9 +98,11 @@ func _run() -> void:
 					placing.append(space.locale_name)
 	_check(_same(placing, ["Shore_001"]), "the module places things on the shore and nowhere else")
 	var shore = _find_space(regions, "Shore_001")
-	_check(shore.provisions.size() == 2 and shore.provisions[0]["id"] == "chest" and
-		shore.provisions[1]["id"] == "driftwood",
+	_check(shore.provisions.size() == 3 and shore.provisions[0]["id"] == "chest" and
+		shore.provisions[1]["id"] == "driftwood" and shore.provisions[2]["id"] == "small_shield",
 		"and the things it names are carried in the order it names them")
+	_check(shore.provisions[2]["takeable"] == true and not shore.provisions[0].has("takeable"),
+		"the shield being the module's one thing a player may pick up (§9, provisions[].takeable)")
 
 	# The fixture adds its own definitions to the module's, rather than replacing
 	# them: a document's placements are checked against the definitions it holds,
