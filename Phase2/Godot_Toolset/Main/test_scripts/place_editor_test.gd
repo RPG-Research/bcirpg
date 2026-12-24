@@ -32,6 +32,7 @@ const PLACE_SCENE := "res://screens/regions_editor/place_editor.tscn"
 const PLACEMENT_SCENE := "res://screens/regions_editor/placement_editor.tscn"
 const ITEM_SCENE := "res://screens/wizards/item_creation/item_description.tscn"
 const CREATURE_SCENE := "res://screens/creature_editor/creature_editor.tscn"
+const TALK_SCENE := "res://screens/conversations_editor/conversation_editor.tscn"
 
 var failures = 0
 var home = ""
@@ -672,15 +673,14 @@ func _ready() -> void:
 		and talk_picker.rect_min_size.x < talk_room + 40.0,
 		"a conversation's as wide as the widest resref its menu offers")
 
-	# Open follows the reference to the conversation's first entry: its own place
-	# window, joined to the same session, titled for the space it is.
+	# Open follows the reference to the conversation's own window, joined to the
+	# same session, titled for the conversation it is.
 	person.form.conversation_picker["open"].emit_signal("pressed")
-	var talk_window = WindowOpener.find_scene(host, PLACE_SCENE,
-		"space:Realm/Island/Boat_000__guardtalk_e00")
-	_check(talk_window != null, "Open opens the conversation's first entry")
+	var talk_window = WindowOpener.find_scene(host, TALK_SCENE, "conversation:guardtalk")
+	_check(talk_window != null, "Open opens the conversation's window")
 	_check(talk_window != null
-		and talk_window.window_title() == "Space - Boat_000__guardtalk_e00",
-		"in a place window titled for it")
+		and talk_window.window_title() == "Conversation - guardtalk",
+		"titled for the conversation it is on")
 	if talk_window != null:
 		talk_window.free()
 
@@ -932,7 +932,64 @@ func _ready() -> void:
 	yield(get_tree(), "idle_frame")
 	_check(not held_space.has("occupants"),
 		"closing it again takes the empty record out, leaving the space saying nothing")
+
+	# A choice may lead into a conversation rather than a space. Its destination menu
+	# lists each conversation the document holds as "Talk: <resref>"; picking one
+	# shows an entry picker ("Opens the first entry" and every entry by the line it
+	# opens with), and the record is given `conversation`, and `entry` when one is
+	# named, instead of a goto. Open follows the choice into that conversation's own
+	# window, as a person's does.
+	placed = placed_window.form
+	var talk_choice = placed.choice_rows[0]
+	var direction_menu = talk_choice["destination"].get_popup()
+	var directions = []
+	for index in range(direction_menu.get_item_count()):
+		directions.append(direction_menu.get_item_text(index))
+	_check(directions.has("Talk: guardtalk") and directions.has("Talk: othertalk"),
+		"a choice's destinations list the conversations the document holds")
+	_check(not talk_choice["entry_picker"].visible,
+		"with no entry picker while the choice leads to a space")
+	_pick(talk_choice["destination"], "guardtalk")
+	_check(talk_choice["entry_picker"].visible,
+		"picking a conversation reveals the entry picker")
+	var entry_menu = talk_choice["entry_picker"].get_popup()
+	_check(entry_menu.get_item_count() == 2
+		and entry_menu.get_item_text(0) == "Opens the first entry"
+		and entry_menu.get_item_text(1) == "The guard looks up.",
+		"which offers the first entry, then each entry by the line it opens with")
+	_check(placed_window.keep_draft().empty(), "keeping it takes the choice as it now stands")
+	var talk_row = held_space["options"][0]
+	_check(str(talk_row.get("conversation", "")) == "guardtalk" and not talk_row.has("goto"),
+		"the record names the conversation, and no space")
+	_check(not talk_row.has("entry"), "with no entry named, so the talk opens on its first")
+	yield(get_tree(), "idle_frame")
+	placed = placed_window.form
+	_pick(placed.choice_rows[0]["entry_picker"], "guardtalk_e00")
+	_check(placed_window.keep_draft().empty(), "picking an entry is kept as well")
+	_check(str(held_space["options"][0].get("entry", "")) == "guardtalk_e00",
+		"the record naming the entry the talk opens on")
+	yield(get_tree(), "idle_frame")
+	placed = placed_window.form
+	_check(not placed.choice_rows[0]["open"].disabled,
+		"a conversation the document holds leaves Open somewhere to go")
+	placed.choice_rows[0]["open"].emit_signal("pressed")
+	var choice_talk = WindowOpener.find_scene(host, TALK_SCENE, "conversation:guardtalk")
+	_check(choice_talk != null, "and Open opens the conversation's window")
+	if choice_talk != null:
+		choice_talk.free()
 	placed_window.close_now()
+	yield(get_tree(), "idle_frame")
+
+	# A conversation the document does not hold is kept as the file names it, marked,
+	# and has nowhere for Open to go: the author may be working ahead of the record.
+	held_space["options"] = [{"label": "Ghost talk", "conversation": "ghosttalk"}]
+	var ghost_choice = _place(host, "space", {"region": 0, "location": 0, "space": 0}, placed_session)
+	var ghost_row = ghost_choice.form.choice_rows[0]
+	_check(ghost_row["destination"].text == "Talk: ghosttalk",
+		"a conversation the document does not hold is shown as the file names it")
+	_check(ghost_row["mark"].visible, "and marked beside the picker")
+	_check(ghost_row["open"].disabled, "with Open disabled, since there is nowhere to go")
+	ghost_choice.close_now()
 	yield(get_tree(), "idle_frame")
 
 	# ============================================================
@@ -1018,7 +1075,9 @@ func _pick(picker_data, id: String) -> void:
 	var picker = picker_data["picker"] if typeof(picker_data) == TYPE_DICTIONARY else picker_data
 	var popup = picker.get_popup()
 	for index in range(popup.get_item_count()):
-		if str(popup.get_item_metadata(index)) == id:
+		var value = popup.get_item_metadata(index)
+		var named = str(value.get("id", "")) if typeof(value) == TYPE_DICTIONARY else str(value)
+		if named == id:
 			popup.emit_signal("id_pressed", index)
 			return
 
@@ -1272,12 +1331,18 @@ func _placed_module() -> Dictionary:
 	doc["regions"][0]["locations"][0]["spaces"][0]["provisions"] = [
 		{"id": "quiver", "note": "kept",
 			"contents": [{"id": "arrow", "quantity": 10}]}]
-	# The conversations a person may carry: a dialogue is the group of spaces its
-	# entries are, and these are the two the placement fixture holds.
-	doc["regions"][0]["locations"][0]["spaces"].append(
-		_space("Boat_000__guardtalk_e00", "The guard looks up.", []))
-	doc["regions"][0]["locations"][0]["spaces"].append(
-		_space("Boat_000__othertalk_e00", "The harbourmaster nods.", []))
+	# The conversations a person may carry: each is a record of the conversations
+	# section, and these are the two the placement fixture holds.
+	doc["conversations"] = {"conversation_definitions": [
+		{"id": "guardtalk", "entries": [
+			{"id": "guardtalk_e00", "text": "The guard looks up.",
+				"options": [{"label": "Farewell."}]},
+		]},
+		{"id": "othertalk", "entries": [
+			{"id": "othertalk_e00", "text": "The harbourmaster nods.",
+				"options": [{"label": "Farewell."}]},
+		]},
+	]}
 	doc["items"]["item_definitions"] = [
 		{"id": "sword", "name": {"default": "Sword"}},
 		{"id": "quiver", "name": {"default": "Quiver"}},

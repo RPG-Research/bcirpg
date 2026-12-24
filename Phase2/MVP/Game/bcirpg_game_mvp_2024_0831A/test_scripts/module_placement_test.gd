@@ -195,7 +195,7 @@ func _run() -> void:
 		var names_it = false
 		for option in whose["space"]["options"]:
 			if typeof(option) == TYPE_DICTIONARY and \
-					str(option.get("goto", "")).find("__" + str(person["conversation"]) + "_e") >= 0:
+					str(option.get("conversation", "")) == str(person["conversation"]):
 				names_it = true
 		if not names_it:
 			unreachable += 1
@@ -623,8 +623,9 @@ func _run() -> void:
 	# one box ticked on them and nothing else - the one box read as the author's
 	# words about the thing itself rather than carried as a verb, so looking at
 	# the tracks is the whole of what a room offers for them (READ_AS_WORDS).
-	# What the containers hold is inside them and is not offered beside them,
-	# which is #126's question.
+	# What the containers hold is inside them and is offered by opening the
+	# container rather than beside it, which is where taking one is offered too
+	# (#126, ScriptsAndState.md §9).
 	var offered = {}
 	for whose in holdings:
 		for thing in ModuleText.doable(whose["space"].get("provisions"), _item_index(definitions)):
@@ -673,36 +674,46 @@ func _run() -> void:
 			_condition(talk[1]) == "flag=WeMet,is=0,occupant=" + DOG,
 		"as the pair the source's two starting links are: the line for a play-through that has met it, and the line for one that has not")
 	_check(talk.size() == 2 and \
-			str(talk[0].get("goto", "")) == "The_scrub__p1_f7_inj_dog_e05" and \
-			str(talk[1].get("goto", "")) == "The_scrub__p1_f7_inj_dog_e00",
+			str(talk[0].get("conversation", "")) == "p1_f7_inj_dog" and \
+			str(talk[0].get("entry", "")) == "p1_f7_inj_dog_e05" and \
+			str(talk[1].get("conversation", "")) == "p1_f7_inj_dog" and \
+			str(talk[1].get("entry", "")) == "p1_f7_inj_dog_e00",
 		"each reaching the line the source's own guard chooses it for")
-	_check(_space_text(doc, "The_scrub__p1_f7_inj_dog_e05") == BARK and \
-			_space_text(doc, "The_scrub__p1_f7_inj_dog_e00") == WHINES,
+	_check(_entry_text(doc, "p1_f7_inj_dog_e05") == BARK and \
+			_entry_text(doc, "p1_f7_inj_dog_e00") == WHINES,
 		"and those being the two lines the source wrote for those groups")
 
-	# The mark, and what it guards: the talk's opening space sets the flag, which
+	# The mark, and what it guards: the talk's opening entry sets the flag, which
 	#	is where the source set it - on the player, when the conversation began,
 	#	the engine having nowhere else to keep it (ScriptsAndState.md §4 q1).
-	var whines = _space_of_id(doc, "The_scrub__p1_f7_inj_dog_e00")
+	var whines = _entry_of(doc, "p1_f7_inj_dog_e00")
 	_check(str(whines.get("action", "")) == "SetFlag" and _params(whines) == "WeMet,1",
 		"the space the talk opens in is where the mark is set, as the source's own script set it")
 
 	# And the other half: the conversation's end script belongs to the
 	#	conversation and not to one way through it, so every line the talk can end
-	#	on moves the dog out. That is what the source did however the talk went -
-	#	including the ending where the animal is killed, whose own `deaddog_f7` is
-	#	a script the converter's table cannot read, so what a death comes to is not
-	#	in the document and the ending says only what the author wrote.
+	#	on takes the dog out. That is what the source did however the talk went -
+	#	except the ending where the animal is killed, whose own `deaddog_f7` the
+	#	table does read ("kills", CONVERSATION_SCRIPTS): the animal is dead as that
+	#	line is read rather than walked off, and a death is what the document says
+	#	there in place of the ending's own departure - the two are the same shape
+	#	of record in a save and not the same thing, which is the whole reason the
+	#	action exists (Game._kill_person).
 	var moved = []
-	for ending in ["The_scrub__p1_f7_inj_dog_e02", "The_scrub__p1_f7_inj_dog_e03",
-			"The_scrub__p1_f7_inj_dog_e04", "The_scrub__p1_f7_inj_dog_e05"]:
-		var leave = _space_of_id(doc, ending)
+	var killed = []
+	for ending in ["p1_f7_inj_dog_e02", "p1_f7_inj_dog_e03",
+			"p1_f7_inj_dog_e04", "p1_f7_inj_dog_e05"]:
+		var leave = _entry_of(doc, ending)
 		if str(leave.get("action", "")) == "MovePerson" and _params(leave) == DOG:
 			moved.append(ending)
-	_check(moved.size() == 4,
-		"every line the talk can end on takes the dog out of the module, which is what the source's end script did however the talk went")
-	_check(_space_text(doc, "The_scrub__p1_f7_inj_dog_e02").begins_with("You kill the animal"),
-		"the ending where the animal dies says what the author wrote, the source's own death script being one the table cannot read")
+		elif str(leave.get("action", "")) == "KillPerson" and _params(leave) == DOG:
+			killed.append(ending)
+	_check(moved.size() == 3,
+		"the three lines the talk can end on without killing the animal take it out of the module, which is what the source's end script did however the talk went")
+	_check(killed.size() == 1 and killed[0] == "p1_f7_inj_dog_e02",
+		"and the line that ends in its death says so instead, the source's own kill script being one the table reads")
+	_check(_entry_text(doc, "p1_f7_inj_dog_e02").begins_with("You kill the animal"),
+		"the ending where the animal dies still says what the author wrote, the action standing beside the text rather than instead of it")
 
 	# -- the other two who leave: a line of a conversation, and a pair of
 	# scripts nothing carries
@@ -714,14 +725,14 @@ func _run() -> void:
 	# stands in - a reply's own line being its own, the space it leads on to is
 	# where the person goes (`takes`, CONVERSATION_SCRIPTS).
 	var offer = "You should come back to the ship with me, Stephano. (You will return to the ship in silence.)"
-	var to_the_ship = _space_of_id(doc, "Stephano's_camp__p1f4shipstephano_e05")
+	var to_the_ship = _entry_of(doc, "p1f4shipstephano_e05")
 	_check(str(to_the_ship.get("action", "")) == "MovePerson" and _params(to_the_ship) == STEPHANO,
 		"the line the offer of the walk back leads on to is where Stephano goes, which is the space his reply's own script takes him away on")
 	var lines_leading_there = 0
-	for line in ["Stephano's_camp__p1f4shipstephano_e01", "Stephano's_camp__p1f4shipstephano_e02",
-			"Stephano's_camp__p1f4shipstephano_e03", "Stephano's_camp__p1f4shipstephano_e04"]:
-		for option in _options_labelled(_space_of_id(doc, line), offer):
-			if str(option.get("goto", "")) == "Stephano's_camp__p1f4shipstephano_e05":
+	for line in ["p1f4shipstephano_e01", "p1f4shipstephano_e02",
+			"p1f4shipstephano_e03", "p1f4shipstephano_e04"]:
+		for option in _options_labelled(_entry_of(doc, line), offer):
+			if str(option.get("goto", "")) == "p1f4shipstephano_e05":
 				lines_leading_there += 1
 	_check(lines_leading_there == 4,
 		"each of the four lines the conversation offers it on reaches that one line, so taking the offer anywhere in the talk is what takes him away")
@@ -733,14 +744,14 @@ func _run() -> void:
 	# (LEAVING_CONVERSATIONS), keyed by the conversation, and it comes to what the
 	# dog's comes to: every line his conversation can end on takes him out.
 	var caliban_out = []
-	for ending in ["Caliban's_ground__calibanf6_e04", "Caliban's_ground__calibanf6_e05",
-			"Caliban's_ground__calibanf6_e06"]:
-		var leave = _space_of_id(doc, ending)
+	for ending in ["calibanf6_e04", "calibanf6_e05",
+			"calibanf6_e06"]:
+		var leave = _entry_of(doc, ending)
 		if str(leave.get("action", "")) == "MovePerson" and _params(leave) == CALIBAN:
 			caliban_out.append(ending)
 	_check(caliban_out.size() == 3,
 		"every line Caliban's conversation can end on takes him out of the module, which is what the pair of escape scripts the module ships for him and carries nowhere says - the converter's reading of them, not the engine's word")
-	_check(_space_text(doc, "Caliban's_ground__calibanf6_e06").begins_with("Excellent, Master will be pleased."),
+	_check(_entry_text(doc, "calibanf6_e06").begins_with("Excellent, Master will be pleased."),
 		"and each of those lines still says the author's own words, the action standing beside the text rather than instead of it")
 
 	# -- a dialogue set on a thing is not a thing to do
@@ -760,7 +771,7 @@ func _run() -> void:
 				offered_lines += 1
 	_check(offered_lines == 0,
 		"the conversation the scrub's tree carries is offered nowhere, nothing on the tree being what starts one it carries")
-	_check(_space_text(doc, "unplaced__p1_f7_fruit_tree_e00") == tree_line,
+	_check(_entry_text(doc, "p1_f7_fruit_tree_e00") == tree_line,
 		"and the line is kept as the module's own words in the bucket of dialogues nothing starts, rather than dropped")
 
 	# What the game reads, read here instead: a condition is about somebody the
@@ -794,7 +805,10 @@ func _run() -> void:
 				one_sided += 1
 				print("        %s: '%s' asks after %s on one side only"
 					% [whose["space"].get("id"), option.get("label"), flag])
-	_check(gated == 13 and homeless == 0,
+	# One more than there are people asked after: Prospero's abode asks for him
+	#	twice over - a talk with him, and a fight with him - and both are about the
+	#	same person standing in the same room.
+	_check(gated == 14 and homeless == 0,
 		"every option that asks for somebody asks about a room's own people (%d condition(s), none homeless)" % gated)
 	_check(unset.empty(),
 		"and every flag one asks after is one the document sets somewhere (%s)" % str(unset.keys()))
@@ -1024,9 +1038,45 @@ func _document_says(doc, words: String) -> bool:
 	return JSON.print(doc).find(words) >= 0
 
 
-#FUNCTION: Whether some space's option reaches a conversation, by its resref
-#Notes: A conversation is played inside the location it happens in, so every one
-#	it holds is reached by an option's goto naming "<location>__<resref>_e<n>".
+#FUNCTION: The conversations section, as the document holds it
+func _conversations(doc) -> Array:
+	var section = doc.get("conversations", {})
+	if typeof(section) != TYPE_DICTIONARY:
+		return []
+	var definitions = section.get("conversation_definitions", [])
+	return definitions if typeof(definitions) == TYPE_ARRAY else []
+
+
+#FUNCTION: One conversation by its resref, or {} where the document holds none
+func _conversation(doc, resref: String) -> Dictionary:
+	for definition in _conversations(doc):
+		if typeof(definition) == TYPE_DICTIONARY and str(definition.get("id", "")) == resref:
+			return definition
+	return {}
+
+
+#FUNCTION: One conversation entry by its id, or {}
+#Notes: Entry ids are unique across the document, so no conversation needs to be
+#	named to find one - the search is over the section.
+func _entry_of(doc, entry_id: String) -> Dictionary:
+	for definition in _conversations(doc):
+		if typeof(definition) != TYPE_DICTIONARY:
+			continue
+		for entry in definition.get("entries", []):
+			if typeof(entry) == TYPE_DICTIONARY and str(entry.get("id", "")) == entry_id:
+				return entry
+	return {}
+
+
+#FUNCTION: What a conversation entry says, as the document writes it
+func _entry_text(doc, entry_id: String) -> String:
+	return str(_entry_of(doc, entry_id).get("text", ""))
+
+
+#FUNCTION: Whether some space's option starts a conversation, by its resref
+#Notes: A conversation is a record of its own; the space that offers it names it
+#	with `conversation`, and the game lays its entries into that location's
+#	spaces when the module is read.
 func _conversation_is_offered(doc, conversation: String) -> bool:
 	for region in doc.get("regions", []):
 		if typeof(region) != TYPE_DICTIONARY:
@@ -1039,7 +1089,7 @@ func _conversation_is_offered(doc, conversation: String) -> bool:
 					continue
 				for option in space.get("options", []):
 					if typeof(option) == TYPE_DICTIONARY and \
-							str(option.get("goto", "")).find("__" + conversation + "_e") >= 0:
+							str(option.get("conversation", "")) == conversation:
 						return true
 	return false
 
@@ -1124,18 +1174,34 @@ func _aside_the_other(options, option) -> bool:
 	return false
 
 
-#FUNCTION: Every flag the document's own spaces set, by name
+#FUNCTION: Every flag the document sets, by name
+#Notes: A flag is set by a space's action or by a conversation entry's, the
+#	converter writing the mark on the line the source's own script ran on. A
+#	conversation's entries are records rather than spaces until the game reads
+#	the module, so both kinds are looked at here.
 func _flags_set_in(doc) -> Dictionary:
 	var marks = {}
 	for region in doc.get("regions", []):
 		for location in region.get("locations", []):
 			for space in location.get("spaces", []):
-				if typeof(space) != TYPE_DICTIONARY or str(space.get("action", "")) != "SetFlag":
-					continue
-				var params = space.get("action_params", [])
-				if params.size() == 2:
-					marks[str(params[0])] = true
+				if typeof(space) == TYPE_DICTIONARY:
+					_mark(marks, space)
+	for definition in _conversations(doc):
+		if typeof(definition) != TYPE_DICTIONARY:
+			continue
+		for entry in definition.get("entries", []):
+			if typeof(entry) == TYPE_DICTIONARY:
+				_mark(marks, entry)
 	return marks
+
+
+#FUNCTION: One record's SetFlag action, by the flag's name, into `marks`
+func _mark(marks, record) -> void:
+	if str(record.get("action", "")) != "SetFlag":
+		return
+	var params = record.get("action_params", [])
+	if params.size() == 2:
+		marks[str(params[0])] = true
 
 
 #FUNCTION: One definition by id, or null

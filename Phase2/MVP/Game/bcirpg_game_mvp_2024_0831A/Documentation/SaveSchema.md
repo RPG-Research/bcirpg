@@ -103,8 +103,9 @@ one checkpoint of a play: the world's state, and the character as that checkpoin
   has to carry. Settings supply it, and the save records what was in force while the game was
   played, the way `genre` does. The block is optional: saves written before it existed load
   without it.
-- **place** names region and location by display name and the space by its id — the names the
-  module's `ChangeLocation` action uses. The game matches case-insensitively.
+- **place** names region and location by display name — the names the module's `ChangeLocation`
+  action uses — and the space by its id, which is what a choice's `goto` names. The game matches
+  all three without case.
 - **places** is what the play-through knows about the places it has been in: one record per place,
   `{ region, location, space, ... }`, keyed exactly as `place` is and matched the same way. The
   state is the world's rather than the character's, which is why it is here and not in the
@@ -114,8 +115,9 @@ one checkpoint of a play: the world's state, and the character as that checkpoin
   what a place carries today is `visited`, a flag the game sets on every space it shows.
   A place's record is a set and not a path: leaving a space does not take it out, nothing records
   an order, and nothing records how often. A space is recorded when it is shown, whatever brought
-  the player there — a move, a `ChangeLocation` or opening a save — so a portal space, which is
-  never rendered, is never recorded. Nothing reads a place's state to decide anything yet: what a
+  the player there — a move, a choice that crosses to another location, a `ChangeLocation` or opening
+  a save — so a space a journey only passes through, an older document's `ChangeLocation` room, is
+  never recorded. Nothing reads a place's state to decide anything yet: what a
   space does the first time and what it does after is the module document's to say
   (`ScriptsAndState.md` §4 q8).
   The list is optional, the way `player` is: a save written before the game kept one has none and
@@ -217,9 +219,11 @@ the game offers no options, so nothing is half-loaded.
   saved space **without running its action**: loading a save on a die-roll or conflict test must
   not reroll or restart it, and a room whose action takes hit points off the player must not take
   them a second time (`DamagePlayer`, `ScriptsAndState.md` §8).
-- The place is tracked through every move: `change_node()` for ordinary spaces, `_relocate_to()`
-  for `ChangeLocation`. After a relocation, the destination location's spaces become
-  `nodeArray`, which is why a "resume" option in the destination now resolves there.
+- The place is tracked through every move: `change_node()` for every choice, including one whose
+  `goto` names a space in another location — that is a crossing, and `change_node` sets the
+  destination place before it renders — and `_relocate_to()` for a `ChangeLocation`. Either way the
+  destination location's spaces become `nodeArray`, which is why a "resume" option in the
+  destination now resolves there.
 - The state of a place is kept as the space is shown: `Game.show_space()` is the one place a space
   reaches the screen, so that is where `Locale.visited` is set. It is set before the autosave is
   written, and the game's own save therefore carries the arrival that wrote it.

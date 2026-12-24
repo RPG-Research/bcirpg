@@ -64,8 +64,9 @@ func _clean() -> void:
 # ============================================================
 
 # One module with the two reference shapes a regions editor has to survive: an
-# option naming a space in another location - which the schema refuses and the
-# engine plays anyway - and a ChangeLocation naming a place by its three names.
+# option naming a space in another location - which is the way between
+# locations, and what the game moves the player by - and a ChangeLocation naming
+# a place by its three names (the hand-written way of travelling).
 # Boat_orphan is the space nothing points at.
 func _module() -> Dictionary:
 	var doc = items.empty_document()
@@ -273,6 +274,31 @@ func _validator_rules() -> void:
 		"a provisions list that is not an array")
 	_refuses("_break_goto", "regions[0].locations[0].spaces[0].options[0].goto: unknown space 'Nowhere'",
 		"an option naming a space nothing defines")
+	_refuses("_break_option_both",
+		"regions[0].locations[0].spaces[2].options[0]: states both goto and conversation",
+		"a choice that leads two ways at once")
+	_refuses("_break_option_conversation_empty",
+		"regions[0].locations[0].spaces[2].options[0].conversation: missing or not a non-empty string",
+		"a choice naming an empty conversation")
+	_refuses("_break_option_conversation_unknown",
+		"regions[0].locations[0].spaces[2].options[0].conversation: names no conversation in this document",
+		"a choice naming a conversation the document does not hold")
+	_refuses("_break_option_conversation_silent",
+		"regions[0].locations[0].spaces[2].options[0].conversation: opens a conversation with no entries",
+		"a choice opening a conversation with nothing to say")
+	_refuses("_break_option_entry_alone",
+		"regions[0].locations[0].spaces[2].options[0].entry: named without a conversation",
+		"an entry named without a conversation")
+	_refuses("_break_option_entry_empty",
+		"regions[0].locations[0].spaces[2].options[0].entry: missing or not a non-empty string",
+		"an entry left empty")
+	_refuses("_break_option_entry_unknown",
+		"regions[0].locations[0].spaces[2].options[0].entry: names no entry of conversation 'boat_talk'",
+		"an entry the conversation does not hold")
+	_refuses("_break_offered_twice",
+		"regions[1].locations[0].spaces[0].options[0].conversation: 'boat_talk' is offered from "
+			+ "another location, and its entries can be in one",
+		"a conversation offered from two locations")
 	_refuses("_break_no_start", "no space is marked start",
 		"a module with nowhere to begin")
 	_refuses("_break_ability_check",
@@ -393,6 +419,28 @@ func _validator_accepts() -> void:
 			"text": "", "options": [], "start": true}]}]}]})["errors"].empty(),
 		"the shortest module the engine loads validates")
 
+	# A choice may lead into a conversation the document holds, opening its first
+	# entry or one it names. The entries themselves are the conversations section's
+	# business; here the choice only has to name something that is there.
+	var talking = _module()
+	_add_boat_talk(talking)
+	talking["regions"][0]["locations"][0]["spaces"][2]["options"] = [
+		{"label": "Speak", "conversation": "boat_talk"}]
+	_check(rd.report(talking)["errors"].empty(), "a choice that opens a conversation loads")
+	var on_entry = _module()
+	_add_boat_talk(on_entry)
+	on_entry["regions"][0]["locations"][0]["spaces"][2]["options"] = [
+		{"label": "Ask", "conversation": "boat_talk", "entry": "boat_talk_e00"}]
+	_check(rd.report(on_entry)["errors"].empty(), "and one that opens a named entry")
+	var twice_here = _module()
+	_add_boat_talk(twice_here)
+	twice_here["regions"][0]["locations"][0]["spaces"][2]["options"] = [
+		{"label": "Speak", "conversation": "boat_talk"}]
+	twice_here["regions"][0]["locations"][0]["spaces"][1]["options"].append(
+		{"label": "Speak", "conversation": "boat_talk"})
+	_check(rd.report(twice_here)["errors"].empty(),
+		"a conversation offered twice from one location loads, the entries in that one place")
+
 
 # ============================================================
 # The warnings: what the schema wishes for, which never refuses a save
@@ -400,9 +448,8 @@ func _validator_accepts() -> void:
 
 func _warnings() -> void:
 	var doc = _module()
-	_check_same(rd.report(doc)["warnings"],
-		["regions[0].locations[0].spaces[1].options[1].goto: 'Sea_000' is in another location"],
-		"a choice naming a space in another location is warned about, and only that")
+	_check_same(rd.report(doc)["warnings"], [],
+		"a choice naming a space in another location is the way between locations, and no warning")
 	_check(rd.report(doc)["errors"].empty(), "and it is not refused")
 
 	var two_starts = _module()
@@ -412,9 +459,9 @@ func _warnings() -> void:
 		"a second start is warned about")
 	_check(rd.report(two_starts)["errors"].empty(), "a second start is not refused")
 
-	# A person's conversation names a group of spaces; one the document holds no
-	# entry for is warned about rather than refused, because the game's validator
-	# reads the field as a string and asks it for prose.
+	# A person's conversation names a record in the conversations section; one the
+	# document holds no record of is warned about rather than refused, because the
+	# game's validator reads the field as a string and asks it for prose.
 	var talkless = _module()
 	talkless["regions"][0]["locations"][0]["spaces"][0]["occupants"] = [
 		{"id": "guard_1", "creature": "guard", "conversation": "gone_talk"}]
@@ -425,9 +472,9 @@ func _warnings() -> void:
 	var carried = _module()
 	carried["regions"][0]["locations"][0]["spaces"][0]["occupants"] = [
 		{"id": "guard_1", "creature": "guard", "conversation": "guard_talk"}]
-	carried["regions"][0]["locations"][0]["spaces"].append({
-		"id": "Boat_000__guard_talk_e00", "action": "ShowText",
-		"action_params": [], "text": "", "options": []})
+	carried["conversations"] = {"conversation_definitions": [
+		{"id": "guard_talk", "entries": [
+			{"id": "guard_talk_e00", "text": "", "options": [{"label": "Farewell."}]}]}]}
 	_check(not _contains(rd.report(carried)["warnings"], "names no conversation"),
 		"one the document holds is not warned about")
 
@@ -774,6 +821,16 @@ func _places() -> void:
 		"the choice that named the renamed space was rewritten")
 	_check(str(rd.spaces_of(doc, 0, 0)[1]["options"][1]["goto"]) == "Sea_000",
 		"and a choice naming another space was left alone")
+	# The choice that crosses to another location is the way between locations,
+	# so renaming the space it names rewrites it like any other.
+	doc = _module()
+	rd.rename_place(doc, {"region": 0, "location": 1, "space": 0}, "Sea_One")
+	_check(str(rd.spaces_of(doc, 0, 0)[1]["options"][1]["goto"]) == "Sea_One",
+		"a choice in another location that names the renamed space is rewritten")
+	_check(str(rd.spaces_of(doc, 0, 0)[1]["options"][0]["goto"]) == "Boat_000",
+		"and the choice beside it still names what it did")
+	_check(rd.report(doc)["errors"].empty(),
+		"so the module still loads after a rename across locations")
 	_check(_same(rd.rename_place(_module(), {"region": 0, "location": 0, "space": 0}, "")["errors"],
 		["name: missing or empty"]), "renaming a place to nothing is refused")
 	_check(_same(rd.rename_place(_module(), {"region": 9}, "Haven")["errors"],
@@ -841,7 +898,25 @@ func _places() -> void:
 	_check(_contains(rd.set_options(_module(), "Boat_000", [{"label": "", "goto": "Boat_001"}])["errors"],
 		"options[0].label: missing or empty"), "a choice with no label is refused")
 	_check(_contains(rd.set_options(_module(), "Boat_000", [{"label": "a", "goto": ""}])["errors"],
-		"options[0].goto: missing or empty"), "a choice that goes nowhere is refused")
+		"options[0].goto: missing or not a non-empty string"), "a choice that goes nowhere is refused")
+
+	# A choice may lead into a conversation, naming the entry it opens on or letting
+	# the talk open on its first; the row is written one way, never with a goto too.
+	# Whether the document holds the conversation is report()'s to say, as a space a
+	# goto names is.
+	var talk_row = {"label": "Speak", "conversation": "boat_talk"}
+	_check(rd.set_options(_module(), "Boat_orphan", [talk_row]).ok,
+		"a choice may lead into a conversation")
+	_check(rd.set_options(_module(), "Boat_orphan",
+		[{"label": "Ask", "conversation": "boat_talk", "entry": "boat_talk_e00"}]).ok,
+		"and name the entry it opens on")
+	_check(_contains(rd.set_options(_module(), "Boat_000",
+		[{"label": "Speak", "conversation": "boat_talk", "goto": "Boat_001"}])["errors"],
+		"options[0]: states both goto and conversation"), "a choice leads one way or the other")
+	var spoken = _module()
+	rd.set_options(spoken, "Boat_orphan", [talk_row])
+	_check(_json(rd.find_space(spoken, "Boat_orphan")["space"]["options"][0])
+		== _json(talk_row), "with the row written as it was given")
 
 	# A choice may ask before it is offered, and the condition is kept like the rest
 	# of the row: the form hands the whole list over, so what is written is the whole
@@ -1195,6 +1270,62 @@ func _break_provisions(doc: Dictionary) -> void:
 
 func _break_goto(doc: Dictionary) -> void:
 	doc["regions"][0]["locations"][0]["spaces"][0]["options"][0]["goto"] = "Nowhere"
+
+
+# A conversation the fixture's spaces may offer: one entry, and a reply that ends
+# the talk. Only the id and the entry ids matter to the regions rules.
+func _add_boat_talk(doc: Dictionary) -> void:
+	doc["conversations"] = {"conversation_definitions": [
+		{"id": "boat_talk", "entries": [
+			{"id": "boat_talk_e00", "text": "The boat speaks.",
+				"options": [{"label": "Goodbye."}]}]}]}
+
+
+# A choice leading into a conversation, in the shapes the rules refuse.
+func _break_option_both(doc: Dictionary) -> void:
+	doc["regions"][0]["locations"][0]["spaces"][2]["options"] = [
+		{"label": "Speak", "goto": "Boat_000", "conversation": "boat_talk"}]
+
+
+func _break_option_conversation_empty(doc: Dictionary) -> void:
+	doc["regions"][0]["locations"][0]["spaces"][2]["options"] = [
+		{"label": "Speak", "conversation": ""}]
+
+
+func _break_option_conversation_unknown(doc: Dictionary) -> void:
+	doc["regions"][0]["locations"][0]["spaces"][2]["options"] = [
+		{"label": "Speak", "conversation": "no_talk"}]
+
+
+func _break_option_conversation_silent(doc: Dictionary) -> void:
+	doc["conversations"] = {"conversation_definitions": [{"id": "boat_talk", "entries": []}]}
+	doc["regions"][0]["locations"][0]["spaces"][2]["options"] = [
+		{"label": "Speak", "conversation": "boat_talk"}]
+
+
+func _break_option_entry_alone(doc: Dictionary) -> void:
+	doc["regions"][0]["locations"][0]["spaces"][2]["options"] = [
+		{"label": "Speak", "goto": "Boat_000", "entry": "boat_talk_e00"}]
+
+
+func _break_option_entry_empty(doc: Dictionary) -> void:
+	_add_boat_talk(doc)
+	doc["regions"][0]["locations"][0]["spaces"][2]["options"] = [
+		{"label": "Speak", "conversation": "boat_talk", "entry": ""}]
+
+
+func _break_option_entry_unknown(doc: Dictionary) -> void:
+	_add_boat_talk(doc)
+	doc["regions"][0]["locations"][0]["spaces"][2]["options"] = [
+		{"label": "Speak", "conversation": "boat_talk", "entry": "boat_talk_e99"}]
+
+
+func _break_offered_twice(doc: Dictionary) -> void:
+	_add_boat_talk(doc)
+	doc["regions"][0]["locations"][0]["spaces"][2]["options"] = [
+		{"label": "Speak", "conversation": "boat_talk"}]
+	doc["regions"][1]["locations"][0]["spaces"][0]["options"] = [
+		{"label": "Speak", "conversation": "boat_talk"}]
 
 
 func _break_no_start(doc: Dictionary) -> void:

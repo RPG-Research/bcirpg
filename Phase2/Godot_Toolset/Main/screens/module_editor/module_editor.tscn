@@ -41,6 +41,11 @@ size_flags_horizontal = 3
 text = "Regions"
 hint_tooltip = "Open this module's regions editor beside this window"
 
+[node name="ConversationsButton" type="Button" parent="Master/EditorsRow"]
+size_flags_horizontal = 3
+text = "Conversations"
+hint_tooltip = "Open this module's conversations editor beside this window"
+
 [node name="ModuleRow" type="HBoxContainer" parent="Master"]
 size_flags_horizontal = 3
 

@@ -38,10 +38,17 @@ func _init(rules_ref, pc_stats_ref, view_ref):
 	view = view_ref
 
 #FUNCTION: Start
-#Params: module action params (params[0], if given, is the NPC name), and the
-#	locale to return to when the conflict ends
+#Params: module action params (params[0], if given, is the NPC name), the locale
+#	to return to when the conflict ends, and the opponent to fight where the
+#	module defines one
 #Returns: nothing; shows the first screen of the conflict, or an error screen
-func start(params: Array, return_to: String) -> void:
+#Notes: `opponent` is what the module says this person is - a Dictionary shaped
+#	like rules.make_default_npc()'s, so {name, caps, hp} and whatever else the
+#	fight reads - where the module defines the person a fight is about. An empty
+#	Dictionary is a module that says nothing about them (every hand-written
+#	module, and the demo's own conflict spaces), and the demo's own opponent is
+#	built from the name instead, which is what this always used to do.
+func start(params: Array, return_to: String, opponent: Dictionary = {}) -> void:
 	return_node = return_to
 	var problem = pc_stats.find_start_problem(_required_caps())
 	if problem != "":
@@ -51,7 +58,7 @@ func start(params: Array, return_to: String) -> void:
 	var npc_name = "Bandit"
 	if params.size() > 0 and str(params[0]).strip_edges() != "":
 		npc_name = str(params[0]).strip_edges()
-	npc = rules.make_default_npc(npc_name)
+	npc = rules.make_default_npc(npc_name) if opponent.empty() else opponent
 	_on_start()
 	_show()
 

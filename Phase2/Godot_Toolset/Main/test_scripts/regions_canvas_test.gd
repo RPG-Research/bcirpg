@@ -69,6 +69,7 @@ var module_c = ""
 var module_d = ""
 var module_e = ""
 var module_f = ""
+var module_g = ""
 var bad = ""
 
 
@@ -92,6 +93,7 @@ func _ready() -> void:
 	module_d = home + "/Module_D.json"
 	module_e = home + "/Module_E.json"
 	module_f = home + "/Module_F.json"
+	module_g = home + "/Module_G.json"
 	bad = home + "/Bad.json"
 	_write_json(module_a, _module())
 	_write_json(module_b, _no_start())
@@ -99,6 +101,7 @@ func _ready() -> void:
 	_write_json(module_d, _blank_goto())
 	_write_json(module_e, _loop_module())
 	_write_json(module_f, _walk_places())
+	_write_json(module_g, _talk_module())
 	_write_text(bad, "{ not json")
 
 	host = Control.new()
@@ -121,6 +124,7 @@ func _ready() -> void:
 	_session()
 	yield(_redraws(), "completed")
 	yield(_writes(), "completed")
+	yield(_talks(), "completed")
 	yield(_fan(), "completed")
 	yield(_loop(), "completed")
 	yield(_states(), "completed")
@@ -686,6 +690,43 @@ func _fan() -> void:
 
 
 # ============================================================
+# A choice that starts a conversation
+# ============================================================
+
+# A talk has no card to point at: its entries are played beside the offering
+# space, in that space's own location. The row says which conversation it starts,
+# no line is drawn for it, and a row let go on another card is pointed there
+# instead - the talk it named dropped, since a row leads one way or the other.
+func _talks() -> void:
+	CurrentModule.open(module_g)
+	canvas.refresh()
+	yield(get_tree(), "idle_frame")
+	var boat = _by_id()["Boat_000"]
+	_check(boat.choice_list.get_child(0).text == "Speak  ->  Talk: boat_talk",
+		"a choice that starts a conversation says which one")
+	_check(canvas._lines.size() == 3,
+		"a conversation choice draws no line: the other choices and the landing, no more")
+	for line in canvas._lines:
+		_check(str(line.get_meta("from")) != canvas._key(boat.at),
+			"and no line leaves the offering card for it")
+	var dock = _by_id()["Dock_000"]
+	var dock_point = dock.get_global_rect().position + dock.rect_size / 2.0
+	boat._on_row_dropped(boat.choice_list.get_child(0), dock_point)
+	yield(get_tree(), "idle_frame")
+	var pointed = _options_of("Boat_000")
+	_check(pointed.size() == 1 and str(pointed[0]["goto"]) == "Dock_000" \
+		and not pointed[0].has("conversation") and not pointed[0].has("entry"),
+		"a talk row let go on another card points there, with the talk it named dropped")
+	_check(_by_id()["Boat_000"].choice_list.get_child(0).text == "Speak  ->  Dock_000",
+		"and the row says where it goes now")
+
+	# Back to the module the rest of the suite reads.
+	CurrentModule.open(module_a)
+	canvas.refresh()
+	yield(get_tree(), "idle_frame")
+
+
+# ============================================================
 # A choice that names its own card
 # ============================================================
 
@@ -1004,6 +1045,20 @@ func _module() -> Dictionary:
 func _no_start() -> Dictionary:
 	var doc = _module()
 	doc["regions"][0]["locations"][0]["spaces"][0].erase("start")
+	return doc
+
+
+# The same module with a choice that starts a conversation instead of naming a
+# space, and the conversation it names.
+func _talk_module() -> Dictionary:
+	var doc = _module()
+	doc["module"] = "Module_G"
+	doc["regions"][0]["locations"][0]["spaces"][0]["options"] = [
+		{"label": "Speak", "conversation": "boat_talk"}]
+	doc["conversations"] = {"conversation_definitions": [
+		{"id": "boat_talk", "entries": [
+			{"id": "boat_talk_e00", "text": "The boat speaks.",
+				"options": [{"label": "Goodbye."}]}]}]}
 	return doc
 
 

@@ -1,8 +1,10 @@
 #MODULE TREE:
 #	The current module's contents, read-only. The app works on one module at a time
-#	(CurrentModule), and this window draws what that module holds: its two sections
-#	of definitions - the items and the creatures, each by the name it is shown by,
-#	with the tag it is addressed by in the row's tooltip - and its regions, down to
+#	(CurrentModule), and this window draws what that module holds: its sections of
+#	definitions - the items and the creatures, each by the name it is shown by,
+#	with the tag it is addressed by in the row's tooltip; the conversations, by the
+#	resref every reference names them by, how many entries each holds and the first
+#	line a player hears - and its regions, down to
 #	their locations and the spaces in them. A space is drawn with
 #	what it holds beside it: the people standing in it and the things placed in it,
 #	each a row of its own under the space, and a thing's contents under the thing.
@@ -17,9 +19,10 @@
 #	The tree navigates rather than edits: double-clicking the module's own row
 #	opens the window on the file's fields, double-clicking a section row opens that
 #	section's editor, bringing up the one that is already open rather than stacking
-#	another, and double-clicking an item or a creature opens a window on that node
-#	alone, which joins the module's session and merges the node back into it when
-#	it closes. A node window reads the file itself when no other window holds it,
+#	another, and double-clicking an item, a creature or a conversation opens a
+#	window on that record alone, which joins the module's session and merges the
+#	record back into it when it closes. A record window reads the file itself when
+#	no other window holds it,
 #	so the row's window is the only one the row opens. A place's row - a region, a
 #	location or a space - opens that place's window, the same one the Regions list
 #	opens for the same place, so a place is typed in one window whichever door the
@@ -28,7 +31,8 @@
 #	contents open that placement's own window, the one the space's People and
 #	Things lists open on it, so a placement is typed in one window as well. The
 #	editors are the scenes the app already has - the items wizard, the creatures
-#	list, the window a node opens in, the place and placement windows, and the
+#	list, the conversations list (and the window a conversation opens in), the
+#	window a node opens in, the place and placement windows, and the
 #	regions list the Regions section row opens - so this window never changes them.
 #	A person placed in a space reads as the creature definition they were placed
 #	from.
@@ -41,7 +45,9 @@ extends Control
 const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
 const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const Regions = preload("res://middleware/module/RegionsDocument.gd")
+const Conversations = preload("res://middleware/module/Conversations.gd")
 const PlaceEditor = preload("res://screens/regions_editor/place_editor.gd")
+const ConversationEditor = preload("res://screens/conversations_editor/conversation_editor.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
 
 const TITLE := "Module Tree"
@@ -50,6 +56,7 @@ const ITEM_SCENE := "res://screens/wizards/item_creation/item_description.tscn"
 const CREATURES_SCENE := "res://screens/creatures_editor/creatures_editor.tscn"
 const CREATURE_SCENE := "res://screens/creature_editor/creature_editor.tscn"
 const REGIONS_SCENE := "res://screens/regions_editor/regions_editor.tscn"
+const CONVERSATIONS_SCENE := "res://screens/conversations_editor/conversations_editor.tscn"
 const MODULE_SCENE := "res://screens/module_editor/module_editor.tscn"
 const PLACE_SCENE := "res://screens/regions_editor/place_editor.tscn"
 const PLACEMENT_SCENE := "res://screens/regions_editor/placement_editor.tscn"
@@ -60,6 +67,7 @@ const ITEM_TITLE := "Item - %s"
 const CREATURES_TITLE := "Creatures"
 const CREATURE_TITLE := "Creature - %s"
 const REGIONS_TITLE := "Regions"
+const CONVERSATIONS_TITLE := "Conversations"
 const MODULE_TITLE := "Module"
 # What the root row says it is: the module's own header, whose editor is the
 # window on the file's fields. A section row says what section it is; the rows
@@ -75,6 +83,12 @@ const ITEM_META := "item"
 # items section one noun over, and its rows are doors the same way.
 const CREATURE_META := "creature"
 const SECTION_CREATURES := "creatures"
+# The conversations are the same shape one noun over: a section row that opens the
+# list of them, and a row per conversation that opens the window on that dialogue
+# alone. A conversation's row says the resref the document addresses it by, since
+# that is the name every space option and placed person names it with.
+const SECTION_CONVERSATIONS := "conversations"
+const CONVERSATION_META := "conversation"
 # What a region, a location or a space row says it is, and where it sits in the
 # document's arrays: a place row is a door into that place's own window, the one
 # the Regions list opens, and the address is what the window is opened on.
@@ -170,6 +184,8 @@ func follow_session() -> void:
 			held.disconnect("creatures_changed", self, "_on_session_changed")
 		if held.is_connected("regions_changed", self, "_on_session_changed"):
 			held.disconnect("regions_changed", self, "_on_session_changed")
+		if held.is_connected("conversations_changed", self, "_on_session_changed"):
+			held.disconnect("conversations_changed", self, "_on_session_changed")
 	held = next
 	if held == null:
 		return
@@ -182,6 +198,11 @@ func follow_session() -> void:
 	# the row's news here, whichever door the window was opened from.
 	if not held.is_connected("regions_changed", self, "_on_session_changed"):
 		held.connect("regions_changed", self, "_on_session_changed")
+	# A conversation's window commits through the conversations side of the
+	# session for the same reason: its entries are the section's records, not the
+	# regions' or the items'.
+	if not held.is_connected("conversations_changed", self, "_on_session_changed"):
+		held.connect("conversations_changed", self, "_on_session_changed")
 
 
 # A window merged a record in or removed one, or replaced the whole tree (id ""):
@@ -228,6 +249,7 @@ func _fill(doc: Dictionary) -> void:
 	_fill_items(root, api.definitions_of(doc))
 	_fill_creatures(root, _creatures_of(doc))
 	_fill_regions(root, _regions_of(doc), catalogue)
+	_fill_conversations(root, doc, Conversations.resrefs(doc))
 
 
 func _fill_items(parent: TreeItem, definitions: Array) -> void:
@@ -268,6 +290,24 @@ func _fill_creatures(parent: TreeItem, definitions: Array) -> void:
 		row.set_tooltip(0, "creature definition: " + tag)
 		if tag != "(no tag)":
 			row.set_metadata(0, {CREATURE_META: tag})
+
+
+# The conversations the module holds, drawn after its regions: every dialogue is
+# a record of its own, not a run of spaces, so its row reads as the resref it is
+# named by, how many entries it holds, and - in the tooltip, where a row has one
+# line - the first thing a player hears. The section is drawn whether the document
+# holds it or not, as the creatures section is.
+func _fill_conversations(parent: TreeItem, doc: Dictionary, resrefs: Array) -> void:
+	var section = _section(parent, "Conversations (%d)" % resrefs.size(),
+		SECTION_CONVERSATIONS)
+	for resref in resrefs:
+		var entries = Conversations.entries(doc, str(resref))
+		var row = contents.create_item(section)
+		row.set_text(0, "%s (%d %s)" % [resref, entries.size(),
+			"entry" if entries.size() == 1 else "entries"])
+		row.set_tooltip(0, Conversations.opening_line(
+			Conversations.first_entry(doc, str(resref)), 80))
+		row.set_metadata(0, {CONVERSATION_META: str(resref)})
 
 
 func _fill_regions(parent: TreeItem, regions: Array, catalogue: Dictionary) -> void:
@@ -537,8 +577,10 @@ func _placed_records(record: Dictionary, key: String) -> Array:
 #	itself - opens the window on the file's own fields, which is also the way to
 #	the section editors from there. A section row opens that section's editor, an
 #	item row opens a window on that item alone, a creature row a window on that
-#	creature alone, a place row the place's own window - the one the Regions list
-#	opens on the same place - and a place's holdings row the window on that person
+#	creature alone, a conversation row a window on that dialogue alone - the same
+#	window a space's choice opens on it - a place row the place's own window, the
+#	one the Regions list opens on the same place - and a place's holdings row the
+#	window on that person
 #	or thing, the one the space's People and Things lists open on it. A row with no
 #	door says nothing: the tree shows the module, and its editors are the scenes
 #	that edit it.
@@ -554,12 +596,17 @@ func _on_item_activated() -> void:
 	elif section == SECTION_REGIONS:
 		_open_editor(REGIONS_SCENE, REGIONS_TITLE)
 		return
+	elif section == SECTION_CONVERSATIONS:
+		_open_editor(CONVERSATIONS_SCENE, CONVERSATIONS_TITLE)
 	var item = _selected_item()
 	if item != "":
 		_open_item(item)
 	var creature = _selected_creature()
 	if creature != "":
 		_open_creature(creature)
+	var conversation = _selected_conversation()
+	if conversation != "":
+		_open_conversation(conversation)
 	var place = _selected_place()
 	if not place.empty():
 		_open_place(str(place["kind"]), place["at"])
@@ -585,6 +632,13 @@ func _selected_creature() -> String:
 	if typeof(value) != TYPE_DICTIONARY:
 		return ""
 	return str(value.get(CREATURE_META, ""))
+
+
+func _selected_conversation() -> String:
+	var value = _selected_metadata()
+	if typeof(value) != TYPE_DICTIONARY:
+		return ""
+	return str(value.get(CONVERSATION_META, ""))
 
 
 # The kind of place a selected row stands for and its address, or an empty
@@ -670,6 +724,26 @@ func _open_creature(id: String) -> void:
 		if content.has_method("show_node"):
 			content.show_node(id, session)
 			break
+	# The window has read or joined the file's session by now; the tree follows it
+	# so a commit made there is drawn here.
+	follow_session()
+
+
+#FUNCTION: A conversation's own window
+#Params: the resref the row carries
+#Returns: nothing
+#Notes: A conversation's row is a door into its record, not into the list of them:
+#	the window on that dialogue is the only one this opens (conversation_editor),
+#	and it is the same window a space's choice opens on the same conversation, since
+#	both ask for it by the same key (ConversationEditor.window_key). The window
+#	joins the session a window already holds for the file when there is one, and
+#	reads the file itself when there is none.
+func _open_conversation(resref: String) -> void:
+	var host = _host()
+	if host == null:
+		return
+	var session = ItemSession.find(host, CurrentModule.path)
+	ConversationEditor.open_conversation(host, session, resref)
 	# The window has read or joined the file's session by now; the tree follows it
 	# so a commit made there is drawn here.
 	follow_session()

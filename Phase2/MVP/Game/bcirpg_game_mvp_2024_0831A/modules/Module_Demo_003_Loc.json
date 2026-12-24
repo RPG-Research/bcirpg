@@ -20,13 +20,20 @@
           "spaces": [
             {
               "id": "Boat_000",
-              "start": true,
               "action": "ShowText",
               "action_params": [
 
               ],
               "text": "The game has begun! You may select from the options below. You are in a **/boat**. You have been **/shipwrecked**. You can leave the **/boat** through a **/hatch**.",
               "options": [
+                {
+                  "label": "Play the fiddle!",
+                  "goto": "Misc_001"
+                },
+                {
+                  "label": "Meditate",
+                  "goto": "Misc_003"
+                },
                 {
                   "label": "Examine **/boat**",
                   "goto": "Boat_002"
@@ -36,16 +43,8 @@
                   "goto": "Shore_001"
                 },
                 {
-                  "label": "Play the fiddle!",
-                  "goto": "Misc_001"
-                },
-                {
                   "label": "Rest",
                   "goto": "Misc_002"
-                },
-                {
-                  "label": "Meditate",
-                  "goto": "Misc_003"
                 }
               ]
             },
@@ -62,10 +61,6 @@
                   "goto": "Boat_002"
                 },
                 {
-                  "label": "Exit through **/hatch**",
-                  "goto": "Shore_001"
-                },
-                {
                   "label": "Play the fiddle!",
                   "goto": "Misc_001"
                 },
@@ -80,6 +75,10 @@
                 {
                   "label": "Run die roll test",
                   "goto": "Test_000"
+                },
+                {
+                  "label": "Exit through **/hatch**",
+                  "goto": "Shore_001"
                 },
                 {
                   "label": "Travel to the Forgotten Realms",
@@ -155,7 +154,8 @@
                   "id": "small_shield",
                   "takeable": true
                 }
-              ]
+              ],
+              "start": true
             },
             {
               "id": "Misc_001",
@@ -606,6 +606,16 @@
               "backend": 20
             }
           }
+        }
+      }
+    ]
+  },
+  "creatures": {
+    "creature_definitions": [
+      {
+        "id": "new_creature",
+        "name": {
+          "default": "New creature"
         }
       }
     ]

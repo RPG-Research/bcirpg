@@ -153,11 +153,10 @@ What is missing is a **validator for regions**, and that is where the rules are 
   and at least one space is flagged `start`. A document that breaks any of these is an error, and
   an error is what stops a save.
 - `ModuleSchemas.md` §2 states more than the game enforces: a region's name unique in the module,
-  a location's name unique within its region, a goto staying in its own location, one flagged
-  start, an action the engine dispatches, a die parameter that names a die type. Every one of
-  those is a **warning** rather than an error, because the module the repository ships as its
-  example breaks two of them and the engine plays it (§3). Warnings are what an author is told;
-  only the list above refuses a save.
+  a location's name unique within its region, one flagged start, an action the engine dispatches,
+  a die parameter that names a die type. Every one of those is a **warning** rather than an error:
+  the module is still one a save can carry, and the author is told (§3). Warnings are what an
+  author is told; only the list above refuses a save.
 - The editor writes down neither list today, and could not: its tree has no notion of a
   location's contents.
 - The toolset and the MVP are separate Godot projects (`Phase2/Godot_Toolset/Main` and
@@ -361,12 +360,15 @@ follow their edits, two documents for one file no longer works. The Regions wind
 `ItemSession` — the frame's one session per file — and `doc` is `session.doc`; the place windows
 join it too, or read the file themselves and become the window that holds it, the way an item
 window does when no items window is open. `ItemSession` carries the regions section the same way it
-carries creatures: `save_regions` gates on the regions rules (`RegionsDocument.save_path`) and writes
+carries creatures and conversations: `save_regions` gates on the regions rules (`RegionsDocument.save_path`) and writes
 only `regions` through `ItemDocument.write_path`, and the frame's File > Save and File > Reload reach
 this window through the session's `flush` and `open`, which is why `save_module` and `reload_module`
 are gone.
-The module tree draws that session and follows `changed`, `creatures_changed` and now
-`regions_changed`, so a place committed in a window redraws the row wherever the author is looking;
+The module tree draws that session and follows `changed`, `creatures_changed`,
+`conversations_changed` and now `regions_changed`, so a place committed in a window redraws the
+row wherever the author is looking; its Conversations (n) section lists each record as
+"resref (n entries)" and opens the list window from the section row and the record's own window
+from a record row;
 its region, location and space rows open the same place windows by the same key, and its rows
 for what a space holds — a person, their kit, a thing and what it holds — are doors to the same
 placement windows the space's own lists open, by the same key, so a placement is typed in one
@@ -381,7 +383,7 @@ People table says each person's tag and the creature definition they were placed
 table says each placement's definition and quantity, and a container's contents are rows nested
 under it, as deep as the document goes. The rows are doors rather than fields: a picked row opens
 that placement's own window (`screens/regions_editor/placement_editor.gd`), where a person's tag,
-creature, name and conversation (picked from the document's dialogues) and their kit are typed,
+creature, name and conversation (picked from the document's conversations) and their kit are typed,
 and a thing's definition, quantity and contents are, the kit and the contents being the same list
 of doors one level down. Add appends an empty record and opens its window on it; Remove takes the
 picked record and everything under it away; and an empty list erases its key. The window edits the
@@ -400,28 +402,30 @@ ride through. `RegionsDocument.set_placed` is the API's twentieth public method 
 `.gdlintrc` — and it validates the shape in the game's own words before writing both lists onto the
 space by id.
 
-**A conversation is a reference, not a word** (q3). A creature definition and an occupant placement
-carry `conversation` by the resref of a dialogue, and the module holds the dialogue as the spaces
-its entries are: each entry space says so in its own `conversation`, and
-`middleware/module/Conversations.gd` reads that field in one place — the resrefs a document
-holds, the entry spaces of one, where its first entry sits. A file written before the field is
-still read: the converter named a group `<location-slug>__<resref>` and each entry `_eNN`, and the
-reader falls back to that spelling of the entry's id, so the field is data where the id is only a
-convention, and a resref holding a double underscore needs the field to be found. Both fields are
-therefore picked from the conversations the document holds rather than typed, and each picker
-carries a small **Open** button that follows the reference to the conversation's first entry's
-window, which is the place window where its choices are typed and followed. A name no space
-answers — a file written by hand, or one whose spaces have not caught up — is kept and marked "not
-in the module", with Open disabled, rather than rewritten; the items side's save gate refuses it,
-while a load tolerates it so the file can be opened and fixed, and the regions side reports a
-placement's dangling name as a warning rather than a refusal, because the game's validator reads
-the field as a string and asks it for prose (`RegionsDocument._conversation_warnings`). Every
-picker in the space form that names another record is treated this way, not the conversation
-alone: a choice's destination carries Open to the space it leads to, and an item or a creature
-placement carries Open to that definition's own window — the same scene and key the module tree's
-rows use, so a record is one window whichever door asked. Each says the same two things: what the
-document holds is offered, and a name it does not is kept, marked "not in the module", and left
-with Open disabled.
+**A conversation is a record, and a reference to it is not a word** (q3). A creature definition
+and an occupant placement carry `conversation` by the resref of a dialogue, and the module holds
+the dialogue as a record of its own in the conversations section: `middleware/module/
+Conversations.gd` reads that section in one place — the resrefs a document holds, the entries of
+one, where its first entry sits — and `middleware/module/ConversationsDocument.gd` owns and
+validates it, rewriting a rename through every reference. A space's choice names a conversation
+rather than a space, in `conversation` with an optional `entry`; the old space-backed reading
+(the converter's `<location-slug>__<resref>_eNN` entry ids, each entry space naming its own
+`conversation`) is gone, with no compatibility path, because no shipped module holds one. Both
+fields are therefore picked from the conversations the document holds rather than typed, and each
+picker carries a small **Open** button that follows the reference to the conversation window
+(`screens/conversations_editor/conversation_editor.gd`), where its entries and replies are typed
+and followed. A name no record answers — a file written by hand, or one whose choices have not
+caught up — is kept and marked "not in the module", with Open disabled, rather than rewritten;
+the items side's save gate refuses it, while a load tolerates it so the file can be opened and
+fixed, and the regions side reports a placement's dangling name as a warning rather than a
+refusal, because the game's validator reads the field as a string and asks it for prose
+(`RegionsDocument._conversation_warnings`). Every picker in the space form that names another
+record is treated this way, not the conversation alone: a choice's destination carries Open to the
+space it leads to or, where it starts a talk, to the conversation it names, and an item or a
+creature placement carries Open to that definition's own window — the same scene and key the
+module tree's rows use, so a record is one window whichever door asked. Each says the same two
+things: what the document holds is offered, and a name it does not is kept, marked "not in the
+module", and left with Open disabled.
 
 **A save of one section is not refused by another section's problems.** That came out of driving the
 window: `RegionsDocument.save_path` checked the regions rules and then handed the document to
@@ -683,18 +687,29 @@ than repairing one:
   `items` say, with the items side's objections coming back as problems, and a document whose
   regions are broken is still refused by name), and a merge where another writer changed `items`
   while this one changed `regions`, and a region's and a location's description written with the
-  name while a space's is refused, and a person carrying a conversation the document holds no
-  entry for warned about rather than refused — 267 checks;
-- a `conversations_test` for the reader that finds a module's conversations in its spaces' own
-  `conversation` field and, for a file written before the field, in their ids
-  (`middleware/module/Conversations.gd`): the resrefs in document order and each once, the field
-  naming a conversation whatever the id spells, an overridden spelling naming none, and a resref
-  holding a double underscore found only through the field, the entry spaces of one conversation
-  across locations, where a conversation starts, the last-`__` and `_eNN` fallback rule (an
-  ordinary space, an id with no entry number and a number that is not digits all name no
-  conversation, and a resref's own underscores and an entry past the ninety-ninth are part of the
-  name), and a document with no regions or malformed records answering nothing rather than
-  failing — 27 checks;
+  name while a space's is refused, a rename following the choices that name the place — one in the
+  same location and one that crosses to another — and a person carrying a conversation the document
+  holds no entry for warned about rather than refused — 312 checks;
+- a `conversations_test` for the section's reader and its owner (`middleware/module/
+  Conversations.gd`, `ConversationsDocument.gd`): the resrefs in document order and each once,
+  a definition's entries and where its first entry sits, a conversation created with one entry and
+  one way out, renamed with its entries' ids and every reference — a space's choice, a person, the
+  creature definition behind them, and another conversation's reply — following the name, and
+  removed only where nothing still names it; an entry list written through `set_entries` and
+  refused where it names an entry a reply
+  still leads to, a reply that leads nowhere, an id another conversation or a space holds, and the
+  one-location rule; and a document with no conversations making no objection while a malformed
+  section is refused by name — the count the suite prints;
+- a `conversations_editor_test` for the list and the conversation window
+  (`screens/conversations_editor`): a row per record from the section, Edit and a double-click as
+  doors into the record rather than forms, Add making a playable record and opening it, Rename
+  moving every reference with the name — the replies inside the conversation, a talk choice and a
+  person — and Remove refused while something still names the record; the conversation window
+  filling its form from an entry, keeping what is typed into the tree (`set_entries`) rather than
+  the file, adding and removing entries and replies, refusing a reply that leads nowhere,
+  following a rename onto its own key and title, and closing when the record is taken away under
+  it; and the list's Save writing the entries its conversation windows held, asking before
+  closing with them, and refusing a file whose conversations are broken;
 - a `regions_editor_test` for the window, in the tree with its first pass and rewritten by its fifth:
   the list of regions with its two columns and what each holds, the bar's summary of what the rules
   say and what is marked where they are broken, the places under a region opened from its window's
@@ -728,7 +743,7 @@ than repairing one:
   record and opening its window, a thing added inside a container, a person added with the creature
   and tag typed, the lists emptied and their keys erased, an undefined definition marked rather than
   erased, a person's conversation picked from the document's conversations, marked when the file
-  names one it does not hold, and opened in the window of its first entry, an item placement
+  names one it does not hold, and opened in the conversation's own window, an item placement
   opening the item's window, a person with no creature refused by name, and a region's and a
   location's description typed and kept beside the name; every reference picker carrying Open to
   what it names — a choice's destination to its space, an item or a creature placement to that
@@ -752,7 +767,9 @@ than repairing one:
 - a `regions_map_test` for the abstraction on dictionaries alone, before any window draws from it:
   a card per space in the document's order, each carrying its id, region, location, action, prose,
   start and unreached flags, the people and things counted, and its choices in order with the ones
-  that name nothing or a space the document does not hold marked unconnected; a wire per choice
+  that name nothing or a space the document does not hold marked unconnected; a talk choice
+  connected when the document holds the conversation and otherwise not, drawn as no wire and
+  leading to no card; a wire per choice that names a space
   with both ends resolved by address, a blank or dangling goto leaving `to` empty and a blank goto
   not resolving to a space that happens to have no id; the walk's reachability — what the start
   reaches through choices and `ChangeLocation` landings, what nothing reaches, a cycle (both ways,
@@ -761,7 +778,8 @@ than repairing one:
   failing — 60 checks;
 - a `regions_canvas_test` for the canvas window, driving it the way the author does rather than by
   calling the document: a card per space with its badges, names, action, prose and choice rows in
-  the space's order, prose too long for the card cut at a word with an ellipsis and kept whole as
+  the space's order, a talk choice's row reading "Talk: <resref>" with no line and a name the
+  document does not hold marked so, prose too long for the card cut at a word with an ellipsis and kept whole as
   the tooltip a hover anywhere on the card answers with at the app's type size whatever the
   canvas's zoom — the tooltip's box the label as drawn, the words still the app's size and the
   tooltip back on the screen when the engine hands it a scale of one — and the card's press still
@@ -787,7 +805,7 @@ than repairing one:
   two writes — a row let go on the canvas is the space's new order and the card is drawn again in
   it, a row let go on another card points the choice there and the line follows, both in the
   document and not just on the screen, with the session marked — and the refusal a space whose
-  choice has no goto gets, rows drawn back where the document has them and the bar carrying the
+  choice leads nowhere gets (no goto and no conversation), rows drawn back where the document has them and the bar carrying the
   document's words, while the same row let go on a card finishes the choice; the view the settings
   keep — a card let go writing its place under the module's path while the document is untouched,
   the wheel's scale kept beside it, a window opened on the module again laying the card where it

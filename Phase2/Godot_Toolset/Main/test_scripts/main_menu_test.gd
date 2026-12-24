@@ -4,8 +4,9 @@
 #	does not ask at all when it is a menu held inside another scene. The row
 #	carries the app's actions, and no button of its own: the wizards the app
 #	opens are items of the row, under View and Tools. The View menu opens the
-#	module tree, the module window, the items editor, the creatures editor and
-#	the regions list, raising the window that is there; Tools opens genre
+#	module tree, the module window, the items editor, the creatures editor,
+#	the regions list and the conversations list, raising the window that is
+#	there; Tools opens genre
 #	substitution and the older module editor. A module the app remembers at
 #	startup puts the module tree up once the frame turns, below the menu row.
 #	Run: godot3 --no-window --path Main res://test_scripts/main_menu_test.tscn
@@ -22,6 +23,7 @@ const WindowOpener = preload("res://user_interface/window_opener.gd")
 const MODULE_TREE_SCENE := "res://screens/module_tree/module_tree.tscn"
 const ITEMS_SCENE := "res://screens/wizards/item_creation/item_creation_wizard.tscn"
 const REGIONS_SCENE := "res://screens/regions_editor/regions_editor.tscn"
+const CONVERSATIONS_SCENE := "res://screens/conversations_editor/conversations_editor.tscn"
 const MAP_SCENE := "res://screens/regions_canvas/regions_canvas.tscn"
 const MODULE_SCENE := "res://screens/module_editor/module_editor.tscn"
 const GENRE_SCENE := "res://screens/wizards/genre_substitution/genre_substitution_wizard.tscn"
@@ -163,19 +165,21 @@ func _ready() -> void:
 		"Save shows the key that answers for it")
 	_check(file_items.get_item_accelerator(4) == (KEY_MASK_CTRL | KEY_Q), "Quit shows the key that answers for it")
 	var view_items = view_menu.get_popup()
-	_check(view_items.get_item_count() == 6, "the View menu holds the windows it opens")
+	_check(view_items.get_item_count() == 7, "the View menu holds the windows it opens")
 	_check(view_items.get_item_text(0) == "Module Tree" and
 		view_items.get_item_text(1) == "Module" and
 		view_items.get_item_text(2) == "Items" and
 		view_items.get_item_text(3) == "Creatures" and
 		view_items.get_item_text(4) == "Regions" and
-		view_items.get_item_text(5) == "Space Map", "with their names and no question mark")
+		view_items.get_item_text(5) == "Conversations" and
+		view_items.get_item_text(6) == "Space Map", "with their names and no question mark")
 	_check(view_items.get_item_id(0) == menu.ACTION_VIEW_MODULE_TREE and
 		view_items.get_item_id(1) == menu.ACTION_VIEW_MODULE and
 		view_items.get_item_id(2) == menu.ACTION_VIEW_ITEMS and
 		view_items.get_item_id(3) == menu.ACTION_VIEW_CREATURES and
 		view_items.get_item_id(4) == menu.ACTION_VIEW_REGIONS and
-		view_items.get_item_id(5) == menu.ACTION_VIEW_MAP,
+		view_items.get_item_id(5) == menu.ACTION_VIEW_CONVERSATIONS and
+		view_items.get_item_id(6) == menu.ACTION_VIEW_MAP,
 		"and answers with the ids they were given")
 	var tools_items = tools_menu.get_popup()
 	_check(tools_items.get_item_count() == 2, "the Tools menu holds the two tools the buttons used to be")
@@ -214,6 +218,10 @@ func _ready() -> void:
 	var regions_panel = WindowOpener.find_scene(menu, REGIONS_SCENE)
 	_check(regions_panel != null and regions_panel.window_title() == "Regions",
 		"View > Regions brings up the regions list")
+	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_CONVERSATIONS)
+	var conversations_panel = WindowOpener.find_scene(menu, CONVERSATIONS_SCENE)
+	_check(conversations_panel != null and conversations_panel.window_title() == "Conversations",
+		"View > Conversations brings up the conversations list")
 	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_MAP)
 	var map_panel = WindowOpener.find_scene(menu, MAP_SCENE)
 	_check(map_panel != null and map_panel.window_title() == "Space Map",

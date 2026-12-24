@@ -1,6 +1,6 @@
 #MODULE TREE TEST:
-#	Checks the window that shows the current module: its two sections of
-#	definitions, its regions, and what the spaces in them hold - the people
+#	Checks the window that shows the current module: its sections of definitions,
+#	its regions, and what the spaces in them hold - the people
 #	standing in a space and the things placed in one, with a container's contents
 #	under the container - read-only; the no-module and unreadable states; and the
 #	one action, double-clicking a row: the module's own row opens the window on the
@@ -8,7 +8,10 @@
 #	stacked - and an item's row opens the window on that item alone, which reads the
 #	file itself when no items window is open to hold it. The
 #	creatures section is a door one noun over: its row opens the creatures editor,
-#	and a creature's row opens the window on that creature. A place's row - a
+#	and a creature's row opens the window on that creature. The conversations are
+#	one more: a row reads as the resref, how many entries it holds and the first
+#	line, its section row opens the list of them and its own row the window on that
+#	dialogue - the same window a space's choice opens on it. A place's row - a
 #	region, a location or a space - opens that place's own window, the one the
 #	Regions list opens, so both doors raise one window; a row for what a space holds
 #	- a person, a thing, or a container's contents nested under it - opens that
@@ -31,6 +34,8 @@ const ITEM_SCENE := "res://screens/wizards/item_creation/item_description.tscn"
 const CREATURES_SCENE := "res://screens/creatures_editor/creatures_editor.tscn"
 const CREATURE_SCENE := "res://screens/creature_editor/creature_editor.tscn"
 const REGIONS_SCENE := "res://screens/regions_editor/regions_editor.tscn"
+const CONVERSATIONS_SCENE := "res://screens/conversations_editor/conversations_editor.tscn"
+const CONVERSATION_SCENE := "res://screens/conversations_editor/conversation_editor.tscn"
 const MODULE_SCENE := "res://screens/module_editor/module_editor.tscn"
 const MODULE_TREE_SCENE := "res://screens/module_tree/module_tree.tscn"
 const PLACE_SCENE := "res://screens/regions_editor/place_editor.tscn"
@@ -84,7 +89,7 @@ func _ready() -> void:
 	_check(root != null and root.get_text(0) == "Module_A", "the root is the module's name")
 	_check(not contents.hide_root, "the root is shown")
 	var sections = _rows(root)
-	_check(sections.size() == 3, "the module has three sections")
+	_check(sections.size() == 4, "the module has four sections")
 	_check(sections[0].get_text(0) == "Items (4)", "Items counts the definitions")
 	_check(sections[0].get_metadata(0) == "items", "and says what section it is")
 	var items = _rows(sections[0])
@@ -174,6 +179,24 @@ func _ready() -> void:
 	_check(_rows(chest_rows[2]).size() == 1 and _rows(chest_rows[2])[0].get_text(0) == "gem",
 		"and a thing inside a thing hangs under the thing it is inside")
 
+	# The conversations are the items section one noun over again: a row says the
+	# resref every reference names the dialogue by, how many entries it holds, and -
+	# where a row has one line - the first thing a player hears, on the tooltip.
+	_check(sections[3].get_text(0) == "Conversations (2)",
+		"Conversations counts the definitions")
+	_check(sections[3].get_metadata(0) == "conversations",
+		"and says what section it is")
+	var talks = _rows(sections[3])
+	_check(talks.size() == 2, "with one row per conversation")
+	_check(talks[0].get_text(0) == "guardtalk (2 entries)",
+		"a conversation reads as its resref and how many entries it holds")
+	_check(talks[0].get_tooltip(0) == "The guard looks up.",
+		"with its first line on the tooltip")
+	_check(talks[1].get_text(0) == "dogtalk (1 entry)",
+		"and an entry is counted in the singular")
+	_check(talks[1].get_tooltip(0) == "The dog wags its tail.",
+		"its own first line on its tooltip")
+
 	# The window opens at the size the content asks for, with its own floor.
 	_check(panel.rect_min_size == tree.MIN_SIZE, "the window keeps a minimum size")
 	_check(panel.rect_size.x == tree.OPEN_SIZE.x, "and opens at the width the tree wants")
@@ -223,7 +246,8 @@ func _ready() -> void:
 	_check(module_panel != null and module_panel.window_title().begins_with("Module"),
 		"the module's row opens the window on the file's fields")
 	_check(_count_scene(host, ITEMS_SCENE) == 0 and
-		_count_scene(host, CREATURES_SCENE) == 0 and _count_scene(host, REGIONS_SCENE) == 0,
+		_count_scene(host, CREATURES_SCENE) == 0 and _count_scene(host, REGIONS_SCENE) == 0
+		and _count_scene(host, CONVERSATIONS_SCENE) == 0,
 		"and opens no section editor beside it")
 	module_panel.queue_free()
 	yield(get_tree(), "idle_frame")
@@ -494,6 +518,54 @@ func _ready() -> void:
 	_check(_count_scene(host, REGIONS_SCENE) == 1, "and opening it again raises it")
 	regions_panel.queue_free()
 	yield(get_tree(), "idle_frame")
+
+	# The conversations section is one more noun over: its row opens the list of
+	# them, and a conversation's row opens the window on that dialogue alone - the
+	# same window a space's choice opens on it, which is what the window's key says.
+	var sections_now = _rows(contents.get_root())
+	var talk_rows = _rows(sections_now[3])
+	_check(talk_rows[0].get_metadata(0)["conversation"] == "guardtalk",
+		"a conversation's row names the resref it stands for")
+	talk_rows[0].select(0)
+	tree._on_item_activated()
+	_check(_count_scene(host, CONVERSATIONS_SCENE) == 0,
+		"a conversation's row opens no list of conversations")
+	var talk_panel = WindowOpener.find_scene(host, CONVERSATION_SCENE,
+		"conversation:guardtalk")
+	_check(talk_panel != null and talk_panel.window_title() == "Conversation - guardtalk",
+		"opening a conversation brings up the window on that dialogue")
+	_check(talk_panel != null and
+		talk_panel.get_node("conversation_editor").resref == "guardtalk",
+		"holding the record its row named")
+	tree._on_item_activated()
+	_check(_count_scene(host, CONVERSATION_SCENE) == 1 and
+		talk_panel.get_index() == host.get_child_count() - 1,
+		"and opening it again raises the one already open")
+	sections_now = _rows(contents.get_root())
+	sections_now[3].select(0)
+	tree._on_item_activated()
+	var talks_panel = WindowOpener.find_scene(host, CONVERSATIONS_SCENE)
+	_check(talks_panel != null and talks_panel.window_title() == "Conversations",
+		"opening Conversations brings up the list of them")
+	_check(talks_panel != null and talks_panel.get_node("conversations_editor").list != null,
+		"which draws the current module's conversations")
+	_check(talks_panel != null and talks_panel.get_node("conversations_editor").session ==
+		talk_panel.get_node("conversation_editor").session,
+		"and joins the session the conversation window holds")
+	# One instance of the module: a conversation committed in a window redraws its
+	# row here, as a creature does.
+	var conversations = talks_panel.get_node("conversations_editor")
+	var held_talks = conversations.session
+	_check(held_talks.set_entries("dogtalk", [{"id": "dogtalk_e00",
+		"text": "The dog barks once.", "options": [{"label": "Farewell."}]}]).ok,
+		"a conversation's entries are written through the session")
+	var live_talks = _rows(_rows(contents.get_root())[3])
+	_check(live_talks.size() == 2 and live_talks[1].get_tooltip(0) == "The dog barks once.",
+		"and the tree's row reads its first line again")
+	talks_panel.queue_free()
+	var talk_window = talk_panel
+	talk_window.queue_free()
+	yield(get_tree(), "idle_frame")
 	tree.get_parent().queue_free()
 	host.queue_free()
 	yield(get_tree(), "idle_frame")
@@ -532,8 +604,10 @@ func _ready() -> void:
 		_rows(tree_panel.get_node("module_tree/Contents").get_root())[0].get_text(0) == "Items (3)",
 		"with the new module's contents")
 	var b_sections = _rows(tree_panel.get_node("module_tree/Contents").get_root())
-	_check(b_sections.size() == 3 and b_sections[1].get_text(0) == "Creatures (0)",
+	_check(b_sections.size() == 4 and b_sections[1].get_text(0) == "Creatures (0)",
 		"a module written before the creatures section says it defines none")
+	_check(b_sections[3].get_text(0) == "Conversations (0)",
+		"and one written before the conversations section is drawn as holding none")
 	var b_space = _rows(_rows(_rows(b_sections[2])[0])[0])[0]
 	_check(b_space.get_text(0) == "Tent_000" and _rows(b_space).empty(),
 		"and a space holding nothing reads as its bare id, with no rows under it")
@@ -601,7 +675,7 @@ func _count_scene(host: Node, scene_path: String) -> int:
 	return count
 
 
-# A module with everything the tree draws: two definition sections, regions down
+# A module with everything the tree draws: its definition sections, regions down
 # to their spaces, and spaces holding people and things - including a person the
 # placement names itself, a person nothing names, a container whose contents hold
 # another container, and a stack. The item references resolve, because the items
@@ -640,6 +714,20 @@ func _module_a() -> Dictionary:
 		"creatures": {"creature_definitions": [
 			{"id": "guard", "name": {"default": "Town Guard"}},
 			{"id": "crab"},
+		]},
+		"conversations": {"conversation_definitions": [
+			{"id": "guardtalk", "entries": [
+				{"id": "guardtalk_e00", "text": "The guard looks up.", "options": [
+					{"label": "Farewell."},
+					{"label": "Who are you?", "goto": "guardtalk_e01"},
+				]},
+				{"id": "guardtalk_e01", "text": "A guard of the night watch.",
+					"options": [{"label": "Good day."}]},
+			]},
+			{"id": "dogtalk", "entries": [
+				{"id": "dogtalk_e00", "text": "The dog wags its tail.", "options": [
+					{"label": "Good dog."}]},
+			]},
 		]},
 	}
 

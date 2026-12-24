@@ -27,6 +27,11 @@
 #	what a space does the first time and what it does after is not the module
 #	document's to say (Documentation/ScriptsAndState.md §4 q8), and the record is
 #	here so that the play-through is not lost while that is decided.
+#	A save taken mid-talk says where the player came from: `place.talk` is
+#	{region, location, space} naming the space the talk was entered from, and
+#	nothing else. It is optional - a save taken in a room, or one written before
+#	the game kept it - and it is what lets the play leave the talk into the room
+#	it began in after a reload (Game.talk_origin).
 #	What the play itself has done is kept in two more optional blocks beside
 #	`place`: `flags`, {name: number}, is what the module's SetFlag
 #	actions have marked - the original's SetLocalInt on the player character,
@@ -65,10 +70,11 @@ const AUTOSAVE_NAME = "Autosave"
 
 #FUNCTION: Build a save document
 #Params: the slot name, {id, path, version?} for the module, {region,
-#	location, space}, the genre the game is played in, {name, risk_threshold}
-#	for the player at the keyboard, the character template, the world's
-#	instance list, the places with the state the play-through has for them,
-#	each {region, location, space, ...}, what the play-through has marked
+#	location, space} (and `talk`, naming the room a talk was entered from, when
+#	the save is taken inside one), the genre the game is played in, {name,
+#	risk_threshold} for the player at the keyboard, the character template, the
+#	world's instance list, the places with the state the play-through has for
+#	them, each {region, location, space, ...}, what the play-through has marked
 #	({name: number}), the people its actions have moved, each {person, to}, and
 #	what the play-through has done to the character that is not on their sheet
 #	({hp: number})
@@ -166,6 +172,17 @@ static func _validate_place(place, errors: Array) -> void:
 	for field in ["region", "location", "space"]:
 		if not ItemInstance.non_empty_string(place.get(field)):
 			errors.append("place.%s: missing or not a non-empty string" % field)
+	# The room a talk was entered from, where the save was taken inside one. It
+	# names a place the same way `place` does, and it is left to the game to find
+	# that place on load (Game._restore_talk): a room the module has dropped since
+	# the save was written leaves the talk with no way out but its offering space.
+	if place.has("talk"):
+		if typeof(place["talk"]) != TYPE_DICTIONARY:
+			errors.append("place.talk: not an object")
+			return
+		for field in ["region", "location", "space"]:
+			if not ItemInstance.non_empty_string(place["talk"].get(field)):
+				errors.append("place.talk.%s: missing or not a non-empty string" % field)
 
 
 #FUNCTION: Check the list recording the state of the places reached

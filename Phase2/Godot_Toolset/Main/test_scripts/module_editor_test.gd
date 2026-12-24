@@ -4,7 +4,7 @@
 #	nothing-else it is: no item list, no item form, no path field. Checks the
 #	module read off the file's name, the system picker and its unknown id, notes
 #	written one per line into the tree as they are typed, the save that writes the
-#	file from the tree, the session it shares with the items window, its three
+#	file from the tree, the session it shares with the items window, its four
 #	buttons that open the section editors, the close guard and the current module
 #	it reads.
 #	Run: godot3 --no-window --path Main res://test_scripts/module_editor_test.tscn
@@ -18,6 +18,7 @@ const WindowOpener = preload("res://user_interface/window_opener.gd")
 const ITEMS_SCENE := "res://screens/wizards/item_creation/item_creation_wizard.tscn"
 const CREATURES_SCENE := "res://screens/creatures_editor/creatures_editor.tscn"
 const REGIONS_SCENE := "res://screens/wizards/module_creation/module_creation_wizard.tscn"
+const CONVERSATIONS_SCENE := "res://screens/conversations_editor/conversations_editor.tscn"
 const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
 const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const GameSystems = preload("res://middleware/systems/GameSystems.gd")
@@ -89,13 +90,14 @@ func _ready() -> void:
 	_check(editor.session.path == path and editor.session.doc.has("items"),
 		"the window holds the whole document, not just its header")
 
-	# The window is the way on to what the module holds: three buttons, each
+	# The window is the way on to what the module holds: four buttons, each
 	# opening or raising that section's editor beside this one, where it joins the
 	# session this window holds.
 	_check(editor.get_node("Master/EditorsRow/ItemsButton").text == "Items"
 		and editor.get_node("Master/EditorsRow/CreaturesButton").text == "Creatures"
-		and editor.get_node("Master/EditorsRow/RegionsButton").text == "Regions",
-		"the fields window offers its three section editors")
+		and editor.get_node("Master/EditorsRow/RegionsButton").text == "Regions"
+		and editor.get_node("Master/EditorsRow/ConversationsButton").text == "Conversations",
+		"the fields window offers its four section editors")
 	editor.get_node("Master/EditorsRow/ItemsButton").emit_signal("pressed")
 	var items_panel = WindowOpener.find_scene(host, ITEMS_SCENE)
 	_check(items_panel != null and items_panel.window_title() == "Items",
@@ -111,8 +113,12 @@ func _ready() -> void:
 	editor.get_node("Master/EditorsRow/RegionsButton").emit_signal("pressed")
 	_check(WindowOpener.find_scene(host, REGIONS_SCENE) != null,
 		"Regions opens the regions editor")
+	editor.get_node("Master/EditorsRow/ConversationsButton").emit_signal("pressed")
+	_check(WindowOpener.find_scene(host, CONVERSATIONS_SCENE) != null,
+		"Conversations opens the conversations editor")
 	for extra in [items_panel, WindowOpener.find_scene(host, CREATURES_SCENE),
-			WindowOpener.find_scene(host, REGIONS_SCENE)]:
+			WindowOpener.find_scene(host, REGIONS_SCENE),
+			WindowOpener.find_scene(host, CONVERSATIONS_SCENE)]:
 		extra.queue_free()
 	yield(get_tree(), "idle_frame")
 

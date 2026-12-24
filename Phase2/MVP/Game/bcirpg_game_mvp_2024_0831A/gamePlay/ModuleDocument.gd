@@ -27,6 +27,15 @@
 #	no longer tell apart from a space whose record says it holds nobody: both
 #	say nothing, a room that holds nobody having nothing to tell a player
 #	(ModuleText.here_lines).
+#	A conversation is a record of its own rather than a run of spaces: the
+#	conversations section holds a definition per dialogue - its resref and its
+#	entries, each an id, the text a player is shown, an optional action, and the
+#	replies a player may give. A space's option may lead into one instead of into
+#	a space, and the loader expands the entries into the location that offers the
+#	conversation, so the engine plays a talk as a stretch of spaces while the
+#	document records it as one thing (ModuleSchemas.md §3a). The runtime side is
+#	Game.talk_origin: the game remembers the space a talk was entered from, and a
+#	reply that leads nowhere returns the player there.
 #	The document is checked before it is built. It is tolerant about what it
 #	does not need - version, module, system, notes and unknown keys ride along -
 #	and strict about what the game consumes, so a malformed module says what is
@@ -37,6 +46,12 @@
 extends Reference
 
 const Locale = preload("res://UserInterface/Locale.gd")
+
+# The destination the loader gives a reply that ends a talk. It is not a space's
+# id: no document spells it, so it meets no module's own id by accident, and the
+# game reads it as the sentence "leave the talk" rather than looking it up in
+# nodeArray (Game._leave_talk).
+const LEAVE_TALK_TOKEN = "TALK:LEAVE"
 
 
 #FUNCTION: Load a module document
@@ -96,9 +111,12 @@ static func validate(doc) -> Array:
 	var creature_ids = _validate_creatures(doc, errors)
 
 	# Every space is checked before any goto is resolved: an option may point to
-	# a space defined later in the document.
+	# a space defined later in the document. An option that leads into a
+	# conversation is kept back too, for the conversations to be read first.
 	var ids = {}
 	var gotos = []
+	var talks = []
+	var offered = {}
 	var starts = 0
 	for r in range(regions.size()):
 		var region = regions[r]
@@ -124,12 +142,18 @@ static func validate(doc) -> Array:
 				continue
 			for s in range(spaces.size()):
 				var space_path = location_path + ".spaces[%d]" % s
-				starts += _validate_space(spaces[s], space_path, ids, gotos,
-					creature_ids, item_ids, errors)
+				starts += _validate_space(spaces[s], space_path, ids, gotos, talks,
+					offered, location_path, creature_ids, item_ids, errors)
 
 	for goto in gotos:
 		if not ids.has(goto["id"]):
 			errors.append(goto["path"] + ".goto: unknown space '" + goto["id"] + "'")
+	# The conversations are read after the spaces: an entry may not take a space's
+	# id, and a space offers a conversation the dialog may be checked against, so
+	# both sets of ids have to be known before either can be checked.
+	var conversations = _validate_conversations(doc, ids, errors)
+	for talk in talks:
+		_check_talk(talk, conversations, errors)
 	if starts == 0:
 		errors.append("no space is marked start")
 	return errors
@@ -241,6 +265,53 @@ static func _validate_person_words(definition: Dictionary, path: String, errors:
 	_validate_definition_words(definition, path, errors)
 	if definition.has("conversation") and typeof(definition["conversation"]) != TYPE_STRING:
 		errors.append(path + ".conversation: not a string")
+	_validate_fight(definition, path, errors)
+
+
+# The numbers a person fights with, where the module gives them: the capability
+#	scores a conflict reads off them, the hit points they can take, and the point
+#	at which they give up.
+#	All three are the play's own values rather than the source's - percentiles
+#	and the play's hit points - because that is what a conflict reads, and a
+#	module that carries them is a module whose people fight as it says rather
+#	than as the demo opponent does (Game._opponent_for). A person with no `fight`
+#	block is not an error: a module need not say what anyone is worth in a
+#	fight, and then the demo opponent stands in, which every module did before
+#	this field existed.
+#	The scores are checked as the fight reads them - a Dictionary of numbers,
+#	named by the capabilities a conflict asks for - and `as_written` is left
+#	alone: it is the source's own numbers kept beside the play's, for a reader,
+#	and the game reads neither it nor anything else it does not know.
+static func _validate_fight(definition: Dictionary, path: String, errors: Array) -> void:
+	if not definition.has("fight"):
+		return
+	var fight = definition["fight"]
+	var fight_path = path + ".fight"
+	if typeof(fight) != TYPE_DICTIONARY:
+		errors.append(fight_path + ": not an object")
+		return
+	var caps = fight.get("caps")
+	if typeof(caps) != TYPE_DICTIONARY or caps.empty():
+		errors.append(fight_path + ".caps: missing or not a non-empty object")
+	else:
+		for cap_name in caps:
+			var score = caps[cap_name]
+			if typeof(score) != TYPE_INT and typeof(score) != TYPE_REAL:
+				errors.append("%s.caps.%s: not a number" % [fight_path, str(cap_name)])
+			elif int(score) < 0 or int(score) > 100:
+				errors.append("%s.caps.%s: %s is not a percentile score (0 to 100)"
+					% [fight_path, str(cap_name), str(score)])
+	var hit_points = fight.get("hp")
+	if typeof(hit_points) != TYPE_INT and typeof(hit_points) != TYPE_REAL:
+		errors.append(fight_path + ".hp: missing or not a number")
+	elif int(hit_points) < 1:
+		errors.append(fight_path + ".hp: a fight starts at 1 hit point or more")
+	if fight.has("yields_at"):
+		var gives_up = fight["yields_at"]
+		if typeof(gives_up) != TYPE_INT and typeof(gives_up) != TYPE_REAL:
+			errors.append(fight_path + ".yields_at: not a number")
+		elif int(gives_up) < 0:
+			errors.append(fight_path + ".yields_at: not a number of hit points")
 
 
 # One thing placed in a space, or held by a container or a person. The id is the
@@ -311,6 +382,7 @@ static func _validate_occupant(person, path: String, creature_ids: Dictionary,
 # gotos are kept for a pass of their own, and whether it is the start is the
 # count the caller keeps.
 static func _validate_space(space, path: String, ids: Dictionary, gotos: Array,
+		talks: Array, offered: Dictionary, location_path: String,
 		creature_ids: Dictionary, item_ids: Dictionary, errors: Array) -> int:
 	if typeof(space) != TYPE_DICTIONARY:
 		errors.append(path + ": not an object")
@@ -344,7 +416,8 @@ static func _validate_space(space, path: String, ids: Dictionary, gotos: Array,
 		errors.append(path + ".options: missing or not an array")
 	else:
 		for o in range(options.size()):
-			_validate_option(options[o], path + ".options[%d]" % o, gotos, errors)
+			_validate_option(options[o], path + ".options[%d]" % o, gotos, talks,
+				offered, location_path, errors)
 
 	if space.has("start") and typeof(space["start"]) != TYPE_BOOL:
 		errors.append(path + ".start: not a bool")
@@ -376,18 +449,217 @@ static func _validate_space(space, path: String, ids: Dictionary, gotos: Array,
 	return 1 if typeof(start) == TYPE_BOOL and start else 0
 
 
-static func _validate_option(option, path: String, gotos: Array, errors: Array) -> void:
+# Where a choice leads: a space's goto, or into a conversation the module holds,
+# on an entry it names or on its first. Exactly one of the two is stated - a row
+# carrying both would leave the reader to pick - and `entry` names an entry of a
+# conversation, so it is meaningless without one. What the choice asks of the
+# play-through is the same either way.
+static func _validate_option(option, path: String, gotos: Array, talks: Array,
+		offered: Dictionary, location_path: String, errors: Array) -> void:
 	if typeof(option) != TYPE_DICTIONARY:
 		errors.append(path + ": not an object")
 		return
 	var label = option.get("label")
 	if typeof(label) != TYPE_STRING or label == "":
 		errors.append(path + ".label: missing or not a non-empty string")
-	var goto = option.get("goto")
-	if typeof(goto) != TYPE_STRING or goto == "":
-		errors.append(path + ".goto: missing or not a non-empty string")
+	if option.has("goto") and option.has("conversation"):
+		errors.append(path + ": states both goto and conversation")
+	elif option.has("conversation"):
+		_validate_talk_destination(option, path, talks, offered, location_path, errors)
 	else:
-		gotos.append({"path": path, "id": goto})
+		var goto = option.get("goto")
+		if typeof(goto) != TYPE_STRING or goto == "":
+			errors.append(path + ".goto: missing or not a non-empty string")
+		else:
+			gotos.append({"path": path, "id": goto})
+	if option.has("entry") and not option.has("conversation"):
+		errors.append(path + ".entry: named without a conversation")
+	if option.has("requires"):
+		_validate_requires(option["requires"], path + ".requires", errors)
+
+
+# A choice's way into a conversation, in shape, kept for the conversations to be
+# read first. The one-location rule is kept here as it is in the toolset: the
+# entries are expanded into the location that offers the conversation, so two
+# locations offering it would each hold a copy and the engine would resolve the
+# reply against the room it is in.
+static func _validate_talk_destination(option: Dictionary, path: String, talks: Array,
+		offered: Dictionary, location_path: String, errors: Array) -> void:
+	var conversation = option["conversation"]
+	if typeof(conversation) != TYPE_STRING or conversation == "":
+		errors.append(path + ".conversation: missing or not a non-empty string")
+		return
+	var entry = ""
+	if option.has("entry"):
+		if typeof(option["entry"]) != TYPE_STRING or option["entry"] == "":
+			errors.append(path + ".entry: missing or not a non-empty string")
+		else:
+			entry = option["entry"]
+	talks.append({"path": path, "conversation": conversation, "entry": entry})
+	if not offered.has(conversation):
+		offered[conversation] = location_path
+	elif offered[conversation] != location_path:
+		errors.append(path + ".conversation: '" + conversation
+			+ "' is offered from another location, and its entries can be in one")
+
+
+# Whether the conversation a space's choice leads into is one the module holds,
+# whether the entry it names is one of that conversation's, and whether a choice
+# that names none has anything to open on: an absent entry opens the first, and
+# a conversation with no entries has no first.
+static func _check_talk(talk: Dictionary, conversations: Dictionary, errors: Array) -> void:
+	if not conversations.has(talk["conversation"]):
+		errors.append(talk["path"] + ".conversation: names no conversation in this module")
+		return
+	var entries = _entry_ids(conversations[talk["conversation"]])
+	if talk["entry"] != "":
+		if not entries.has(talk["entry"]):
+			errors.append(talk["path"] + ".entry: names no entry of conversation '"
+				+ talk["conversation"] + "'")
+	elif entries.empty():
+		errors.append(talk["path"] + ".conversation: opens a conversation with no entries")
+
+
+# The ids of a conversation's entries, as written.
+static func _entry_ids(definition: Dictionary) -> Dictionary:
+	var ids = {}
+	var entries = definition.get("entries")
+	if typeof(entries) != TYPE_ARRAY:
+		return ids
+	for entry in entries:
+		if typeof(entry) == TYPE_DICTIONARY:
+			var id = str(entry.get("id", ""))
+			if id != "":
+				ids[id] = true
+	return ids
+
+
+# The conversations section: a definition per dialogue, its entries, and each
+# entry's replies (ModuleSchemas.md §3a). Read after the spaces, because an
+# entry may not take a space's id and a space's choice may name an entry; what
+# it offers is resolved against what this returns.
+# Returns: {resref: definition} for every definition the document holds, as
+#	written - the same records the builder expands.
+static func _validate_conversations(doc: Dictionary, space_ids: Dictionary,
+		errors: Array) -> Dictionary:
+	var definitions = {}
+	if not doc.has("conversations"):
+		return definitions
+	var section = doc["conversations"]
+	if typeof(section) != TYPE_DICTIONARY:
+		errors.append("conversations: not an object")
+		return definitions
+	var listed = section.get("conversation_definitions")
+	if typeof(listed) != TYPE_ARRAY:
+		errors.append("conversations.conversation_definitions: missing or not an array")
+		return definitions
+	# Every entry's id first, so a duplicate can be told which conversation it
+	# already belongs to.
+	var owners = {}
+	for definition in listed:
+		if typeof(definition) != TYPE_DICTIONARY:
+			continue
+		var resref = str(definition.get("id", ""))
+		var entries = definition.get("entries")
+		if typeof(entries) != TYPE_ARRAY:
+			continue
+		for entry in entries:
+			if typeof(entry) == TYPE_DICTIONARY:
+				var id = str(entry.get("id", ""))
+				if id != "" and not owners.has(id):
+					owners[id] = resref
+	for d in range(listed.size()):
+		var path = "conversations.conversation_definitions[%d]" % d
+		var definition = listed[d]
+		if typeof(definition) != TYPE_DICTIONARY:
+			errors.append(path + ": not an object")
+			continue
+		var id = definition.get("id")
+		if typeof(id) != TYPE_STRING or id == "":
+			errors.append(path + ".id: missing or not a non-empty string")
+			id = ""
+		elif definitions.has(id):
+			errors.append(path + ".id: duplicate conversation id '" + id + "'")
+		else:
+			definitions[id] = definition
+		var entries = definition.get("entries")
+		if typeof(entries) != TYPE_ARRAY:
+			errors.append(path + ".entries: missing or not an array")
+			continue
+		_validate_entries(entries, path + ".entries", str(id), space_ids, owners,
+			errors)
+	return definitions
+
+
+# One conversation's entries. Every entry becomes a space when the module is
+# built, so its id may not be a space's, another entry's, or another
+# conversation's entry; and what a player is shown is the entry's text, with an
+# optional action the game dispatches in ShowText's place.
+static func _validate_entries(entries: Array, path: String, resref: String,
+		space_ids: Dictionary, owners: Dictionary, errors: Array) -> void:
+	var ids = {}
+	var known = {}
+	for entry in entries:
+		if typeof(entry) == TYPE_DICTIONARY:
+			var id = str(entry.get("id", ""))
+			if id != "":
+				known[id] = true
+	for e in range(entries.size()):
+		var entry = entries[e]
+		var epath = "%s[%d]" % [path, e]
+		if typeof(entry) != TYPE_DICTIONARY:
+			errors.append(epath + ": not an object")
+			continue
+		var id = entry.get("id")
+		if typeof(id) != TYPE_STRING or id == "":
+			errors.append(epath + ".id: missing or not a non-empty string")
+		elif ids.has(id):
+			errors.append(epath + ".id: duplicate entry id '" + id + "'")
+		elif space_ids.has(id):
+			errors.append(epath + ".id: '" + id + "' is already a space id")
+		elif owners.has(id) and owners[id] != resref:
+			errors.append(epath + ".id: '" + id + "' is already another conversation's entry")
+		else:
+			ids[id] = true
+		if entry.has("text") and typeof(entry["text"]) != TYPE_STRING:
+			errors.append(epath + ".text: not a string")
+		if entry.has("action") and (typeof(entry["action"]) != TYPE_STRING
+				or entry["action"] == ""):
+			errors.append(epath + ".action: not a non-empty string")
+		var params = entry.get("action_params")
+		if entry.has("action_params"):
+			if typeof(params) != TYPE_ARRAY:
+				errors.append(epath + ".action_params: not an array")
+			else:
+				for i in range(params.size()):
+					if typeof(params[i]) != TYPE_STRING:
+						errors.append(epath + ".action_params[%d]: not a string" % i)
+		var options = entry.get("options")
+		if typeof(options) != TYPE_ARRAY:
+			errors.append(epath + ".options: missing or not an array")
+			continue
+		for o in range(options.size()):
+			_validate_reply(options[o], "%s.options[%d]" % [epath, o], known, errors)
+		_check_action(entry.get("action"), params, options, epath, errors)
+
+
+# One reply of an entry: what it says, whether it leads anywhere inside the
+# conversation, and what it asks. An absent goto is the way out of the talk; a
+# goto names an entry of the same conversation, since a dialogue has no other
+# where.
+static func _validate_reply(option, path: String, known: Dictionary, errors: Array) -> void:
+	if typeof(option) != TYPE_DICTIONARY:
+		errors.append(path + ": not an object")
+		return
+	var label = option.get("label")
+	if typeof(label) != TYPE_STRING or label == "":
+		errors.append(path + ".label: missing or not a non-empty string")
+	if option.has("goto"):
+		var goto = option["goto"]
+		if typeof(goto) != TYPE_STRING or goto == "":
+			errors.append(path + ".goto: not a non-empty string")
+		elif not known.has(goto):
+			errors.append(path + ".goto: names no entry of this conversation '" + goto + "'")
 	if option.has("requires"):
 		_validate_requires(option["requires"], path + ".requires", errors)
 
@@ -434,6 +706,8 @@ static func _validate_requires(requires, path: String, errors: Array) -> void:
 # module, which is what the original's EscapeArea does - or the region,
 # location and space they are standing in now. Anything between the two is not
 # a move this game can make.
+# KillPerson names the one person it takes away, and DamagePlayer the one number
+# of hit points it spends: neither can be run without it.
 static func _check_action(action, params, options, path: String, errors: Array) -> void:
 	if typeof(action) != TYPE_STRING:
 		return
@@ -458,6 +732,23 @@ static func _check_action(action, params, options, path: String, errors: Array) 
 			for i in range(params.size()):
 				if typeof(params[i]) != TYPE_STRING or params[i] == "":
 					errors.append(path + ".action_params[%d]: not a non-empty string" % i)
+	# The two the play-through's own state is changed by where no flag stands for
+	# it: a person taken out of the module by dying, and the player's hit points
+	# spent by a room's own prose (Game._kill_person, Game._spend_hit_points).
+	# Both stand on the space that shows the words they make true, in MovePerson's
+	# and SetFlag's place, and take the one parameter each needs to be runnable.
+	elif action == "KillPerson":
+		if typeof(params) != TYPE_ARRAY or params.size() != 1:
+			errors.append(path + ".action_params: KillPerson requires 1 parameter (the person)")
+		elif typeof(params[0]) != TYPE_STRING or params[0] == "":
+			errors.append(path + ".action_params[0]: not a non-empty string")
+	elif action == "DamagePlayer":
+		if typeof(params) != TYPE_ARRAY or params.size() != 1:
+			errors.append(path + ".action_params: DamagePlayer requires 1 parameter (how many hit points)")
+		elif not _is_whole_number_text(params[0]):
+			errors.append(path + ".action_params[0]: not a number of hit points")
+		elif int(float(str(params[0]).strip_edges())) < 0:
+			errors.append(path + ".action_params[0]: a wound is 0 hit points or more")
 
 
 # Whether a parameter states a whole number, which the game reads a flag as.
@@ -479,7 +770,9 @@ static func _is_whole_number_text(value) -> bool:
 #	carries the id, the text, the action and its parameters, the options as the
 #	two parallel arrays change_node pairs by index, the start flag, and the
 #	document's provisions. Malformed entries are skipped rather than crashing a
-#	caller that skipped validation.
+#	caller that skipped validation. The conversations' entries are expanded into
+#	the spaces of the location that offers them, tagged with their conversation
+#	and the space that offers it, so a talk plays as the spaces it already is.
 static func build_regions(doc) -> Array:
 	var regions = []
 	if typeof(doc) != TYPE_DICTIONARY:
@@ -487,6 +780,7 @@ static func build_regions(doc) -> Array:
 	var region_dicts = doc.get("regions")
 	if typeof(region_dicts) != TYPE_ARRAY:
 		return regions
+	var conversations = conversation_definitions(doc)
 	for region_dict in region_dicts:
 		if typeof(region_dict) != TYPE_DICTIONARY:
 			continue
@@ -499,30 +793,64 @@ static func build_regions(doc) -> Array:
 			for location_dict in location_dicts:
 				if typeof(location_dict) != TYPE_DICTIONARY:
 					continue
-				region.contained_subLocations.append(_build_location(location_dict))
+				region.contained_subLocations.append(
+					_build_location(location_dict, conversations))
 		regions.append(region)
 	return regions
 
 
-static func _build_location(location_dict: Dictionary):
+static func _build_location(location_dict: Dictionary, conversations: Dictionary):
 	var location = Locale.new()
 	location.locale_name = str(location_dict.get("name", ""))
 	location.locale_description = str(location_dict.get("description", ""))
 	var space_dicts = location_dict.get("spaces")
+	var offered = {}
 	if typeof(space_dicts) == TYPE_ARRAY:
 		for space_dict in space_dicts:
 			if typeof(space_dict) != TYPE_DICTIONARY:
 				continue
-			var space = _build_space(space_dict)
+			var space = _build_space(space_dict, conversations)
 			# The game finds the starting location, not the starting space: the
 			# location is flagged, and its first space is what opens the module.
 			if space.is_starting_locale:
 				location.is_starting_locale = true
 			location.contained_subLocations.append(space)
+			_note_offerings(space_dict, space.locale_name, offered)
+	# The conversations this location offers, after its own spaces: the engine
+	# addresses a location's spaces by id, and every entry of a talk has to be in
+	# the room the talk happens in (Game.talk_origin's leave).
+	for resref in offered:
+		var definition = conversations.get(resref)
+		if typeof(definition) != TYPE_DICTIONARY:
+			continue
+		var entries = definition.get("entries")
+		if typeof(entries) != TYPE_ARRAY:
+			continue
+		for entry in entries:
+			if typeof(entry) != TYPE_DICTIONARY:
+				continue
+			location.contained_subLocations.append(
+				_build_entry_space(entry, resref, offered[resref]))
 	return location
 
 
-static func _build_space(space_dict: Dictionary):
+# Which conversations a location's spaces offer, and the first space offering
+# each - the space a talk entered from here is left back to.
+static func _note_offerings(space_dict: Dictionary, space_id: String,
+		offered: Dictionary) -> void:
+	var options = space_dict.get("options")
+	if typeof(options) != TYPE_ARRAY:
+		return
+	for option in options:
+		if typeof(option) != TYPE_DICTIONARY or option.has("goto"):
+			continue
+		var conversation = option.get("conversation")
+		if typeof(conversation) == TYPE_STRING and conversation != "" \
+				and not offered.has(conversation):
+			offered[conversation] = space_id
+
+
+static func _build_space(space_dict: Dictionary, conversations: Dictionary = {}):
 	var space = Locale.new()
 	space.locale_type = "SPACE"
 	space.locale_name = str(space_dict.get("id", ""))
@@ -532,15 +860,15 @@ static func _build_space(space_dict: Dictionary):
 	if typeof(params) == TYPE_ARRAY:
 		for param in params:
 			space.locale_action_params.append(str(param))
-	# One option object fills all three arrays, so a label, its goto and what it
-	# asks of the play-through cannot land on different rows.
+	# One option object fills all three arrays, so a label, its destination and
+	# what it asks of the play-through cannot land on different rows.
 	var options = space_dict.get("options")
 	if typeof(options) == TYPE_ARRAY:
 		for option in options:
 			if typeof(option) != TYPE_DICTIONARY:
 				continue
 			space.options_array.append(str(option.get("label", "")))
-			space.destinations_array.append(str(option.get("goto", "")))
+			space.destinations_array.append(_destination_of(option, conversations))
 			var requires = option.get("requires")
 			if typeof(requires) != TYPE_DICTIONARY:
 				space.requires_array.append({})
@@ -559,6 +887,65 @@ static func _build_space(space_dict: Dictionary):
 	# is built from this, and a space that says nothing is left to its own words.
 	if space_dict.has("occupants") and typeof(space_dict["occupants"]) == TYPE_ARRAY:
 		space.occupants = space_dict["occupants"].duplicate(true)
+	return space
+
+
+# Where one choice of a space leads: its goto's space, or the entry of the
+# conversation it opens.
+static func _destination_of(option: Dictionary, conversations: Dictionary) -> String:
+	var conversation = option.get("conversation")
+	if typeof(conversation) == TYPE_STRING and conversation != "" and not option.has("goto"):
+		return _entry_the_talk_opens_on(conversation, option, conversations)
+	return str(option.get("goto", ""))
+
+
+# The entry a conversation choice opens on: the one it names, or the first the
+# definition holds when it names none.
+static func _entry_the_talk_opens_on(conversation: String, option: Dictionary,
+		conversations: Dictionary) -> String:
+	var entry = str(option.get("entry", ""))
+	if entry != "":
+		return entry
+	var definition = conversations.get(conversation)
+	if typeof(definition) != TYPE_DICTIONARY:
+		return ""
+	var entries = definition.get("entries")
+	if typeof(entries) == TYPE_ARRAY and not entries.empty() \
+			and typeof(entries[0]) == TYPE_DICTIONARY:
+		return str(entries[0].get("id", ""))
+	return ""
+
+
+# One entry of a conversation, played as a space: the words it has, the action it
+# runs in ShowText's place, and its replies as options - a reply with no goto
+# leads to the leave token, which the game reads as ending the talk and
+# returning the player to where it began. The two conversation fields are what
+# tells the game this space is an entry rather than a room.
+static func _build_entry_space(entry: Dictionary, resref: String, home: String):
+	var space = Locale.new()
+	space.locale_type = "SPACE"
+	space.locale_name = str(entry.get("id", ""))
+	space.locale_description = str(entry.get("text", ""))
+	space.locale_action = str(entry.get("action", "ShowText"))
+	var params = entry.get("action_params")
+	if typeof(params) == TYPE_ARRAY:
+		for param in params:
+			space.locale_action_params.append(str(param))
+	var options = entry.get("options")
+	if typeof(options) == TYPE_ARRAY:
+		for option in options:
+			if typeof(option) != TYPE_DICTIONARY:
+				continue
+			space.options_array.append(str(option.get("label", "")))
+			var goto = str(option.get("goto", ""))
+			space.destinations_array.append(goto if goto != "" else LEAVE_TALK_TOKEN)
+			var requires = option.get("requires")
+			if typeof(requires) != TYPE_DICTIONARY:
+				space.requires_array.append({})
+			else:
+				space.requires_array.append(requires.duplicate(true))
+	space.conversation = resref
+	space.talk_home = home
 	return space
 
 
@@ -591,11 +978,24 @@ static func creature_definitions(doc) -> Dictionary:
 	return _definitions_of(doc, "creatures", "creature_definitions")
 
 
+#FUNCTION: The module's conversations, by resref
+#Params: a document that validated
+#Returns: {resref: definition} for the module's dialogues, empty where it holds
+#	none
+#Notes: Each definition is an id and its entries - what a player is shown, what
+#	the entry does, and the replies they may give - carried as the document
+#	states them. The builder expands the entries into the spaces of the location
+#	that offers the conversation (build_regions), so the game plays a talk as the
+#	stretch of spaces it already is.
+static func conversation_definitions(doc) -> Dictionary:
+	return _definitions_of(doc, "conversations", "conversation_definitions")
+
+
 #FUNCTION: A definitions section, by id
 #Params: doc, the section's key and the key its list is under
 #Returns: {id: definition}, empty where the section or the list is absent
-#Notes: Both sections are read the same way - an id and the words that go with
-#	it - so both are read by this.
+#Notes: Every definitions section is read the same way - an id and what goes
+#	with it - so every one is read by this.
 static func _definitions_of(doc, section: String, key: String) -> Dictionary:
 	var definitions = {}
 	if typeof(doc) != TYPE_DICTIONARY:

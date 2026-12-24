@@ -1,0 +1,456 @@
+#CONVERSATION TEST:
+#	Headless test for a conversation as a record of the module document
+#	(ModuleSchemas.md §3a): what the game's reader makes of it, and how a talk is
+#	played once the loader has expanded its entries into the room that offers it.
+#	What it checks:
+#	  * a document holding a conversation reads and validates, and the section is
+#	    read by resref (ModuleDocument.conversation_definitions)
+#	  * the loader puts a location's own spaces first and each entry of every
+#	    conversation it offers after them, tagged with the conversation and with
+#	    the space that offers it (Locale.conversation, Locale.talk_home)
+#	  * a reply naming an entry leads to it, a reply naming none ends the talk
+#	    (ModuleDocument.LEAVE_TALK_TOKEN), and a space's choice that names no
+#	    entry opens the definition's first
+#	  * a talk is played as the spaces it is: entering one remembers the space it
+#	    was entered from (Game.talk_origin), and the reply that ends it returns
+#	    the player there and forgets it
+#	  * a save taken inside a talk records where it was entered from
+#	    (place.talk), validates, and a game opened from it continues the talk and
+#	    leaves it into the same room
+#	  * and a save whose talk is not recorded - one written before the game kept
+#	    it - leaves the talk to the space that offers it, which the loader put on
+#	    every entry, rather than trapping the play in the talk
+#	  * and the reader refuses every malformed conversation: an entry taking a
+#	    space's id or another's, a reply leading nowhere in its own conversation,
+#	    a choice leading into what the module does not hold, a conversation with
+#	    nothing to open on, and a conversation offered from two locations
+#	Run from this project:
+#	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
+#	    res://test_scripts/conversation_test.tscn
+#	Exits non-zero on failure.
+
+extends Node
+
+const Game_Scene = preload("res://gamePlay/Game.tscn")
+const GameSave = preload("res://gamePlay/GameSave.gd")
+const ModuleDocument = preload("res://gamePlay/ModuleDocument.gd")
+const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
+const CharacterTemplate = preload("res://globalScripts/playerCharacterTemplate.gd")
+
+const DIR = "user://conversation_test"
+const MODULE_PATH = DIR + "/Conversation_Test.json"
+
+const CAMP_TEXT = "A camp under a cold sky. Ways on: the shore."
+const SHORE_TEXT = "The shore is grey. Ways on: the camp."
+const GREETING = "The boat greets you."
+const CREAK = "The boat creaks."
+
+var failures = 0
+
+
+func _ready() -> void:
+	yield(get_tree(), "idle_frame")
+	yield(_run(), "completed")
+	get_tree().quit(failures)
+
+
+func _run() -> void:
+	print("--- conversation test ---")
+	var session = get_node("/root/GameCurrent")
+	var autosave = GameSave.autosave_path()
+	var slot = GameSave.save_file_path(GameSave.DEFAULT_DIR, "Conversation Test")
+	var early_slot = GameSave.save_file_path(GameSave.DEFAULT_DIR,
+		"Conversation Early Test")
+	_remove(autosave)
+	_remove(slot)
+	_remove(early_slot)
+
+	# -- the document: the section reads, and the loader expands it where it is
+	#	offered
+	var module_path = _write_module()
+	var read = ModuleDocument.load_path(module_path)
+	_check(read.ok, "the module written for the test reads, and validates")
+	if not read.ok:
+		print("      (" + PoolStringArray(read.errors).join("; ") + ")")
+		return
+	var definitions = ModuleDocument.conversation_definitions(read.doc)
+	_check(definitions.has("boat_talk") and \
+			str(definitions["boat_talk"].get("entries", []).size()) == "2",
+		"and its conversation is read by resref, with both its entries")
+
+	var regions = ModuleDocument.build_regions(read.doc)
+	var camp = _location(regions, "The Camp")
+	var built = []
+	for space in camp.contained_subLocations:
+		built.append(str(space.locale_name))
+	_check(str(built) == str(["camp", "shore", "boat_talk_e00", "boat_talk_e01"]),
+		"the room's own spaces come first, and the conversation's entries after them")
+	var greeting = _space(regions, "boat_talk_e00")
+	var creaking = _space(regions, "boat_talk_e01")
+	_check(greeting.locale_description == GREETING and
+		greeting.locale_action == "ShowText" and greeting.locale_action_params.empty(),
+		"an entry says the text the record gives it, with the action it defaults to")
+	_check(greeting.conversation == "boat_talk" and greeting.talk_home == "camp",
+		"and carries the conversation it is an entry of, and the space that offers it")
+	_check(str(greeting.destinations_array) == str(["boat_talk_e01",
+			ModuleDocument.LEAVE_TALK_TOKEN]),
+		"a reply naming an entry leads to it, and a reply naming none ends the talk")
+	_check(creaking.locale_action == "SetFlag" and
+		str(creaking.locale_action_params) == str(["talked", "1"]) and
+		str(creaking.destinations_array) == str([ModuleDocument.LEAVE_TALK_TOKEN]),
+		"an entry's action runs where it stands, and its one reply ends the talk")
+	_check(_space(regions, "camp").conversation == "",
+		"and a room is no entry: it carries no conversation")
+
+	# -- the play: a talk is the spaces it is, and leaving it returns the player
+	#	to the space it was entered from
+	var character_path = _write_character("Talk Probe")
+	session.begin_new_game(module_path, character_path)
+	var game = yield(_start_game(session), "completed")
+	_check(str(game.current_space.locale_name) == "camp", "a new game opens on the start")
+	_check(str(_labels(game)) == str(["Talk to the boat", "Talk again",
+			"Walk to the shore"]),
+		"and offers the space's two ways into the conversation, and the way on")
+
+	_press(game, "Talk to the boat")
+	yield(get_tree(), "idle_frame")
+	_check(str(game.current_space.locale_name) == "boat_talk_e00" and
+		_text_of(game) == GREETING,
+		"choosing a conversation opens its first entry when the choice names none")
+	_check(game.talk_origin != null and str(game.talk_origin.locale_name) == "camp",
+		"and entering the talk remembers the room it was entered from")
+
+	_press(game, "Ask about the crossing")
+	yield(get_tree(), "idle_frame")
+	_check(str(game.current_space.locale_name) == "boat_talk_e01" and
+		_text_of(game) == CREAK,
+		"a reply leads to the entry it names")
+	_check(game.talk_origin != null and str(game.talk_origin.locale_name) == "camp",
+		"and moving inside the talk does not change where it was entered from")
+	_check(str(game.flags) == str({"talked": 1}),
+		"the entry's own action is run where the entry is, as SetFlag always is")
+
+	# The save taken inside the talk: the space it is in, and the room it was
+	#	entered from.
+	var mid = game.get_save_state("Conversation Test")
+	_check(GameSave.validate(mid.doc).empty(),
+		"a save taken inside a talk validates")
+	_check(str(mid.doc.place.space) == "boat_talk_e01" and
+		str(mid.doc.place.get("talk", {})) == str({"region": "Testland",
+			"location": "The Camp", "space": "camp"}),
+		"and says both the entry the player is in and the room the talk was entered from")
+	_check(GameSave.save_to(slot, mid.doc).ok, "and it writes")
+
+	_press(game, "Farewell.")
+	yield(get_tree(), "idle_frame")
+	_check(str(game.current_space.locale_name) == "camp" and game.talk_origin == null,
+		"the reply that leads nowhere ends the talk in the room it began in")
+	var after = game.get_save_state("Conversation Test")
+	_check(not after.doc.place.has("talk"),
+		"and a save taken after it records no talk at all")
+
+	# -- a game opened from the save taken inside the talk continues where it was
+	session.end_session()
+	session.begin_from_save(slot)
+	game = yield(_start_game(session), "completed")
+	_check(str(game.current_space.locale_name) == "boat_talk_e01" and
+		_text_of(game) == CREAK and int(game.flags.get("talked", -1)) == 1,
+		"a game opened from it is in the entry it was saved in, with what the talk marked")
+	_check(game.talk_origin != null and str(game.talk_origin.locale_name) == "camp",
+		"and knows the room the talk was entered from, which is what the save kept")
+	_press(game, "Farewell.")
+	yield(get_tree(), "idle_frame")
+	_check(str(game.current_space.locale_name) == "camp",
+		"so leaving the talk after a reload returns the player to the same room")
+
+	# -- a save written before the game kept a talk's origin: the entry is the
+	#	space the play is in, and the space that offers the conversation is where
+	#	leaving it goes
+	var early = GameSave.load_path(slot)
+	_check(early.ok, "the save taken inside the talk reads back")
+	early.doc.place.erase("talk")
+	_check(GameSave.save_to(early_slot, early.doc).ok,
+		"a save written before the game kept a talk's origin is a save that writes")
+	session.end_session()
+	session.begin_from_save(early_slot)
+	game = yield(_start_game(session), "completed")
+	_check(str(game.current_space.locale_name) == "boat_talk_e01" and
+		game.talk_origin == null,
+		"it opens on the entry, with no room remembered")
+	_press(game, "Farewell.")
+	yield(get_tree(), "idle_frame")
+	_check(str(game.current_space.locale_name) == "camp",
+		"and leaving the talk finds the room that offers it, rather than staying in it")
+
+	# -- a choice that names its entry opens there
+	_press(game, "Talk again")
+	yield(get_tree(), "idle_frame")
+	_check(str(game.current_space.locale_name) == "boat_talk_e01" and
+		str(game.talk_origin.locale_name) == "camp",
+		"a choice naming an entry opens on that entry")
+
+	# -- the rules the reader keeps: every malformed conversation is refused
+	_check(ModuleDocument.validate(_base_doc()).empty(),
+		"the shape the record is, as the test writes it, is accepted")
+	_refuses(_mutated({"conversations": []}), "a section that is not an object",
+		"conversations: not an object")
+	_refuses(_mutated({"conversations": {}}), "a section with no list",
+		"conversations.conversation_definitions: missing or not an array")
+	_refuses(_entry_mutated({"id": "camp"}), "an entry taking a space's id",
+		"is already a space id")
+	_refuses(_entry_mutated({"id": ""}), "an entry with no id",
+		"id: missing or not a non-empty string")
+	_refuses(_entry_mutated({"text": 3}), "an entry whose text is not a string",
+		"text: not a string")
+	_refuses(_entry_mutated({"action": ""}), "an entry with an empty action",
+		"action: not a non-empty string")
+	_refuses(_entry_mutated({"action_params": "none"}),
+		"an entry whose parameters are not a list",
+		"action_params: not an array")
+	_refuses(_entry_mutated({"action_params": [3]}),
+		"an entry with a parameter that is not a string",
+		"action_params[0]: not a string")
+	_refuses(_entry_mutated({"action": "SetFlag", "action_params": ["talked"]}),
+		"an entry whose SetFlag cannot say what to set",
+		"SetFlag requires 2 parameters")
+	_refuses(_entry_mutated({"options": {}}), "an entry with no replies",
+		"options: missing or not an array")
+	_refuses(_reply_mutated({"label": ""}), "a reply with no label",
+		"label: missing or not a non-empty string")
+	_refuses(_reply_mutated({"goto": "nowhere"}),
+		"a reply leading to no entry of its conversation",
+		"names no entry of this conversation 'nowhere'")
+	_refuses(_reply_mutated({"goto": ""}), "a reply whose goto is empty",
+		"goto: not a non-empty string")
+	_refuses(_reply_mutated({"requires": {"flag": "talked"}}),
+		"a reply asking one half of a condition",
+		"flag and is are asked together or not at all")
+	_refuses(_option_mutated({"conversation": "ghost_talk"}),
+		"a choice leading into a conversation the module does not hold",
+		"names no conversation in this module")
+	_refuses(_option_mutated({"entry": "boat_talk_e09"}),
+		"a choice naming no entry of the conversation it opens",
+		"names no entry of conversation 'boat_talk'")
+	_refuses(_option_mutated({"conversation": ""}),
+		"a choice whose conversation is empty",
+		"conversation: missing or not a non-empty string")
+	var entry_alone = _mutated({})
+	entry_alone["regions"][0]["locations"][0]["spaces"][0]["options"][0] = \
+		{"label": "Talk", "entry": "boat_talk_e00"}
+	_refuses(entry_alone, "a choice naming an entry and no conversation",
+		"entry: named without a conversation")
+	var both = _base_doc()
+	both["regions"][0]["locations"][0]["spaces"][0]["options"].append(
+		{"label": "Two ways", "goto": "camp", "conversation": "boat_talk"})
+	_refuses(both, "a choice leading two ways at once",
+		"states both goto and conversation")
+	var empty_talk = _base_doc()
+	empty_talk["conversations"]["conversation_definitions"][0]["entries"] = []
+	_refuses(empty_talk, "a choice opening a conversation with no entries",
+		"opens a conversation with no entries")
+	var twice = _base_doc()
+	twice["regions"][0]["locations"].append({"name": "The Shore", "spaces": [
+		{"id": "banks", "action": "ShowText", "action_params": [], "text": SHORE_TEXT,
+			"options": [{"label": "Talk to the boat", "conversation": "boat_talk"}]}]})
+	_refuses(twice, "a conversation offered from two locations",
+		"is offered from another location, and its entries can be in one")
+	var other = _base_doc()
+	other["conversations"]["conversation_definitions"].append({"id": "other_talk",
+		"entries": [{"id": "boat_talk_e00", "text": "Other.", "options": [
+			{"label": "Bye"}]}]})
+	_refuses(other, "an entry taking another conversation's entry id",
+		"is already another conversation's entry")
+	var repeated = _base_doc()
+	repeated["conversations"]["conversation_definitions"][0]["entries"].append(
+		{"id": "boat_talk_e00", "text": "Again.", "options": [{"label": "Bye"}]})
+	_refuses(repeated, "a repeated entry id within one conversation",
+		"duplicate entry id 'boat_talk_e00'")
+	var repeated_talk = _base_doc()
+	repeated_talk["conversations"]["conversation_definitions"].append(
+		{"id": "boat_talk", "entries": []})
+	_refuses(repeated_talk, "a repeated conversation id",
+		"duplicate conversation id 'boat_talk'")
+
+	session.end_session()
+	_remove(autosave)
+	_remove(slot)
+	_remove(early_slot)
+	_remove(character_path)
+	_remove(module_path)
+	yield(get_tree(), "idle_frame")
+
+
+# The document the rules are kept over: a camp offering a two-entry conversation,
+#	and a shore to walk to.
+func _base_doc() -> Dictionary:
+	return {
+		"version": "1.0",
+		"module": "ConversationTest",
+		"system": "OPEND6",
+		"regions": [{
+			"name": "Testland",
+			"description": "A region written for the conversation test.",
+			"locations": [{
+				"name": "The Camp",
+				"spaces": [
+					{"id": "camp", "action": "ShowText", "action_params": [],
+						"start": true, "text": CAMP_TEXT,
+						"options": [
+							{"label": "Talk to the boat",
+								"conversation": "boat_talk"},
+							{"label": "Talk again",
+								"conversation": "boat_talk", "entry": "boat_talk_e01"},
+							{"label": "Walk to the shore", "goto": "shore"}]},
+					{"id": "shore", "action": "ShowText", "action_params": [],
+						"text": SHORE_TEXT,
+						"options": [{"label": "Walk back to camp", "goto": "camp"}]},
+				],
+			}],
+		}],
+		"conversations": {"conversation_definitions": [{
+			"id": "boat_talk",
+			"entries": [
+				{"id": "boat_talk_e00", "text": GREETING,
+					"options": [
+						{"label": "Ask about the crossing", "goto": "boat_talk_e01"},
+						{"label": "Farewell."}]},
+				{"id": "boat_talk_e01", "text": CREAK, "action": "SetFlag",
+					"action_params": ["talked", "1"],
+					"options": [{"label": "Farewell."}]},
+			],
+		}]},
+	}
+
+
+# A copy of the base document with a top-level key replaced.
+func _mutated(replacement: Dictionary) -> Dictionary:
+	var doc = JSON.parse(JSON.print(_base_doc())).result
+	for key in replacement:
+		doc[key] = replacement[key]
+	return doc
+
+
+# A copy of the base document with one field of the conversation's first entry
+#	replaced.
+func _entry_mutated(fields: Dictionary) -> Dictionary:
+	var doc = _mutated({})
+	for key in fields:
+		doc["conversations"]["conversation_definitions"][0]["entries"][0][key] = \
+			fields[key]
+	return doc
+
+
+# A copy of the base document with one field of the first entry's first reply
+#	replaced.
+func _reply_mutated(fields: Dictionary) -> Dictionary:
+	var doc = _mutated({})
+	for key in fields:
+		doc["conversations"]["conversation_definitions"][0]["entries"][0]["options"][0][key] = \
+			fields[key]
+	return doc
+
+
+# A copy of the base document with the camp's way into the conversation replaced.
+func _option_mutated(fields: Dictionary) -> Dictionary:
+	var doc = _mutated({})
+	var option = {"label": "Talk", "conversation": "boat_talk"}
+	for key in fields:
+		option[key] = fields[key]
+	doc["regions"][0]["locations"][0]["spaces"][0]["options"][0] = option
+	return doc
+
+
+# Whether the reader refuses a document with the message the rule is stated in.
+func _refuses(doc: Dictionary, what: String, message: String) -> void:
+	var errors = ModuleDocument.validate(doc)
+	if errors.empty():
+		_check(false, "%s is refused (%s)" % [what, message])
+		return
+	_check(PoolStringArray(errors).join("; ").find(message) >= 0,
+		"%s is refused: %s" % [what, message])
+
+
+# Start a game the way a screen does: the session holds the pending choices and
+#	the Game scene the singleton points at reads them in _ready().
+func _start_game(session):
+	var game = Game_Scene.instance()
+	get_tree().root.add_child(game)
+	yield(get_tree(), "idle_frame")
+	session.gameCurrent_scene = game
+	return game
+
+
+# Press an option by its label, as the button's own button_up handler does.
+func _press(game, label: String) -> void:
+	for option in game.options_container.get_children():
+		if str(option.text) == label:
+			option.emit_signal("option_pressed", option.destinationLabel)
+			return
+	print("      (there is no option '%s' on this screen: %s)" % [label, str(_labels(game))])
+
+
+func _labels(game) -> Array:
+	var labels = []
+	for option in game.options_container.get_children():
+		labels.append(str(option.text))
+	return labels
+
+
+func _text_of(game) -> String:
+	return str(game.current_text.get_child(0).text)
+
+
+# The location by name, in the graph the reader built.
+func _location(regions, name_text: String):
+	for region in regions:
+		for location in region.contained_subLocations:
+			if location.locale_name == name_text:
+				return location
+	return null
+
+
+# The space by id, in the graph the reader built.
+func _space(regions, id: String):
+	for region in regions:
+		for location in region.contained_subLocations:
+			for space in location.contained_subLocations:
+				if space.locale_name == id:
+					return space
+	return null
+
+
+# A module written for the test: a camp offering a conversation of two entries,
+#	one of which marks the play-through, and a shore to walk to.
+func _write_module() -> String:
+	Directory.new().make_dir_recursive(DIR)
+	var file = File.new()
+	file.open(MODULE_PATH, File.WRITE)
+	file.store_string(JSON.print(_base_doc(), "  "))
+	file.close()
+	return MODULE_PATH
+
+
+func _write_character(name_text: String) -> String:
+	var template = CharacterTemplate.new()
+	template.id = CharacterDocument.default_id(name_text)
+	template.name = name_text
+	template.system = "OPEND6"
+	var path = CharacterDocument.file_path(CharacterDocument.DEFAULT_DIR, template.id)
+	var written = CharacterDocument.save_to(path, CharacterDocument.document(template))
+	if not written.ok:
+		print("      (the character would not write: " + str(written.errors) + ")")
+		return ""
+	return path
+
+
+func _remove(path: String) -> void:
+	if File.new().file_exists(path):
+		Directory.new().remove(path)
+
+
+func _check(condition: bool, what: String) -> void:
+	if condition:
+		print("PASS  " + what)
+	else:
+		failures = failures + 1
+		print("FAIL  " + what)

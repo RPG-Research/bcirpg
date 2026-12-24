@@ -23,7 +23,7 @@ const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
 
 const CREATURE_SCENE := "res://screens/creature_editor/creature_editor.tscn"
-const PLACE_SCENE := "res://screens/regions_editor/place_editor.tscn"
+const TALK_SCENE := "res://screens/conversations_editor/conversation_editor.tscn"
 const ROWS := "Scroll/VBox/Form/Rows/"
 const ID_EDIT := ROWS + "IdRow/IdEdit"
 const NAME_EDIT := ROWS + "NameRow/NameEdit"
@@ -182,18 +182,18 @@ func _ready() -> void:
 	_check(window.has_draft() == false, "a window just opened holds no change")
 	_check(not window.get_node(MODIFIED).visible, "and marks nothing")
 
-	# The conversation is a reference: Open follows it to its first entry's window,
-	# joined to the same session, and does not touch what the form holds.
-	var key = "space:Realm/Island/Shore_001__seb_dialog_e00"
+	# The conversation is a reference: Open follows it to the conversation's own
+	# window, joined to the same session, and does not touch what the form holds.
+	var key = "conversation:seb_dialog"
 	window.get_node(CONVERSATION_OPEN).emit_signal("pressed")
-	var place_window = WindowOpener.find_scene(host, PLACE_SCENE, key)
-	_check(place_window != null, "Open goes to the conversation's first entry")
-	_check(place_window != null
-		and place_window.window_title() == "Space - Shore_001__seb_dialog_e00",
-		"in its own place window")
+	var talk_window = WindowOpener.find_scene(host, TALK_SCENE, key)
+	_check(talk_window != null, "Open goes to the conversation's window")
+	_check(talk_window != null
+		and talk_window.window_title() == "Conversation - seb_dialog",
+		"titled for the conversation it is on")
 	_check(not window.has_draft(), "and following it is not an edit")
-	if place_window != null:
-		place_window.free()
+	if talk_window != null:
+		talk_window.free()
 
 	# The fields write the record, and what the form does not draw rides through.
 	_type(window, NAME_EDIT, "Sebastian the Bold")
@@ -678,6 +678,12 @@ func _module() -> Dictionary:
 		{"id": "crab", "name": {"default": "Crab"}},
 		{"id": "seer", "name": {"default": "Seer"}},
 	]}
+	doc["conversations"] = {"conversation_definitions": [
+		{"id": "seb_dialog", "entries": [
+			{"id": "seb_dialog_e00", "text": "Well met, traveller.",
+				"options": [{"label": "Farewell."}]},
+		]},
+	]}
 	doc["regions"] = [{
 		"name": "Realm",
 		"description": "",
@@ -691,12 +697,6 @@ func _module() -> Dictionary:
 				"text": "",
 				"options": [],
 				"occupants": [{"id": "guard_place", "creature": "guard001"}],
-			}, {
-				"id": "Shore_001__seb_dialog_e00",
-				"action": "ShowText",
-				"action_params": [],
-				"text": "",
-				"options": [],
 			}],
 		}],
 	}]

@@ -51,6 +51,18 @@ var provisions = []
 # not in the words: a space holding nobody says nothing about anybody, so both
 # leave the prose alone (ModuleText.here_lines).
 var occupants = null
+# The conversation this space is an entry of, as the loader expanded one
+# (ModuleDocument.build_regions): the conversation's resref, and "" on every
+# ordinary space. A talk is a stretch of spaces the player is in, so the game
+# tells arriving at one from arriving at a room by this field: entering an
+# entry records where the player came from (Game.talk_origin), and a reply
+# that leads nowhere leaves by it (Game._leave_talk).
+var conversation = ""
+# The first space that offers this entry's conversation, as the loader recorded
+# it on the entry: where a talk is left when the game no longer knows where the
+# player came from - a save written before a talk recorded its origin. It is
+# "" on every space that is not an entry.
+var talk_home = ""
 
 # Whether this play-through has been shown this space. Game.show_space() sets it
 #	as the player arrives, and the place's record in a save carries it, so it is

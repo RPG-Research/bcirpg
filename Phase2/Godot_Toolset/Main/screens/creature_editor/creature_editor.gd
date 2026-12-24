@@ -16,12 +16,11 @@
 #	- are not in the schema's creature record, so the form does not invent one; a
 #	key the record carries and no field draws rides through untouched.
 #	The conversation is a reference rather than a word typed here: the schema holds
-#	a dialogue as the group of spaces its entries are (Conversations.gd), so the
+#	a dialogue as a record of the conversations section (Conversations.gd), so the
 #	field is chosen from the conversations the document holds, marked when the
 #	file names one it does not, and the Open button beside it follows the reference
-#	to the conversation's first entry's window. The items side's save gate refuses
-#	a name that dangles, so the picker and the check are the same rule read from
-#	both ends.
+#	to that conversation's own window. The items side's save gate refuses a name
+#	that dangles, so the picker and the check are the same rule read from both ends.
 #	Closing asks - keep the change, drop it, or stay - and asks in other words when
 #	the node is gone by then. A node gone while nothing is typed here is not asked
 #	about at all, since there is nothing to keep and nothing to lose. Keeping
@@ -39,7 +38,7 @@ const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const GameGenres = preload("res://middleware/genres/GameGenres.gd")
 const Conversations = preload("res://middleware/module/Conversations.gd")
 const Ids = preload("res://middleware/module/Ids.gd")
-const PlaceEditor = preload("res://screens/regions_editor/place_editor.gd")
+const ConversationEditor = preload("res://screens/conversations_editor/conversation_editor.gd")
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 const UserPath = preload("res://user_interface/user_path.gd")
 
@@ -530,17 +529,16 @@ func _on_conversation_picked(index: int) -> void:
 
 
 #FUNCTION: Follow the conversation
-#Notes: A conversation is a group of spaces, and its first entry's window is where
-#	its choices are typed and followed. The window is opened beside this one, from
-#	the session this window holds, the way a place row opens it.
+#Notes: A conversation is a record of its own, and its window is where its entries
+#	are typed and its replies followed. The window is opened beside this one, from
+#	the session this window holds, the way the module tree's row opens it.
 func _on_conversation_open() -> void:
 	if session == null or loaded_conversation == "":
 		return
-	var target = Conversations.first_space(session.doc, loaded_conversation)
-	if target.empty():
+	if not Conversations.holds(session.doc, loaded_conversation):
 		_show_errors(["'%s' names no conversation in this document" % loaded_conversation])
 		return
-	PlaceEditor.open_place(_host(), session, "space", target)
+	ConversationEditor.open_conversation(_host(), session, loaded_conversation)
 
 
 func _clear_overrides() -> void:

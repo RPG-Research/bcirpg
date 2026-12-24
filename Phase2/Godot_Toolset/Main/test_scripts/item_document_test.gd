@@ -444,6 +444,10 @@ func _run() -> void:
 			"conversation": "guard_talk"},
 		{"id": "crab", "name": {"default": ""}},
 	]}
+	people["conversations"] = {"conversation_definitions": [
+		{"id": "guard_talk", "entries": [
+			{"id": "guard_talk_e00", "text": "", "options": [{"label": "Farewell."}]}]},
+	]}
 	people["regions"] = [{
 		"name": "Realm",
 		"locations": [{
@@ -456,8 +460,6 @@ func _run() -> void:
 					{"id": "guard_1", "creature": "guard"},
 					{"id": "crab_1", "creature": "crab"},
 				],
-			}, {
-				"id": "Realm__guard_talk_e00",
 			}],
 		}],
 	}]
@@ -486,8 +488,8 @@ func _run() -> void:
 		print("   expected: ", people_expected)
 		print("   reported: ", people_reported)
 
-	# A conversation is a reference too: the document holds a dialogue as the group
-	# of spaces its entries are, and a save wants a name that group answers.
+	# A conversation is a reference too: the document holds a dialogue as a record
+	# in its conversations section, and a save wants a name that section answers.
 	var missing_talk = people.duplicate(true)
 	missing_talk["creatures"]["creature_definitions"][0]["conversation"] = "gone_talk"
 	_check(_contains(api.validate(missing_talk, true),
@@ -599,9 +601,10 @@ func _run() -> void:
 	first_people["creatures"] = {"creature_definitions": [
 		{"id": "guard", "name": {"default": "Town Guard"}}]}
 	# The conversation a later writer names is one this document holds: a dialogue
-	# is the group of its entry spaces, and this is the one entry of guard_talk.
-	first_people["regions"] = [{"name": "Realm", "locations": [{"name": "Island",
-		"spaces": [{"id": "Realm__guard_talk_e00"}]}]}]
+	# is a record in the conversations section, and this is guard_talk's one entry.
+	first_people["conversations"] = {"conversation_definitions": [
+		{"id": "guard_talk", "entries": [
+			{"id": "guard_talk_e00", "text": "", "options": [{"label": "Farewell."}]}]}]}
 	var people_save = api.save_path(CREATURES_PATH, api.empty_document(), "", first_people,
 		["creatures"])
 	_check(people_save.ok, "a document whose only change is a creature saves")

@@ -28,6 +28,7 @@ extends Control
 const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const Regions = preload("res://middleware/module/RegionsDocument.gd")
 const Conversations = preload("res://middleware/module/Conversations.gd")
+const ConversationEditor = preload("res://screens/conversations_editor/conversation_editor.gd")
 const PlaceEditor = preload("res://screens/regions_editor/place_editor.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
@@ -187,7 +188,7 @@ func keep_draft() -> Array:
 	_space_from(found)
 	var before = record.duplicate(true)
 	var fields = form.placement_edited()["fields"]
-	for key in ["name", "conversation", "quantity"]:
+	for key in ["name", "conversation", "quantity", "takeable"]:
 		record.erase(key)
 	for key in fields.keys():
 		record[key] = fields[key]
@@ -664,9 +665,9 @@ func _announce() -> void:
 #Params: the kind of reference the form asked for, and the id it names
 #Notes: An item or a creature definition opens the window on that record, keyed by
 #	the id as the module tree's rows open it, so one record is one window whichever
-#	door asked. A conversation is a tree of spaces, so its editor is the window on
-#	its first entry; that space's choices lead on to the rest. A name the document
-#	holds nothing for says so on the bar rather than opening on nothing.
+#	door asked. A conversation opens its own window, where its entries and replies
+#	are typed. A name the document holds nothing for says so on the bar rather than
+#	opening on nothing.
 func _on_reference_opened(source: String, id: String) -> void:
 	if session == null:
 		return
@@ -675,11 +676,10 @@ func _on_reference_opened(source: String, id: String) -> void:
 	elif source == "creatures":
 		_open_definition(CREATURE_SCENE, CREATURE_TITLE, id)
 	elif source == "conversations":
-		var target = Conversations.first_space(session.doc, id)
-		if target.empty():
+		if not Conversations.holds(session.doc, id):
 			_show_errors(["'%s' names no conversation in this document" % id])
 			return
-		PlaceEditor.open_place(_host(), session, "space", target)
+		ConversationEditor.open_conversation(_host(), session, id)
 
 
 # The window on one item or creature definition, joined to this window's session.

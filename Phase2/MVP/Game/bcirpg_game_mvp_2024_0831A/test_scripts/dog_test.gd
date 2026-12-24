@@ -25,6 +25,11 @@
 #	  * and a game opened from the save taken mid-talk has the dog here still,
 #	    with the mark it had: a branch the player did not pick finds it there, and
 #	    the source's own end script takes it away when it is picked
+#	  * the branch that kills it records a death rather than a move - the source's
+#	    EffectDeath, written into the document as KillPerson - and a save and a
+#	    game opened from that save have the animal dead still: the room's own words
+#	    are the same either way, so the record is what tells the two departures
+#	    apart, and it is replayed as a death rather than as a walk
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    res://test_scripts/dog_test.tscn
@@ -49,7 +54,15 @@ const ROPES = "This canine seems to be caught in some rope hindering its movemen
 #	shows as written: the labels are the source's, not this game's.
 const HELP = "[[Help the animal !!]]"
 const LEAVE = "[[Leave the animal alone]]"
+const KILL = "[[Kill the animal]]"
 const RELEASED = "You feel bad for the creature and release it from the ropes. After resting for a bit, it gets back up and trots off into the rocks."
+# The branch that kills it. The source's script there was EffectDeath() on the
+#	dog, and the converter wrote the document's own death in its place
+#	(nwn_to_module.py, CONVERSATION_SCRIPTS "kills"). The room's words are the
+#	same either way - the animal was never the room's prose - so what tells a
+#	dead dog from one that trotted off is the departure record and nothing a
+#	player reads.
+const KILLED = "You kill the animal for reasons best known to yourself."
 # Who is in the scrub, as the game says it: the dog is the only one there with
 #	anything to say, and after the talk the room says nothing about anybody at
 #	all - the line for a space holding nobody is no line, so the middle of the
@@ -96,9 +109,11 @@ func _run() -> void:
 	var autosave = GameSave.autosave_path()
 	var slot = GameSave.save_file_path(GameSave.DEFAULT_DIR, "Dog Test")
 	var met_slot = GameSave.save_file_path(GameSave.DEFAULT_DIR, "Dog Met Test")
+	var killed_slot = GameSave.save_file_path(GameSave.DEFAULT_DIR, "Dog Killed Test")
 	_remove(autosave)
 	_remove(slot)
 	_remove(met_slot)
+	_remove(killed_slot)
 
 	var character_path = _write_character("Dog Probe")
 	session.begin_new_game(MODULE_PATH, character_path)
@@ -129,7 +144,7 @@ func _run() -> void:
 	var offered = _options_labelled(game, "Talk to Dog")
 	_check(offered.size() == 1,
 		"and exactly one of the two 'Talk to Dog' options the document carries is offered")
-	_check(offered.size() == 1 and str(offered[0].destinationLabel) == "The_scrub__p1_f7_inj_dog_e00",
+	_check(offered.size() == 1 and str(offered[0].destinationLabel) == "p1_f7_inj_dog_e00",
 		"the one the source's starting list gives first for a marking of nothing, which is the state an unset flag reads as")
 
 	# -- meeting it: the talk's own script marks the play-through
@@ -150,7 +165,7 @@ func _run() -> void:
 	# -- the branch: help the animal, which the module says releases it
 	_press(game, ROPES)
 	yield(get_tree(), "idle_frame")
-	_check(str(game.current_space.locale_name) == "The_scrub__p1_f7_inj_dog_e01",
+	_check(str(game.current_space.locale_name) == "p1_f7_inj_dog_e01",
 		"the talk goes on to what the author wrote next")
 	_press(game, HELP)
 	yield(get_tree(), "idle_frame")
@@ -197,7 +212,7 @@ func _run() -> void:
 	session.end_session()
 	session.begin_from_save(met_slot)
 	game = yield(_start_game(session), "completed")
-	_check(str(game.current_space.locale_name) == "The_scrub__p1_f7_inj_dog_e00" and \
+	_check(str(game.current_space.locale_name) == "p1_f7_inj_dog_e00" and \
 			int(game.flags.get("WeMet", -1)) == 1,
 		"a game opened from the save taken in the talk is where it was, with the dog met")
 	_check(game.people_moved.empty(), "and nothing moved, the save having been taken before it did")
@@ -211,10 +226,46 @@ func _run() -> void:
 			_text_of(game) == _scrub_text(""),
 		"the branch the player did not pick first finds the dog here and takes it away all the same")
 
+	# -- and the branch that kills it. The same save again, so the dog is here to
+	#	be killed; what comes of it is a departure record that says how, since the
+	#	conversation's own end script would have walked the animal off from this
+	#	branch too - the room cannot tell the two apart, so the save has to.
+	session.end_session()
+	session.begin_from_save(met_slot)
+	game = yield(_start_game(session), "completed")
+	_press(game, ROPES)
+	yield(get_tree(), "idle_frame")
+	_press(game, KILL)
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == KILLED,
+		"the kill branch says what came of killing it, in the source's own words")
+	_check(not game.people_moved.empty() and \
+			str(game.people_moved[0].get("person", "")) == DOG and \
+			bool(game.people_moved[0].get("dead", false)),
+		"and the line it ended on recorded the animal dead rather than moved, which is what the source's EffectDeath was")
+	_press(game, "[Continue]")
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == _scrub_text("") and _options_labelled(game, "Talk to Dog").empty(),
+		"the room then says nothing about anybody, with the same words about the place as for the animal that trotted off")
+
+	var killed = game.get_save_state("Dog Killed Test")
+	_check(GameSave.save_to(killed_slot, killed.doc).ok, "a save taken after the kill writes")
+	_check(str(killed.doc.get("moves", [])) == \
+			str([{"person": DOG, "to": [], "dead": true}]),
+		"carrying the death, which is the record of how the animal went")
+	session.end_session()
+	session.begin_from_save(killed_slot)
+	game = yield(_start_game(session), "completed")
+	_check(str(game.current_space.locale_name) == "The_scrub_hub" and \
+			game.people_moved.size() == 1 and bool(game.people_moved[0].get("dead", false)) and \
+			_options_labelled(game, "Talk to Dog").empty(),
+		"and a game opened from it has the animal dead still: the death was replayed as a death and not as a walk")
+
 	session.end_session()
 	_remove(autosave)
 	_remove(slot)
 	_remove(met_slot)
+	_remove(killed_slot)
 	_remove(character_path)
 	yield(get_tree(), "idle_frame")
 

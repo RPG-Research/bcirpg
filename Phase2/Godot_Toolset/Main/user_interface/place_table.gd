@@ -88,7 +88,8 @@ func configure(titles: Array, hint: String, min_width := DEFAULT_MIN_NAME_WIDTH,
 #	place's own in the document's array - and the index to select, if any
 #Notes: Shows every place, and selects the one asked for, or the first. Reports
 #	nothing: the caller asks who ended up selected, so a fill never reads as a
-#	pick.
+#	pick. A row may carry a `tooltip` - the whole of what a one-line cell clips -
+#	which is shown over the name column.
 func show_rows(rows: Array, select_index := -1) -> void:
 	filling = true
 	clear()
@@ -100,6 +101,8 @@ func show_rows(rows: Array, select_index := -1) -> void:
 		row.set_text(0, str(row_data.get("name", "")))
 		row.set_text(1, str(row_data.get("contents", "")))
 		row.set_metadata(0, index)
+		if row_data.has("tooltip"):
+			row.set_tooltip(0, str(row_data["tooltip"]))
 		if index == select_index:
 			chosen = row
 	_size(rows.size())

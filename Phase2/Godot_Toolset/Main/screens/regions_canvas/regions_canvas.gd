@@ -995,7 +995,9 @@ func _keep_order(card, id: String, options: Array) -> void:
 
 # One choice pointed at the space of the card it was let go on, the space's other
 # choices as the document has them: a drop is not also a reorder, so however the
-# rows were pulled about on the way is let go of here.
+# rows were pulled about on the way is let go of here. A row that started a
+# conversation is pointed at a space instead, so the talk it named is dropped:
+# a row leads one way or the other (RegionsDocument._destination_shape_errors).
 func _keep_goto(id: String, index: int, options: Array, target) -> void:
 	var to_id = str(_space_at(target.at).get("id", ""))
 	if to_id == "":
@@ -1012,6 +1014,8 @@ func _keep_goto(id: String, index: int, options: Array, target) -> void:
 		return
 	var rows = _copied(options)
 	rows[index]["goto"] = to_id
+	rows[index].erase("conversation")
+	rows[index].erase("entry")
 	_write_choices(id, rows, "%s - \"%s\" now goes to %s" % [id, label, to_id])
 
 

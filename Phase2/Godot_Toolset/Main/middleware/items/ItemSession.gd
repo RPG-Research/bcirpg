@@ -29,6 +29,8 @@ extends Reference
 
 const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
 const Regions = preload("res://middleware/module/RegionsDocument.gd")
+const Conversations = preload("res://middleware/module/Conversations.gd")
+const ConversationsDocument = preload("res://middleware/module/ConversationsDocument.gd")
 
 # The meta the window that owns a file sets on its content, so a second window
 # opening the same file is handed the session rather than reading it again.
@@ -61,12 +63,19 @@ signal creatures_changed(id)
 # is the whole of the API, the way `changed` is emitted by the merges here.
 signal regions_changed(id)
 
+# A conversation was made, renamed, written or removed, or the whole tree was
+# replaced (id ""). The conversations windows and the module tree draw their rows
+# from this; a place window offering a conversation re-reads the names it offers.
+signal conversations_changed(id)
+
 # The document's reader and writer, held rather than passed around, so no caller
-# is handed both a document and the class that reads it. The regions have a reader
-# of their own because the rules and the mutations are that section's: it edits
-# the same tree, and only the save has to know which section a write claims.
+# is handed both a document and the class that reads it. The regions and the
+# conversations have readers of their own because the rules and the mutations are
+# those sections': they edit the same tree, and only the save has to know which
+# section a write claims.
 var api = ItemDocument.new()
 var places_api = Regions.new()
+var conversations_api = ConversationsDocument.new()
 # The tree as it stands in memory, and the same document as it was read. The two
 # are kept apart on purpose: a save declares the sections that differ between
 # them, so the document as read is what a merge compares the file against, and a
@@ -461,6 +470,82 @@ func _ensure_creatures() -> void:
 		section["creature_definitions"] = []
 
 
+#FUNCTION: The conversations the document holds
+#Returns: the conversation definitions, as the array the document holds
+#Notes: The items and creatures sections read through the same reader, by
+#	reference, because the windows edit what they are given.
+func conversations() -> Array:
+	return Conversations.definitions_of(doc)
+
+
+#FUNCTION: Merge a conversation in
+#Params: the resref the definition is to be known by
+#Returns: what ConversationsDocument.add_conversation returns - {ok, errors}
+#Notes: A document that defines no conversation gains the section on its first
+#	one. The definition arrives playable - one entry with one way out - so a name
+#	the author is trying out can be renamed or removed without leaving a dialogue
+#	that cannot be left.
+func add_conversation(resref: String) -> Dictionary:
+	var out = conversations_api.add_conversation(doc, resref)
+	if out.ok:
+		emit_signal("conversations_changed", resref)
+	return out
+
+
+#FUNCTION: Remove a conversation
+#Params: its resref
+#Returns: what ConversationsDocument.remove_conversation returns - {ok, errors},
+#	refused while a talk option, a person or a reply still names it
+func remove_conversation(resref: String) -> Dictionary:
+	var out = conversations_api.remove_conversation(doc, resref)
+	if out.ok:
+		emit_signal("conversations_changed", resref)
+	return out
+
+
+#FUNCTION: Rename a conversation
+#Params: the resref it is known by and the one it is to be known by
+#Returns: what ConversationsDocument.rename_conversation returns - {ok, errors};
+#	every reference follows a rename, the entries' own ids among them
+func rename_conversation(from: String, to: String) -> Dictionary:
+	var out = conversations_api.rename_conversation(doc, from, to)
+	if out.ok:
+		emit_signal("conversations_changed", to)
+	return out
+
+
+#FUNCTION: Write a conversation's entries
+#Params: its resref and the entry list a window made of it
+#Returns: what ConversationsDocument.set_entries returns - {ok, errors}
+#Notes: The one write a conversation window makes: the whole list at once, so a
+#	record is never caught between two edits, and the tree every window reads is
+#	what the next save writes.
+func set_entries(resref: String, entries: Array) -> Dictionary:
+	var out = conversations_api.set_entries(doc, resref, entries)
+	if out.ok:
+		emit_signal("conversations_changed", resref)
+	return out
+
+
+#FUNCTION: Save the conversations section
+#Returns: {ok, merged, errors, problems} - the save, and what the rest of the
+#	document is missing
+#Notes: The conversations window's save, the rule of save_creatures and
+#	save_regions one section over: this section's own rules are the gate, and a
+#	fault elsewhere in the document is reported in `problems` rather than refusing
+#	the write. A successful write is read back, so the revision in hand is the
+#	written file's.
+func save_conversations() -> Dictionary:
+	if path == "":
+		return {"ok": false, "merged": false, "errors": [
+			"no module is open - open one from File > Open module..."], "problems": []}
+	var out = doc.duplicate(true)
+	var done = conversations_api.save_path(path, as_read, revision, out)
+	if done.ok:
+		open(path)
+	return done
+
+
 #FUNCTION: The module's system
 #Params: the document
 #Returns: the system the file says its numbers are written in
@@ -517,6 +602,12 @@ func save() -> Dictionary:
 		var places = places_api.report(doc).errors
 		if not places.empty():
 			return {"ok": false, "merged": false, "errors": places}
+	# The conversations are refused here for the same reason: only a run that
+	# changed them is held to their rules by this save.
+	if changed.has("conversations"):
+		var talk = conversations_api.errors(doc)
+		if not talk.empty():
+			return {"ok": false, "merged": false, "errors": talk}
 	return api.save_path(path, as_read, revision, out, changed)
 
 
@@ -569,6 +660,7 @@ func save_regions() -> Dictionary:
 func _problems(against: Dictionary) -> Array:
 	var problems = api.validate(against, true)
 	problems.append_array(places_api.report(against).errors)
+	problems.append_array(conversations_api.errors(against))
 	return problems
 
 

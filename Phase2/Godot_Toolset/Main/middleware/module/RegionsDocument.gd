@@ -9,9 +9,9 @@
 #	changed another section meanwhile (ItemSchemas.md §9).
 #	Two references live in this section, and both are by name rather than by
 #	containment:
-#	  - an option's goto, a space id. The engine resolves it among the spaces it
-#	    has loaded; the game's validator resolves it against the whole document,
-#	    and so does this one.
+#	  - an option's goto, a space id. The game resolves it against the whole
+#	    module, moving the player to the destination's location when the space
+#	    lives in another one; this reader resolves it the same way.
 #	  - a ChangeLocation action's parameters, which are [region name, location
 #	    name, space id], matched by the engine case-insensitively.
 #	A space also carries what is in it (§4): the people standing there, each naming
@@ -34,30 +34,24 @@
 #	These rules are also in the game, in gamePlay/ModuleDocument.gd's validate().
 #	The toolset and the game are separate Godot projects, so that is a deliberate
 #	copy rather than a shared file: a rule changed in one belongs in the other.
-#	What the schema wishes for beyond the game - a goto that stays in its own
-#	location, one flagged start, ids unique within their location, an action the
-#	engine knows, a die written in the notation a sheet uses - are report()'s
-#	warnings rather than its errors, because the module the repository carries as
-#	its example breaks two of them and the engine plays it anyway.
+#	What the schema wishes for beyond the game - one flagged start, ids unique
+#	within their location, an action the engine knows, a die written in the
+#	notation a sheet uses - are report()'s warnings rather than its errors: the
+#	author is told, and the module is still one a save can carry.
 
 extends Reference
 
 const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
 const Conversations = preload("res://middleware/module/Conversations.gd")
+const Actions = preload("res://middleware/module/ModuleActions.gd")
 
 # The one section this class owns, as ItemDocument.save_path wants it named.
 const SECTION := "regions"
 
-# The actions the game dispatches (gamePlay/Game.gd). An action that is not one of
-# these is a warning rather than an error: the schema names two more (#125) that
-# the engine does not carry yet, and a module may be written ahead of the engine.
-# The last four are the ones the play-through's own state is changed by, which
-# the engine dispatches with the rest (Game.change_node): a flag set, a person
-# moved, a person taken out by dying and the player's hit points spent by a
-# room's own prose (ScriptsAndState.md §8).
-const ACTIONS = ["ShowText", "ChangeLocation", "AbilityCheck_Conditional", "TestAbilityCheck",
-	"TestDieRollAction", "StartSimpleConflict", "StartExtendedConflict",
-	"SetFlag", "MovePerson", "KillPerson", "DamagePlayer"]
+# The actions the game dispatches, and what each makes of its parameters: the
+# list and the rules are the ones every section stating an action shares
+# (middleware/module/ModuleActions.gd).
+const ACTIONS = Actions.ACTIONS
 
 # The faces of the dice a TestDieRollAction may name, by face count; a parameter
 # naming any other count rolls nothing (ModuleSchemas.md §2).
@@ -76,10 +70,14 @@ const NEW_SPACE_FIELDS = {
 # changing it rewrites the options that name it.
 const SETTABLE_SPACE_FIELDS = ["text", "action", "action_params", "start"]
 
-# What an option row is (module_schema.json: options[].label, options[].goto),
-# and what it asks of the play-through before it is offered, where it asks
-# anything (options[].requires, ModuleDocument._validate_requires).
-const OPTION_FIELDS = ["label", "goto", "requires"]
+# What an option row is (module_schema.json: options[].label, options[].goto,
+# options[].conversation, options[].entry), and what it asks of the play-through
+# before it is offered, where it asks anything (options[].requires,
+# ModuleDocument._validate_requires). A row states where it leads one way or the
+# other: a `goto` names a space, and a `conversation` names a dialogue the module
+# holds, with an optional `entry` naming the entry it opens on - absent, the
+# conversation's first entry.
+const OPTION_FIELDS = ["label", "goto", "conversation", "entry", "requires"]
 
 # Where the place names sit in a ChangeLocation's parameters.
 const DESTINATION_REGION := 0
@@ -496,10 +494,12 @@ func set_space(doc: Dictionary, id: String, fields: Dictionary) -> Dictionary:
 #Returns: {ok, errors}; the list replaces the one the space had
 #Notes: The whole list at once, because the rows are what a form or a card adds
 #	to, removes from and reorders - the old editor implemented a reorder as a
-#	renumbering of the tags it kept the labels and gotos in. A row must be a pair
-#	with both halves written; a goto that names no space is written, and report()
-#	refuses the save until it does name one, so an author may work a space ahead
-#	of the space it leads to. A row's `requires` is checked in the game's own
+#	renumbering of the tags it kept the labels and gotos in. A row states where it
+#	leads one way or the other - a `goto` or a `conversation` with an optional
+#	`entry` - and a destination that names no space, or a conversation or entry the
+#	document does not hold, is written: report() refuses the save until it names
+#	one, so an author may work a space ahead of the space or the dialogue it leads
+#	to. A row's `requires` is checked in the game's own
 #	words and kept: the list replaces the space's, so what the form hands over is
 #	the whole of what the space will offer.
 func set_options(doc: Dictionary, id: String, options: Array) -> Dictionary:
@@ -517,8 +517,7 @@ func set_options(doc: Dictionary, id: String, options: Array) -> Dictionary:
 				errors.append("options[%d].%s: not an option field" % [o, str(key)])
 		if str(option.get("label", "")) == "":
 			errors.append("options[%d].label: missing or empty" % o)
-		if str(option.get("goto", "")) == "":
-			errors.append("options[%d].goto: missing or empty" % o)
+		errors.append_array(_destination_shape_errors(option, "options[%d]" % o))
 		# A condition is checked here as well as where the module is read: the form
 		# hands the whole list over at once, so a malformed one would otherwise
 		# reach the document and be refused only on the next read.
@@ -537,9 +536,10 @@ func set_options(doc: Dictionary, id: String, options: Array) -> Dictionary:
 #	by the space rather than by the definitions they name (ModuleSchemas.md §4). The
 #	two are written together because they are what a space window edits under the
 #	space. The shape is checked the way the game checks it - a provision's id a
-#	non-empty string, its quantity a number when present, its contents a list of
-#	the same; an occupant's id and creature non-empty strings, its name and
-#	conversation strings when present, its provisions the same list - and an empty
+#	non-empty string, its quantity a number when present, its takeable a bool when
+#	present, its contents a list of the same; an occupant's id and creature
+#	non-empty strings, its name and conversation strings when present, its
+#	provisions the same list - and an empty
 #	list erases the key, because a space states what it holds only when it holds
 #	something. A reference to a definition this module does not hold is not refused
 #	here: the form marks it beside the id, and the save reports it in the items
@@ -580,6 +580,8 @@ func _provision_errors(items, path: String) -> Array:
 			errors.append(ipath + ".id: missing or not a non-empty string")
 		if item.has("quantity") and not _is_number(item["quantity"]):
 			errors.append(ipath + ".quantity: not a number")
+		if item.has("takeable") and typeof(item["takeable"]) != TYPE_BOOL:
+			errors.append(ipath + ".takeable: not a bool")
 		if item.has("contents") and typeof(item["contents"]) != TYPE_ARRAY:
 			errors.append(ipath + ".contents: not an array")
 		elif item.has("contents"):
@@ -676,11 +678,12 @@ func _errors(doc: Dictionary) -> Array:
 				continue
 			for s in range(spaces.size()):
 				var path = location_path + ".spaces[%d]" % s
-				starts += _space_errors(spaces[s], path, ids, gotos, errors)
+				starts += _space_errors(doc, spaces[s], path, ids, gotos, errors)
 
 	for goto in gotos:
 		if not ids.has(goto["id"]):
 			errors.append(goto["path"] + ".goto: unknown space '" + goto["id"] + "'")
+	errors.append_array(_offered_from_errors(doc))
 	if starts == 0:
 		errors.append("no space is marked start")
 	return errors
@@ -699,7 +702,8 @@ func _named_errors(record: Dictionary, path: String) -> Array:
 # One space, with the fields the game reads. The ids it defines are recorded, its
 # gotos are kept for a pass of their own, and whether it is the start is what the
 # caller counts.
-func _space_errors(space, path: String, ids: Dictionary, gotos: Array, errors: Array) -> int:
+func _space_errors(doc: Dictionary, space, path: String, ids: Dictionary, gotos: Array,
+		errors: Array) -> int:
 	if typeof(space) != TYPE_DICTIONARY:
 		errors.append(path + ": not an object")
 		return 0
@@ -726,29 +730,102 @@ func _space_errors(space, path: String, ids: Dictionary, gotos: Array, errors: A
 		errors.append(path + ".options: missing or not an array")
 	else:
 		for o in range(options.size()):
-			_option_errors(options[o], "%s.options[%d]" % [path, o], gotos, errors)
+			_option_errors(doc, options[o], "%s.options[%d]" % [path, o], gotos, errors)
 	if space.has("start") and typeof(space["start"]) != TYPE_BOOL:
 		errors.append(path + ".start: not a bool")
 	if space.has("provisions") and typeof(space["provisions"]) != TYPE_ARRAY:
 		errors.append(path + ".provisions: not an array")
-	errors.append_array(_action_errors(space.get("action"), params, options, path))
+	errors.append_array(Actions.errors(space.get("action"), params, options, path))
 	var start = space.get("start", false)
 	return 1 if typeof(start) == TYPE_BOOL and start else 0
 
 
-func _option_errors(option, path: String, gotos: Array, errors: Array) -> void:
+func _option_errors(doc: Dictionary, option, path: String, gotos: Array, errors: Array) -> void:
 	if typeof(option) != TYPE_DICTIONARY:
 		errors.append(path + ": not an object")
 		return
 	if typeof(option.get("label")) != TYPE_STRING or option["label"] == "":
 		errors.append(path + ".label: missing or not a non-empty string")
-	var goto = option.get("goto")
-	if typeof(goto) != TYPE_STRING or goto == "":
-		errors.append(path + ".goto: missing or not a non-empty string")
-	else:
-		gotos.append({"path": path, "id": goto})
+	errors.append_array(_destination_shape_errors(option, path))
+	# A row stating both is told that once, by its shape, rather than being chased
+	# into the conversation's existence besides.
+	if option.has("conversation") and not option.has("goto") \
+			and typeof(option["conversation"]) == TYPE_STRING and option["conversation"] != "":
+		errors.append_array(_conversation_option_errors(option, path, doc))
+	elif typeof(option.get("goto")) == TYPE_STRING and option["goto"] != "":
+		gotos.append({"path": path, "id": option["goto"]})
 	if option.has("requires"):
 		errors.append_array(_requires_errors(option["requires"], path + ".requires"))
+
+
+# Where a choice leads, in shape: a space's `goto` or a conversation's resref with
+# an optional entry id, one of the two and never both. The words are the ones
+# set_options hands back, so an author typing a row into a form and a document
+# read from a file are told the same thing.
+func _destination_shape_errors(option: Dictionary, path: String) -> Array:
+	var errors = []
+	if option.has("goto") and option.has("conversation"):
+		errors.append(path + ": states both goto and conversation")
+		return errors
+	if option.has("conversation"):
+		if typeof(option["conversation"]) != TYPE_STRING or option["conversation"] == "":
+			errors.append(path + ".conversation: missing or not a non-empty string")
+		if option.has("entry") and (typeof(option["entry"]) != TYPE_STRING
+				or option["entry"] == ""):
+			errors.append(path + ".entry: missing or not a non-empty string")
+		return errors
+	if typeof(option.get("goto")) != TYPE_STRING or option["goto"] == "":
+		errors.append(path + ".goto: missing or not a non-empty string")
+	if option.has("entry"):
+		errors.append(path + ".entry: named without a conversation")
+	return errors
+
+
+# What a conversation choice leads into: a definition this document holds, and an
+# entry of that conversation when it names one - absent, it opens the first, so a
+# conversation with no entries at all has nothing to lead into.
+func _conversation_option_errors(option: Dictionary, path: String, doc: Dictionary) -> Array:
+	var errors = []
+	var resref = str(option["conversation"])
+	if not Conversations.holds(doc, resref):
+		errors.append(path + ".conversation: names no conversation in this document")
+		return errors
+	var entries = Conversations.entry_ids(doc, resref)
+	if option.has("entry"):
+		if typeof(option["entry"]) == TYPE_STRING and option["entry"] != "" \
+				and not entries.has(option["entry"]):
+			errors.append(path + ".entry: names no entry of conversation '" + resref + "'")
+	elif entries.empty():
+		errors.append(path + ".conversation: opens a conversation with no entries")
+	return errors
+
+
+# The one-location rule, the same one ConversationsDocument keeps: a conversation
+# offered from two locations cannot have its entries expanded in both, and the
+# engine resolves a choice against the location it is in. The first offering in
+# document order says where the entries live; a later one elsewhere is the fault.
+func _offered_from_errors(doc: Dictionary) -> Array:
+	var errors = []
+	var first = {}
+	for placed in _placed(doc):
+		var options = placed["space"].get("options")
+		if typeof(options) != TYPE_ARRAY:
+			continue
+		for o in range(options.size()):
+			if typeof(options[o]) != TYPE_DICTIONARY:
+				continue
+			var conversation = str(options[o].get("conversation", ""))
+			if conversation == "" or not Conversations.holds(doc, conversation):
+				continue
+			var where = str(placed["region"].get("name", "")) + "/" \
+				+ str(placed["location"].get("name", ""))
+			var path = "%s.options[%d].conversation" % [_path_of(placed["at"]), o]
+			if not first.has(conversation):
+				first[conversation] = where
+			elif first[conversation] != where:
+				errors.append(path + ": '" + conversation
+					+ "' is offered from another location, and its entries can be in one")
+	return errors
 
 
 #FUNCTION: What a choice asks of the play-through
@@ -783,62 +860,6 @@ func _requires_errors(requires, path: String) -> Array:
 	return errors
 
 
-# The checks the game indexes into before it knows the counts, so a module that
-# would run out of parameters or options is refused here rather than in the middle
-# of play - and beside them the two the play-through's own state is changed by,
-# which the game checks the same way: a flag set, a person moved, a person taken
-# out by dying, and the player's hit points spent (ModuleDocument._check_action).
-func _action_errors(action, params, options, path: String) -> Array:
-	var errors = []
-	if typeof(action) != TYPE_STRING:
-		return errors
-	if action == "TestAbilityCheck" and typeof(params) == TYPE_ARRAY and params.size() < 2:
-		errors.append(path + ".action_params: TestAbilityCheck requires 2 parameters")
-	elif action == "AbilityCheck_Conditional":
-		if typeof(params) == TYPE_ARRAY and params.size() < 2:
-			errors.append(path + ".action_params: AbilityCheck_Conditional requires 2 parameters")
-		if typeof(options) == TYPE_ARRAY and options.size() < 2:
-			errors.append(path + ".options: AbilityCheck_Conditional requires 2 options")
-	elif action == "SetFlag":
-		if typeof(params) != TYPE_ARRAY or params.size() != 2:
-			errors.append(path + ".action_params: SetFlag requires 2 parameters")
-		elif not _whole_number_text(params[1]):
-			errors.append(path + ".action_params[1]: SetFlag needs a whole number")
-	elif action == "MovePerson":
-		if typeof(params) != TYPE_ARRAY or (params.size() != 1 and params.size() != 4):
-			errors.append(path +
-				".action_params: MovePerson requires 1 parameter (and the person "
-				+ "leaves) or 4 (region, location and space they move to)")
-		else:
-			for i in range(params.size()):
-				if typeof(params[i]) != TYPE_STRING or params[i] == "":
-					errors.append(path + ".action_params[%d]: not a non-empty string" % i)
-	elif action == "KillPerson":
-		if typeof(params) != TYPE_ARRAY or params.size() != 1:
-			errors.append(path + ".action_params: KillPerson requires 1 parameter (the person)")
-		elif typeof(params[0]) != TYPE_STRING or params[0] == "":
-			errors.append(path + ".action_params[0]: not a non-empty string")
-	elif action == "DamagePlayer":
-		if typeof(params) != TYPE_ARRAY or params.size() != 1:
-			errors.append(path + ".action_params: DamagePlayer requires 1 parameter (how many hit points)")
-		elif not _whole_number_text(params[0]):
-			errors.append(path + ".action_params[0]: not a number of hit points")
-		elif int(float(str(params[0]).strip_edges())) < 0:
-			errors.append(path + ".action_params[0]: a wound is 0 hit points or more")
-	return errors
-
-
-# Whether a parameter states a whole number, which the game reads a flag as and
-# which a wound has to be. A parameter is a string in the document (the schema)
-# but a number is what the game keeps, and "1.5" is a flag this game has no
-# answer for (ModuleDocument._is_whole_number_text).
-func _whole_number_text(value) -> bool:
-	var text = str(value).strip_edges()
-	if text == "" or not text.is_valid_float():
-		return false
-	return int(float(text)) == float(text)
-
-
 #FUNCTION: What the schema wishes for beyond the validator
 #Params: the document
 #Returns: the warnings, in document order
@@ -848,7 +869,6 @@ func _warnings(doc: Dictionary) -> Array:
 	warnings.append_array(_name_warnings(doc))
 	warnings.append_array(_space_warnings(doc))
 	warnings.append_array(_conversation_warnings(doc))
-	warnings.append_array(_goto_warnings(doc))
 	warnings.append_array(_destination_warnings(doc))
 	return warnings
 
@@ -908,12 +928,12 @@ func _die_warnings(space: Dictionary, path: String) -> Array:
 	return warnings
 
 
-# A person carrying a conversation the document holds no space for. The field is
-# the dialogue's resref and the dialogue lives in the document as its entry
-# spaces, so a name nothing answers is a door onto nothing. A warning rather than
-# an error: the game's validator reads the field only as a string and asks it for
-# prose, and this side mirrors the game rule for rule; the items side's save gate
-# (ItemDocument._validate_creatures) is what refuses a name that dangles.
+# A person carrying a conversation the document does not hold. The field is the
+# dialogue's resref and a dialogue is now a record of the conversations section
+# (ModuleSchemas.md §3), so a name nothing answers is a door onto nothing. A
+# warning rather than an error: the game's validator reads the field only when a
+# save is written and this side mirrors it, and the items side's save gate
+# (ItemDocument._validate_occupants_in) is what refuses a name that dangles.
 func _conversation_warnings(doc: Dictionary) -> Array:
 	var warnings = []
 	for placed in _placed(doc):
@@ -929,33 +949,6 @@ func _conversation_warnings(doc: Dictionary) -> Array:
 			if not Conversations.holds(doc, conversation):
 				warnings.append("%s.occupants[%d].conversation: names no conversation in this document"
 					% [_path_of(placed["at"]), i])
-	return warnings
-
-
-# A goto that leaves its location. The engine loads one location's spaces and
-# resolves every goto against that list, so such a choice quietly lands on the
-# location's first space rather than where it says.
-func _goto_warnings(doc: Dictionary) -> Array:
-	var warnings = []
-	var home = {}
-	for placed in _placed(doc):
-		home[str(placed["space"].get("id", ""))] = {
-			"region": str(placed["region"].get("name", "")),
-			"location": str(placed["location"].get("name", "")),
-		}
-	for placed in _placed(doc):
-		var id = str(placed["space"].get("id", ""))
-		var options = placed["space"].get("options")
-		if typeof(options) != TYPE_ARRAY or not home.has(id):
-			continue
-		for o in range(options.size()):
-			if typeof(options[o]) != TYPE_DICTIONARY:
-				continue
-			var goto = str(options[o].get("goto", ""))
-			if goto == "" or goto == id or not home.has(goto):
-				continue
-			if home[goto]["region"] != home[id]["region"] or home[goto]["location"] != home[id]["location"]:
-				warnings.append("%s.options[%d].goto: '%s' is in another location" % [_path_of(placed["at"]), o, goto])
 	return warnings
 
 
@@ -1044,7 +1037,10 @@ func _unreachable(doc: Dictionary) -> Array:
 
 
 # Where a space leads: the space of every choice it offers, and where its
-# ChangeLocation lands, if it is one.
+# ChangeLocation lands, if it is one. A conversation choice is not a step to
+# another space of this walk: its entries are expanded beside the space that
+# offers them (one location only), and the talk is left where it was entered, so
+# it neither hides a space from the walk nor reaches one.
 func _neighbours(space: Dictionary) -> Array:
 	var next = []
 	var options = space.get("options")

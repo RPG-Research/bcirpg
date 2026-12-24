@@ -22,20 +22,23 @@ What it maps
     NWN                                   bcirpg module document
     ------------------------------------  ----------------------------------------
     one ARE area                          one location (name = area tag)
-    one DLG dialogue                      a run of spaces inside the location
-                                          (area) it plays in, each entry space
-                                          saying `conversation` = its resref; one
+    one DLG dialogue                      one conversation definition in the
+                                          "conversations" section; a space's
+                                          choice starts one by naming it, and the
+                                          game expands its entries into the spaces
+                                          of the location that offers it; one
                                           nothing starts goes to "Unplaced
                                           conversations"
-    a DLG Entry (an NPC line)             a space, action ShowText, text = the line
-    a DLG Reply (a player choice)         an option on that space; its label is the
-                                          reply text, its goto the space the reply
+    a DLG Entry (an NPC line)             an entry of the definition: text = the
+                                          line, action ShowText
+    a DLG Reply (a player choice)         an option on the entry; its label is the
+                                          reply text, its goto the entry the reply
                                           leads to
-    a reply with no follow-up entry       an option back out - to the area the
-                                          conversation happens in, or through the
-                                          door the conversation was carried by
-    module travel                         a "Travel" location whose hub space offers
-                                          a ChangeLocation portal per destination
+    a reply with no follow-up entry       an option with no goto: the end of the
+                                          talk, and the game takes the player back
+                                          to the space it was entered from
+    module travel                         a choice whose goto names the
+                                          destination location's hub space
 
 The source's own gaps, carried through rather than papered over
 ----------------------------------------------------------------
@@ -89,6 +92,17 @@ KEYS_THE_PLAY_HAS_NOT = (
 #   Conversation field, so a thing with none of these set carries a line the
 #   original never spoke.
 STARTER_EVENTS = ("OnUsed", "OnClick", "OnFailToOpen", "OnAreaTransitionClick")
+
+# A creature's own numbers, as the module's own palette writes them: where it
+#   stands in the faction table, its six D&D abilities, and its hit points and
+#   challenge rating. Read off both the placement and the blueprint it was placed
+#   from, because the placement is what the author changed and the blueprint is
+#   what he left alone (see read_creature, _creature_catalogue). Nothing else a
+#   creature carries - its AC, its saving throws, its skill ranks, its feats - is
+#   read: the play has no use for them yet, and a number carried and unread is a
+#   number nothing can be checked against.
+CREATURE_NUMBERS = ("FactionID", "Str", "Dex", "Con", "Int", "Wis", "Cha",
+                    "HitPoints", "CurrentHitPoints", "ChallengeRating")
 
 
 class Gff:
@@ -292,13 +306,56 @@ def read_creature(data):
     """
     g = Gff(data)
     root = g.struct(0)
+    numbers = {}
+    for key in CREATURE_NUMBERS:
+        value = root.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            numbers[key] = value
     return {"first_name": str(root.get("FirstName") or "").strip(),
             "tag": str(root.get("Tag") or "").strip(),
             "description": str(root.get("Description") or "").strip(),
             #A blueprint carries the conversation its creature is placed with: the
             #instance in an area holds only what the author changed about it, so a
             #creature spawned by a script is known by its blueprint or not at all.
-            "conversation": str(root.get("Conversation") or "").strip()}
+            "conversation": str(root.get("Conversation") or "").strip(),
+            #And its numbers, on the same terms: a .utc the module ships is the
+            #author's own creature, and one it does not ship is NWN's own
+            #palette, which is why _creature_catalogue reads the numbers off the
+            #placements too (CREATURE_NUMBERS).
+            "numbers": numbers}
+
+
+def read_factions(data):
+    """The module's faction table (its .fac): what each faction ID is called.
+
+    Returned as {id: {"name": str, "parent": id}}, which is how the toolset's
+    own faction editor lists them - the module's own "Repute" resource, the only
+    faction table a module has. The table is what says which faction means
+    "hostile": the names are the toolset's own (Hostile, Commoner, an author's
+    own Prospero), and a creature placed in a faction that is one of those, or a
+    child of one, is a creature the module means a player to fight - read rather
+    than assumed, because the IDs are the module's own numbering and this tool
+    cannot know that 10 is a child of 1 without being told (see _hostile_factions).
+    """
+    root = Gff(data).struct(0)
+    factions = {}
+    for index, entry in enumerate(root.items("FactionList")):
+        parent = entry.get("FactionParentID")
+        factions[index] = {
+            "name": str(entry.get("FactionName") or "").strip(),
+            #An unused parent is 0xFFFFFFFF, which is "no parent" rather than a
+            #  faction anything could be a child of.
+            "parent": parent if isinstance(parent, int) and 0 <= parent < 0xFFFFFFFF
+                      else None,
+        }
+    return factions
+
+
+# What the module's own faction table calls the faction a player fights: the
+#   toolset gives every module this one by default, and the module under
+#   conversion names it in its own .fac rather than in any file this tool reads
+#   by name.
+HOSTILE_FACTION_NAME = "Hostile"
 
 
 def read_item(data):
@@ -372,6 +429,22 @@ def read_area_contents(data):
                 out[key] = value.strip()
         return out
 
+    def numbers(struct, keys):
+        """The same reading for the fields that are numbers, which pick drops.
+
+        A field the struct does not carry at all reads as "" - a GFF holds only
+        what was set - so what is kept here is what the module actually wrote,
+        and a creature's unset FactionID is absent rather than a zero standing in
+        for one (see _creature_catalogue, which reads an absent faction as the
+        table's own default).
+        """
+        out = {}
+        for key in keys:
+            value = struct.get(key)
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                out[key] = value
+        return out
+
     def contents(struct):
         """What an object holds, and what each of those holds in turn.
 
@@ -416,9 +489,13 @@ def read_area_contents(data):
 
     return {
         #A creature's conversation is read where it is overridden, and its
-        #blueprint is read when it is not: see _conversation_of.
+        #blueprint is read when it is not: see _conversation_of. Its numbers are
+        #read beside it for the same reason: what the author changed in the area
+        #is the placement's, and a creature he placed as the palette ships it
+        #carries its numbers on the blueprint instead (CREATURE_NUMBERS).
         "creatures": [pick(c, ("Tag", "FirstName", "Conversation", "ScriptDialogue",
-                               "TemplateResRef")) | {"contents": contents(c)}
+                               "TemplateResRef")) | numbers(c, CREATURE_NUMBERS)
+                      | {"contents": contents(c)}
                       for c in items("Creature List")],
         # A door is read with its model as well as its link: the model is what
         # says whether it is a door a player sees or one of the toolset's
@@ -1353,6 +1430,39 @@ VERBS_BY_KIND = {
 #                                           on to is the entry that answers it,
 #                                           so that is the space whose action
 #                                           takes the person away.
+#   "shows"       "the words"               a script whose whole effect is things
+#                                           a player watched happen in the world
+#                                           and the original never wrote down -
+#                                           one person striking another, someone
+#                                           walking off along the shore. What the
+#                                           source shows cannot be carried by a
+#                                           document - a module places a person
+#                                           in a space and not at a point in one,
+#                                           and it runs no script - so the words
+#                                           here are this tool's, said in the
+#                                           module's own voice, and the module's
+#                                           notes say that they are (see _notes in
+#                                           build_module). They become a space of
+#                                           their own between the reply that runs
+#                                           the script and where that reply leads,
+#                                           with one way on, so the play sees what
+#                                           happened before it hears the answer.
+#   "kills"       "self"                    EffectDeath on the person the
+#                                           conversation is with: the space that
+#                                           line is spoken on gains a KillPerson
+#                                           action. A death is not a departure -
+#                                           the play keeps which of the two it was
+#                                           - so it answers the conversation's own
+#                                           ending where that would have walked
+#                                           the person off, and the run says where
+#                                           it did.
+#   "wounds"      n                         EffectDamage on the player: the space
+#                                           that line is spoken on gains a
+#                                           DamagePlayer action taking n hit points
+#                                           off the play-through. The source's
+#                                           damage type is not carried - a
+#                                           document has the one kind of wound -
+#                                           and none is read off the script for it.
 CONVERSATION_SCRIPTS = {
     # meetdog is the first thing the dog says: SetLocalInt(GetPCSpeaker(),
     # "WeMet", 1).
@@ -1366,6 +1476,14 @@ CONVERSATION_SCRIPTS = {
     # and the dog's own last lines say the same thing ("it gets back up and
     # trots off into the rocks").
     "rundoggy": {"ends_with": "leave"},
+    # deaddog_f7 is the kill: EffectDeath() with VFX_IMP_DEATH on OBJECT_SELF,
+    # which here is the animal the conversation is with. It runs on the entry the
+    # player's own line leads to ("You kill the animal for reasons best known to
+    # yourself"), so the animal is dead as that line is read rather than merely
+    # gone - and the same conversation's ending, rundoggy above, would otherwise
+    # walk it off from there as it does from the other two. The dog's own words
+    # are the same either way; what the document keeps is which of the two it was.
+    "deaddog_f7": {"kills": "self"},
     # p1f4steph_exit is the reply that sends Stephano back to the ship -
     # EscapeArea(FALSE, "WP_npcExit"), whose source is in the module beside the
     # compiled copy. It is a line rather than the end of the conversation: the
@@ -1375,6 +1493,35 @@ CONVERSATION_SCRIPTS = {
     # goes. The other reply on those lines, p1f4stephstay, is the toolset's
     # empty script for "Say nothing." and does nothing, so it is left unread.
     "p1f4steph_exit": {"takes": "leave"},
+    # The four scripts on the kelp-shore conversation, which are the source
+    # showing something and never writing it: the sailor turns on Trinculo and
+    # punches him, and then one of the two walks off along the water's edge. All
+    # four move somebody to WP_locI3toI4v2, a waypoint in that same area, so
+    # nobody leaves the area and no move of the module's own is left unwritten -
+    # what a player would have watched is the whole of it, and these are its
+    # words. Each script's own header is the author's summary of it
+    # ("Sailor punches Trinculo once", "Trinculo heads back to the ship"), which
+    # is what a player saw rather than what they were told.
+    #	p1i3s_s_punch_t: punches Trinculo. The conversation pauses on it
+    #		(ActionPauseConversation), so the reply it runs on is the first of the
+    #		two ways the fight starts, and the entry it leads on to answers it.
+    "p1i3s_s_punch_t": {"shows": "The sailor turns on Trinculo and lands a punch on him."},
+    #	p1i3s_s_pnch_wlk: the same punch, and then the sailor walks away.
+    "p1i3s_s_pnch_wlk": {"shows": "The sailor lands a punch on Trinculo and walks off "
+                                  "along the water's edge."},
+    #	p1i3s_s_wlk_away: the sailor walks away, this time having done nothing.
+    "p1i3s_s_wlk_away": {"shows": "The sailor walks off along the water's edge."},
+    #	p1i3s_t_wlk_away: Trinculo is the one who goes, and by force
+    #		(ActionForceMoveToObject) rather than of his own accord.
+    "p1i3s_t_wlk_away": {"shows": "Trinculo sets off along the water's edge, making "
+                                  "for the ship."},
+    # p1d10seb_hit is Sebastian's punch: EffectDamage(1, DAMAGE_TYPE_BLUDGEONING)
+    # on GetPCSpeaker(), one point off the player. It runs on the entry the
+    # player's own line leads to when they stand still and take it ("You tense up
+    # and get ready for the blow. You get punched, but you figured out..."),
+    # which is one of the two ways past him at the start of the conversation: the
+    # other, stepping aside, runs p1d0_impactsound and costs nothing.
+    "p1d10seb_hit": {"wounds": 1},
 }
 
 
@@ -1494,13 +1641,13 @@ def _conversation_openings(dialogue, where, report):
     return openings
 
 
-# The option that offers a conversation, with where it opens and what the play
-# has to be for it to be offered. A condition on an option is a filter, not a
-# choice the game orders: two options for one conversation are written with
-# conditions that cannot both hold, which is what the original's ordered
-# StartingList comes to for a listener.
-def _conversation_option(label, branch, index, requires, occupant=None):
-    option = {"label": label, "goto": "%s_e%02d" % (branch, index)}
+# The option that offers a conversation: the conversation's own id and the entry
+# it opens on, which is where the original's StartingList put the ways in. A
+# condition on an option is a filter, not a choice the game orders: two options
+# for one conversation are written with conditions that cannot both hold, which
+# is what the original's ordered StartingList comes to for a listener.
+def _conversation_option(label, resref, index, requires, occupant=None):
+    option = {"label": label, "conversation": resref, "entry": "%s_e%02d" % (resref, index)}
     condition = {}
     if occupant:
         # A person carried the conversation into the area, so the option goes
@@ -1803,7 +1950,8 @@ def _catalogue(blueprints, contents, report):
     return list(definitions.values()), by_resref
 
 
-def _creature_catalogue(blueprints, placed, dialogues, report):
+def _creature_catalogue(blueprints, placed, dialogues, report,
+                        placed_numbers=None, hostiles=frozenset()):
     """The module's creature definitions, as the creatures subschema states one.
 
     Returns (definitions, by_resref), the second mapping a blueprint's resref to
@@ -1827,7 +1975,19 @@ def _creature_catalogue(blueprints, placed, dialogues, report):
     placed - the name the author typed over the blueprint's, the dialogue the
     placement carries - is the placement's, and is written on the occupant: see
     _person.
+
+    A person the module means a player to fight carries a `fight` block as well:
+    the play's own capability scores, restated from the source's abilities
+    (_restated_caps), and the play's hit points, which no bridge between the two
+    games can carry (FIGHTS). `placed_numbers` is what the areas said about the
+    creatures they placed and `hostiles` the resrefs they placed in a faction
+    that means a fight (_placed_creature_numbers); a placement wins over the
+    blueprint where both carry a number, because the placement is what the author
+    set. The source's own numbers ride beside the play's in `as_written`, since
+    the restatement is this tool's and a reader comparing the two files has the
+    one the other was made from.
     """
+    placed_numbers = placed_numbers or {}
     definitions, by_resref = {}, {}
     for resref in sorted(blueprints):
         blueprint = blueprints[resref]
@@ -1859,6 +2019,20 @@ def _creature_catalogue(blueprints, placed, dialogues, report):
         by_resref.setdefault(resref, identifier)
         report["stock_creatures"] += 1
 
+    # What the module means a player to fight, written onto the definitions of
+    # the creatures it placed that way.
+    by_id = {record["id"]: record for record in definitions.values()}
+    for resref in sorted(hostiles):
+        identifier = by_resref.get(resref)
+        if identifier is None or resref not in FIGHTS:
+            continue
+        numbers = dict(placed_numbers.get(resref, {}))
+        blueprint = blueprints.get(resref, {})
+        for key, value in (blueprint.get("numbers") or {}).items():
+            numbers.setdefault(key, value)
+        by_id[identifier]["fight"] = _fight_block(numbers, FIGHTS[resref], resref)
+        report["fight_numbers_written"].add(resref)
+
     report["creature_definitions"] = len(definitions)
     report["shipped_creatures"] = len(blueprints)
     report["creature_definitions_without_a_name"] = sum(
@@ -1867,6 +2041,156 @@ def _creature_catalogue(blueprints, placed, dialogues, report):
     report["creature_definitions_still_unnamed"] = sorted(
         record["id"] for record in definitions.values() if "name" not in record)
     return list(definitions.values()), by_resref
+
+
+# Which of the play's capabilities each of the source's six abilities is.
+#
+# This is the play's own bridge read the other way round: D20_Converter
+# .ability_match says which source ability each play capability comes from (ST
+# from STR, RE and ME from INT, and so on), and _restated_caps is that table
+# run backwards to write a module the bridge will read as the source intended.
+# One source ability becomes one play capability rather than the average of a
+# group, because the play reads each capability's own percentile and the source
+# wrote one number for the whole group.
+CREATURE_ABILITIES = {
+    "ST": "Str", "CO": "Con",
+    "RE": "Int", "ME": "Int",
+    "IN": "Wis", "EM": "Wis",
+    "AG": "Dex", "MD": "Dex", "QU": "Dex",
+    "CH": "Cha", "PR": "Cha", "MX": "Cha", "SD": "Cha",
+}
+
+
+# The play's numbers for a person the module means a player to fight, keyed by
+# the resref of the creature it placed - the way NAMES is keyed by a definition's
+# id and CONVERSATION_SCRIPTS by a script's name.
+#
+# Which person is hostile is read out of the module rather than listed here
+# (_hostile_factions), and how hard they are to hit and how well they hit is
+# restated from the abilities the module wrote them with (_restated_caps), so the
+# only number this table holds is the one no bridge between the two games could
+# derive: the play's hit points. The source's are a party's fight - Prospero's
+# 288 are a level-48 encounter - while the play's own sheet is worth about forty,
+# so what a fight takes off him is the author's number, and the reason it is that
+# number is written beside it. A hostile creature with no entry here is given no
+# `fight` and named in the run, which is where the next number goes.
+#
+#   "hp"        the play's hit points for them: what a fight takes off them.
+#   "yields_at" optional: the hit points at which they give up instead of being
+#               beaten to none, which is the source's own ending for this
+#               module's boss (his author's script surrendered him when he was
+#               nearly dead).
+FIGHTS = {
+    # Prospero, in the Abode, the module's one hostile placement (faction
+    # "Prospero", a child of "Hostile"). Eighteen is a boss of a fight: half
+    # again the demo opponent's twelve, some sixteen exchanges with the numbers
+    # below, and a fight a player can lose. He gives up at his last hit point,
+    # which is where the author's own script ended it.
+    "nw_commale": {"hp": 18, "yields_at": 1},
+}
+
+
+# The play's capability score for an ability the source wrote as a d20 number.
+#
+# The play's bridge runs one way: a percentile capability is read as a d20
+# modifier (ConflictManagerD20.percentile_to_d20_mod - FUNC_1 to a 1-20 score,
+# then the usual (score - 10) / 2). This is that chain inverted so that the
+# number written here is the number the play reads back: 45 + 10 x modifier,
+# which FUNC_1 takes to exactly 10 + 2 x modifier, and which (score - 10) / 2
+# reads as the modifier the source's own ability gives. A source ability of 15 is
+# its +2, and 65 is the percentile that reads as +2; 20 is +5, and 95.
+def _restated_cap(ability):
+    return 45 + 10 * ((int(ability) - 10) // 2)
+
+
+def _restated_caps(numbers):
+    """The play's thirteen capabilities, restated from a creature's abilities."""
+    return {cap: _restated_cap(numbers.get(ability, 10))
+            for cap, ability in CREATURE_ABILITIES.items()}
+
+
+def _fight_block(numbers, fight, resref):
+    """A `fight` block: the play's numbers, with the source's kept beside them.
+
+    `as_written` is not read by the game - ModuleDocument.gd's _validate_fight
+    tolerates it and reads nothing out of it - and holds what the source said, so
+    that the restatement can be checked against the file it came from.
+    """
+    block = {
+        "caps": _restated_caps(numbers),
+        "hp": int(fight["hp"]),
+    }
+    if fight.get("yields_at"):
+        block["yields_at"] = int(fight["yields_at"])
+    as_written = {}
+    if "HitPoints" in numbers:
+        as_written["hit_points"] = int(numbers["HitPoints"])
+    if "ChallengeRating" in numbers:
+        as_written["challenge_rating"] = numbers["ChallengeRating"]
+    abilities = {key: numbers[key] for key in ("Str", "Dex", "Con", "Int", "Wis", "Cha")
+                 if key in numbers}
+    if abilities:
+        as_written["abilities"] = abilities
+    if as_written:
+        block["as_written"] = as_written
+    return block
+
+
+def _hostile_factions(factions):
+    """The module's factions that mean a fight: "Hostile" and its children.
+
+    Read from the module's own table rather than assumed from an ID, because the
+    IDs are the module's own numbering: this module's boss stands in faction 10,
+    which is a fight only because 10's parent is the faction the table names
+    "Hostile".
+    """
+    named = {index for index, entry in factions.items()
+             if entry["name"].lower() == HOSTILE_FACTION_NAME.lower()}
+    reachable = set(named)
+    for index in factions:
+        at, seen = index, set()
+        while at is not None and at not in seen:
+            if at in named:
+                reachable.add(index)
+                break
+            seen.add(at)
+            at = factions.get(at, {}).get("parent")
+    return reachable
+
+
+def _placed_creature_numbers(contents, hostiles, report):
+    """What the areas say about the creatures they place, keyed by resref.
+
+    Returns {resref: {field: value}} of the numbers the placements carry, which
+    _creature_catalogue reads as a creature's own where the blueprint says
+    nothing. The placements are merged rather than kept apart because a
+    definition is shared by every placement of it, so one set of numbers has to
+    stand for all of them; two placements that disagree are named in the run, the
+    first one read being what the document carries.
+
+    Which resrefs were placed in a faction that means a fight is returned beside
+    them, as a set: a person is hostile because an area put them there.
+    """
+    numbers, placed_hostile, first = {}, set(), {}
+    for resref in sorted(contents):
+        for creature in contents[resref].get("creatures", []):
+            tpl = str(creature.get("TemplateResRef") or "").strip().lower()
+            if not tpl:
+                continue
+            carried = {key: creature[key] for key in CREATURE_NUMBERS
+                       if key in creature}
+            if int(carried.get("FactionID", -1)) in hostiles:
+                placed_hostile.add(tpl)
+            known = numbers.setdefault(tpl, {})
+            for key, value in carried.items():
+                if key not in known:
+                    known[key] = value
+                    first[(tpl, key)] = resref
+                elif known[key] != value:
+                    report["creatures_placed_two_ways"].add(
+                        "%s: %s is %s in %s and %s in %s" %
+                        (tpl, key, known[key], first[(tpl, key)], value, resref))
+    return numbers, placed_hostile
 
 
 def _conversation_of(creature, dialogues, blueprints=None):
@@ -1958,64 +2282,122 @@ def _without_keys_the_play_has_not(text, report):
             for line in out.replace(sentence, "").split("\n"))
     return out
 
-def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None,
-                         conversation=""):
-    """One dialogue as spaces, ids prefixed by `branch` so they stay unique
-    across the whole document.
 
-    An entry is a space; its replies are that space's options; a reply leads to
-    the space of the entry it names, or back out when it leads nowhere: to
-    `back_goto`, which is the place the conversation was entered from - or, for a
-    conversation a door carries, through that door, which is where using it led.
+def _conversation_definition(dialogue, resref, report, leaving=None):
+    """One dialogue as a conversation the document holds: its entries, each with
+    its replies.
 
-    Each entry space says in `conversation` which dialogue it belongs to
-    (`conversation` is that dialogue's resref). The branch only keeps the ids
-    unique, and is not the dialogue's name: a resref may hold a double
-    underscore, which the branch separates with the id's `__` and `_eNN`, so a
-    reader spelling the resref out of the id would cut it in the wrong place.
+    The definition's id is the dialogue's own resref. An entry's id is
+    `<resref>_eNN`, NN being where the entry stands in the original's list, so a
+    reply names the entry it leads to the way the original's own link did. An
+    entry is not a space: its id only has to be unique in the document, and the
+    game refuses one that is also a space's.
 
-    A conversation has no end space. The original ended one by having a reply
-    with no follow-up entry - the engine closed the dialogue and ran the DLG's
-    EndConversation script, saying nothing - and a module document has no
-    conversation to close, only spaces inside the location it happens in. Making
-    the end a space of its own said "The conversation ends." in the way of the
-    text behind it, and cost a press: the reply that leads nowhere is already a
-    way out, and it reads as one ("Farewell.", "Say nothing more.").
+    A reply leads to an entry of the same conversation, or nowhere. The original
+    ended a conversation by having a reply with no follow-up entry - the engine
+    closed the dialogue and ran the DLG's EndConversation script, saying nothing
+    - and a reply with no goto is that ending: the game returns the player to the
+    space the talk was entered from, which only the game knows. Making the end a
+    record of its own would say "The conversation ends." in the way of the text
+    behind it and cost a press: the reply that leads nowhere is already a way
+    out, and it reads as one ("Farewell.", "Say nothing more.").
 
-    What the conversation's scripts did is carried on the space they ran on
-    (CONVERSATION_SCRIPTS): a space whose entry script set a flag takes the
-    SetFlag action in place of the ShowText that does nothing but show it, a
-    space a leaving script takes the person out of takes the MovePerson action,
-    and a space a reply's own line takes them out of takes it too, that space
-    being the entry the reply leads on to. A space that both sets a flag and
-    takes a person away cannot say both, and says so instead of choosing.
+    What the conversation's scripts did is carried on the entry they ran on
+    (CONVERSATION_SCRIPTS): an entry whose script set a flag takes the SetFlag
+    action in place of the ShowText that does nothing but show it, an entry a
+    leaving script takes the person out of takes the MovePerson action, and an
+    entry a reply's own line takes them out of takes it too, that entry being
+    the one the reply leads on to. A line that killed the person rather than
+    walking them off takes KillPerson, which is what the ending's own
+    MovePerson would otherwise have said on that one entry, and a line that
+    wounded the player takes DamagePlayer for what it took. An entry that both
+    sets a flag and does one of the others cannot say both, and says so instead
+    of choosing.
+    A script read as showing something - a fight the original played out in the
+    world, somebody walking off - gets an entry of its own between the reply and
+    where that reply leads, since what a player saw is not an effect a document
+    can run: the words are this tool's and the module's notes say so.
 
-    `leaving` is the id of the person who carried the conversation here, where
-    one did: it is whose leaving script moves them, and a conversation a thing
+    `leaving` is the id of the person who carries the conversation, where one
+    does: it is whose leaving script moves them, and a conversation a thing
     carries has none - nothing in the document moves a thing yet. A conversation
     the module leaves by a script nothing carries is the one other way a person
     is taken away, and the reading names both the conversation and the person
     (LEAVING_CONVERSATIONS).
     """
-    def space_id(i):
-        return "%s_e%02d" % (branch, i)
+    def entry_id(i):
+        return "%s_e%02d" % (resref, i)
 
-    def the_flag_a_space_sets(entry):
+    # What a reply's own script shows, and the entry that shows it. A script read
+    # as "shows" (CONVERSATION_SCRIPTS) is one whose whole effect a player watched
+    # happen in the world and the original never wrote down, so its words are this
+    # tool's; the entry is put between the reply and where the reply leads, with
+    # one way on, so the play sees what happened before it hears the answer. One
+    # entry per script rather than per reply: the script is what happened, and the
+    # conversation offers it on more than one line only because several lines are
+    # answers to the same thing.
+    showing, showing_ids, narration = {}, set(), []
+
+    def the_showing_entry(reply, onward):
+        """The entry that shows what this reply's own script did, or `onward`.
+
+        Made once per script and the place it leads: one script offered on three
+        lines is one thing that happened, so the three lines share the entry that
+        says it - and a script that leads on in two places (a reply with two
+        targets) gets the entry it needs for each, since where an entry goes is
+        its own. `onward` is None where the reply leads nowhere, and the
+        narration entry's own Continue reply then leads nowhere either, so the
+        talk ends after what the player saw.
+        """
+        script = str(reply.get("script") or "").strip()
+        told = str(_script_of_the_table(script).get("shows") or "").strip()
+        if not told:
+            return onward
+        if (script, onward) in showing:
+            return showing[(script, onward)]
+        identifier = "%s_shows_%s" % (resref, script)
+        n = 2
+        while identifier in showing_ids:
+            identifier, n = "%s_shows_%s_%d" % (resref, script, n), n + 1
+        showing_ids.add(identifier)
+        showing[(script, onward)] = identifier
+        answer = {"label": CONTINUE_LABEL}
+        if onward:
+            answer["goto"] = onward
+        narration.append({
+            "id": identifier, "action": "ShowText", "action_params": [],
+            "text": told, "options": [answer],
+        })
+        report["shown_from_the_table"].add(script)
+        return identifier
+
+    def the_flag_an_entry_sets(entry):
         """The flag this entry's own script sets, as [name, value] or []."""
         told = _script_of_the_table(entry.get("script")).get("sets")
         return [told["flag"], str(told["is"])] if told else []
 
-    def the_person_the_end_takes(options, where):
+    def the_wound_an_entry_deals(entry):
+        """The hit points this entry's own script takes off the player, or 0.
+
+        A wound nothing can carry is no wound: the source's damage is a number
+        and a type, and a document's DamagePlayer is the number alone, so a
+        script read as "wounds" gives its entry that action with what it took.
+        """
+        told = _script_of_the_table(entry.get("script")).get("wounds")
+        return int(told) if told else 0
+
+    def the_person_the_end_takes(ways_out, where):
         """The person the end of the conversation takes out of the module, and
-        the script that says so, as (id, said) - or ("", "") where this space
+        the script that says so, as (id, said) - or ("", "") where this entry
         is not one it ends in, or where no script says anybody leaves.
 
         The engine runs the DLG's EndConversation when the dialogue closes,
-        which in a document is the space every way out of which leads back out:
-        a reply with no further entry, or an entry with no replies at all.
-        Where a space can end the conversation but need not - one of two replies
-        leads on - the effect has no home, and the run says so rather than
-        moving a person the player may still be speaking to.
+        which in a document is the entry every reply of which leads nowhere: a
+        reply with no further entry, or an entry with no replies at all.
+        `ways_out` says, per reply, whether it ends the talk. Where an entry can
+        end the conversation but need not - one of two replies leads on - the
+        effect has no home, and the run says so rather than moving a person the
+        player may still be speaking to.
 
         Two things may say it: the end script, where the conversation names one
         (CONVERSATION_SCRIPTS), and this tool's reading of the module's own
@@ -2029,24 +2411,23 @@ def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None,
         by_the_reading = LEAVING_CONVERSATIONS.get(str(dialogue.get("resref")), "") == leaving
         if not by_its_script and not by_the_reading:
             return ("", "")
-        out_of_here = [str(option.get("goto")) == back_goto for option in options]
-        if all(out_of_here):
+        if all(ways_out):
             return (leaving, " and ".join(by_its_script))
-        if any(out_of_here):
+        if any(ways_out):
             # An entry with a choice, one way out of which is out of the
             # conversation: it may end here or go on, so where the leaving
             # script belongs is not for this tool to decide.
             report["end_effects_with_nowhere_to_go"].append(where)
         return ("", "")
 
-    spaces = []
+    entries = []
     reached = set()
     for i, entry in enumerate(dialogue["entries"]):
         text = _without_keys_the_play_has_not(entry["text"], report)
         if not text:
             report["empty_entry_texts"] += 1
             text = EMPTY_LINE_TEXT
-        options = []
+        options, ways_out = [], []
         if entry["replies"]:
             for reply_index in entry["replies"]:
                 reply = dialogue["replies"][reply_index]
@@ -2057,42 +2438,72 @@ def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None,
                 targets = [t for t in reply["targets"] if 0 <= t < len(dialogue["entries"])]
                 if len(targets) > 1:
                     report["multi_target_replies"] += 1
-                if targets:
-                    for n, target in enumerate(targets):
-                        reached.add(target)
-                        options.append({"label": label if n == 0 else "%s (%d)" % (label, n + 1),
-                                        "goto": space_id(target)})
-                else:
-                    options.append({"label": label, "goto": back_goto})
+                for n, target in enumerate(targets):
+                    reached.add(target)
+                    answer = {"label": label if n == 0 else "%s (%d)" % (label, n + 1)}
+                    shown = the_showing_entry(reply, entry_id(target))
+                    if shown:
+                        answer["goto"] = shown
+                    options.append(answer)
+                    ways_out.append(False)
+                if not targets:
+                    # No follow-up entry is the end of the talk: the game takes
+                    # the player back to the space it was entered from, which is
+                    # what the engine's closing of the dialogue came to.
+                    answer = {"label": label}
+                    shown = the_showing_entry(reply, None)
+                    if shown:
+                        answer["goto"] = shown
+                    options.append(answer)
+                    ways_out.append(True)
         else:
-            options.append({"label": "Say nothing more.", "goto": back_goto})
-        space = {"id": space_id(i), "action": "ShowText", "action_params": [],
-                 "text": text, "options": options}
-        if conversation:
-            space["conversation"] = conversation
+            options.append({"label": "Say nothing more."})
+            ways_out.append(True)
+        record = {"id": entry_id(i), "action": "ShowText", "action_params": [],
+                  "text": text, "options": options}
         # What the conversation's own scripts do, read out of the name of each
         # (CONVERSATION_SCRIPTS). A script that set a flag ran as the line was
-        # spoken, and the space is the line: SetFlag shows its space the way
+        # spoken, and the entry is the line: SetFlag shows its entry the way
         # ShowText does, so it takes that action's place rather than being run
-        # beside it. A space that both sets a flag and takes a person away cannot
-        # say both, and the run says which it kept.
-        sets = the_flag_a_space_sets(entry)
-        leaves, said = the_person_the_end_takes(options, space["id"])
-        # A line whose own script says it takes the person away is the space it
-        # is spoken on - the NPC's line here, a player's reply's the space it
+        # beside it. An entry that both sets a flag and does one of the other
+        # things cannot say both, and the run says which it kept.
+        sets = the_flag_an_entry_sets(entry)
+        wound = the_wound_an_entry_deals(entry)
+        # A line whose own script kills the person the conversation is with is a
+        # death rather than a walk, and the play keeps which of the two it was: so
+        # it answers the conversation's own ending, which would have walked them
+        # off from here as it does from the other ways this one ends. Where it
+        # did, the run says so, since the ending's own script is then not what the
+        # document writes on this entry.
+        death = leaving if _script_of_the_table(entry.get("script")).get("kills") == "self" else ""
+        leaves, said = the_person_the_end_takes(ways_out, record["id"])
+        # A line whose own script says it takes the person away is the entry it
+        # is spoken on - the NPC's line here, a player's reply's the entry it
         # leads on to, below.
         if not leaves and leaving and \
                 _script_of_the_table(entry.get("script")).get("takes") == "leave":
             leaves, said = leaving, str(entry.get("script"))
-        if sets and leaves:
+        if death and leaves:
+            report["departures_a_death_replaced"].add("%s in %s (%s)" % (
+                death, dialogue.get("resref"), said or "the conversation's ending"))
+            leaves, said = "", ""
+        if sets and (leaves or death or wound):
             report["effects_in_one_space"].append(
-                "%s in %s" % (space["id"], dialogue.get("resref")))
+                "%s in %s" % (record["id"], dialogue.get("resref")))
         if sets:
-            space["action"], space["action_params"] = "SetFlag", sets
+            record["action"], record["action_params"] = "SetFlag", sets
             report["flags_from_the_source"].setdefault(sets[0], int(sets[1]))
+        elif death:
+            record["action"], record["action_params"] = "KillPerson", [death]
+            report["people_killed_by_script"].add("%s in %s (%s)" % (
+                death, dialogue.get("resref"), entry.get("script")))
+        elif wound:
+            record["action"], record["action_params"] = "DamagePlayer", [str(wound)]
+            report["people_wounded_by_script"].add("the player in %s (%s)" % (
+                dialogue.get("resref"), entry.get("script")))
         elif leaves:
-            space["action"], space["action_params"] = "MovePerson", [leaves]
-            # One line per conversation rather than per space: a leaving script
+            record["action"], record["action_params"] = "MovePerson", [leaves]
+            # One line per conversation rather than per entry: a leaving script
             # takes the same person out of every ending the conversation has.
             if said:
                 report["people_leaving_by_script"].add("%s from %s (%s)" % (
@@ -2100,16 +2511,22 @@ def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None,
             else:
                 report["people_leaving_unwired"].add("%s from %s" % (
                     leaves, dialogue.get("resref")))
-        spaces.append(space)
+        entries.append(record)
+
+    # The entries that show what a reply's script did, after the lines they are
+    # reached from: a conversation reads as its own lines first, and what the
+    # source showed between two of them comes after. They were made while the
+    # replies were built, since a reply is what leads into one.
+    entries.extend(narration)
 
     # A line that takes the person away where the conversation's end does not: a
     # reply's own script (CONVERSATION_SCRIPTS, "takes"), which the engine runs as
-    # the player's line is taken, so the space it leads on to - the entry that
-    # answers it - is the space the person is gone by. Only where that reply
-    # leads to one space: a reply that forks takes the person away once and says
+    # the player's line is taken, so the entry it leads on to - the entry that
+    # answers it - is the entry the person is gone by. Only where that reply
+    # leads to one entry: a reply that forks takes the person away once and says
     # what follows in two places, and which of them he left on is not this tool's
     # to choose.
-    by_id = {space["id"]: space for space in spaces}
+    by_id = {record["id"]: record for record in entries}
     read = set()
     for i, entry in enumerate(dialogue["entries"]):
         for reply_index in entry["replies"]:
@@ -2122,9 +2539,9 @@ def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None,
                 continue
             targets = [t for t in reply["targets"] if 0 <= t < len(dialogue["entries"])]
             if len(targets) != 1:
-                report["end_effects_with_nowhere_to_go"].append(space_id(i))
+                report["end_effects_with_nowhere_to_go"].append(entry_id(i))
                 continue
-            onward = by_id[space_id(targets[0])]
+            onward = by_id[entry_id(targets[0])]
             if onward["action"] != "ShowText":
                 report["effects_in_one_space"].append(
                     "%s in %s" % (onward["id"], dialogue.get("resref")))
@@ -2136,7 +2553,7 @@ def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None,
     report["unreachable_entries"] += sum(
         1 for i in range(len(dialogue["entries"])) if i not in reached)
 
-    return spaces
+    return {"id": resref, "entries": entries}
 
 
 def build_module(source_path, module_id, system, region_name, resources, area_text=None):
@@ -2168,6 +2585,12 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "scripts_from_the_table": set(), "scripts_not_read": set(),
         "guards_not_read": [], "flags_from_the_source": {},
         "people_leaving_by_script": set(), "people_leaving_unwired": set(),
+        # What the conversations' scripts did that is neither a flag nor a
+        # departure: a line that killed the person it was spoken with, a line
+        # that wounded the player, and where an ending's own departure script
+        # would have written a MovePerson on a space a death answers instead.
+        "people_killed_by_script": set(), "people_wounded_by_script": set(),
+        "departures_a_death_replaced": set(),
         "end_effects_with_nowhere_to_go": [], "effects_in_one_space": [],
         "left_by_script": [], "written_area_text": [], "text_for_no_area": [],
         "silent_creatures": [], "nameless_creatures": [], "spawned_creatures": [],
@@ -2222,10 +2645,23 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "stock_creatures": 0, "creature_definitions_still_unnamed": [],
         "placements_without_a_creature_definition": 0,
         "undefined_creatures": set(), "creature_definitions_named": set(),
+        # Which people the module means a player to fight, and what this tool
+        # made of them (see FIGHTS, _creature_catalogue): the numbers written onto
+        # a definition, the hostile creature it has no number for, the creatures
+        # two areas placed with different numbers, and the module's own faction
+        # table as it was read.
+        "fight_numbers_written": set(), "hostile_creatures_without_numbers": set(),
+        "creatures_placed_two_ways": set(),
+        "hostile_factions": [], "faction_table": {},
+        # What a conversation's script showed, which the source never wrote down
+        # and this tool did (CONVERSATION_SCRIPTS, "shows"), and where a player
+        # was offered a fight (see build_module).
+        "shown_from_the_table": set(), "fights_offered": set(),
     }
 
     areas, dialogues, creatures = {}, {}, []
     contents, ifo, blueprints_shipped = {}, {}, {}
+    faction_table = {}
     area_text = area_text or {}
     for resref, magic, data in resources:
         try:
@@ -2235,6 +2671,11 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                 areas[resref] = a
             elif magic == "GIT":
                 contents[resref] = read_area_contents(data)
+            elif magic == "FAC":
+                # The module's faction table, which is what says whether a person
+                # the module placed is one a player fights (_hostile_factions).
+                # A module has one, named "Repute" by the toolset.
+                faction_table = read_factions(data)
             elif magic == "DLG":
                 d = read_dialogue(data)
                 d["resref"] = resref
@@ -2344,8 +2785,32 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     # person. Built beside the items section's catalogue and for the same reason:
     # every occupant is written as a reference into this, including the stock
     # blueprints it holds no record of.
+    #
+    # A person the module places in a faction that means a fight is one a player
+    # fights here, which is read out of the module's own faction table: the
+    # table names "Hostile", and a creature whose faction is that one, or a child
+    # of it, is hostile. What the areas say about the creatures they place is
+    # read first, since a definition carries the numbers of the placement it was
+    # made from.
+    hostile_factions = _hostile_factions(faction_table)
+    report["faction_table"] = {str(index): entry["name"]
+                               for index, entry in sorted(faction_table.items())}
+    report["hostile_factions"] = sorted(
+        "%d (%s)" % (index, faction_table[index]["name"]) for index in hostile_factions)
+    creature_numbers, hostile_templates = _placed_creature_numbers(
+        contents, hostile_factions, report)
+    report["hostile_creatures_without_numbers"] = sorted(
+        tpl for tpl in hostile_templates if tpl not in FIGHTS)
     creature_definitions, creature_by_resref = _creature_catalogue(
-        blueprints, placed_templates, dialogues, report)
+        blueprints, placed_templates, dialogues, report,
+        creature_numbers, hostile_templates)
+    # Who among the placed people a player can draw a weapon on: a hostile
+    # placement whose definition carries the numbers to fight with (one this tool
+    # has no figure for is reported above rather than offered as a fight it
+    # cannot run).
+    fighting = {tpl for tpl in hostile_templates if tpl in FIGHTS}
+    fighting_ids = {creature_by_resref[tpl] for tpl in fighting
+                    if tpl in creature_by_resref}
 
     def slug_of(resref):
         return names[resref].replace(" ", "_")
@@ -2362,6 +2827,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     locations = []
     placed = set()
     inbound = {}                               # area -> the areas whose doors lead into it
+    linked_out = {}                            # area -> whether any door or trigger leads out
     for resref in sorted(areas):
         loc_name, slug = names[resref], slug_of(resref)
         hub_id = hub_of(resref)
@@ -2399,7 +2865,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                 for index, requires in _conversation_openings(
                         dialogues[convo], "%s in %s" % (convo, loc_name), report):
                     options.append(_conversation_option("Talk to %s" % label,
-                        "%s__%s" % (slug, convo), index, requires, person["id"]))
+                        convo, index, requires, person["id"]))
             elif given:
                 # Present, but carries no dialogue: named in the record and
                 # nothing to say. The run counts them apart from the people
@@ -2413,6 +2879,27 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                 # game says something is here rather than reading out a resref.
                 report["nameless_creatures"].append(
                     "%s in %s" % (str(creature.get("Tag") or "?").strip(), loc_name))
+            # A person the module placed in a faction that means a fight is
+            # someone a player can draw a weapon on. The original did it in the
+            # world - walk up and attack - where a module document asks first,
+            # so the fight is an option here and a space of its own in this
+            # location, which is where a conflict happens. The option names the
+            # person the way the offer to talk to them does, so it goes when
+            # they do; the fight itself starts from them by their module id,
+            # which is what Game._opponent_for reads their numbers from.
+            tpl = str(creature.get("TemplateResRef") or "").strip().lower()
+            if person["id"] and creature_by_resref.get(tpl) in fighting_ids:
+                fight_id = "%s_fight_%s" % (slug, _safe_id(person["id"]))
+                label = given or str(creature.get("Tag") or "").strip()
+                options.append({"label": "Attack %s" % label, "goto": fight_id,
+                                "requires": {"occupant": person["id"]}})
+                spaces.append({
+                    "id": fight_id, "action": "StartExtendedConflict",
+                    "action_params": [person["id"]],
+                    "text": "You square up to %s." % label,
+                    "options": [{"label": "Continue", "goto": hub_id}],
+                })
+                report["fights_offered"].add("%s in %s" % (person["id"], loc_name))
 
         # A creature the module never places, put here by its blueprint: it is
         # named as being present, because the script that spawns it puts it in
@@ -2436,7 +2923,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             for index, requires in _conversation_openings(
                     dialogues[convo], "%s in %s" % (convo, loc_name), report):
                 options.append(_conversation_option("Talk to %s" % label,
-                    "%s__%s" % (slug, convo), index, requires,
+                    convo, index, requires,
                     str(blueprint.get("tag") or "").strip()))
 
         # A conversation can hang on a thing as well as on a person: the toolset
@@ -2467,7 +2954,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                     dialogues[convo], "%s on %s in %s" %
                     (convo, str(obj.get("Tag") or "a thing"), loc_name), report):
                 options.append(_conversation_option(_object_label(obj, dialogues[convo]),
-                    "%s__%s" % (slug, convo), index, requires))
+                    convo, index, requires))
 
         # Where you can go. Each door out resolves to the area holding the object
         # it names; a door onto the same area, and one naming something absent,
@@ -2496,9 +2983,14 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                         targets.setdefault(owner, "way")
                     inbound.setdefault(owner, set()).add(resref)
         exits = [_inline(names[r]) for r in sorted(targets, key=lambda r: names[r])]
+        linked_out[resref] = bool(targets)
         for target in sorted(targets, key=lambda r: names[r]):
-            portal = "%s_to_%s" % (slug, slug_of(target))
             to_name = _inline(names[target])
+            # The way is one choice on the hub, naming the destination area's hub
+            # space directly: a goto may name a space anywhere in the module, and
+            # the game carries the player to the destination location. No space in
+            # between is needed to hold a ChangeLocation.
+            destination = hub_of(target)
             # Which way it lies, when the original's own names put both areas
             # on its map - unless the way it lies is already in the name.
             way = _compass(squares[resref], squares[target])
@@ -2512,21 +3004,11 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                 # The original's own way of putting it: Stephano tells a player
                 # to take the door behind them, not to walk north-west.
                 report["exits_through_a_door"] += 1
-                options.append({"label": "Take the door to %s" % to_name, "goto": portal})
-                portal_text = ("You take the door %s, towards %s." % (way, to_name) if way
-                               else "You take the door towards %s." % to_name)
+                options.append({"label": "Take the door to %s" % to_name, "goto": destination})
             elif way:
-                options.append({"label": "Go %s to %s" % (way, to_name), "goto": portal})
-                portal_text = "You head %s towards %s." % (way, to_name)
+                options.append({"label": "Go %s to %s" % (way, to_name), "goto": destination})
             else:
-                options.append({"label": "Go to %s" % to_name, "goto": portal})
-                portal_text = "You head out for %s." % to_name
-            spaces.append({
-                "id": portal, "action": "ChangeLocation",
-                "action_params": [region_display, names[target], hub_of(target)],
-                "text": portal_text,
-                "options": [{"label": "Go", "goto": hub_id}],
-            })
+                options.append({"label": "Go to %s" % to_name, "goto": destination})
 
         if not options:
             report["empty_areas"].append(loc_name)
@@ -2614,72 +3096,47 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     locations_by_name = {loc["name"]: loc for loc in locations}
     for resref in sorted(areas):
         loc = locations_by_name[names[resref]]
-        if any(space.get("action") == "ChangeLocation" for space in loc["spaces"]):
+        if linked_out.get(resref):
             continue
         back = sorted(inbound.get(resref, ())) or [entry_area]
         back = back[0]
         if back == resref:
             back = entry_area
-        portal = "%s_leave" % slug_of(resref)
-        loc["spaces"][0]["options"].append({"label": "Leave", "goto": portal})
+        loc["spaces"][0]["options"].append({"label": "Leave", "goto": hub_of(back)})
         # The way back is a line like any other way out, so the text says it too.
         leads_on = "Ways on: %s." % _inline(names[back])
         loc["spaces"][0]["text"] = "%s\n%s" % (loc["spaces"][0]["text"], leads_on)
         loc["description"] = "%s %s" % (loc["description"], leads_on)
-        loc["spaces"].append({
-            "id": portal, "action": "ChangeLocation",
-            "action_params": [region_display, names[back], hub_of(back)],
-            "text": "You leave %s behind." % loc["name"],
-            "options": [{"label": "Go", "goto": hub_of(resref)}],
-        })
         report["left_by_script"].append("%s -> %s" % (loc["name"], names[back]))
 
-    # -- each conversation, in the area that offers it: the creature that
-    #    carries it, the thing it hangs on, or the area a blueprint's own
-    #    square puts a creature the module never places
+    # -- each conversation, as a record of its own: every dialogue this module
+    #    holds, in the section the game expands into spaces where one is offered
+    #
+    # A definition belongs to the document rather than to an area: the game
+    # reads it once and lays its entries into the location whose choice offers
+    # it, so the same conversation is not written twice for two carriers.
+    #
+    # Who carries each conversation, by the id the occupant record gives them -
+    # the tag the module placed them under, which is what an option's condition
+    # names and what a leaving script moves. A conversation a thing carries has
+    # none, since the document moves people out of spaces and not things.
+    carrier = {}
     for resref in sorted(areas):
-        slug = slug_of(resref)
-        done_here = set()
         c_here = contents.get(resref, {})
-        # Who carries each conversation into this area, by the id the occupant
-        # record gives them - the tag the module placed them under, which is
-        # what an option's condition names and what a leaving script moves. A
-        # conversation a thing carries has none, since the document moves people
-        # out of spaces and not things.
-        carrier = {}
         for creature in c_here.get("creatures", []):
             convo = _conversation_of(creature, dialogues, blueprints)
             tag = str(creature.get("Tag") or "").strip()
             if convo and tag:
                 carrier.setdefault(convo, tag)
-        carried = list(carrier)
         for blueprint, convo in spawned.get(resref, []):
             tag = str(blueprint.get("tag") or "").strip()
             if convo and tag:
                 carrier.setdefault(convo, tag)
-            carried.append(convo)
-        carried += [_object_conversation(obj, dialogues)
-                    for obj in c_here.get("placeables", []) + c_here.get("doors", [])]
-        # Where a conversation a door carries ends: through the door, because
-        # that is what using it did. The portal named here is the one this area's
-        # own hub offers for the same door, so the conversation and the way on
-        # lead to the same place - and a door that leads nowhere, or onto the
-        # area it stands in, keeps the hub, as a conversation on a thing does.
-        door_through = {}
-        for obj in c_here.get("doors", []):
-            convo = _object_conversation(obj, dialogues)
-            owner = tag_owner.get(str(obj.get("LinkedTo") or ""))
-            if convo and owner and owner != resref:
-                door_through[convo] = "%s_to_%s" % (slug, slug_of(owner))
-        for convo in carried:
-            if not convo or convo in done_here or convo not in placed:
-                continue                       # two carriers may hold one conversation
-            done_here.add(convo)
-            _record_scripts(dialogues[convo], report)
-            locations_by_name[names[resref]]["spaces"].extend(
-                _conversation_spaces(dialogues[convo], "%s__%s" % (slug, convo),
-                                     door_through.get(convo, hub_of(resref)), report,
-                                     carrier.get(convo, ""), convo))
+    conversation_definitions = []
+    for resref in sorted(dialogues):
+        _record_scripts(dialogues[resref], report)
+        conversation_definitions.append(_conversation_definition(
+            dialogues[resref], resref, report, carrier.get(resref, "")))
 
     report["placed_conversations"] = sorted(placed)
 
@@ -2692,12 +3149,9 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     if unplaced:
         u_name = "Unplaced conversations"
         u_slug = u_name.replace(" ", "_")
-        u_hub, u_leave = "%s_hub" % u_slug, "%s_leave" % u_slug
-        u_spaces, u_options = [], []
+        u_hub = "%s_hub" % u_slug
+        u_options = []
         for resref in unplaced:
-            _record_scripts(dialogues[resref], report)
-            u_spaces.extend(_conversation_spaces(dialogues[resref], "unplaced__%s" % resref,
-                                                 u_hub, report, conversation=resref))
             # Named by what it opens with, not by its resref: a player picking
             # from this list should read the line, and the run names the resref
             # it came from for whoever has to go and place it properly. Nothing
@@ -2705,33 +3159,23 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             for index, requires in _conversation_openings(
                     dialogues[resref], "%s (nothing starts it here)" % resref, report):
                 u_options.append(_conversation_option(
-                    _opening_line(dialogues[resref]) or resref,
-                    "unplaced__%s" % resref, index, requires))
-        u_options.append({"label": "Leave", "goto": u_leave})
-        u_spaces.append({"id": u_leave, "action": "ChangeLocation",
-                         "action_params": [region_display, names[entry_area], hub_of(entry_area)],
-                         "text": "You leave the conversations behind and go back the way you came.",
-                         "options": [{"label": "Go", "goto": u_hub}]})
-        u_spaces.insert(0, {"id": u_hub, "action": "ShowText", "action_params": [],
-                            "text": "The module holds these conversations, but nothing in it "
-                                    "starts them: the original opens one from a script, and a "
-                                    "thing that carries one - a door, a tree - speaks it only "
-                                    "where an event on the thing does. They are kept here so "
-                                    "the text is not lost.",
-                            "options": u_options})
+                    _opening_line(dialogues[resref]) or resref, resref, index, requires))
+        u_options.append({"label": "Leave", "goto": hub_of(entry_area)})
+        u_spaces = [
+            {"id": u_hub, "action": "ShowText", "action_params": [],
+             "text": "The module holds these conversations, but nothing in it "
+                     "starts them: the original opens one from a script, and a "
+                     "thing that carries one - a door, a tree - speaks it only "
+                     "where an event on the thing does. They are kept here so "
+                     "the text is not lost.",
+             "options": u_options},
+        ]
         locations.append({"name": u_name,
                           "description": "Dialogues the module holds that nothing starts.",
                           "spaces": u_spaces})
-        entry_slug = slug_of(entry_area)
         for loc in locations:
             if loc["name"] == names.get(entry_area):
-                loc["spaces"][0]["options"].append({"label": u_name,
-                                                   "goto": "%s_to_unplaced" % entry_slug})
-                loc["spaces"].append({
-                    "id": "%s_to_unplaced" % entry_slug, "action": "ChangeLocation",
-                    "action_params": [region_display, u_name, u_hub],
-                    "text": "You turn to the conversations no one in the module is left to have.",
-                    "options": [{"label": "Go", "goto": hub_of(entry_area)}]})
+                loc["spaces"][0]["options"].append({"label": u_name, "goto": u_hub})
 
     # -- the entry area is where the module opens
     for loc in locations:
@@ -2783,6 +3227,10 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             "is empty. The dialogue is the original text.",
             "Empty dialogue lines in the source became %r for text and %r for a label." %
             (EMPTY_LINE_TEXT, CONTINUE_LABEL),
+            "A line that told the player to press a key - 'M' for the original's map, "
+            "'I' for its inventory - loses the sentence that says so: the play has no "
+            "map screen and no inventory screen, and neither key. The author's own "
+            "words in the line stand.",
             "What the original placed is placed here: the chests and bags an area holds, "
             "with what is inside them, the scenery the author made something of - wrote "
             "words about or gave a verb to - and the people standing in it. A thing's "
@@ -2792,16 +3240,42 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             "anything was placed from is defined here too, including the stock NWN ones "
             "the module does not ship, whose ids are the source's own resrefs and whose "
             "records carry only what the source says about them.",
+            "A thing the source put inside something carries no box of its own, so one "
+            "kind of thing is given the verb it is: a potion is drunk, its resref being "
+            "the whole of what NWN's stock palette says about it. Drinking it is its last "
+            "- the potion is gone when it goes down - and what it does is not written, "
+            "because how much a potion heals is in NWN's data files and not in this module.",
             "The people are placed the same way and read the same way: an occupant names "
             "the creature definition it was placed from. The creatures section holds what "
             "this module's own blueprints say about a person, and a stock blueprint "
             "anything places, placed or not.",
+            "A person the module placed in a faction that means a fight carries a `fight` "
+            "block: the play's capability scores, restated from the abilities the module "
+            "gave them, and the play's hit points, which are this tool's number rather "
+            "than the source's - the source's are a party's fight and the play's sheet is "
+            "worth about forty. The source's own numbers ride beside them in "
+            "`as_written`. A fight is offered where the person stands, and is an option "
+            "because a module asks before it starts one.",
+            "What the source showed and never wrote down - a punch thrown, someone "
+            "walking off along the shore - is said in this tool's words, in a space "
+            "between the line that caused it and the line that answers it.",
+            "A conversation is a record of its own rather than a run of spaces: the "
+            "conversations section holds one definition per dialogue, its lines and "
+            "their replies. A choice that starts one names the conversation and the "
+            "entry it opens on, and the game lays the entries into the spaces of the "
+            "location that offers it, so a talk plays as a run of spaces while the "
+            "document holds it as a dialogue.",
+            "A reply with no follow-up line ends the talk, and the game takes the "
+            "player back to the space it was entered from: the original's engine "
+            "closed the dialogue and said nothing, and a reply that leads nowhere "
+            "reads as the way out ('Farewell.', 'Say nothing more.').",
         ],
         "regions": [{"name": region_display,
                      "description": "The island of the Phase 1 Neverwinter Nights adventure.",
                      "locations": locations}],
         "items": {"item_definitions": definitions},
         "creatures": {"creature_definitions": creature_definitions},
+        "conversations": {"conversation_definitions": conversation_definitions},
     }
     report["definitions"] = len(definitions)
     return doc, report
@@ -2843,6 +3317,222 @@ def _check_placements(owner, path, definition_ids, errors):
     return unheld
 
 
+def _check_requires(requires, path, errors):
+    """What an option or reply asks of the play-through, in shape.
+
+    Both are optional and an option stating neither is offered always. The two
+    a condition is made of are asked together or not at all: a `flag` with
+    nothing to compare it to would be a condition the reader has to invent an
+    answer for. A flag is the play-through's own, set as it goes, so nothing
+    here asks the module to define one.
+    """
+    if not isinstance(requires, dict):
+        errors.append(path + ": not an object")
+        return
+    if "occupant" in requires:
+        if not isinstance(requires["occupant"], str) or not requires["occupant"]:
+            errors.append(path + ".occupant: not a non-empty string")
+    if ("flag" in requires) != ("is" in requires):
+        errors.append(path + ": flag and is are asked together or not at all")
+        return
+    if "flag" in requires:
+        if not isinstance(requires["flag"], str) or not requires["flag"]:
+            errors.append(path + ".flag: not a non-empty string")
+        value = requires["is"]
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            errors.append(path + ".is: not a number")
+        elif int(value) != value:                  # a flag is a whole number
+            errors.append(path + ".is: not a whole number")
+
+
+def _check_action(action, params, options, path, errors):
+    """The checks the game indexes into before it knows the counts, so a module
+    that would run out of parameters or options is refused here rather than in
+    the middle of play (ModuleDocument.gd, _check_action).
+
+    ShowText and ChangeLocation are checked against what the game needs to find:
+    the action itself is the game's own words, and a space stating none is not
+    one the game dispatches. The four the play-through's own state is changed
+    by are: SetFlag names a flag and the number to give it, MovePerson names the
+    person and then either nothing (they are out of the module) or the region,
+    location and space they are standing in now, KillPerson the one person it
+    takes away, and DamagePlayer the one number of hit points it spends.
+    """
+    if not isinstance(action, str):
+        return
+    if action == "TestAbilityCheck" and isinstance(params, list) and len(params) < 2:
+        errors.append(path + ".action_params: TestAbilityCheck requires 2 parameters")
+    elif action == "AbilityCheck_Conditional":
+        if isinstance(params, list) and len(params) < 2:
+            errors.append(path + ".action_params: AbilityCheck_Conditional requires 2 parameters")
+        if isinstance(options, list) and len(options) < 2:
+            errors.append(path + ".options: AbilityCheck_Conditional requires 2 options")
+    elif action == "SetFlag":
+        if not isinstance(params, list) or len(params) != 2:
+            errors.append(path + ".action_params: SetFlag requires 2 parameters")
+        elif not _is_whole_number(params[1]):
+            errors.append(path + ".action_params[1]: SetFlag needs a whole number")
+    elif action == "MovePerson":
+        if not isinstance(params, list) or len(params) not in (1, 4):
+            errors.append(path +
+                ".action_params: MovePerson requires 1 parameter (and the person "
+                "leaves) or 4 (region, location and space they move to)")
+        else:
+            for i, param in enumerate(params):
+                if not isinstance(param, str) or not param:
+                    errors.append(path + ".action_params[%d]: not a non-empty string" % i)
+    elif action == "KillPerson":
+        if not isinstance(params, list) or len(params) != 1:
+            errors.append(path + ".action_params: KillPerson requires 1 parameter (the person)")
+        elif not isinstance(params[0], str) or not params[0]:
+            errors.append(path + ".action_params[0]: not a non-empty string")
+    elif action == "DamagePlayer":
+        if not isinstance(params, list) or len(params) != 1:
+            errors.append(path + ".action_params: DamagePlayer requires 1 parameter "
+                                 "(how many hit points)")
+        elif not _is_whole_number(params[0]):
+            errors.append(path + ".action_params[0]: not a number of hit points")
+        elif int(float(str(params[0]).strip())) < 0:
+            errors.append(path + ".action_params[0]: a wound is 0 hit points or more")
+
+
+def _is_whole_number(text):
+    """Whether a parameter states a whole number, which the game reads a flag as.
+
+    A parameter is a string in the document (the schema), but a number is what
+    the game keeps, and "1.5" is a flag this game has no answer for.
+    """
+    try:
+        number = float(str(text).strip())
+        return int(number) == number
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
+def _check_conversations(doc, space_ids, errors):
+    """The conversations section: a definition per dialogue and its entries.
+
+    Returns {resref: set of entry ids}. Every entry becomes a space when the
+    module is built, so its id may not be a space's, another entry's, or another
+    conversation's entry; and a reply's goto names an entry of the same
+    conversation, since a dialogue has no other where. The section is optional,
+    like the creatures one: a document written before it existed carries none.
+    """
+    entry_ids = {}
+    if "conversations" not in doc:
+        return entry_ids
+    section = doc["conversations"]
+    if not isinstance(section, dict):
+        errors.append("conversations: not an object")
+        return entry_ids
+    listed = section.get("conversation_definitions")
+    if not isinstance(listed, list):
+        errors.append("conversations.conversation_definitions: missing or not an array")
+        return entry_ids
+    # Every entry's id first, so a duplicate can be told which conversation it
+    # already belongs to.
+    owners = {}
+    for definition in listed:
+        if not isinstance(definition, dict):
+            continue
+        resref = str(definition.get("id", ""))
+        for entry in definition.get("entries") or []:
+            if isinstance(entry, dict):
+                identifier = str(entry.get("id", ""))
+                if identifier and identifier not in owners:
+                    owners[identifier] = resref
+    known = {}
+    for d, definition in enumerate(listed):
+        path = "conversations.conversation_definitions[%d]" % d
+        if not isinstance(definition, dict):
+            errors.append(path + ": not an object")
+            continue
+        resref = definition.get("id")
+        if not isinstance(resref, str) or not resref:
+            errors.append(path + ".id: missing or not a non-empty string")
+            resref = ""
+        elif resref in known:
+            errors.append(path + ".id: duplicate conversation id '%s'" % resref)
+        else:
+            known[resref] = True
+        entries = definition.get("entries")
+        if not isinstance(entries, list):
+            errors.append(path + ".entries: missing or not an array")
+            continue
+        entry_ids[resref] = _check_entries(entries, path + ".entries", resref,
+                                           space_ids, owners, errors)
+    return entry_ids
+
+
+def _check_entries(entries, path, resref, space_ids, owners, errors):
+    """One conversation's entries, and the replies of each. Returns the entry ids
+    the conversation holds, which its own replies may lead to."""
+    ids, reached, held = {}, {}, set()
+    for entry in entries:
+        if isinstance(entry, dict):
+            identifier = str(entry.get("id", ""))
+            if identifier:
+                reached[identifier] = True
+    for e, entry in enumerate(entries):
+        epath = "%s[%d]" % (path, e)
+        if not isinstance(entry, dict):
+            errors.append(epath + ": not an object")
+            continue
+        identifier = entry.get("id")
+        if not isinstance(identifier, str) or not identifier:
+            errors.append(epath + ".id: missing or not a non-empty string")
+        elif identifier in ids:
+            errors.append(epath + ".id: duplicate entry id '%s'" % identifier)
+        elif identifier in space_ids:
+            errors.append(epath + ".id: '%s' is already a space id" % identifier)
+        elif identifier in owners and owners[identifier] != resref:
+            errors.append(epath + ".id: '%s' is already another conversation's entry"
+                          % identifier)
+        else:
+            ids[identifier] = True
+            held.add(identifier)
+        if "text" in entry and not isinstance(entry["text"], str):
+            errors.append(epath + ".text: not a string")
+        if "action" in entry and (not isinstance(entry["action"], str) or not entry["action"]):
+            errors.append(epath + ".action: not a non-empty string")
+        params = entry.get("action_params")
+        if "action_params" in entry:
+            if not isinstance(params, list):
+                errors.append(epath + ".action_params: not an array")
+            else:
+                for i, param in enumerate(params):
+                    if not isinstance(param, str):
+                        errors.append(epath + ".action_params[%d]: not a string" % i)
+        options = entry.get("options")
+        if not isinstance(options, list):
+            errors.append(epath + ".options: missing or not an array")
+            continue
+        for o, option in enumerate(options):
+            _check_reply(option, "%s.options[%d]" % (epath, o), reached, errors)
+        _check_action(entry.get("action"), params, options, epath, errors)
+    return held
+
+
+def _check_reply(option, path, reached, errors):
+    """One reply of an entry: what it says, whether it leads anywhere inside the
+    conversation, and what it asks. An absent goto is the way out of the talk; a
+    goto names an entry of the same conversation."""
+    if not isinstance(option, dict):
+        errors.append(path + ": not an object")
+        return
+    label = option.get("label")
+    if not isinstance(label, str) or not label:
+        errors.append(path + ".label: missing or not a non-empty string")
+    if "goto" in option:
+        goto = option["goto"]
+        if not isinstance(goto, str) or not goto:
+            errors.append(path + ".goto: not a non-empty string")
+        elif goto not in reached:
+            errors.append(path + ".goto: names no entry of this conversation '%s'" % goto)
+    if "requires" in option:
+        _check_requires(option["requires"], path + ".requires", errors)
+
+
 def check_module(doc):
     """The rules gamePlay/ModuleDocument.gd enforces, so a bad document fails
     here rather than in the middle of play.
@@ -2858,7 +3548,11 @@ def check_module(doc):
     blueprint it references, so one here means a document written or edited
     outside the run. An occupant naming a creature definition the creatures
     section does not hold is the same caveat on the people side, and the section
-    itself is optional: a document written before it existed carries none.
+    itself is optional: a document written before it existed carries none. The
+    conversations section is optional the same way; a space's choice states one
+    of a goto or a conversation with an optional entry, and inside a
+    conversation's own entries a reply with no goto is the way out of the talk,
+    not a missing destination.
     """
     errors, caveats = [], []
     if not isinstance(doc, dict):
@@ -2869,8 +3563,9 @@ def check_module(doc):
 
     ids = {}                 # space id -> "region/location" that holds it, globally
     gotos = []               # (path, goto)
+    talks = []               # (path, conversation, entry) a space's choice names
+    offered = {}             # conversation id -> location key, to keep it in one
     starts = []
-    location_of = {}         # space id -> location key, to spot cross-location gotos
     unheld = 0               # placements naming a definition the items do not hold
     unheld_creatures = 0     # ... or the creatures section does not hold
 
@@ -2945,7 +3640,6 @@ def check_module(doc):
                                   % (sid, ids[sid]))
                 else:
                     ids[sid] = loc_key
-                    location_of[sid] = loc_key
                 action = sp.get("action")
                 if not isinstance(action, str) or not action:
                     errors.append(spl + ".action: missing or not a non-empty string")
@@ -2993,25 +3687,57 @@ def check_module(doc):
                         continue
                     if not isinstance(o.get("label"), str) or not o["label"]:
                         errors.append(op + ".label: missing or not a non-empty string")
-                    if not isinstance(o.get("goto"), str) or not o["goto"]:
+                    # A choice leads to a space or into a conversation, never
+                    # both: a row carrying both would leave the reader to pick.
+                    if "goto" in o and "conversation" in o:
+                        errors.append(op + ": states both goto and conversation")
+                    elif "conversation" in o:
+                        # The entries are expanded into the location that offers
+                        # the conversation, so it may be offered from one only.
+                        conversation = o["conversation"]
+                        if not isinstance(conversation, str) or not conversation:
+                            errors.append(op + ".conversation: missing or not a non-empty string")
+                            continue
+                        entry = o.get("entry", "")
+                        if "entry" in o and (not isinstance(entry, str) or not entry):
+                            errors.append(op + ".entry: missing or not a non-empty string")
+                            entry = ""
+                        talks.append((op, conversation, entry))
+                        if conversation not in offered:
+                            offered[conversation] = loc_key
+                        elif offered[conversation] != loc_key:
+                            errors.append(op + ".conversation: '%s' is offered from "
+                                          "another location, and its entries can be in one"
+                                          % conversation)
+                    elif not isinstance(o.get("goto"), str) or not o["goto"]:
                         errors.append(op + ".goto: missing or not a non-empty string")
                     else:
-                        gotos.append((op, o["goto"], loc_key))
-                if action == "TestAbilityCheck" and len(sp.get("action_params") or []) < 2:
-                    errors.append(spl + ".action_params: TestAbilityCheck requires 2 parameters")
-                if action == "AbilityCheck_Conditional":
-                    if len(sp.get("action_params") or []) < 2:
-                        errors.append(spl + ".action_params: AbilityCheck_Conditional requires 2 parameters")
-                    if len(opts) < 2:
-                        errors.append(spl + ".options: AbilityCheck_Conditional requires 2 options")
+                        gotos.append((op, o["goto"]))
+                    if "entry" in o and "conversation" not in o:
+                        errors.append(op + ".entry: named without a conversation")
+                    if "requires" in o:
+                        _check_requires(o["requires"], op + ".requires", errors)
+                _check_action(action, sp.get("action_params"), opts, spl, errors)
 
-    for path, goto, loc_key in gotos:
+    # The conversations, and the choices that start one: read after the spaces,
+    # since an entry may not take a space's id and a choice may name an entry.
+    entry_ids = _check_conversations(doc, ids, errors)
+    for path, conversation, entry in talks:
+        if conversation not in entry_ids:
+            errors.append(path + ".conversation: names no conversation in this module")
+            continue
+        if entry:
+            if entry not in entry_ids[conversation]:
+                errors.append(path + ".entry: names no entry of conversation '%s'"
+                              % conversation)
+        elif not entry_ids[conversation]:
+            errors.append(path + ".conversation: opens a conversation with no entries")
+
+    # A choice names a space anywhere in the module: a goto into another
+    # location is the way between places, and the game carries the player there.
+    for path, goto in gotos:
         if goto not in ids:
             errors.append("%s.goto: unknown space '%s'" % (path, goto))
-        elif location_of.get(goto) != loc_key:
-            caveats.append("%s.goto: '%s' is in %s, not in %s; at play time this falls "
-                           "back to the current location's first space"
-                           % (path, goto, location_of.get(goto), loc_key))
 
     if not starts:
         errors.append("no space is marked start, so the module cannot open")
@@ -3162,9 +3888,40 @@ def main(argv=None):
               "reading of them, written as a MovePerson action: %d conversation(s) (%s)"
               % (len(report["people_leaving_unwired"]),
                  "; ".join(sorted(report["people_leaving_unwired"]))))
+    if report["people_killed_by_script"]:
+        print("  people a conversation's own script kills, written as a KillPerson "
+              "action where the ending would have walked them off: %s"
+              % "; ".join(sorted(report["people_killed_by_script"])))
+    if report["people_wounded_by_script"]:
+        print("  hit points a conversation's own script takes off the player, written "
+              "as a DamagePlayer action on the line that deals them: %s"
+              % "; ".join(sorted(report["people_wounded_by_script"])))
+    if report["departures_a_death_replaced"]:
+        print("  endings whose own departure script was left unwritten on a space a "
+              "death answers instead: %s"
+              % "; ".join(sorted(report["departures_a_death_replaced"])))
     if report["scripts_from_the_table"]:
         print("  conversation scripts this tool read the meaning of, the document "
               "holding no scripts: %s" % ", ".join(sorted(report["scripts_from_the_table"])))
+    if report["shown_from_the_table"]:
+        print("  scripts whose effect was something a player watched, said in this "
+              "tool's words in a space of their own: %s"
+              % ", ".join(sorted(report["shown_from_the_table"])))
+    if report["fights_offered"]:
+        print("  fights the module's own faction table says it means a player to "
+              "have, offered where the person stands: %s" % ", ".join(sorted(report["fights_offered"])))
+    if report["fight_numbers_written"]:
+        print("  fight numbers written onto a creature definition, this tool's hit "
+              "points and the source's abilities restated: %s"
+              % ", ".join("%s (%s)" % (tpl, FIGHTS[tpl]["hp"])
+                          for tpl in sorted(report["fight_numbers_written"])))
+    if report["hostile_creatures_without_numbers"]:
+        print("  creatures the module placed hostile, with no hit points of this "
+              "tool's to fight them with, so left without a fight: %s"
+              % ", ".join(sorted(report["hostile_creatures_without_numbers"])))
+    if report["creatures_placed_two_ways"]:
+        print("  creatures two areas placed with different numbers, the first kept: %s"
+              % "; ".join(sorted(report["creatures_placed_two_ways"])))
     if report["guards_not_read"]:
         print("  openings guarded by a script this tool cannot read, left opening "
               "where the original lists them first: %s" % "; ".join(report["guards_not_read"]))

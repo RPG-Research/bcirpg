@@ -91,7 +91,7 @@ func _ready() -> void:
 	# The heading, the bar's reading of the file, and the list of regions.
 	_check(heading.text == "Regions in file", "the heading names the list")
 	var counted = "Read Module_A.json - 2 regions, 3 locations, 5 spaces, starts at Boat_000, " \
-		+ "1 warning, 1 space nothing reaches"
+		+ "1 space nothing reaches"
 	_check(status_label.text == counted,
 		"the bar says what the module holds, where it starts and what the rules make of it")
 	if status_label.text != counted:
@@ -948,7 +948,9 @@ func _choices(form: Node) -> Array:
 func _pick_destination(choice: Dictionary, id: String) -> void:
 	var popup = choice["destination"].get_popup()
 	for index in range(popup.get_item_count()):
-		if str(popup.get_item_metadata(index)) == id:
+		var value = popup.get_item_metadata(index)
+		var named = str(value.get("id", "")) if typeof(value) == TYPE_DICTIONARY else str(value)
+		if named == id:
 			popup.emit_signal("id_pressed", index)
 			return
 
@@ -992,9 +994,9 @@ func _count_scene(host: Node, scene_path: String) -> int:
 # The module the checks are made on: two regions, three locations, five spaces -
 # one of them the start, one of them a space nothing leads to, one ChangeLocation
 # that lands on a space in another location, and one choice that leaves its
-# location. That last one is what the schema wishes against and the game plays
-# anyway, so the document has exactly one warning, and everything else about it is
-# sound.
+# location. The choice is the way between locations, and the ChangeLocation is
+# the hand-written way of travelling, so the document has no warnings and
+# everything about it is sound.
 func _module() -> Dictionary:
 	return {
 		"version": "module-schema-draft-1",

@@ -2,7 +2,8 @@
 #	Checks the window one person or thing a space holds is typed in - the one a row
 #	of a space's People or Things list opens, and the one a holdings row of the
 #	module tree opens. A person is read into it by tag, creature, name, conversation
-#	and kit; a thing by item, quantity and contents. The window edits the very record
+#	and kit; a thing by item, quantity, whether a player may pick it up, and
+#	contents. The window edits the very record
 #	the session's tree holds, in place, so keeping a draft is the tree's change and
 #	File > Save writes it; what the document refuses is refused here in its own
 #	words and the record is left as it was. What a record says is not found by its
@@ -26,6 +27,7 @@ const WindowOpener = preload("res://user_interface/window_opener.gd")
 const PLACE_SCENE := "res://screens/regions_editor/place_editor.tscn"
 const PLACEMENT_SCENE := "res://screens/regions_editor/placement_editor.tscn"
 const ITEM_SCENE := "res://screens/wizards/item_creation/item_description.tscn"
+const TALK_SCENE := "res://screens/conversations_editor/conversation_editor.tscn"
 
 var failures = 0
 
@@ -207,6 +209,31 @@ func _ready() -> void:
 		"closing a window without keeping puts the record back as the file had it")
 
 	# ============================================================
+	# Whether a player may pick it up
+	# ============================================================
+	# The file says nothing, so the box stands unticked and the key is not in the
+	# record: a module that states nothing says the thing stands where it is.
+	var carryable = _placement(host, "thing", {"region": 0, "location": 0, "space": 0,
+		"path": ["provisions", 0]}, session)
+	_check(not _ticked(carryable.form, "Takeable"),
+		"a thing the file says nothing about is not the player's to pick up")
+	_tick(carryable.form, "Takeable", true)
+	_check(carryable.has_draft(), "ticking the box holds a draft")
+	_check(carryable.keep_draft().empty(), "keeping it is no refusal")
+	_check(space["provisions"][0].get("takeable") == true,
+		"and the record says the player may carry it off")
+	_check(carryable.form.item_picker["picker"].text == "quiver",
+		"with the item it names left as it was")
+	_tick(carryable.form, "Takeable", false)
+	_check(carryable.keep_draft().empty(), "unticking it is kept too")
+	_check(not space["provisions"][0].has("takeable"),
+		"and the key is taken out of the record rather than written false")
+	_check(str(space["provisions"][0].get("note", "")) == "kept",
+		"with the fields this form does not draw left as the file had them")
+	carryable.close_now()
+	yield(get_tree(), "idle_frame")
+
+	# ============================================================
 	# A record Add just made
 	# ============================================================
 	space["occupants"].append({})
@@ -334,9 +361,10 @@ func _ready() -> void:
 	# ============================================================
 	person = _placement(host, "person", person_address, session)
 	person.form.conversation_picker["open"].emit_signal("pressed")
-	var talk = WindowOpener.find_scene(host, PLACE_SCENE,
-		"space:Realm/Island/Boat_000__guardtalk_e00")
-	_check(talk != null, "a conversation's Open raises the window on its first space")
+	var talk = WindowOpener.find_scene(host, TALK_SCENE, "conversation:guardtalk")
+	_check(talk != null, "a conversation's Open raises the conversation's window")
+	_check(talk != null and talk.window_title() == "Conversation - guardtalk",
+		"titled for the conversation it is on")
 	person.close_now()
 	yield(get_tree(), "idle_frame")
 
@@ -459,19 +487,39 @@ func _typed(form: Node, name: String) -> String:
 	return "" if text == null else str(text)
 
 
+func _ticked(form: Node, name: String) -> bool:
+	var widget = _widget(form, name)
+	return widget != null and widget is CheckBox and widget.pressed
+
+
+# Set a box the way a click would: Godot 3.5's set_pressed reports the change
+# itself, so the form hears it without a signal being sent from here.
+func _tick(form: Node, name: String, on: bool) -> void:
+	var widget = _widget(form, name)
+	if widget == null or not (widget is CheckBox):
+		return
+	widget.pressed = on
+
+
 # ============================================================
 # The fixture
 # ============================================================
 
 # A module holding the definitions a placement may name: a person standing in the
 # first space holding a sword, a quiver with an arrow inside it standing beside
-# them, and the conversation spaces the person's dialogue is made of.
+# them, and the conversation the person's dialogue is defined by.
 func _placed_module() -> Dictionary:
 	return {
 		"version": "module-schema-draft-1",
 		"module": "Module_P",
 		"system": "OPEND6",
 		"_notes": [],
+		"conversations": {"conversation_definitions": [
+			{"id": "guardtalk", "entries": [
+				{"id": "guardtalk_e00", "text": "The guard looks up.",
+					"options": [{"label": "Farewell."}]},
+			]},
+		]},
 		"regions": [
 			{"name": "Realm", "description": "A sea", "locations": [
 				{"name": "Island", "description": "", "spaces": [
@@ -487,8 +535,6 @@ func _placed_module() -> Dictionary:
 							{"id": "quiver", "note": "kept",
 								"contents": [{"id": "arrow", "quantity": 10}]}],
 					},
-					{"id": "Boat_000__guardtalk_e00", "action": "ShowText",
-						"action_params": [], "text": "The guard looks up.", "options": []},
 				]},
 			]},
 		],

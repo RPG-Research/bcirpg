@@ -1,8 +1,9 @@
 #MODULE DOCUMENT TEST:
 #	Headless test for the game-side reader of the module document: the Locale
 #	graph the game builds, the fields change_node reads, the start selection,
-#	the provisions carried on a space, and the messages a malformed document
-#	gets instead of a crash.
+#	the provisions carried on a space, the numbers a person fights with, the two
+#	actions a play-through's own state is changed by, and the messages a
+#	malformed document gets instead of a crash.
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    -s res://test_scripts/module_document_test.gd
@@ -192,6 +193,77 @@ func _run() -> void:
 	_check(not bad_words_read.ok and _mentions(bad_words_read, ".name: not {default: string}"),
 		"and a definition whose name is not the shape the game reads is refused")
 
+	# A person's own numbers, where the module gives them: the capability scores a
+	# conflict reads off them, the hit points they can take, and the point at
+	# which they give up. All three are the play's own values, checked as the
+	# fight reads them - and the source's own numbers beside them in `as_written`
+	# are for a reader, so the game asks nothing of them (Game._opponent_for).
+	var fighting = base.duplicate(true)
+	fighting["creatures"] = {"creature_definitions": [{"id": "nw_commale",
+		"name": {"default": "Prospero"},
+		"fight": {"caps": {"ST": 65, "RE": 95, "AG": 65}, "hp": 18, "yields_at": 1,
+			"as_written": {"hit_points": 288, "challenge_rating": 48}}}]}
+	var fighting_read = ModuleDocument.load_path(_write("fighting.json", fighting))
+	_check(fighting_read.ok, "a person with a fight block loads")
+	_check(ModuleDocument.creature_definitions(fighting_read.doc)["nw_commale"]["fight"]["hp"] == 18,
+		"and their numbers ride on the definition a fight reads them from")
+
+	var no_caps = ModuleDocument.load_path(_write("fight_no_caps.json", _fighting({"hp": 18})))
+	_check(not no_caps.ok and _mentions(no_caps, ".fight.caps: missing or not a non-empty object"),
+		"a fight with no capability scores is refused")
+	var empty_caps = ModuleDocument.load_path(_write("fight_empty_caps.json",
+		_fighting({"caps": {}, "hp": 18})))
+	_check(not empty_caps.ok and _mentions(empty_caps, ".fight.caps: missing or not a non-empty object"),
+		"and one whose scores are an empty object is refused too")
+	var bad_cap = ModuleDocument.load_path(_write("fight_bad_cap.json",
+		_fighting({"caps": {"ST": "strong"}, "hp": 18})))
+	_check(not bad_cap.ok and _mentions(bad_cap, ".fight.caps.ST: not a number"),
+		"a score that is not a number is named by its own capability")
+	var mad_cap = ModuleDocument.load_path(_write("fight_mad_cap.json",
+		_fighting({"caps": {"ST": 140}, "hp": 18})))
+	_check(not mad_cap.ok and
+		_mentions(mad_cap, ".fight.caps.ST: 140 is not a percentile score (0 to 100)"),
+		"and one outside the range a conflict reads is refused with the number it read")
+	var no_hp = ModuleDocument.load_path(_write("fight_no_hp.json", _fighting({"caps": {"ST": 65}})))
+	_check(not no_hp.ok and _mentions(no_hp, ".fight.hp: missing or not a number"),
+		"a fight with no hit points is refused")
+	var no_blood = ModuleDocument.load_path(_write("fight_no_blood.json",
+		_fighting({"caps": {"ST": 65}, "hp": 0})))
+	_check(not no_blood.ok and _mentions(no_blood, ".fight.hp: a fight starts at 1 hit point or more"),
+		"and one who starts at none is not a fight")
+	var bad_yield = ModuleDocument.load_path(_write("fight_bad_yield.json",
+		_fighting({"caps": {"ST": 65}, "hp": 18, "yields_at": -1})))
+	_check(not bad_yield.ok and _mentions(bad_yield, ".fight.yields_at: not a number of hit points"),
+		"a person cannot give up below no hit points")
+	var shapeless = ModuleDocument.load_path(_write("fight_not_an_object.json", _fighting("brave")))
+	_check(not shapeless.ok and _mentions(shapeless, ".fight: not an object"),
+		"and a fight that is not an object is refused outright")
+
+	# The two actions that change the play-through's own state, where no flag
+	# stands for it: a person taken out of the module by dying, and the player's
+	# hit points spent by the words of a room (Game._kill_person,
+	# Game._spend_hit_points).
+	var no_dying = base.duplicate(true)
+	_space_dict(no_dying, "Boat_000")["action"] = "KillPerson"
+	_space_dict(no_dying, "Boat_000")["action_params"] = []
+	var no_dying_read = ModuleDocument.load_path(_write("kill_person.json", no_dying))
+	_check(not no_dying_read.ok and
+		_mentions(no_dying_read, ".action_params: KillPerson requires 1 parameter (the person)"),
+		"a death names the one person it takes away")
+
+	var wordy_wound = base.duplicate(true)
+	_space_dict(wordy_wound, "Boat_000")["action"] = "DamagePlayer"
+	_space_dict(wordy_wound, "Boat_000")["action_params"] = ["a scratch"]
+	var wordy_wound_read = ModuleDocument.load_path(_write("damage_player.json", wordy_wound))
+	_check(not wordy_wound_read.ok and
+		_mentions(wordy_wound_read, ".action_params[0]: not a number of hit points"),
+		"and a wound is told in hit points, not in words")
+	var good_wound = base.duplicate(true)
+	_space_dict(good_wound, "Boat_000")["action"] = "DamagePlayer"
+	_space_dict(good_wound, "Boat_000")["action_params"] = ["1"]
+	var good_wound_read = ModuleDocument.load_path(_write("damage_player_one.json", good_wound))
+	_check(good_wound_read.ok, "one point of it is a wound a space can deal")
+
 	# A document that cannot be used says why.
 	var missing = ModuleDocument.load_path(DIR + "/missing.json")
 	_check(not missing.ok and str(missing.errors[0]).find("does not exist") >= 0,
@@ -248,6 +320,15 @@ func _run() -> void:
 	print("--- %d failure(s) ---" % failures)
 	if failures > 0:
 		OS.exit_code = 1
+
+
+# The module's own document with one person defined in it, carrying whatever
+#	fight block the caller wrote - including none the validator will accept, which
+#	is the point of most of what uses this.
+func _fighting(fight) -> Dictionary:
+	var doc = base.duplicate(true)
+	doc["creatures"] = {"creature_definitions": [{"id": "nw_commale", "fight": fight}]}
+	return doc
 
 
 # The dictionary of a space in a document, by id, or {} when it is not there.

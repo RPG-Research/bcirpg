@@ -20,6 +20,11 @@
 #	runs, computed here again rather than read off report() because report() says
 #	nothing about reachability for a file that has errors, and a canvas has to mark
 #	its cards for a file the author is still repairing.
+#	A choice that starts a conversation is no wire either: its entries are played
+#	beside the offering space, in that space's own location, so there is no card to
+#	point at. The card's row says "Talk: <resref>" and is marked when the document
+#	holds no such conversation (the one-location rule keeps the entries in one
+#	place; RegionsDocument._offered_from_errors).
 #	This is its own file rather than two more methods on RegionsDocument, which is
 #	at its public-method cap; it reads that class rather than the document shape,
 #	so the rule for what a space holds and who a goto resolves to stays in one
@@ -28,6 +33,7 @@
 extends Reference
 
 const Regions = preload("res://middleware/module/RegionsDocument.gd")
+const Conversations = preload("res://middleware/module/Conversations.gd")
 
 # The document reader this class reads through: names, addresses, the start and
 # how a goto resolves. One instance, because it holds nothing of its own.
@@ -40,14 +46,17 @@ var api = Regions.new()
 #	location, action, text, start, unreachable, choices, landing, people,
 #	things}
 #Notes: `at` is the address the rest of the toolset hands around - the region,
-#	location and space indices. A choice is {index, label, goto, connected}, its
-#	index the row's place in the space's own options, so a reorder can rebuild
-#	the array it came from; `connected` says the goto names a space this document
-#	holds, which is what decides whether the canvas can draw a line. `unreachable`
-#	is true only when the module flags a start and no walk from it arrives - a
-#	module with no start marks nothing, as report() says nothing. A space the
-#	reader steps over - a malformed level - is not a card, rather than being
-#	drawn as a space with nothing in it.
+#	location and space indices. A choice is {index, label, goto, conversation,
+#	entry, connected}, its index the row's place in the space's own options, so a
+#	reorder can rebuild the array it came from. The choice leads one way or the
+#	other: a `goto` naming a space, or a `conversation` naming a dialogue record
+#	with the entry it opens on ("" on the first). `connected` says the id it names
+#	is one this document holds - a space, or a conversation - which is what decides
+#	whether the canvas can draw a line and whether a talk row reads as whole.
+#	`unreachable` is true only when the module flags a start and no walk from it
+#	arrives - a module with no start marks nothing, as report() says nothing. A
+#	space the reader steps over - a malformed level - is not a card, rather than
+#	being drawn as a space with nothing in it.
 func cards(doc: Dictionary) -> Array:
 	var start = api.start_of(doc)
 	var reached = _reached(doc, start)
@@ -64,8 +73,15 @@ func cards(doc: Dictionary) -> Array:
 				if typeof(option) != TYPE_DICTIONARY:
 					continue
 				var goto = str(option.get("goto", ""))
+				var conversation = str(option.get("conversation", ""))
+				var connected
+				if goto != "":
+					connected = by_id.has(goto)
+				else:
+					connected = conversation != "" and Conversations.holds(doc, conversation)
 				choices.append({"index": o, "label": str(option.get("label", "")),
-					"goto": goto, "connected": goto != "" and by_id.has(goto)})
+					"goto": goto, "conversation": conversation,
+					"entry": str(option.get("entry", "")), "connected": connected})
 		cards.append({
 			"at": placed["at"],
 			"id": id,
@@ -90,8 +106,10 @@ func cards(doc: Dictionary) -> Array:
 #Notes: `from` is the offering space's address and `to` the address the goto
 #	resolves to, or {} when it names nothing this document holds - a blank goto
 #	and a dangling one alike, since this reading is not the place to tell an
-#	unfinished row from a broken one. A choice whose space is malformed is no
-#	wire, as it is no choice on its card.
+#	unfinished row from a broken one. A conversation choice is no wire: its
+#	entries are played in the offering space's own location, and the card's row
+#	says which talk it starts. A choice whose space is malformed is no wire, as it
+#	is no choice on its card.
 func wires(doc: Dictionary) -> Array:
 	var by_id = _by_id(doc)
 	var wires = []
@@ -104,6 +122,8 @@ func wires(doc: Dictionary) -> Array:
 			if typeof(option) != TYPE_DICTIONARY:
 				continue
 			var goto = str(option.get("goto", ""))
+			if goto == "" and str(option.get("conversation", "")) != "":
+				continue
 			wires.append({
 				"from": placed["at"],
 				"index": o,

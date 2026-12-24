@@ -32,7 +32,7 @@
 #	the list, which is the tree that holds it.
 #	The form's reference pickers are doors too: a choice's destination opens the
 #	space it leads to, a placement's item or creature opens that definition's
-#	window, and a person's conversation opens the window on its first entry. They
+#	window, and a person's conversation opens that conversation's own window. They
 #	go through the same scene, keys and windows the list and the module tree use,
 #	so a record already open is raised rather than stacked.
 #	A placement's window opens and is keyed the same way, from this window or from
@@ -44,6 +44,7 @@ extends Control
 const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const Regions = preload("res://middleware/module/RegionsDocument.gd")
 const Conversations = preload("res://middleware/module/Conversations.gd")
+const ConversationEditor = preload("res://screens/conversations_editor/conversation_editor.gd")
 const Ids = preload("res://middleware/module/Ids.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
@@ -531,11 +532,10 @@ func _on_reference_opened(source: String, id: String) -> void:
 	elif source == "creatures":
 		_open_definition(CREATURE_SCENE, CREATURE_TITLE, id)
 	elif source == "conversations":
-		var target = Conversations.first_space(session.doc, id)
-		if target.empty():
+		if not Conversations.holds(session.doc, id):
 			_show_errors(["'%s' names no conversation in this document" % id])
 			return
-		open_place(_host(), session, "space", target)
+		ConversationEditor.open_conversation(_host(), session, id)
 
 
 # The window on one item or creature definition, joined to this window's session
@@ -906,12 +906,30 @@ func _space_context(record: Dictionary) -> Dictionary:
 		"ids": _space_ids(),
 		"actions": api.ACTIONS,
 		# What a placement may name: the definitions the module holds under each
-		# section, and the conversations its space ids hold entries for, which the
-		# form picks from and marks against.
+		# section, and the conversations its section defines, which the form picks
+		# from and marks against. A choice may also open a conversation, so each
+		# conversation's entries come with it - by the words a player hears - for
+		# the entry picker beside such a choice.
 		"items": _definition_ids(session.definitions()),
 		"creatures": _definition_ids(session.creatures()),
 		"conversations": Conversations.resrefs(session.doc),
+		"conversation_entries": _conversation_entries(),
 	}
+
+
+# Each conversation with the entries a choice's entry picker offers: the id, and
+# the first line a player hears, cut to the room a picker row has.
+func _conversation_entries() -> Dictionary:
+	var out = {}
+	for resref in Conversations.resrefs(session.doc):
+		var entries = []
+		for entry in Conversations.entries(session.doc, resref):
+			if typeof(entry) != TYPE_DICTIONARY:
+				continue
+			entries.append({"id": str(entry.get("id", "")),
+				"line": Conversations.opening_line(entry, 40)})
+		out[resref] = entries
+	return out
 
 
 # The tags of a section's records, in document order, leaving out one that has

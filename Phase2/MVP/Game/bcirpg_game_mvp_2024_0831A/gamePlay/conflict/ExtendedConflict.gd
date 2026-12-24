@@ -220,8 +220,21 @@ func _end_turn() -> void:
 		round_number += 1
 
 #FUNCTION: Check end (internal)
-#Returns: true (and moves to the end step) when either side is at 0 HP or below
+#Returns: true (and moves to the end step) when either side is at 0 HP or below,
+#	or when the opponent gives up
+#Notes: What the opponent does at their limit is the module's to say: a person
+#	whose definition carries `yields_at` gives up the fight at that many hit
+#	points left instead of being beaten to 0, which is how the source's own boss
+#	ends - the author's script surrendered him when he was nearly dead. An
+#	opponent from rules.make_default_npc() carries no such number and is fought
+#	to 0, as every fight used to be. The surrender is checked first, so a person
+#	who gives up at their last hit point is never reported as defeated.
 func _check_end() -> bool:
+	var gives_up = int(npc.get("yields_at", 0))
+	if gives_up > 0 and int(npc["hp"]) <= gives_up:
+		say("[Combat] %s has had enough and gives up the fight." % npc["name"])
+		step = END_STEP
+		return true
 	if int(npc["hp"]) <= 0:
 		say("[Combat] %s is defeated." % npc["name"])
 		step = END_STEP

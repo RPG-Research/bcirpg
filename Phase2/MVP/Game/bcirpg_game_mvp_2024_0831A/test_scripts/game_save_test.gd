@@ -265,6 +265,19 @@ func _run() -> void:
 	var no_place = empty.duplicate(true)
 	no_place["place"] = {"region": "R", "location": "L"}
 	_check(_mentions(GameSave.validate(no_place), "place.space"), "a place with no space is refused")
+	# The room a talk was entered from, where the save was taken inside one: a
+	# place names itself the way the place does, and being absent is a save taken
+	# in a room.
+	var no_talk_space = empty.duplicate(true)
+	no_talk_space["place"] = {"region": "R", "location": "L", "space": "S",
+		"talk": {"region": "R", "location": "L"}}
+	_check(_mentions(GameSave.validate(no_talk_space), "place.talk.space"),
+		"a talk with no room it was entered from is refused")
+	var talk_not_an_object = empty.duplicate(true)
+	talk_not_an_object["place"] = {"region": "R", "location": "L", "space": "S",
+		"talk": "camp"}
+	_check(_mentions(GameSave.validate(talk_not_an_object), "place.talk: not an object"),
+		"a talk that is not a place is refused")
 	var no_genre = empty.duplicate(true)
 	no_genre["genre"] = ""
 	_check(_mentions(GameSave.validate(no_genre), "genre: missing"),

@@ -215,6 +215,16 @@ var current_region = null
 var current_location = null
 var current_space = null
 
+#Name: talk_origin
+#Use: the space a talk was entered from, while the player is inside one, and
+#	null otherwise. A conversation is expanded into entry spaces (ModuleDocument
+#	.build_regions) that live in the room that offers it, so a talk is a stretch
+#	of spaces the player is in: change_node records where they came from on
+#	arriving at the first entry, and a reply that leads nowhere ends the talk
+#	back there (_leave_talk). It travels in the save (GameSave's place.talk), so
+#	a play saved mid-talk returns to the same room.
+var talk_origin = null
+
 #Name: instances
 #Use: the things standing in the world this play-through is playing - one record
 #	per thing, in the shape ItemSchemas.md §5 defines and ItemInstance.gd checks,
@@ -2256,7 +2266,8 @@ func add_option_to_game(optionNew: Control) -> void:
 #Notes: The answers are told apart here and nowhere else: a token for a thing
 #	opens that thing's own page, a token for a verb does that verb to that
 #	thing, the token for what the character carries opens that page, the way back
-#	renders the room the player is standing in, and anything else names a space
+#	renders the room the player is standing in, the leave token ends a talk by
+#	returning the player to where it was entered, and anything else names a space
 #	in the module.
 func _on_option_pressed(destinationSelected: String) -> void:
 	#print("Destination node for pressed option is: " + destinationSelected)
@@ -2274,6 +2285,9 @@ func _on_option_pressed(destinationSelected: String) -> void:
 		return
 	if destinationSelected == BACK_TOKEN:
 		_return_to_room()
+		return
+	if destinationSelected == ModuleDocument.LEAVE_TALK_TOKEN:
+		_leave_talk()
 		return
 	change_node(destinationSelected)
 
@@ -2304,6 +2318,29 @@ func _return_to_room() -> void:
 	if current_space == null:
 		return
 	show_space(current_space)
+
+
+#FUNCTION: End a talk and return to where it was entered
+#Params: None
+#Returns: Nothing; the room's text and options are on screen again
+#Notes: The reply the player gave leads nowhere, so the talk is over and they
+#	are back in the space they were standing in when it began (talk_origin),
+#	rendered by show_space like any other arrival - the room is not entered
+#	again, so no action of it is run and no choice of it is re-offered by this.
+#	A talk whose origin is not known - a save written before the game recorded
+#	one - leaves to the first space offering its conversation, which the loader
+#	put on every entry (Locale.talk_home); an entry with neither ends on its own
+#	words, because returning the play to the entry it is standing in would leave
+#	the talk with no way out at all.
+func _leave_talk() -> void:
+	var origin = talk_origin
+	talk_origin = null
+	if origin != null:
+		show_space(origin)
+		return
+	if current_space == null or current_space.talk_home == "":
+		return
+	show_space(get_node_by_name(current_space.talk_home))
 
 #FUNCTION: Focus First Option
 #Params: None
@@ -2458,8 +2495,62 @@ func get_node_by_name(nodeName: String) -> Locale:
 			return n
 	return nodeArray[0]
 
+#FUNCTION: The place a space lives in
+#Params: a space id, as the module names it
+#Returns: {region, location, space} for the one space with that id, or {} where
+#	the document holds none
+#Notes: nodeArray is only the current location's spaces, so a choice naming a
+#	space elsewhere cannot be resolved against it. The document keeps space ids
+#	unique across the module (ModuleDocument.validate), and regionsArray was
+#	built from every location, so this walk is unambiguous. It is what lets a
+#	choice lead straight to another location rather than to a space whose own
+#	ChangeLocation does the travelling.
+func _place_of_space(spaceName: String) -> Dictionary:
+	if regionsArray == null:
+		return {}
+	for region in regionsArray:
+		for location in region.contained_subLocations:
+			for space in location.contained_subLocations:
+				if space.locale_name == spaceName:
+					return {"region": region, "location": location, "space": space}
+	return {}
+
+#FUNCTION: Arrive at a space
+#Params: the destination's id, as a choice of the module names it
+#Returns: Nothing; the destination is rendered and its action run
+#Notes: A destination may be a space of another location: the player then
+#	travels, exactly as a ChangeLocation action moves them - the place is set
+#	before anything is rendered, because nodeArray and the screen are the
+#	destination location's from then on. A dead character goes nowhere and is
+#	not carried across (they can still be shown a space of the location they are
+#	in, which is the way back from a fight they died in).
 func change_node(destinationNode: String, _destinationParams: Array = []) -> void:
-	var target_Locale = get_node_by_name(destinationNode)
+	var destination = _place_of_space(destinationNode)
+	var arrived_elsewhere = false
+	if not destination.empty() and destination["location"] != current_location:
+		if character_is_dead():
+			return
+		_set_place(destination["region"], destination["location"],
+			destination["location"].contained_subLocations)
+		talk_origin = null
+		arrived_elsewhere = true
+	var target_Locale = destination["space"] if not destination.empty() \
+		else get_node_by_name(destinationNode)
+	#A talk is a stretch of spaces: arriving at an entry from a space that is not
+	#	of that conversation is entering it, and the space left is where a reply
+	#	that leads nowhere returns the player (_leave_talk). Arriving anywhere
+	#	else is out of any talk. The origin is kept here and not in show_space,
+	#	because it is arriving by a choice that enters a talk: a save's own
+	#	restoration renders the space without moving anyone (_restore_talk).
+	#	A talk arrived at from another location has no room of that location to
+	#	return to, so it is left back to the space offering it there
+	#	(Locale.talk_home) rather than to the room the player travelled from.
+	if target_Locale.conversation != "":
+		if not arrived_elsewhere and (current_space == null \
+				or current_space.conversation != target_Locale.conversation):
+			talk_origin = current_space
+	else:
+		talk_origin = null
 	current_space = target_Locale
 
 	#A dead character goes nowhere and does nothing, so the arriving space is
@@ -2670,6 +2761,9 @@ func _space_holding(id: String):
 #Notes: The destination's spaces become nodeArray, so the game addresses that
 #	location from then on: an option in the destination (Resume, for example)
 #	resolves there instead of falling back to the starting location's first space.
+#	A relocation leaves any talk behind: a ChangeLocation stands on a room, not on
+#	an entry, and the play is in another location, so where a talk was entered
+#	from is no longer a place it can return to.
 func _relocate_to(locNames: Array) -> void:
 	var found = findRelocationLocation(locNames)
 	if found["space"] == null:
@@ -2679,6 +2773,7 @@ func _relocate_to(locNames: Array) -> void:
 		clear_prior_options()
 		return
 	_set_place(found["region"], found["location"], found["location"].contained_subLocations)
+	talk_origin = null
 	show_space(found["space"])
 
 
@@ -2718,6 +2813,12 @@ func get_save_state(save_name: String) -> Dictionary:
 	var doc_place = {"region": current_region.locale_name,
 		"location": current_location.locale_name,
 		"space": current_space.locale_name}
+	#A save taken inside a talk says where the talk was entered from, so the play
+	#	leaves it into the same room after a reload (_restore_talk).
+	if talk_origin != null:
+		doc_place["talk"] = {"region": current_region.locale_name,
+			"location": current_location.locale_name,
+			"space": talk_origin.locale_name}
 	return {"ok": true, "errors": [],
 		"doc": GameSave.build(save_name, loaded_module, doc_place, game_genre,
 			played_player, pSingleton.pc, instances, place_states(), flags,
@@ -2846,7 +2947,27 @@ func load_game_save(path: String) -> void:
 	#	what resumes that play-through. See _start_character_state.
 	_start_character_state(save.get("character_state"))
 	_set_place(found["region"], found["location"], found["location"].contained_subLocations)
+	_restore_talk(save.place.get("talk"))
 	show_space(found["space"])
+
+
+#FUNCTION: Put back the room a saved talk was entered from
+#Params: the save's `place.talk`, or null in a save taken in a room or written
+#	before the game kept one
+#Returns: Nothing; talk_origin is the room, or null where the save names none
+#Notes: The room is found the way the save's own place is, so a room the module
+#	has dropped since the save was written leaves the talk with no origin; the
+#	play then leaves it to the space that offers it (Locale.talk_home), which
+#	the loader recorded on the entry, rather than trapping the player in the
+#	talk. Restoring does not render anything: the space the save was taken in is
+#	shown next, and that is the one the player reads (Game.load_game_save).
+func _restore_talk(talk) -> void:
+	talk_origin = null
+	if typeof(talk) != TYPE_DICTIONARY:
+		return
+	var found = findRelocationLocation([str(talk.get("region", "")),
+		str(talk.get("location", "")), str(talk.get("space", ""))])
+	talk_origin = found["space"]
 
 
 #FUNCTION: Put back the state of the places a save recorded

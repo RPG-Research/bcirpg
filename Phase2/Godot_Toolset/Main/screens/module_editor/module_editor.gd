@@ -44,7 +44,7 @@ const UserPath = preload("res://user_interface/user_path.gd")
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
 
-# The three section editors this window's buttons open. They are the scenes the
+# The four section editors this window's buttons open. They are the scenes the
 # app's own View menu opens, so a section reached from here and one reached from
 # the menu are the same window, raised rather than stacked.
 const ITEMS_SCENE := "res://screens/wizards/item_creation/item_creation_wizard.tscn"
@@ -53,6 +53,8 @@ const CREATURES_SCENE := "res://screens/creatures_editor/creatures_editor.tscn"
 const CREATURES_TITLE := "Creatures"
 const REGIONS_SCENE := "res://screens/wizards/module_creation/module_creation_wizard.tscn"
 const REGIONS_TITLE := "Module Editor"
+const CONVERSATIONS_SCENE := "res://screens/conversations_editor/conversations_editor.tscn"
+const CONVERSATIONS_TITLE := "Conversations"
 
 # What the panel would like to open at, the smallest it can be dragged to, and
 # the room the panel's own chrome (the title bar above its rect and the status bar
@@ -80,6 +82,7 @@ onready var module_value = get_node("Master/ModuleRow/ModuleValue")
 onready var items_button = get_node("Master/EditorsRow/ItemsButton")
 onready var creatures_button = get_node("Master/EditorsRow/CreaturesButton")
 onready var regions_button = get_node("Master/EditorsRow/RegionsButton")
+onready var conversations_button = get_node("Master/EditorsRow/ConversationsButton")
 onready var system_option = get_node("Master/SystemRow/SystemOption")
 onready var notes_edit = get_node("Master/NotesRow/NotesEdit")
 onready var close_dialog = get_node("CloseDialog")
@@ -97,6 +100,7 @@ func _ready() -> void:
 	items_button.connect("pressed", self, "_on_open_items")
 	creatures_button.connect("pressed", self, "_on_open_creatures")
 	regions_button.connect("pressed", self, "_on_open_regions")
+	conversations_button.connect("pressed", self, "_on_open_conversations")
 	system_option.connect("item_selected", self, "_on_system_chosen")
 	notes_edit.connect("text_changed", self, "_on_notes_changed")
 	problems_button.connect("pressed", self, "_on_problems_pressed")
@@ -157,6 +161,10 @@ func _on_open_creatures() -> void:
 
 func _on_open_regions() -> void:
 	_open_editor(REGIONS_SCENE, REGIONS_TITLE)
+
+
+func _on_open_conversations() -> void:
+	_open_editor(CONVERSATIONS_SCENE, CONVERSATIONS_TITLE)
 
 
 #FUNCTION: The file this window works on

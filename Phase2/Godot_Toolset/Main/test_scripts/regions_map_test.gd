@@ -31,6 +31,7 @@ func _run() -> void:
 	_cards()
 	_reachability()
 	_wires()
+	_conversation_choices()
 	_odd_shapes()
 	_read_only()
 	print("--- %d failure(s) ---" % failures)
@@ -233,6 +234,48 @@ func _wires() -> void:
 	_check(int(map.wires(duplicate)[0]["to"].get("region", -1)) == 0 \
 		and int(map.wires(duplicate)[0]["to"].get("space", -1)) == 1,
 		"and a goto naming it resolves to the first space with that id")
+
+
+# ============================================================
+# A choice that starts a conversation
+# ============================================================
+
+# A talk is no wire: its entries are played beside the offering space, in that
+# space's own location, so there is no card to point at. The choice carries the
+# resref and the entry it opens on, and is connected when the document holds the
+# conversation.
+func _conversation_choices() -> void:
+	var doc = _module()
+	doc["conversations"] = {"conversation_definitions": [
+		{"id": "boat_talk", "entries": [
+			{"id": "boat_talk_e00", "text": "The boat speaks.",
+				"options": [{"label": "Goodbye."}]}]}]}
+	doc["regions"][0]["locations"][0]["spaces"][0]["options"] = [
+		{"label": "Speak", "conversation": "boat_talk"}]
+	var card = _card(map.cards(doc), "Boat_000")
+	_check(card["choices"].size() == 1, "a conversation choice is a row on the card")
+	_check(str(card["choices"][0]["conversation"]) == "boat_talk",
+		"carrying the resref of the talk it starts")
+	_check(str(card["choices"][0]["goto"]) == "" and str(card["choices"][0]["entry"]) == "",
+		"and no space or entry it opens on")
+	_check(card["choices"][0]["connected"], "a conversation the document holds is connected")
+	_check(map.wires(doc).size() == 2, "a conversation choice casts no wire")
+	_check(not _card(map.cards(doc), "Boat_000")["unreachable"],
+		"and leaves the offering space reached")
+
+	var unknown = _module()
+	unknown["regions"][0]["locations"][0]["spaces"][0]["options"] = [
+		{"label": "Speak", "conversation": "ghost_talk"}]
+	_check(not _card(map.cards(unknown), "Boat_000")["choices"][0]["connected"],
+		"a conversation the document does not hold is not connected")
+	_check(map.wires(unknown).size() == 2, "and casts no wire either")
+
+	var on_entry = _module()
+	on_entry["conversations"] = doc["conversations"]
+	on_entry["regions"][0]["locations"][0]["spaces"][0]["options"] = [
+		{"label": "Ask", "conversation": "boat_talk", "entry": "boat_talk_e00"}]
+	_check(_card(map.cards(on_entry), "Boat_000")["choices"][0]["entry"] == "boat_talk_e00",
+		"a choice naming the entry it opens on carries it")
 
 
 # ============================================================

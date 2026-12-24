@@ -30,6 +30,11 @@ _global_script_classes=[ {
 "path": "res://globalScripts/Char_Capability.gd"
 }, {
 "base": "Reference",
+"class": "Character_Roller",
+"language": "GDScript",
+"path": "res://globalScripts/Character_Roller.gd"
+}, {
+"base": "Reference",
 "class": "CheckResult",
 "language": "GDScript",
 "path": "res://globalScripts/game_checkresult.gd"
@@ -99,6 +104,7 @@ _global_script_class_icons={
 "BFRPG_Converter": "",
 "Capacity": "",
 "Char_Capability": "",
+"Character_Roller": "",
 "CheckResult": "",
 "CombatManager": "",
 "ConflictManagerD20": "",

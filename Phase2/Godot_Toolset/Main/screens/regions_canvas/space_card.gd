@@ -233,11 +233,17 @@ func _lines_of(text: String) -> int:
 
 
 # What a choice's row says: the label the player reads, an arrow, and where it
-# goes - or where it stops short, in the words the row would need to finish.
+# goes - a space's id, or the conversation it starts - or where it stops short,
+# in the words the row would need to finish.
 func _choice_text(choice: Dictionary) -> String:
 	var label = str(choice["label"])
 	if label == "":
 		label = "(no label)"
+	var conversation = str(choice.get("conversation", ""))
+	if conversation != "":
+		if not bool(choice["connected"]):
+			return "%s  ->  Talk: %s (no such conversation)" % [label, conversation]
+		return "%s  ->  Talk: %s" % [label, conversation]
 	var goto = str(choice["goto"])
 	if goto == "":
 		return "%s  ->  (nowhere yet)" % label

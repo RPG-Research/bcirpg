@@ -1,7 +1,7 @@
 # Module document schema
 
-Design note for the one file that defines a module: its regions, what its things and its people
-are, and where both of them start. This is the umbrella the items schema became a part of —
+Design note for the one file that defines a module: its regions, what its things, its people and
+its conversations are, and where both of them start. This is the umbrella the items schema became a part of —
 `ItemSchemas.md` is the `items` subschema, this note is the module around it.
 
 **Status:** proposal, not yet agreed. The game reads the document by default:
@@ -15,7 +15,7 @@ back in this shape. Two real documents exist. The first is
 transformed from that module's XML and verified equal to it. The second is
 `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/modules/Module_Demo_004_Tempestia.json` (tracked),
 converted from a Neverwinter Nights module and the richer example: it is the one that
-demonstrates provisions and occupants, so most rows of the registry are shown in it. The two
+demonstrates provisions, occupants and conversations, so most rows of the registry are shown in it. The two
 field registries sit beside this note.
 
 Related:
@@ -23,7 +23,7 @@ Related:
 - `ItemSchemas.md` — the `items` subschema: definitions, uses, aspects, genre overrides
 - `item_schema.json` — that subschema's field registry, one row per field
 - `module_schema.json` — this note's field registry: the document's own fields, the regions, the
-  spaces, the provisions and occupants they hold, and the creatures section
+  spaces, the provisions and occupants they hold, and the creatures and conversations sections
 - `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/_userFiles/Module_Demo_003_Loc.json` — the
   transformed module (the example behind `shown_in` for the tree)
 - `Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/modules/Module_Demo_004_Tempestia.json` — the
@@ -45,7 +45,8 @@ One JSON file per module. Its keys are the module's own, once, at the top:
   "_notes": [ "…author notes, one per string…" ],
   "regions": [ … ],
   "items": { "item_definitions": [ … ] },
-  "creatures": { "creature_definitions": [ … ] }
+  "creatures": { "creature_definitions": [ … ] },
+  "conversations": { "conversation_definitions": [ … ] }
 }
 ```
 
@@ -56,14 +57,16 @@ One JSON file per module. Its keys are the module's own, once, at the top:
 - `system` is the one system every number in the module is written in, hoisted from the items
   file (§6 of `ItemSchemas.md`), which is why the items subschema does not repeat it.
 - `_notes` are the module's author notes and belong to neither subschema.
-- `regions` and the two definition sections — `items` and `creatures` — are the subschemas: the
-  world, what a thing is, and what a person is. `regions` is the only one a module must have
-  content in; a document written before the creatures section existed simply carries none, as
-  the transformed `Module_Demo_003_Loc.json` does.
+- `regions` and the three definition sections — `items`, `creatures` and `conversations` — are
+  the subschemas: the world, what a thing is, what a person is, and what a dialogue says. `regions`
+  is the only one a module must have content in; a document written before the creatures or
+  conversations sections existed simply carries none, as the transformed
+  `Module_Demo_003_Loc.json` does.
 
 The frame's Module Tree window browses the subschemas read-only — the items by tag and
-default name, the creatures the same way, the regions down to their spaces — and opens with the
-module. §4's placements are browsed where they are held: a space carries the people standing in it
+default name, the creatures the same way, the conversations by resref with their entries, the
+regions down to their spaces — and opens with the module. §4's placements are browsed where they
+are held: a space carries the people standing in it
 and the things placed in it as rows of its own, a person's kit under the person and a container's
 contents under the container. It never writes; the editors are the scenes that edit the document's
 sections.
@@ -85,13 +88,12 @@ A space is what the player is in: a node with prose and choices.
 
 | field | meaning |
 | --- | --- |
-| `id` | the space's id, unique within its location, and what a goto names |
+| `id` | the space's id, unique across the module, and what a goto names |
 | `start` | `true` on the space whose location the module starts in; absent otherwise |
 | `action` | what pressing the space does: `ShowText`, `ChangeLocation`, `AbilityCheck_Conditional`, `TestAbilityCheck`, `TestDieRollAction`, `StartSimpleConflict`, `StartExtendedConflict`, `SetFlag`, `MovePerson`, `KillPerson`, `DamagePlayer` (later `GrantItem`, `RemoveItem`) |
 | `action_params` | that action's parameters, in order, as strings |
 | `text` | the prose shown, carrying `**/word**` genre flags — opaque to the schema |
-| `options` | `[ { label, goto, requires? } ]`: the choices, in order |
-| `conversation` | the dialogue this space is an entry of, by its resref (§4); absent on an ordinary space |
+| `options` | `[ { label, goto?, conversation?, entry?, requires? } ]`: the choices, in order; a choice states `goto` (a space) or `conversation` (a dialogue to start), never both |
 | `provisions` | what may start here (§4); absent when nothing does |
 | `occupants` | who is standing here (§4): `[ { id, creature, name?, conversation?, provisions? } ]`, where `id` is the tag the module placed them under; absent when nobody is |
 
@@ -100,15 +102,37 @@ first-match-wins (`Game.gd`'s `findRelocationLocation`), so:
 
 - a region's name is unique in the module;
 - a location's name is unique within its region;
-- a space's id is unique within its location.
+- a space's id is unique across the module, because a goto names a space without saying which
+  location it is in; both readers refuse a repeated one.
 
-Nothing enforces those today; a duplicate silently wins.
+A duplicate region or location name is a warning rather than a refusal, and the first in document
+order wins.
 
-**What a goto may name.** An option's `goto` is a space id *in the same location*. The runtime
-loads one location's spaces and resolves every goto against that list, so a goto naming a space
-elsewhere silently lands on the location's first space. Cross-location travel is the
-`ChangeLocation` action, whose three params are `[region name, location name, space id]`. The
-validator should refuse a goto outside its own location, since the engine will not.
+**What a goto may name.** An option's `goto` is a space id anywhere in the module. A space in
+another location is the way between locations: the game sets the destination location's place,
+makes its spaces the ones it addresses, and renders the destination, so one choice is the whole
+of the travel and no space in between is needed. `ChangeLocation` still travels too — it is the
+hand-written way, and what older documents carry — and its three params are
+`[region name, location name, space id]`. The converter writes no `ChangeLocation` for an area's
+way out: the hub's choice names the destination hub directly.
+
+**A rename follows every reference.** Because a space id is one name across the module, the editor's
+rename rewrites every choice that states it in `goto`, wherever in the module the choice sits, and
+every `ChangeLocation` parameter that names it. A conversation's id is built into its entries' ids,
+so renaming one renames every entry and every reference with it: a choice's `conversation` and
+`entry`, and a person's `conversation` — on an occupant and on the creature definition behind
+them. A rename that would collide is refused whole rather than half written.
+
+**A choice may start a conversation instead.** An option states `conversation` (a definition in
+the conversations subschema, §3) and optionally `entry` (one of that conversation's entries),
+and then no `goto`: the two are alternatives, and a choice stating both is refused. A choice with
+no `entry` opens the conversation's first entry. The loader expands the conversation's entries
+into the spaces of the location that offers it, so a talk is played as a stretch of spaces while
+the document keeps it as one record; a reply inside the talk that leads nowhere has no `goto` and
+is the way out, and the game returns the player to the space the talk began in. A conversation
+may therefore be offered from spaces in one location only — its entries live there, and the
+engine addresses a location's spaces by id — and both validators refuse a document that offers
+one in two.
 
 **What a die roll's params are.** `TestDieRollAction`'s params are the dice to roll, one param
 per die, each naming a die by its faces (`["4", "6"]` rolls a d4 and a d6; `["10", "10"]` is a
@@ -172,10 +196,12 @@ written onto that person's definition (§3, `fight`).
 
 ## 3. The definitions subschemas
 
-The document carries two sections of definitions — `items`, what a thing is, and `creatures`,
-what a person is. Both are the same shape: a list of records under one `*_definitions` key, each
-record with an `id` in the item schema's safe alphabet, and each named by the placements in the
-world. A definition describes a kind, not a count and not a place.
+The document carries three sections of definitions — `items`, what a thing is; `creatures`,
+what a person is; and `conversations`, what a dialogue says. Each is a list of records under one
+`*_definitions` key. The items and creatures records carry an `id` in the item schema's safe
+alphabet, and are named by the placements in the world; a conversation's `id` is the dialogue's
+resref, and a space's choice names it with an option's own `conversation` field (§2). A
+definition describes a kind, not a count and not a place.
 
 **A module is self-contained.** A definition may exist with no placement — the module's castle
 key is shipped for a script to look up — but never the other way round: a provision or an
@@ -243,6 +269,53 @@ cannot read. Without this section those six were lost, and with it the five that
 are defined and standing nowhere. The converter puts `guard001` in an area by hand, from the map
 square his blueprint names, and reports that it did.
 
+### The conversations subschema
+
+`conversations` holds `conversation_definitions`: one record per dialogue, so a conversation is
+something the module can list, open, name and remove, rather than a run of spaces read out of a
+location. A record is its resref and its entries:
+
+```json
+"conversations": { "conversation_definitions": [
+  { "id": "p1_f7_inj_dog",
+    "entries": [
+      { "id": "p1_f7_inj_dog_e00", "text": "…", "action": "SetFlag",
+        "action_params": ["WeMet", "1"],
+        "options": [ { "label": "Farewell." },
+                     { "label": "Who are you?", "goto": "p1_f7_inj_dog_e01" } ] }
+    ] } ] }
+```
+
+- `id` is the dialogue's resref — what a space's `conversation` choice, a person's own
+  `conversation` and every entry id are spelled from — and is unique in the document.
+- An entry's `id` is `<resref>_eNN` as the converter writes it, and is unique across the whole
+  document, the spaces included: the loader plays each entry as a space and resolves a reply by
+  id, so an entry may not take a room's.
+- An entry's `text` is the line the talk shows, with the same genre flags a space's text carries.
+  Its `action` is optional (absent means `ShowText`) and is any of the space actions — the
+  converter writes what the source's own conversation scripts did (`SetFlag`, `MovePerson`,
+  `KillPerson`, `DamagePlayer`) onto the entry the script ran on.
+- An entry's `options` are the replies. A reply's `goto`, when it has one, names **an entry of
+  the same conversation**; a reply with no `goto` is the end of the talk, and the game takes the
+  player back to the space it was entered from. `requires` is a space option's, unchanged.
+- The record is playable without a space: a dialogue nothing offers still exists in the section,
+  and the converter's "Unplaced conversations" hub is a room whose choice names it.
+
+**The entries exist as spaces only while a talk is played.** `ModuleDocument.build_regions`
+expands a conversation's entries into the spaces of the location that offers it, tagged with the
+conversation's resref, so the engine plays the talk as spaces while the document keeps the
+record. That expansion is why a conversation may be offered from one location only (§2): two
+locations' spaces would share entry ids the engine resolves within a location. A file offering
+one twice is refused by the game's validator and by the toolset's.
+
+It is edited as the creatures section is: the conversations editor
+(`screens/conversations_editor`) is the list and its one Save — Add makes a record with one
+entry and one way out, Rename rewrites the record's id, its entries' ids and every reference to
+them, and Remove is refused while a choice, a person or another conversation's reply still names
+it — and a conversation's own window (`screens/conversations_editor/conversation_editor.gd`)
+types its entries and replies. Both join the session the frame holds, and every Save merges the
+typing still held in every open window first (`ItemSession.merge_open_windows`).
+
 ## 4. Provisions: held by the holder
 
 A provision is the initial placement of instances of a definition. It is a relation between a
@@ -253,8 +326,16 @@ its holder, under `spaces[].provisions`:
 ```json
 "spaces": [ { "id": "River_001", "…": "…",
   "provisions": [
-    { "id": "quiver", "contents": [ { "id": "arrow", "quantity": 10 } ] } ] } ]
+    { "id": "quiver", "contents": [ { "id": "arrow", "quantity": 10, "takeable": true } ] } ] } ]
 ```
+
+`takeable` is whether a player may pick the thing up; absent is no, so a thing stands where the
+module placed it. It is what a room reads before it offers to let the play carry something off, and
+the source has its own line in the same place: what an area *placed* — a chest, a barrel, a tree the
+author wrote about, the tracks somebody can follow — is scenery and furniture, and what it held
+*inside* something, a chest's contents or what a person carries, is an item. The converter writes it
+for the second and for nothing else (`nwn_to_module.py`'s `_placement`), which is why a converted
+module offers Take on the club in the sack and not on the sack.
 
 Why the holder and not either end, or a list of its own:
 
@@ -310,15 +391,13 @@ What else travels with the occupant, each present only when the module supplied 
   the space's prose is what a player has to go on.
 - `conversation` — the dialogue the placement carries, by its resref. A space can hold two people
   carrying different conversations, so this is per person and not per space. The dialogue itself is
-  not stored apart from the places it runs in: the module holds it as the spaces its entries are,
-  each saying so in its own `conversation` (a space's own field in §2), and
-  `middleware/module/Conversations.gd` reads that field (the resrefs a document holds, one
-  conversation's entries, where its first entry sits). A file written before the field is still
-  read: there the entry's id spells the dialogue, `<branch>__<resref>_eNN`, and the reader takes
-  that as the fallback. The creature editor and the place form pick the resref from what the
-  document holds and offer to open the first entry's space window; the place form treats its item,
-  creature and destination pickers the same way, each carrying Open to the record it names.
-  `ModuleEditor.md` has the foreign-key treatment and which gate refuses a name no space answers.
+  a record of its own in the conversations section (§3), not a run of spaces: a choice states it
+  in `conversation`, and `middleware/module/Conversations.gd` reads the section (the resrefs a
+  document holds, one conversation's entries, where its first entry sits). The creature editor and
+  the place form pick the resref from what the document holds and offer to open the conversation
+  window it names; the place form treats its item, creature and destination pickers the same way,
+  each carrying Open to the record it names. `ModuleEditor.md` has the foreign-key treatment and
+  which gate refuses a name no definition answers.
 - `provisions` — what the person starts holding, in the same shape and by the same rule as a
   space's: held by the holder, so a person's kit is written on the person. The opening
   paragraph's "in time, a character's starting kit" is this holder; a placed person's holdings
@@ -380,9 +459,9 @@ that separates the two.
 
 | # | question | issue |
 | --- | --- | --- |
-| 1 | One `version` for the document, or one per subschema so `regions`, `items` and `creatures` can change independently? | #120 |
+| 1 | One `version` for the document, or one per subschema so `regions`, `items`, `creatures` and `conversations` can change independently? | #120 |
 | 2 | What happens to the two pre-tree XML shapes: refuse them as not modules, or import them by wrapping their elements as spaces in a named location? | #120 |
-| 3 | Aurora has entities beyond areas and their objects — conversations, stores, scripts, factions. Which of those live at the module level here, and which in a location? The converted module answers the first of them partway: a conversation is carried by its entry spaces, each naming it in `conversation`, and by the creature definition that has it and the occupant it was placed as, so it is per person within a space and per entry within a location, and not a module-level record. Stores, scripts and factions are still open. No module XML has any of them yet. | #120, #129 |
+| 3 | Aurora has entities beyond areas and their objects — conversations, stores, scripts, factions. Which of those live at the module level here, and which in a location? The converted module answers the first of them: a conversation is a module-level record of its own (§3), offered from a space's choice and carried by the creature definition and occupant a person is placed as, its entries expanded into the location that offers it. Stores, scripts and factions are still open. No module XML has any of them yet. | #120, #129 |
 | 4 | Is a location or a space the placeable-object level (Aurora's area)? Placement today is per space; an object placed "in the area" has no expression. The converted module put an area's placed objects on that area's hub space, which is a choice, not an answer. | #125 |
 | 5 | Provisions are "what may be found"; when and how often does a provision materialise, and how does the save record which have? | #125, #127 |
 | 6 | Should a container's `contents` be a provision at all, or the container definition's default kit, with per-placement overrides? Today the placement carries them — and the creature side has already answered it that way, since an occupant keeps only the words its own placement supplies. | #125 |

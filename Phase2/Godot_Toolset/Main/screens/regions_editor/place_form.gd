@@ -23,8 +23,10 @@
 #	a new definition with no tag yet.
 #	Every picker that names another record is a reference, and each one carries an
 #	Open button beside it that follows the reference to that record's own window:
-#	a choice's destination to the space it leads to, a placement's item or creature
-#	to the definition's window, and a person's conversation to its first entry. A
+#	a choice's destination to the space it leads to (or to the conversation it
+#	starts), a placement's item or creature
+#	to the definition's window, and a person's conversation to that conversation's
+#	own window. A
 #	name no record answers is marked and its Open disabled, since it has nowhere to
 #	go; the form says which reference was asked for and the window, which holds the
 #	document, opens it. A choice's destination field is as wide as the widest id its
@@ -106,6 +108,14 @@ const INDENT := 12.0
 # What a field says in the place of a value the record does not carry.
 const NO_ACTION_TEXT := "(no action)"
 const NO_DESTINATION_TEXT := "(no destination)"
+# What a choice's destination reads as when it opens a conversation rather than
+# moving to a space, and what its entry picker says when it opens the first entry.
+const TALK_PREFIX := "Talk: "
+const FIRST_ENTRY_TEXT := "Opens the first entry"
+# A conversation's entry addresses are what two entries of one dialogue are told
+# apart by in a document, but a picker shows the words the player will hear - the
+# same rule the conversation window's list keeps - so a very long first line is cut.
+const ENTRY_LINE_LENGTH := 40
 const NO_DEFINITION_TEXT := "(none)"
 # What a placement says beside an id the module defines nothing for.
 const NOT_IN_MODULE_TEXT := "not in the module"
@@ -141,13 +151,21 @@ var params_edit = null
 var start_check = null
 var text_edit = null
 # One per choice row: {label: LineEdit, destination: OptionButton, goto: String,
-# line: HBoxContainer}, in the order the choices are offered.
+# conversation: String, entry: String, entry_picker: OptionButton, mark: Label,
+# line: HBoxContainer}, in the order the choices are offered. A row leads either to
+# a space or into a conversation, never both: `goto` is a space id while
+# `conversation` is empty, and a conversation's resref with the entry it opens on
+# (empty for the first) while `goto` is.
 var choice_rows = []
 # The count beside the Choices heading, so a row added by hand is counted.
 var choice_count = null
 # The ids a choice's destination is picked from, as they were when the form was
 # filled.
 var destinations = []
+# The conversations a choice may open, each with its entries: {resref: [{id,
+# line}]}, the line being the first thing the player hears. What the destination
+# picker offers after the spaces, and what an entry picker lists.
+var talks = {}
 # Every definition picker the form holds - an item, a creature or a conversation -
 # as `_picker` built it, so each is fitted to the ids its menu offers.
 var picker_rows = []
@@ -171,6 +189,7 @@ var placement_name = null
 var conversation_picker = null
 var item_picker = null
 var quantity_edit = null
+var takeable_check = null
 # The ids a definition is picked from, as they were when the form was filled: what
 # the module defines under items and under creatures.
 var definition_ids = {"items": [], "creatures": []}
@@ -221,6 +240,7 @@ func clear() -> void:
 	choice_rows = []
 	choice_count = null
 	destinations = []
+	talks = {}
 	picker_rows = []
 	quantity_boxes = []
 	placement_tables = []
@@ -230,6 +250,7 @@ func clear() -> void:
 	conversation_picker = null
 	item_picker = null
 	quantity_edit = null
+	takeable_check = null
 	definition_ids = {"items": [], "creatures": [], "conversations": []}
 	child_table = null
 	child_edit_button = null
@@ -303,7 +324,8 @@ func fill_location(region: Dictionary, location: Dictionary, address: Dictionary
 #	module starts here, whether a walk from that start arrives, the choices that
 #	lead here and the ones this space offers, the ids a destination may name, the
 #	actions the toolset's list carries, the item and creature definitions a
-#	placement may name, and the conversations a person may carry. Everything the
+#	placement may name, the conversations a person may carry, and the entries of
+#	each conversation a choice may open. Everything the
 #	regions section holds for a space is here, including the two lists §4 keeps on
 #	the space - the people standing in it and the things placed in it - each a list
 #	of doors to the placement's own window rather than a form under the table.
@@ -326,6 +348,7 @@ func fill_space(space: Dictionary, address: Dictionary, context: Dictionary) -> 
 	start_check = _start_row(bool(context["is_start"]))
 	text_edit = _text_row(str(space.get("text", "")))
 	destinations = context["ids"]
+	talks = context.get("conversation_entries", {})
 	_choices_row(space, context)
 	_people_rows(space)
 	_things_rows(space)
@@ -361,15 +384,25 @@ func edited() -> Dictionary:
 		for choice in choice_rows:
 			var label = _typed(choice["label"])
 			var goto = str(choice["goto"])
-			if label == "" and goto == "":
+			var conversation = str(choice["conversation"])
+			if label == "" and goto == "" and conversation == "":
 				continue
 			# The row draws a choice's two halves and the row it was filled from is
 			# the rest of them, so a key it does not draw - `requires`, what a
 			# choice asks of the play-through before it is offered - rides through
 			# as it came rather than coming off a choice the author only reworded.
+			# Where the row leads is this form's own, though, and stated one way:
+			# a space's id, or a talk with the entry it opens on - none, its first.
 			var row_option = choice["held"].duplicate(true)
 			row_option["label"] = label
-			row_option["goto"] = goto
+			for key in ["goto", "conversation", "entry"]:
+				row_option.erase(key)
+			if conversation != "":
+				row_option["conversation"] = conversation
+				if str(choice["entry"]) != "":
+					row_option["entry"] = str(choice["entry"])
+			else:
+				row_option["goto"] = goto
 			out["options"].append(row_option)
 		return out
 	out["name"] = _typed(name_edit)
@@ -646,8 +679,17 @@ func _add_choice(label: String, goto: String, context: Dictionary, held = {}) ->
 	var destination = OptionButton.new()
 	destination.clip_text = true
 	destination.rect_min_size = Vector2(DESTINATION_WIDTH, 0)
-	destination.hint_tooltip = "The space the player is taken to when they pick this"
+	destination.hint_tooltip = "Where the player is taken when they pick this: " \
+		+ "a space in the module, or a conversation it starts"
 	line_row.add_child(destination)
+	# What a conversation choice opens on: its first entry, or one the author picked
+	# by the words a player hears. It shows only for a choice that starts a talk.
+	var entry_picker = OptionButton.new()
+	entry_picker.clip_text = true
+	entry_picker.rect_min_size = Vector2(DESTINATION_WIDTH, 0)
+	entry_picker.hint_tooltip = "The entry the talk opens on"
+	entry_picker.visible = false
+	line_row.add_child(entry_picker)
 	var mark = Label.new()
 	mark.text = "nowhere"
 	mark.hint_tooltip = "No space in this module has this id, so the choice goes nowhere"
@@ -657,7 +699,7 @@ func _add_choice(label: String, goto: String, context: Dictionary, held = {}) ->
 	# the window on the space the player is taken to.
 	var open = Button.new()
 	open.text = "Open"
-	open.hint_tooltip = "Opens the space this choice leads to in its own window"
+	open.hint_tooltip = "Opens what this choice leads to in its own window"
 	line_row.add_child(open)
 	var remove = Button.new()
 	remove.text = "Remove"
@@ -666,38 +708,90 @@ func _add_choice(label: String, goto: String, context: Dictionary, held = {}) ->
 	# What the row was filled from, so the keys it does not draw go back as they
 	# came rather than being dropped by a reworded choice.
 	var kept = held.duplicate(true) if typeof(held) == TYPE_DICTIONARY else {}
-	var choice = {"label": label_edit, "destination": destination, "goto": goto, "mark": mark,
+	var choice = {"label": label_edit, "destination": destination, "goto": goto,
+		"conversation": str(kept.get("conversation", "")),
+		"entry": str(kept.get("entry", "")),
+		"entry_picker": entry_picker, "mark": mark,
 		"open": open, "line": line_row, "held": kept}
 	choice_rows.append(choice)
+	# The entry picker is fitted like a definition picker: as wide as the words its
+	# own menu holds, and no wider than a third of the row.
+	picker_rows.append({"picker": entry_picker, "source": "entries"})
 	_fill_destinations(choice, context["ids"])
+	if str(choice["conversation"]) != "":
+		entry_picker.visible = true
+		_fill_entries(choice)
+	entry_picker.get_popup().connect("id_pressed", self, "_on_entry_picked", [choice])
 	open.connect("pressed", self, "_on_destination_open", [choice])
 	remove.connect("pressed", self, "_on_remove_choice", [choice])
 	_refresh_choice_count()
 	return choice
 
 
-# What a choice may be pointed at: every space in the module, and then what the
-# record says when that is not one of them. A destination naming a space that is
-# not there yet is a place to work towards, not a mistake to erase - and a choice
-# with none at all says so rather than reading as a space called "". The field
-# keeps the picker's own list of items, so the one it shows is the one it picked.
+# What a choice may be pointed at: every space in the module, then every
+# conversation it holds, then what the record says when that is not one of them. A
+# destination naming a space, or a talk naming a conversation, that is not there
+# yet is a place to work towards, not a mistake to erase - and a choice with none
+# at all says so rather than reading as a space called "". The field keeps the
+# picker's own list of items, so the one it shows is the one it picked; each item
+# carries where it leads as {kind, id}, a space's kind "space" and a talk's "talk".
 func _fill_destinations(choice: Dictionary, ids: Array) -> void:
 	var goto = str(choice["goto"])
+	var conversation = str(choice["conversation"])
 	var destination = choice["destination"]
 	destination.clear()
 	var at = -1
 	for index in range(ids.size()):
-		destination.add_item(str(ids[index]), index)
-		destination.set_item_metadata(index, str(ids[index]))
-		if str(ids[index]) == goto:
+		var id = str(ids[index])
+		destination.add_item(id, index)
+		destination.set_item_metadata(index, {"kind": "space", "id": id})
+		if conversation == "" and id == goto:
 			at = index
+	for resref in talks.keys():
+		var index = destination.get_item_count()
+		var name = str(resref)
+		destination.add_item(TALK_PREFIX + name, index)
+		destination.set_item_metadata(index, {"kind": "talk", "id": name})
+		if name == conversation:
+			at = index
+	if at < 0 and conversation != "":
+		at = destination.get_item_count()
+		destination.add_item(TALK_PREFIX + conversation, at)
+		destination.set_item_metadata(at, {"kind": "talk", "id": conversation})
 	if at < 0:
 		at = destination.get_item_count()
 		destination.add_item(NO_DESTINATION_TEXT if goto == "" else goto, at)
-		destination.set_item_metadata(at, goto)
+		destination.set_item_metadata(at, {"kind": "space", "id": goto})
 	destination.selected = at
 	destination.get_popup().connect("id_pressed", self, "_on_destination_picked", [choice])
 	_mark_destination(choice, ids)
+
+
+# What the entries of a conversation choice's picker say: the first entry as the
+# answer that always exists, then each entry by the words a player hears. An entry
+# the record names that the conversation no longer holds is kept as it stands, so
+# reworded choices are not silently repointed; the document refuses it on save.
+func _fill_entries(choice: Dictionary) -> void:
+	var picker = choice["entry_picker"]
+	var resref = str(choice["conversation"])
+	var entries = talks.get(resref, [])
+	picker.clear()
+	picker.add_item(FIRST_ENTRY_TEXT, 0)
+	picker.set_item_metadata(0, "")
+	var at = 0
+	for index in range(entries.size()):
+		var entry = entries[index]
+		var id = str(entry.get("id", ""))
+		var line = str(entry.get("line", ""))
+		picker.add_item(line if line != "" else id, index + 1)
+		picker.set_item_metadata(index + 1, id)
+		if id == str(choice["entry"]):
+			at = index + 1
+	if at == 0 and str(choice["entry"]) != "":
+		at = picker.get_item_count()
+		picker.add_item(str(choice["entry"]), at)
+		picker.set_item_metadata(at, str(choice["entry"]))
+	picker.selected = at
 
 
 #FUNCTION: The room a choice's destination takes
@@ -714,10 +808,10 @@ func _fit_destinations() -> void:
 	var first = choice_rows[0]["destination"]
 	var font = first.get_font("font")
 	var texts = []
-	for destination in destinations:
-		texts.append(str(destination))
 	for choice in choice_rows:
-		texts.append(choice["destination"].text)
+		var picker = choice["destination"]
+		for index in range(picker.get_item_count()):
+			texts.append(picker.get_item_text(index))
 	var widest = ""
 	var widest_width = -1.0
 	for text in texts:
@@ -809,30 +903,68 @@ func _room_width() -> float:
 	return room.rect_size.x if room != null else rect_size.x
 
 
-# A choice whose destination names no space says so beside the id it names rather
-# than reading as one that is there. The document keeps it - an author may work a
-# space ahead of the space it leads to - and the rules refuse the save until it
-# names a space that exists. Open has nowhere to go for the same reason, so it is
-# disabled while the mark is up.
+# A choice whose destination names no space, or whose talk names no conversation,
+# says so beside it rather than reading as one that is there. The document keeps it
+# - an author may work a space, or a dialogue, ahead of the one it leads to - and
+# the rules refuse the save until it names one that exists. Open has nowhere to go
+# for the same reason, so it is disabled while the mark is up.
 func _mark_destination(choice: Dictionary, ids: Array) -> void:
+	var conversation = str(choice["conversation"])
+	if conversation != "":
+		choice["mark"].visible = not talks.has(conversation)
+		choice["mark"].hint_tooltip = "No conversation in this module has this resref, so the choice leads into nothing"
+		choice["open"].disabled = not talks.has(conversation)
+		return
 	var goto = str(choice["goto"])
 	var known = goto != "" and ids.has(goto)
 	choice["mark"].visible = goto != "" and not known
+	choice["mark"].hint_tooltip = "No space in this module has this id, so the choice goes nowhere"
 	choice["open"].disabled = not known
 
 
+# The picker said where the choice leads. A space takes the row to that space; a
+# talk starts the conversation, which opens on its first entry until an entry is
+# picked, so the entry picker stands beside it from then on.
 func _on_destination_picked(index: int, choice: Dictionary) -> void:
 	var destination = choice["destination"]
-	choice["goto"] = str(destination.get_item_metadata(index))
+	var picked = destination.get_item_metadata(index)
+	var kind = str(picked.get("kind", "")) if typeof(picked) == TYPE_DICTIONARY else "space"
+	var id = str(picked.get("id", "")) if typeof(picked) == TYPE_DICTIONARY else str(picked)
+	if kind == "talk":
+		choice["conversation"] = id
+		choice["goto"] = ""
+		choice["entry"] = ""
+		choice["entry_picker"].visible = true
+		_fill_entries(choice)
+	else:
+		choice["conversation"] = ""
+		choice["entry"] = ""
+		choice["goto"] = id
+		choice["entry_picker"].visible = false
 	destination.selected = index
 	_mark_destination(choice, destinations)
+	_fit_destinations()
 	_on_changed()
 
 
-# The Open beside a destination: the window on the space the choice leads to.
-# The form holds no document, so it says which space was asked for and nothing
-# else; the window the form is in finds it and opens it.
+# The entry picker said which entry the talk opens on; "" is the first one, which
+# a file writes by leaving `entry` out.
+func _on_entry_picked(index: int, choice: Dictionary) -> void:
+	var picker = choice["entry_picker"]
+	choice["entry"] = str(picker.get_item_metadata(index))
+	picker.selected = index
+	_on_changed()
+
+
+# The Open beside a destination: the window on the space the choice leads to, or on
+# the conversation it starts. The form holds no document, so it says which reference
+# was asked for and nothing else; the window the form is in finds it and opens it.
 func _on_destination_open(choice: Dictionary) -> void:
+	var conversation = str(choice["conversation"])
+	if conversation != "":
+		if talks.has(conversation):
+			emit_signal("reference_opened", "conversations", conversation)
+		return
 	var goto = str(choice["goto"])
 	if goto == "" or not destinations.has(goto):
 		return
@@ -1126,9 +1258,10 @@ func _things_rows(space: Dictionary) -> void:
 #Returns: nothing
 #Notes: A person is the tag the module places them under, the creature definition
 #	they were made from, the words the placement carries over it, and their kit; a
-#	thing is the item definition it names, how many, and what it holds. What a
-#	placement holds is a list of placements in turn, drawn in the same table as a
-#	space's own, and each of those rows opens its own window.
+#	thing is the item definition it names, how many, whether a player may carry it
+#	off, and what it holds. What a placement holds is a list of placements in turn,
+#	drawn in the same table as a space's own, and each of those rows opens its own
+#	window.
 func fill_placement(placement_kind: String, record: Dictionary, address: Dictionary,
 		context: Dictionary) -> void:
 	clear()
@@ -1165,6 +1298,7 @@ func fill_placement(placement_kind: String, record: Dictionary, address: Diction
 			"The item definition this placement names"), "items",
 			str(record.get("id", "")))
 		quantity_edit = _quantity_row(record.get("quantity"))
+		takeable_check = _takeable_row(bool(record.get("takeable", false)))
 		_placement_list_rows("Contents", "thing", "What this one holds, nested",
 			"Nothing inside it yet - press Add thing to put something in",
 			_objects_of(record, "contents"), path + ["contents"])
@@ -1174,12 +1308,15 @@ func fill_placement(placement_kind: String, record: Dictionary, address: Diction
 
 #FUNCTION: What the author has made of one placement
 #Returns: {fields}: the keys the record takes from its own rows - a person's id,
-#	creature and, when written, name and conversation; a thing's id and quantity
+#	creature and, when written, name and conversation; a thing's id, quantity and
+#	takeable
 #Notes: A word left blank is left out, so the window erases it from the record
 #	rather than writing an empty one. A quantity that is not a whole number is
-#	handed over as it stands and the document refuses it in its own words. What the
-#	placement holds is not read here: that list is the session tree's own, added to
-#	and taken out of by the windows the rows open.
+#	handed over as it stands and the document refuses it in its own words. A thing
+#	nobody may pick up states nothing: `takeable` is written where the box is
+#	ticked and erased where it is not, so unticking it is how an author puts a
+#	thing down again. What the placement holds is not read here: that list is the
+#	session tree's own, added to and taken out of by the windows the rows open.
 func placement_edited() -> Dictionary:
 	var fields = {}
 	if kind == "person":
@@ -1196,6 +1333,8 @@ func placement_edited() -> Dictionary:
 		var quantity = _typed(quantity_edit)
 		if quantity != "":
 			fields["quantity"] = int(quantity) if quantity.is_valid_integer() else quantity
+		if takeable_check != null and takeable_check.pressed:
+			fields["takeable"] = true
 	return {"fields": fields}
 
 
@@ -1307,6 +1446,22 @@ func _quantity_row(value) -> LineEdit:
 	return edit
 
 
+# Whether a player may pick this thing up: a box, and nothing where it is unticked
+# (ModuleSchemas.md §4, `takeable`). The converted module's own answer is on it -
+# what the source held inside something is a player's to carry, and what the area
+# placed stands where it is - so the box is how an author changes their mind about
+# one placement rather than how the flag is put there in the first place.
+func _takeable_row(value: bool) -> CheckBox:
+	var check = CheckBox.new()
+	check.text = "A player may pick this up"
+	check.pressed = value
+	check.hint_tooltip = ("Unticked, the thing stands where it is: a room offers Take " +
+		"on what the module says is a player's to carry")
+	check.connect("toggled", self, "_on_changed")
+	row(self, "Takeable", "Whether a player may carry this thing off").add_child(check)
+	return check
+
+
 # A definition picked rather than typed: an item or a creature, by the ids the
 # module defines, with what the record says beyond them kept and marked. A
 # conversation is picked the same way, by the resrefs the document's entry spaces
@@ -1354,7 +1509,7 @@ func _open_hint(source: String) -> String:
 	if source == "creatures":
 		return "Opens this creature definition in its own window"
 	if source == "conversations":
-		return "Opens this conversation's first entry in its own window"
+		return "Opens this conversation in its own window"
 	return ""
 
 

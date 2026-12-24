@@ -11,12 +11,16 @@
 #	    so the module can open
 #	  * space ids are unique across the whole module, because ModuleDocument
 #	    keeps one ids set for the document rather than one per location
-#	  * every option's goto names a space that exists
+#	  * every option's goto names a space that exists; a conversation reply that
+#	    ends the talk instead lands on the loader's leave token, which is the way
+#	    out rather than a space
 #	  * every ChangeLocation names a region, a location and a space that exist,
 #	    which is what manoeuvring between locations depends on
-#	A goto that crosses locations is counted and printed but does not fail: the
-#	document rules allow it, and at play time Game.get_node_by_name() searches
-#	only the current location's spaces and falls back to that location's first.
+#	A goto that crosses locations is counted and printed: the document rules
+#	allow it, and the game resolves it against the whole module, moving the
+#	player to the destination location (Game.change_node) exactly as a
+#	ChangeLocation action would. A module may still travel through a space whose
+#	own ChangeLocation does it, which is why every one of those is checked too.
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    -s res://test_scripts/shipped_modules_test.gd
@@ -86,6 +90,10 @@ func _check_module(path: String) -> void:
 	var duplicate_ids = 0
 	var gotos = []
 	var change_targets = []
+	# A reply that ends the talk is the loader's leave token rather than a space:
+	# it is the way out of a conversation, and only an entry space may offer it.
+	var leaves = 0
+	var stray_leaves = 0
 
 	for region in regions:
 		for location in region.contained_subLocations:
@@ -100,6 +108,11 @@ func _check_module(path: String) -> void:
 				if space.is_starting_locale:
 					starts += 1
 				for destination in space.destinations_array:
+					if destination == ModuleDocument.LEAVE_TALK_TOKEN:
+						leaves += 1
+						if str(space.conversation) == "":
+							stray_leaves += 1
+						continue
 					gotos.append({"from": place, "goto": destination})
 				if space.locale_action == "ChangeLocation":
 					change_targets.append({"from": place, "params": space.locale_action_params})
@@ -117,6 +130,8 @@ func _check_module(path: String) -> void:
 			crossing += 1
 	_check(unknown_gotos == 0,
 		"%s resolves every goto (%d options)" % [file_name, gotos.size()])
+	_check(stray_leaves == 0,
+		"%s offers the talk's way out only from a conversation entry (%d)" % [file_name, leaves])
 
 	#Manoeuvring: each ChangeLocation must name a place that exists, or the game
 	#reports a module error on screen instead of moving the player.
