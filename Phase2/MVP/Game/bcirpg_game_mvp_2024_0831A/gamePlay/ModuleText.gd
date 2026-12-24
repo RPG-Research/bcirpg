@@ -121,6 +121,7 @@ static func space_text(text: String, occupants, provisions, creatures, items) ->
 #Params: provisions - the things the space states, or anything where it states
 #	none
 #	items - {item id: definition}
+#	opening - the words the line is built in, with one %s for the list
 #Returns: the lines a space says about the things in it, or [] where it says
 #	nothing about them
 #Notes: One line, because a thing is not a person: each thing the space holds is
@@ -131,7 +132,10 @@ static func space_text(text: String, occupants, provisions, creatures, items) ->
 #	could read. What a container holds is the container's business and is not
 #	read out with it: it is read when the container is opened, and this is the
 #	line that screen builds its own with (holds_of, Game.show_contents).
-static func what_lines(provisions, items) -> Array:
+#	The opening words are the caller's, because the same list is read two ways: a
+#	room says what is here and a character says what they carry, and the list of
+#	names is the same construction either way (Game.CARRYING_LINE).
+static func what_lines(provisions, items, opening := "You can see: %s.") -> Array:
 	if typeof(provisions) != TYPE_ARRAY:
 		return []
 	var held = []
@@ -143,13 +147,15 @@ static func what_lines(provisions, items) -> Array:
 			held.append(shown)
 	if held.empty():
 		return []
-	return ["You can see: %s." % _and_list(held)]
+	return [opening % _and_list(held)]
 
 
 #FUNCTION: What in a space can be asked to do something
 #Params: provisions - the things the space states, or anything where it states
 #	none
 #	items - {item id: definition}
+#	extra_verbs - {definition id: [{id, label}]} for the verbs the game itself
+#	puts on a thing where the holder gives them one, or {} where it gives none
 #Returns: one {id, name, verbs} per thing the module wrote replies for, in the
 #	order the space states them, or [] where it wrote none
 #Notes: A thing earns an option of its own only when the module wrote it
@@ -174,7 +180,16 @@ static func what_lines(provisions, items) -> Array:
 #	at a chest is not also looking at what is inside it. Opening it is what looks
 #	inside (holds_of, Game.show_contents), and what is offered there is this same
 #	reading of the contents, one holder in.
-static func doable(provisions, items) -> Array:
+#	The game's own verbs are counted here rather than the callers adding a button
+#	of their own, because whether a thing earns a button at all is the question
+#	this function answers: a thing the module wrote nothing about can still be
+#	asked to do something where the holder lets it be - a thing in a room the
+#	module says is a player's to carry off, a thing the character is carrying -
+#	and it earns its button on the same rule as any other, out of the one list of
+#	its verbs (Game._holder_verbs, ScriptsAndState.md §5). They come after the
+#	module's own, the definition's replies read first and what can be done with
+#	the thing where it lies after them.
+static func doable(provisions, items, extra_verbs = {}) -> Array:
 	if typeof(provisions) != TYPE_ARRAY:
 		return []
 	var offered = []
@@ -186,6 +201,9 @@ static func doable(provisions, items) -> Array:
 		if id == "" or seen.has(id):
 			continue
 		var verbs = verbs_of(id, items)
+		var added = extra_verbs.get(id) if typeof(extra_verbs) == TYPE_DICTIONARY else null
+		if typeof(added) == TYPE_ARRAY:
+			verbs = verbs + added
 		if verbs.empty():
 			continue
 		seen[id] = true
@@ -293,39 +311,56 @@ static func examine_text(item_id: String, items) -> String:
 	return _default_text(_item_definition(item_id, items).get("description"))
 
 
+#FUNCTION: One of a thing's uses, as the module states it
+#Params: item_id - the id of the definition the thing was placed from
+#	use_id - the verb, which is the id of one of the definition's uses
+#	items - {item id: definition}
+#Returns: the use's own record - {id, description?, resolution?, effect?,
+#	consumes?, ...} as the format states it (ItemSchemas.md §8) - or {} where the
+#	definition has no such use
+#Notes: The record itself, for the caller that has to act on what the use says
+#	rather than read it out: a use is a verb with an effect behind it, and what
+#	the effect is (resolution, effect.stats, effect.amount, consumes) is the
+#	game's business where the words are this file's (use_text, Game._use).
+static func use_of(item_id: String, use_id: String, items) -> Dictionary:
+	var uses = _item_definition(item_id, items).get("uses")
+	if typeof(uses) != TYPE_ARRAY:
+		return {}
+	for use in uses:
+		if typeof(use) != TYPE_DICTIONARY:
+			continue
+		if str(use.get("id", "")).strip_edges() == use_id:
+			return use
+	return {}
+
+
 #FUNCTION: What a use says when the thing is asked to do it
 #Params: item_id - the id of the definition the thing was placed from
 #	use_id - the verb, which is the id of one of the definition's uses
 #	items - {item id: definition}
-#Returns: the words the module wrote for that use, or "" where it wrote none,
-#	or where the definition has no such use
+#	which - the message to read: "success", "failure" or "empty"
+#Returns: the words the module wrote for that use and that message, or "" where
+#	it wrote none, or where the definition has no such use
 #Notes: A use carries up to three messages - success, failure, empty - each
-#	genre-mapped on its own (ItemSchemas.md §8). This reads the one the game can
-#	reach: nothing here rolls, so failure has no way to arrive, and nothing
-#	counts a pool yet, so neither has empty (#128). A use with no success message
+#	genre-mapped on its own (ItemSchemas.md §8). Two of them are the game's to
+#	reach: a use of a carried thing resolves its effect and answers with what the
+#	module wrote for it coming off - success - or, where the pool it draws on is
+#	spent, with the words for there being nothing left - empty. Nothing here
+#	rolls, so failure has no way to arrive (#128's tail). A use with no message
 #	answers with nothing here, which is not the same as the use going unoffered:
 #	a module may state a verb and no words, and the game answers for the gap
 #	itself (uses_of, Game.show_verb).
 #	{Name} is written where the module wants the thing's name said, since the
 #	words are the definition's and the name is too, so it is put to the name
 #	here - the one place a use's words are read.
-static func use_text(item_id: String, use_id: String, items) -> String:
-	var uses = _item_definition(item_id, items).get("uses")
-	if typeof(uses) != TYPE_ARRAY:
+static func use_text(item_id: String, use_id: String, items, which := "success") -> String:
+	var described = use_of(item_id, use_id, items).get("description")
+	if typeof(described) != TYPE_DICTIONARY:
 		return ""
-	for use in uses:
-		if typeof(use) != TYPE_DICTIONARY:
-			continue
-		if str(use.get("id", "")).strip_edges() != use_id:
-			continue
-		var described = use.get("description")
-		if typeof(described) != TYPE_DICTIONARY:
-			return ""
-		var said = _default_text(described.get("success"))
-		if said == "":
-			return ""
-		return said.replace(NAME_TOKEN, thing_name(item_id, items))
-	return ""
+	var said = _default_text(described.get(which))
+	if said == "":
+		return ""
+	return said.replace(NAME_TOKEN, thing_name(item_id, items))
 
 
 #FUNCTION: The words a module wrote in one field
@@ -404,7 +439,7 @@ static func here_lines(occupants, definitions) -> Array:
 	for person in occupants:
 		if typeof(person) != TYPE_DICTIONARY:
 			continue
-		var shown = _person_name(person, definitions)
+		var shown = person_name(person, definitions)
 		if shown == "":
 			unnamed += 1
 		elif _person_conversation(person, definitions) != "":
@@ -435,7 +470,10 @@ static func _sentence(text: String) -> String:
 
 # What a player is shown for a person: what the area typed over the blueprint,
 # and the definition's words where the area typed none.
-static func _person_name(person: Dictionary, definitions) -> String:
+#	Public because the name is not only a room's business: a fight says who is
+#	facing the player, and it must be the same name the room's own line uses
+#	(Game._opponent_for), so there is one answer to what a person is called.
+static func person_name(person: Dictionary, definitions) -> String:
 	if person.has("name"):
 		return str(person["name"]).strip_edges()
 	var definition = _definition(person, definitions)

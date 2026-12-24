@@ -1,7 +1,7 @@
 #ITEM INSTANCE:
 #	One runtime item and where it is (ItemSchemas.md §5):
 #	{ id, definition_id, source_module, quantity, charges_current, equipped,
-#	container_contents, snapshot, placement }.
+#	takeable, container_contents, snapshot, placement }.
 #	Instances are created by the game, never authored, so this file only checks
 #	them — during the character's inventory (#126, the character is the
 #	container, so an entry states no placement) and during a save's world
@@ -42,6 +42,13 @@ static func validate(record, path: String, ids: Dictionary, errors: Array,
 		errors.append(path + ".charges_current: not a number")
 	if record.has("equipped") and typeof(record["equipped"]) != TYPE_BOOL:
 		errors.append(path + ".equipped: not a bool")
+	#Whether a player may carry this off where it stands. It is the placement's
+	#	flag, not the definition's: what the module says about a placement is what
+	#	a room reads (ModuleSchemas.md §4's `takeable`), and it travels onto the
+	#	instance so a save remembers it and so a thing put down can be picked up
+	#	again (Game._holder_verbs).
+	if record.has("takeable") and typeof(record["takeable"]) != TYPE_BOOL:
+		errors.append(path + ".takeable: not a bool")
 	if record.has("snapshot") and typeof(record["snapshot"]) != TYPE_DICTIONARY:
 		errors.append(path + ".snapshot: not an object")
 	if record.has("container_contents"):
@@ -59,7 +66,9 @@ static func validate(record, path: String, ids: Dictionary, errors: Array,
 #Params: the list, its JSON path, the errors array
 #Returns: Nothing
 #Notes: Contents are inline records — nothing addresses them, so they need no
-#	id and state no placement of their own.
+#	id and state no placement of their own. What one of them holds is the same
+#	kind of list one level in (a chest's contents may hold a box of its own), so
+#	this is checked the same way there as here.
 static func _validate_contents(contents, path: String, errors: Array) -> void:
 	if typeof(contents) != TYPE_ARRAY:
 		errors.append(path + ": not an array")
@@ -77,6 +86,11 @@ static func _validate_contents(contents, path: String, errors: Array) -> void:
 		for field in ["quantity", "charges_current"]:
 			if record.has(field) and not is_number(record[field]):
 				errors.append(item_path + ".%s: not a number" % field)
+		if record.has("takeable") and typeof(record["takeable"]) != TYPE_BOOL:
+			errors.append(item_path + ".takeable: not a bool")
+		if record.has("container_contents"):
+			_validate_contents(record["container_contents"],
+				item_path + ".container_contents", errors)
 
 
 static func _validate_placement(placement, path: String, targets: Array,

@@ -18,10 +18,22 @@
 #	(playerCharacterTemplate.ensure_derived), so what reaches the message below
 #	is a character that carries none of them rather than one written as another
 #	system.
+#	What the character is wearing is read beside the sheet and never written into
+#	it: the game derives a capability per worn thing (ItemProjection) and hands
+#	them over, so a capability read by name here may be the character's own or one
+#	a thing carries -- and the two tallies a fight rolls are the character's own
+#	value plus what they are holding, which is "attack as a stat" without a
+#	shield's bonus ever reaching player_capabilities.
 
 extends Reference
 
 const HEALTH_CAP = "Health"
+
+#The capabilities the two tallies are the character's own part of: attack is
+#	Strength and defence is Agility, which is what a fight rolled before an item
+#	could be held (ExtendedConflict).
+const ATTACK_CAP = "ST"
+const DEFENCE_CAP = "AG"
 
 #The playerCharacterTemplate being read (PlayerCharacter.pc).
 var _pc
@@ -31,12 +43,20 @@ var _pc
 #	copied, so what a conflict spends is in the save and outlives the session.
 var _state
 
+#The capabilities the character's worn things project, derived by the game as the
+#	fight starts (ItemProjection). Read-only here and never written into the
+#	sheet: a fight asks what a thing is worth, it does not put it on the character.
+var _worn = []
+
 #FUNCTION: Init
-#Params: the playerCharacterTemplate to read, and the play state to keep the
-#	character's hit points in
-func _init(pc, state):
+#Params: the playerCharacterTemplate to read, the play state to keep the
+#	character's hit points in, and what the character is wearing, as capabilities
+#	(optional: a caller with no items to hand over, as a test makes one, reads
+#	the sheet alone)
+func _init(pc, state, worn = []):
 	_pc = pc
 	_state = state
+	_worn = worn if typeof(worn) == TYPE_ARRAY else []
 
 #FUNCTION: Find start problem
 #Params: Array of capability names the conflict needs
@@ -65,16 +85,51 @@ func find_start_problem(required_caps: Array) -> String:
 
 #FUNCTION: Has capability
 #Params: capability name
-#Returns: true when the PC has a capability with that name
+#Returns: true when the PC has a capability with that name, of their own or worn
 func has_cap(cap_name: String) -> bool:
 	return _find_cap(cap_name) != null
 
 #FUNCTION: Get percent
 #Params: capability name
 #Returns: score + modifier for that capability
+#Notes: Answered of a capability the character's own sheet carries or of one a
+#	worn thing projects, so a fight reads a thing by name exactly as it reads the
+#	character (ItemProjection).
 func get_percent(cap_name: String) -> int:
 	var cap = _require_cap(cap_name)
 	return int(cap.score) + int(cap.modifier)
+
+#FUNCTION: What the character attacks with
+#Returns: their own attack, plus what they are holding
+#Notes: "Attack as a stat": the character's Strength, which is the number a
+#	fight's attack roll was made of, plus the score and modifier of every
+#	projected capability carrying attack -- a weapon's own worth, which is the
+#	character's skill with it where the module names one and the flat adjustment
+#	the definition states where it does not (ItemProjection).
+#	A capability of the sheet's own carrying attack is not counted: a fight's own
+#	attack is the character's Strength and always was, and `attack` on a sheet row
+#	is a fact about the character's kit that the conversion has yet to put
+#	anywhere (#122).
+func attack_percent() -> int:
+	var total = get_percent(ATTACK_CAP)
+	for cap in _worn:
+		if cap != null and cap.attack:
+			total = total + int(cap.score) + int(cap.modifier)
+	return total
+
+#FUNCTION: What the character defends with
+#Returns: their own defence, plus every capability carrying defend
+#Notes: The character's Agility, which is the number an attack against them was
+#	rolled against, plus every capability in the view carrying defend -- the
+#	sheet's own rows, which is the very tally set_defense() derives, and the
+#	defence every worn thing projects. An unarmoured character comes to their
+#	Agility, which is the roll the fight made before anything could be worn.
+func defence_percent() -> int:
+	var total = get_percent(DEFENCE_CAP)
+	for cap in _capabilities():
+		if cap != null and cap.defend:
+			total = total + int(cap.score) + int(cap.modifier)
+	return total
 
 #FUNCTION: Get HP
 #Params: none
@@ -102,11 +157,27 @@ func get_hp() -> int:
 func take_damage(damage: int) -> void:
 	_state["hp"] = max(0, _require_hp() - damage)
 
+#FUNCTION: Every capability the fight can read (internal)
+#Returns: the character's own capabilities, then what they are wearing
+#Notes: One view, so that everything read by name here -- _find_cap, has_cap,
+#	get_percent, and the defence tally -- reads a worn thing exactly as it reads
+#	a row of the sheet, with no caller asked which of the two it means.
+func _capabilities() -> Array:
+	var caps = []
+	if _pc != null and typeof(_pc.player_capabilities) == TYPE_ARRAY:
+		caps = caps + _pc.player_capabilities
+	return caps + _worn
+
+
 #FUNCTION: Find capability (internal)
 #Params: capability name
 #Returns: the matching Char_Capability, or null when there is none
+#Notes: The character's own sheet first, so a capability it carries answers for
+#	that name and a worn thing cannot take its place. Case-insensitively
+#	("Health" == "HEALTH"), because the module and the sheet need not agree on
+#	how a name is spelled.
 func _find_cap(cap_name: String):
-	for cap in _pc.player_capabilities:
+	for cap in _capabilities():
 		if cap != null and str(cap.name).to_upper() == cap_name.to_upper():
 			return cap
 	return null

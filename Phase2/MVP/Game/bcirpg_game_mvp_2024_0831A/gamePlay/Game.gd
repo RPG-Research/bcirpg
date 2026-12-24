@@ -29,6 +29,15 @@ const GameSave = preload("res://gamePlay/GameSave.gd")
 const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
 #Where module documents live, and how a save's module is found again (#136).
 const ModuleLocations = preload("res://gamePlay/ModuleLocations.gd")
+#The shape one of the play-through's own things has, and the checks it is held
+#	to (#125, #126; ItemSchemas.md §5). The same file the character document and
+#	the save validate through, so what the game lays out is what they read.
+const ItemInstance = preload("res://gamePlay/ItemInstance.gd")
+
+#What a worn thing is worth to a fight, derived from the definitions this module
+#	holds (ItemProjection).
+const ItemProjection = preload("res://gamePlay/ItemProjection.gd")
+
 #Fills in the tokens a module names the character with, and the genre's words.
 const ModuleText = preload("res://gamePlay/ModuleText.gd")
 
@@ -118,6 +127,60 @@ const NOTHING_YET := "You %s %s. Nothing happens."
 #	one - what the thing holds, which is on the page below it.
 const OPENED := "You open %s."
 
+#Name: TAKE_VERB, DROP_VERB, EQUIP_VERB, UNEQUIP_VERB
+#Use: the verbs the game puts on a thing of its own, where the holder lets it be
+#	asked to do them - as against the ones the module states, which are the
+#	definition's own uses (ModuleText.uses_of). The module has no words for any
+#	of these and no ids either, so they are named here as EXAMINE_VERB and
+#	OPEN_VERB are, and the option that reaches them carries the id this names.
+#	Which holder gives which: a thing standing in a room the module says is a
+#	player's to carry off can be Taken, and a thing the character is carrying can
+#	be Dropped and - where its definition states an `equip` aspect - Equipped or
+#	put away again (ItemSchemas.md §5's placement, §12; _holder_verbs).
+const TAKE_VERB := "take"
+const DROP_VERB := "drop"
+const EQUIP_VERB := "equip"
+const UNEQUIP_VERB := "unequip"
+
+#Name: INVENTORY_LABEL, INVENTORY_TOKEN
+#Use: what the character is carrying, as one option in the room they are in and
+#	the destination that opens it (show_inventory). A page in the room rather
+#	than a second window, so the keyboard reaches it the way it reaches
+#	everything else: Tab to it, Enter on it. The token follows the convention
+#	THING_TOKEN states - a word no space id begins with, then nothing, because
+#	there is nothing to say which character's inventory.
+const INVENTORY_LABEL := "Inventory"
+const INVENTORY_TOKEN := "INVENTORY:"
+
+#What the game's own verbs are answered with: the verb, and the thing its name
+#	calls it - "You take a potion." - as NOTHING_YET answers a use the module
+#	wrote no words for. The module wrote neither the verb nor its answer, so the
+#	game says both, in the room's own voice (ModuleText.thing_name).
+const TAKEN := "You take %s."
+const DROPPED := "You put %s down."
+const EQUIPPED := "You ready %s."
+const UNEQUIPPED := "You put %s away."
+
+#What the page about what the character carries says, and the words its list is
+#	built in: the same line a room's things are read out with, one noun over -
+#	ModuleText.what_lines takes the opening and this is the character's
+#	(Game.show_inventory).
+const CARRYING_LINE := "You are carrying: %s."
+
+#What a carried thing's use is answered with, where the module wrote nothing:
+#	the verb and the thing, as NOTHING_YET reads, but saying only what happened
+#	- the use came off - rather than that nothing did, which is no longer true of
+#	a use whose effect the game resolves (Game._use).
+const USED := "You %s %s."
+#And where the pool the use draws on is spent: the thing, with the module's own
+#	words for an empty use where it wrote any (ModuleText.use_text's "empty").
+const NOTHING_LEFT := "There is nothing left of %s."
+#And where the use asks for something the game does not work out: a resolution
+#	that is a check or a contest rather than an automatic success, or an effect
+#	on a stat nothing applies yet. Said plainly, because the alternative is
+#	pretending the thing did something (#128's tail).
+const NOT_RESOLVED := "You %s %s. Nothing is resolved yet."
+
 #What the game adds to the room when the play-through's hit points are gone: the
 #	state itself and nothing more, in the room's own voice and after the room's
 #	own words, because the room still says what is here and what it offers and
@@ -153,9 +216,42 @@ var current_location = null
 var current_space = null
 
 #Name: instances
-#Use: The item instances the save owns (#127), in the shape ItemSchemas.md §5
-#	defines. Empty until #125 creates them; carried through save and load as-is.
+#Use: the things standing in the world this play-through is playing - one record
+#	per thing, in the shape ItemSchemas.md §5 defines and ItemInstance.gd checks,
+#	each carrying the placement it stands in. What a character carries is not
+#	here: it is on the character's own inventory, which travels in the character
+#	block of the save (ItemInstance.gd).
+#	Laid out when a play-through begins, from what the module states is in each
+#	space (_materialise_provisions), and the save's own list from then on: a game
+#	that resumes believes its save rather than laying the module's provisions out
+#	again, which is also what stops one provision materialising twice.
 var instances = []
+
+#Name: instance_counter
+#Use: how many instances this play-through has made, which is the number a new
+#	one's id ends in (_new_instance_id). A save addresses what is inside a
+#	container by that id, so a name is only ever given to something once: a game
+#	that resumes takes the count up past every id its save holds
+#	(_resume_instance_counter).
+var instance_counter = 0
+
+#Name: current_holder
+#Use: where the things on the page the player is looking at are held - the room
+#	they are standing in, or one of its things, down to the container they opened
+#	(_holder_of_room, _holder_with). The room is
+#	{"holder": "space", "region": id, "location": id, "space": id, "path": []},
+#	the chest inside the sack in that room is the same with
+#	"path": ["sack", "chest"], and what the character carries is
+#	{"holder": "inventory", "path": []} with the same reading of a path.
+#	The path names each step by the id of the definition it was placed from, and
+#	each step is read as ModuleText.holds_of reads a container's contents - the
+#	first where two alike stand in one holder - so the holder a button was built
+#	in is the holder the verb it reaches looks in, and a thing standing in a
+#	container is asked about where it lies rather than in the room's own list.
+#	A page that is not a holder's - a thing's own page, a conflict's screens -
+#	leaves this as it was, so the verbs on it still act on the things of the page
+#	the player came from.
+var current_holder = {}
 
 #Name: loaded_module
 #Use: {id, path, version} of the module document this game is playing, written
@@ -691,6 +787,10 @@ func runJSON_NodeBuilder(module_file_path:String)->Array:
 	loaded_module = _module_info(read.doc, module_file_path)
 	loaded_creatures = ModuleDocument.creature_definitions(read.doc)
 	loaded_items = ModuleDocument.item_definitions(read.doc)
+	#What the module states is in each space becomes the play-through's own things
+	#	before any space of it is shown, because a room says what is here out of
+	#	those and not out of the document (_materialise_provisions).
+	_materialise_provisions()
 	var nodeArray_JSON = ModuleDocument.starting_spaces(regionsArray)
 	if nodeArray_JSON.empty():
 		return _module_load_failed(module_file_path, ["no location holds the starting space"])
@@ -699,6 +799,904 @@ func runJSON_NodeBuilder(module_file_path:String)->Array:
 	_set_place(_region_holding(location), location, nodeArray_JSON)
 	show_space(start)
 	return nodeArray_JSON
+
+
+#FUNCTION: Lay the module's provisions out as the play-through's instances
+#Params: None
+#Returns: Nothing; Game.instances is what the module's spaces state is in them
+#Notes: A provision is what may exist in a space; an instance is a thing that is
+#	there, and this is where the second is made from the first - once, when a
+#	play-through begins (ItemSchemas.md §5: "a room 'having' a quiver of ten
+#	arrows means ten arrows can be found there, not that ten arrow objects exist
+#	before play begins"). One instance per provision, the whole stack under
+#	`quantity`, and what a container starts with kept inside the container's own
+#	record (§5's container_contents - nothing addresses those, so they need no id
+#	and state no placement of their own, ItemInstance._validate_contents).
+#	A game that resumes does not come here: what its save lists is the truth for
+#	it (load_game_save), and the module's provisions are where the play started
+#	rather than where it is. That is also what stops a provision materialising
+#	twice, and why this is the only caller of _instance_of.
+func _materialise_provisions() -> void:
+	instances = []
+	instance_counter = 0
+	for region in regionsArray:
+		for location in region.contained_subLocations:
+			for space in location.contained_subLocations:
+				var placement = _placement_at(region, location, space)
+				if placement.empty() or typeof(space.provisions) != TYPE_ARRAY:
+					continue
+				for provision in space.provisions:
+					if typeof(provision) != TYPE_DICTIONARY:
+						continue
+					instances.append(_instance_of(provision, placement))
+
+
+#FUNCTION: One provision as the instance the play-through holds
+#Params: the provision - {id, quantity?, takeable?, contents?} - and the
+#	placement of the room it stands in
+#Returns: the record, in the shape ItemSchemas.md §5 defines and ItemInstance.gd
+#	checks
+#Notes: `id` is this play-through's own name for the thing, because a save
+#	addresses what lies in a container by it and a module names one definition
+#	many times over: the three potions of one chest are three things with a name
+#	each. `charges_current` and `snapshot` are the two values §5 says an instance
+#	keeps of its own - the pool its uses draw on, taken from the definition's
+#	`charges.max`, and what it is called and says, taken from the module as it
+#	reads now - so that editing a definition does not change a game already being
+#	played (ItemSchemas.md §5's "Portability").
+func _instance_of(provision: Dictionary, placement: Dictionary) -> Dictionary:
+	var definition_id = str(provision.get("id", "")).strip_edges()
+	var instance = {"id": _new_instance_id(definition_id),
+		"definition_id": definition_id,
+		"source_module": _module_id(),
+		"placement": placement.duplicate(true)}
+	if provision.has("quantity"):
+		instance["quantity"] = provision["quantity"]
+	if _bool_field(provision, "takeable"):
+		instance["takeable"] = true
+	var charges = _definition_charges(definition_id)
+	if charges != null:
+		instance["charges_current"] = charges
+	var snapshot = _snapshot_of(definition_id)
+	if not snapshot.empty():
+		instance["snapshot"] = snapshot
+	var inside = _contents_of(provision)
+	if not inside.empty():
+		instance["container_contents"] = inside
+	return instance
+
+
+#FUNCTION: What the module says a container holds, as its instance keeps it
+#Params: the provision, whose own `contents` are the things the module puts
+#	inside it
+#Returns: the list an instance's `container_contents` holds, in the order the
+#	module states them
+#Notes: A record inside a container has no id: nothing addresses it while it
+#	lies there, and it becomes a thing in its own right - with a name of the
+#	play's making - only when the play takes it out (_carried_record). What it
+#	keeps of its own is what the game reads: the definition it is, the module it
+#	came from, how many of it there are, whether a player may carry it off, how
+#	many charges it starts with, and what is inside it. A container inside a
+#	container is the same work one provision in, which is as deep as the module's
+#	own shape goes - what a chest holds is the chest's business (ModuleText.
+#	holds_of).
+func _contents_of(provision: Dictionary) -> Array:
+	var contents = []
+	var listed = provision.get("contents")
+	if typeof(listed) != TYPE_ARRAY:
+		return contents
+	for nested in listed:
+		if typeof(nested) != TYPE_DICTIONARY:
+			continue
+		var definition_id = str(nested.get("id", "")).strip_edges()
+		var record = {"definition_id": definition_id, "source_module": _module_id()}
+		if nested.has("quantity"):
+			record["quantity"] = nested["quantity"]
+		if _bool_field(nested, "takeable"):
+			record["takeable"] = true
+		var charges = _definition_charges(definition_id)
+		if charges != null:
+			record["charges_current"] = charges
+		var inside = _contents_of(nested)
+		if not inside.empty():
+			record["container_contents"] = inside
+		contents.append(record)
+	return contents
+
+
+#FUNCTION: How many uses a definition's instances start with
+#Params: the id of the definition
+#Returns: the number its `aspects.charges.max` states, or null where it states no
+#	charges at all
+#Notes: The pool every use of a thing draws on (ItemSchemas.md §8 - "the pool
+#	all uses draw on"), which is a count and so the same in every system (§6). The
+#	definition states how many there are and the instance holds how many are
+#	left, because that is what a play spends (_spend_use). Null rather than 0 for
+#	a definition without the aspect: that is not a thing with no charges, it is a
+#	thing with nothing counted.
+func _definition_charges(definition_id: String):
+	var aspects = _item_definition(definition_id).get("aspects")
+	if typeof(aspects) != TYPE_DICTIONARY:
+		return null
+	var charges = aspects.get("charges")
+	if typeof(charges) != TYPE_DICTIONARY:
+		return null
+	if not ItemInstance.is_number(charges.get("max")):
+		return null
+	return int(charges["max"])
+
+
+#FUNCTION: What a definition is called and says, as the module reads now
+#Params: the id of the definition
+#Returns: {name, description?} - what an instance keeps of its own (§5's
+#	snapshot) - or {} where the module has no such definition
+#Notes: The same words the module's own readers give a thing (ModuleText.
+#	thing_name, examine_text), which is what makes a snapshot useful: a save
+#	reads a thing's name the same way whether it reads it off the module or off
+#	the copy the thing kept.
+func _snapshot_of(definition_id: String) -> Dictionary:
+	var snapshot = {}
+	if definition_id == "":
+		return snapshot
+	snapshot["name"] = ModuleText.thing_name(definition_id, loaded_items)
+	var described = ModuleText.examine_text(definition_id, loaded_items)
+	if described != "":
+		snapshot["description"] = described
+	return snapshot
+
+
+#FUNCTION: A definition, as the module states it
+#Params: the id of the item definition
+#Returns: the record the module holds for it, or {} where it holds none
+func _item_definition(definition_id: String) -> Dictionary:
+	if typeof(loaded_items) != TYPE_DICTIONARY:
+		return {}
+	var definition = loaded_items.get(definition_id)
+	return definition if typeof(definition) == TYPE_DICTIONARY else {}
+
+
+#FUNCTION: Whether a module's record states a flag truly
+#Params: the record, and the name of the field
+#Returns: true only where the field is there and is the boolean true
+#Notes: A field the module wrote as something else - a hand-written module's
+#	"takeable": "yes" - is read as absent rather than converted, because bool() on
+#	a string is not a reading of the module's meaning but a guess at it.
+func _bool_field(record: Dictionary, field: String) -> bool:
+	var value = record.get(field)
+	return typeof(value) == TYPE_BOOL and bool(value)
+
+
+#FUNCTION: The id of the module being played
+#Params: None
+#Returns: it, as the save names it (#129)
+func _module_id() -> String:
+	return str(loaded_module.get("id", ""))
+
+
+#FUNCTION: A name for a new instance
+#Params: the id of the definition it is made from
+#Returns: a name no other instance of this play-through holds
+#Notes: The definition's id and the count of the play's instances after it: a
+#	name that says what the thing is, and that cannot be given twice while the
+#	count only goes up (instance_counter). What carries it is a save, which
+#	addresses what a container holds by it (_carried_record).
+func _new_instance_id(definition_id: String) -> String:
+	instance_counter = instance_counter + 1
+	return "%s_%d" % [definition_id, instance_counter]
+
+
+#FUNCTION: Take the count of instances up past what a save holds
+#Params: None
+#Returns: Nothing; instance_counter is set
+#Notes: A game that resumes makes no instance of its own until something is
+#	taken or put down, and then it must not name a new one what the save already
+#	has. Every id in the file ends in the count of instances made before it, so
+#	the largest number in it is where to go on from. Read of both lists a save
+#	holds instances in: what is standing in the world and what the character
+#	carries.
+func _resume_instance_counter() -> void:
+	instance_counter = max(_largest_instance_number(instances),
+		_largest_instance_number(_inventory()))
+
+
+#FUNCTION: The largest number the ids of a list of instances end in
+#Params: the records
+#Returns: that number, or 0 where none of them ends in one
+func _largest_instance_number(records) -> int:
+	var largest = 0
+	if typeof(records) != TYPE_ARRAY:
+		return largest
+	for record in records:
+		if typeof(record) != TYPE_DICTIONARY:
+			continue
+		var number = _trailing_number(str(record.get("id", "")))
+		if number > largest:
+			largest = number
+	return largest
+
+
+#FUNCTION: The number an instance id ends in
+#Params: the id
+#Returns: the digits after its last underscore, or 0 where there are none
+#Notes: A save written by another writer may hold an id this game never made, so
+#	an id with no number on the end is counted as 0 rather than refused: it takes
+#	part in no instance's name.
+func _trailing_number(id: String) -> int:
+	var at = id.rfind("_")
+	if at < 0 or at + 1 >= id.length():
+		return 0
+	var digits = id.substr(at + 1)
+	if not digits.is_valid_integer():
+		return 0
+	return int(digits)
+
+
+#FUNCTION: Where a space is, as a placement and as a holder
+#Params: the region, the location, and the space those hold
+#Returns: {"holder": "space", "region": id, "location": id, "space": id}
+func _placement_at(region, location, space) -> Dictionary:
+	if region == null or location == null or space == null:
+		return {}
+	return {"holder": "space", "region": region.locale_name,
+		"location": location.locale_name, "space": space.locale_name}
+
+
+#FUNCTION: The room the character is standing in, as a placement
+#Params: None
+#Returns: it, or {} where no place is loaded
+#Notes: What a thing put down in the room carries, and what the room's own
+#	instances carry: a placement, which is four keys and nothing more. The page
+#	the player is looking at is this and a path, which is the game's own reading
+#	of where a thing it offered was (current_holder).
+func _placement_of_room() -> Dictionary:
+	return _placement_at(current_region, current_location, current_space)
+
+
+#FUNCTION: Where a space's things are, as the page reads it
+#Params: the region, the location, and the space
+#Returns: the room's placement with an empty path - the holder of its own things
+func _holder_of_space(region, location, space) -> Dictionary:
+	var holder = _placement_at(region, location, space)
+	if holder.empty():
+		return holder
+	holder["path"] = []
+	return holder
+
+
+#FUNCTION: The holder of the room the character is standing in
+#Params: the space's Locale
+#Returns: its holder, or {} where no place is loaded
+func _holder_of_room(space: Locale) -> Dictionary:
+	return _holder_of_space(current_region, current_location, space)
+
+
+#FUNCTION: The holder of what the character is carrying
+#Params: None
+#Returns: {"holder": "inventory", "path": []}, with a path in it for a container
+#	they are carrying (_holder_with)
+func _inventory_holder() -> Dictionary:
+	return {"holder": "inventory", "path": []}
+
+
+#FUNCTION: The holder one of a holder's things makes
+#Params: the holder, and the id of the definition the thing was placed from
+#Returns: the holder of what that thing holds
+#Notes: The step names the definition rather than the instance, because that is
+#	what a page offers and what every other search of a holder reads: two things
+#	placed from one definition cannot be told apart by the definition, so the
+#	first is the one meant (ModuleText.holds_of, ScriptsAndState.md §4 q10).
+func _holder_with(holder: Dictionary, definition_id: String) -> Dictionary:
+	var inner = holder.duplicate(true)
+	var path = inner.get("path")
+	if typeof(path) != TYPE_ARRAY:
+		path = []
+	inner["path"] = path + [definition_id]
+	return inner
+
+
+#FUNCTION: The holder the last step of a path was taken in
+#Params: the holder
+#Returns: the holder of the thing that path's last step names, or the same holder
+#	where the path names no step
+func _holder_parent(holder: Dictionary) -> Dictionary:
+	var parent = holder.duplicate(true)
+	var path = parent.get("path")
+	if typeof(path) != TYPE_ARRAY or path.empty():
+		return parent
+	var shorter = []
+	for i in range(path.size() - 1):
+		shorter.append(path[i])
+	parent["path"] = shorter
+	return parent
+
+
+#FUNCTION: The records a holder holds
+#Params: the holder
+#Returns: the instance records lying there, in the order they were made, or []
+#	where the holder holds nothing
+#Notes: A holder's things are kept in one of two places, and this is where the
+#	two are told apart for reading. What stands in a room is the play-through's
+#	own list of instances, read by the placement each record carries - a carried
+#	instance carries none and is in nobody's room (ItemInstance.validate) - and
+#	what lies inside something is that thing's own container_contents. A path is
+#	walked the same way in either, so a chest inside a carried sack is read as
+#	readily as one standing in a room.
+#	The room's own list is built here rather than kept beside `instances`,
+#	because a filter and a list kept in step by hand are two things that can come
+#	apart. The records in it are the play's own - the same Dictionaries - so what
+#	is read here is what is written there.
+func _held_records(holder: Dictionary) -> Array:
+	var records = []
+	if str(holder.get("holder", "")) == "inventory":
+		records = _inventory()
+	elif typeof(instances) == TYPE_ARRAY:
+		for record in instances:
+			if typeof(record) != TYPE_DICTIONARY:
+				continue
+			if _placement_is(record.get("placement"), holder):
+				records.append(record)
+	var path = holder.get("path")
+	if typeof(path) != TYPE_ARRAY:
+		return records
+	for step in path:
+		records = _contents_named(records, str(step))
+	return records
+
+
+#FUNCTION: What the character carries
+#Params: None
+#Returns: their inventory - the list their document states (CharacterSchema.md,
+#	ItemInstance.validate's world=false) - made here if the character has none
+#Notes: One place the list is reached for, so a character that arrived without
+#	one - a bare singleton, a document written before the field existed - gains
+#	it once rather than at every use of it.
+func _inventory() -> Array:
+	if typeof(pSingleton.pc.inventory) != TYPE_ARRAY:
+		pSingleton.pc.inventory = []
+	return pSingleton.pc.inventory
+
+
+#FUNCTION: Whether a placement is the place a holder names
+#Params: the placement a record carries, or anything else where it carries none
+#	holder - the holder
+#Returns: true when the record stands in that room
+func _placement_is(placement, holder: Dictionary) -> bool:
+	if typeof(placement) != TYPE_DICTIONARY \
+			or str(placement.get("holder", "")) != "space":
+		return false
+	if str(placement.get("region", "")) != str(holder.get("region", "")):
+		return false
+	if str(placement.get("location", "")) != str(holder.get("location", "")):
+		return false
+	return str(placement.get("space", "")) == str(holder.get("space", ""))
+
+
+#FUNCTION: The first record in a list placed from a definition
+#Params: the records, and the id of the definition
+#Returns: the record, or {} where the list has none of that definition
+#Notes: The first, for the reason every other search of a holder reads the first
+#	(ScriptsAndState.md §4 q10).
+func _record_named(records, definition_id: String) -> Dictionary:
+	if typeof(records) != TYPE_ARRAY:
+		return {}
+	for record in records:
+		if typeof(record) != TYPE_DICTIONARY:
+			continue
+		if str(record.get("definition_id", "")) == definition_id:
+			return record
+	return {}
+
+
+#FUNCTION: What one thing in a holder holds
+#Params: the records of a holder, and the id of the definition it was placed from
+#Returns: that record's container_contents, or [] where nothing here is that
+#	definition or it holds nothing
+func _contents_named(records, definition_id: String) -> Array:
+	var inside = _record_named(records, definition_id).get("container_contents")
+	return inside if typeof(inside) == TYPE_ARRAY else []
+
+
+#FUNCTION: The record a holder holds of a definition
+#Params: the holder, and the id of the definition
+#Returns: the record, or {} where the holder has none
+#Notes: What every verb the player presses is looked up by, so a thing the page
+#	offered and the thing the verb acts on are found the same way - and in the
+#	holder the page was drawn in, so a thing inside a chest is acted on inside the
+#	chest rather than in the room the chest stands in.
+func _record_at(holder: Dictionary, definition_id: String) -> Dictionary:
+	return _record_named(_held_records(holder), definition_id)
+
+
+#FUNCTION: The row of a list one definition was placed at
+#Params: the records, and the id of the definition
+#Returns: {"list": records, "index": the row}, or {} where the list has none of
+#	that definition
+func _row_named(records, definition_id: String) -> Dictionary:
+	if typeof(records) != TYPE_ARRAY:
+		return {}
+	for i in range(records.size()):
+		var record = records[i]
+		if typeof(record) != TYPE_DICTIONARY:
+			continue
+		if str(record.get("definition_id", "")) == definition_id:
+			return {"list": records, "index": i}
+	return {}
+
+
+#FUNCTION: Where in the play one of a holder's things is held
+#Params: the holder, and the id of the definition the player named
+#Returns: {"list": the list the record is in, "index": its row}, or {} where the
+#	holder has no such thing
+#Notes: Where _held_records reads the two places a holder's things are kept
+#	alike, this is where they are told apart for writing: a room's things are in
+#	the play-through's own list, read by the placement each record carries, and a
+#	container's contents are the array that record itself holds. Either way it is
+#	the same record, so what is moved from one to the other is the thing itself
+#	and not a copy of it (_take_record).
+func _record_place(holder: Dictionary, definition_id: String) -> Dictionary:
+	var path = holder.get("path")
+	if typeof(path) == TYPE_ARRAY and not path.empty():
+		var parent = _holder_parent(holder)
+		var inside = _contents_named(_held_records(parent), str(path[path.size() - 1]))
+		return _row_named(inside, definition_id)
+	if str(holder.get("holder", "")) == "inventory":
+		return _row_named(_inventory(), definition_id)
+	if str(holder.get("holder", "")) == "space" and typeof(instances) == TYPE_ARRAY:
+		for i in range(instances.size()):
+			var record = instances[i]
+			if typeof(record) != TYPE_DICTIONARY:
+				continue
+			if not _placement_is(record.get("placement"), holder):
+				continue
+			if str(record.get("definition_id", "")) == definition_id:
+				return {"list": instances, "index": i}
+	return {}
+
+
+#FUNCTION: Take a thing out of the holder it lies in
+#Params: the holder, and the id of the definition the player named
+#Returns: the record, out of the list it was in, or {} where the holder has no
+#	such thing
+#Notes: The record travels - it is the Dictionary the page was drawn from, not a
+#	copy - so whatever a container itself holds goes with it.
+func _take_record(holder: Dictionary, definition_id: String) -> Dictionary:
+	var place = _record_place(holder, definition_id)
+	if place.empty():
+		return {}
+	var list = place["list"]
+	var record = list[place["index"]]
+	list.remove(place["index"])
+	return record
+
+
+#FUNCTION: A record as the character carries it
+#Params: the record, from wherever it was
+#Returns: the same record, moved onto the character's inventory
+#Notes: A carried instance states no placement - ItemInstance.validate refuses
+#	one, because the character is the container it lies in - so the placement the
+#	record carried is taken off it. A record that stood inside a container has
+#	neither an id nor a snapshot yet, since nothing addressed it where it lay, so
+#	it is given both here: what it is called is the module's answer for its
+#	definition, which is the answer a thing standing in a room is named by.
+func _carried_record(record: Dictionary) -> Dictionary:
+	record.erase("placement")
+	if str(record.get("id", "")) == "":
+		record["id"] = _new_instance_id(str(record.get("definition_id", "")))
+	if str(record.get("source_module", "")) == "":
+		record["source_module"] = _module_id()
+	if not record.has("snapshot"):
+		var snapshot = _snapshot_of(str(record.get("definition_id", "")))
+		if not snapshot.empty():
+			record["snapshot"] = snapshot
+	return record
+
+
+#FUNCTION: A record as a thing standing in a room
+#Params: the record, and the placement of the room it is put down in
+#Returns: the same record, standing there
+#Notes: What is put down can be picked up again, so the flag the module writes
+#	on the things a player may carry off is written here too, whatever the record
+#	was before (ItemSchemas.md §4's takeable, §5's placement). A room a thing is
+#	put down in is one the record is placed in, so it leaves the character's
+#	inventory in the same breath.
+func _placed_record(record: Dictionary, placement: Dictionary) -> Dictionary:
+	record["placement"] = placement.duplicate(true)
+	record["takeable"] = true
+	if str(record.get("id", "")) == "":
+		record["id"] = _new_instance_id(str(record.get("definition_id", "")))
+	return record
+
+
+#FUNCTION: What a holder holds, in the shape a module states things in
+#Params: the holder
+#Returns: one {id, quantity?, contents?} per thing lying there, in the order they
+#	stand
+#Notes: The module states a thing as {id, quantity?, contents?} (ModuleSchemas.md
+#	§4) and every reader of what a holder states reads that shape: the line about
+#	what is here, which things earn a button, what a container is opened onto
+#	(ModuleText.what_lines, doable, holds_of). The play's instances say the same
+#	things in the format's own words for them (definition_id, container_contents),
+#	so this is where one is read as the other - and then a room of the play's own
+#	things, and a chest in it, are read with the module's own readers, one list
+#	either way. The difference between the two lists is where each thing is now.
+#	Asked for when it is wanted rather than kept beside the instances, so what is
+#	on a screen cannot be a stale copy of what the play holds.
+func _shown_provisions(holder: Dictionary) -> Array:
+	return _provision_view(_held_records(holder))
+
+
+#FUNCTION: Records as things a holder states
+#Params: the records - instances, or the contents of one
+#Returns: the same things in the shape a module states a provision in
+func _provision_view(records) -> Array:
+	var stated = []
+	if typeof(records) != TYPE_ARRAY:
+		return stated
+	for record in records:
+		if typeof(record) != TYPE_DICTIONARY:
+			continue
+		var thing = {"id": str(record.get("definition_id", ""))}
+		if record.has("quantity"):
+			thing["quantity"] = record["quantity"]
+		var inside = record.get("container_contents")
+		if typeof(inside) == TYPE_ARRAY and not inside.empty():
+			thing["contents"] = _provision_view(inside)
+		stated.append(thing)
+	return stated
+
+
+#FUNCTION: The verbs the holder itself gives a thing
+#Params: the holder, and the record of the thing the player named
+#Returns: [] or one {id, label} per verb the game puts on it there, after the
+#	module's own
+#Notes: The module states what a thing answers with; what can be done with it
+#	where it lies is the game's own question, and the answer belongs to the holder
+#	rather than to the definition - the same thing answers differently in a room
+#	and in a hand:
+#	  - what stands in a room the module marked `takeable` can be taken, and only
+#	    that: a door, a tree and a chest standing in a room are things a room
+#	    states it holds and are not things a player carries off
+#	    (ModuleSchemas.md §4, ItemSchemas.md §12);
+#	  - what the character carries can always be put down, and can be readied or
+#	    put away where its definition states an `equip` aspect. The one thing
+#	    about a thing that is the play's and not the definition's is whether it is
+#	    being worn, so it is asked of the instance (§5).
+#	The label is the game's word for the verb, as a module's verbs are labelled
+#	by the module (ModuleText.verbs_of): the module has no word for taking a
+#	thing, because what a player may carry off is a fact about a placement and
+#	not prose.
+func _holder_verbs(holder: Dictionary, record: Dictionary) -> Array:
+	if record.empty():
+		return []
+	var definition_id = str(record.get("definition_id", ""))
+	if str(holder.get("holder", "")) == "inventory":
+		var verbs = []
+		if _can_equip(definition_id):
+			if _bool_field(record, "equipped"):
+				verbs.append({"id": UNEQUIP_VERB, "label": UNEQUIP_VERB.capitalize()})
+			else:
+				verbs.append({"id": EQUIP_VERB, "label": EQUIP_VERB.capitalize()})
+		verbs.append({"id": DROP_VERB, "label": DROP_VERB.capitalize()})
+		return verbs
+	if _bool_field(record, "takeable"):
+		return [{"id": TAKE_VERB, "label": TAKE_VERB.capitalize()}]
+	return []
+
+
+#FUNCTION: The game's own verbs, per thing a holder holds
+#Params: the holder
+#Returns: {definition id: [{id, label}]} for each thing the game puts a verb on
+#	there, or {} where it puts one on nothing
+#Notes: Handed to ModuleText.doable rather than added to the options after it,
+#	because whether a thing earns a button at all is that function's question:
+#	a thing the module wrote nothing about - most of what the source left in its
+#	chests is a name and no more - would otherwise never be offered, and could
+#	never be picked up. Per definition, because that is how a holder is addressed
+#	and how its things are offered.
+func _holder_verbs_for(holder: Dictionary) -> Dictionary:
+	var added = {}
+	for record in _held_records(holder):
+		if typeof(record) != TYPE_DICTIONARY:
+			continue
+		var id = str(record.get("definition_id", ""))
+		if added.has(id):
+			continue
+		var verbs = _holder_verbs(holder, record)
+		if not verbs.empty():
+			added[id] = verbs
+	return added
+
+
+#FUNCTION: Whether a definition states that its instances are worn
+#Params: the id of the definition
+#Returns: true where it carries an `equip` aspect
+#Notes: The presence of the aspect is the whole of what can be equipped - "one
+#	thing, one place to be worn" (ItemSchemas.md §5). The slot it names is which
+#	place, and nothing enforces one thing to a place yet: two rings are both worn
+#	on the fingers, which is a question about capacity and not about this.
+func _can_equip(definition_id: String) -> bool:
+	var aspects = _item_definition(definition_id).get("aspects")
+	if typeof(aspects) != TYPE_DICTIONARY:
+		return false
+	return typeof(aspects.get("equip")) == TYPE_DICTIONARY
+
+
+#FUNCTION: Take a thing from where it lies into the character's hands
+#Params: the holder the page is on, and the id of the definition the player named
+#Returns: what to say, or "" where the holder has no such thing
+#Notes: The whole stack moves: a thing's `quantity` is how many of it there are
+#	and nothing here can want some of them (ItemSchemas.md §5, #126's tail). What
+#	is taken is the record the page was drawn from, so it leaves the list it was
+#	in - a container's own, if that is where it was - and arrives on the character
+#	with no placement of its own (_carried_record, GameSave.gd's header).
+func _take(holder: Dictionary, definition_id: String) -> String:
+	if str(holder.get("holder", "")) != "space":
+		return ""
+	var taken = _take_record(holder, definition_id)
+	if taken.empty():
+		return ""
+	_inventory().append(_carried_record(taken))
+	return TAKEN % ModuleText.thing_name(definition_id, loaded_items)
+
+
+#FUNCTION: Put down what the character is carrying
+#Params: the holder the page is on, and the id of the definition the player named
+#Returns: what to say, or "" where they carry no such thing
+#Notes: It is put down in the room the character is standing in, which is not the
+#	page when the page is a container of theirs: dropping a key out of a carried
+#	sack leaves it on the floor of the room, not inside the sack. The record
+#	leaves whichever list it was in - the sack's own, if that is where it was -
+#	and is placed in the room, where it is the player's to pick up again
+#	(_placed_record).
+func _drop(holder: Dictionary, definition_id: String) -> String:
+	if str(holder.get("holder", "")) != "inventory":
+		return ""
+	var put_down = _take_record(holder, definition_id)
+	if put_down.empty():
+		return ""
+	instances.append(_placed_record(put_down, _placement_of_room()))
+	return DROPPED % ModuleText.thing_name(definition_id, loaded_items)
+
+
+#FUNCTION: Ready what the character is carrying, or put it away again
+#Params: the holder the page is on, the id of the definition, and whether it is to
+#	be worn
+#Returns: what to say, or "" where they carry no such thing, or the definition
+#	states nothing to be worn in
+#Notes: The flag is written on the instance and nowhere else. What the character
+#	is wearing is a fact about the play-through and not about the character's
+#	sheet: a bonus that reached player_capabilities would be written into the
+#	character by the next save and would outlive the thing that gave it, which is
+#	what §5's projection exists to avoid (ItemProjection). Putting a thing away
+#	removes the flag rather than writing false, so a save says what is worn.
+func _equip(holder: Dictionary, definition_id: String, worn: bool) -> String:
+	if str(holder.get("holder", "")) != "inventory":
+		return ""
+	var record = _record_at(holder, definition_id)
+	if record.empty() or not _can_equip(definition_id):
+		return ""
+	if worn:
+		record["equipped"] = true
+	else:
+		record.erase("equipped")
+	var name_text = ModuleText.thing_name(definition_id, loaded_items)
+	return (EQUIPPED if worn else UNEQUIPPED) % name_text
+
+
+#FUNCTION: What the character is wearing, as capabilities
+#Params: None
+#Returns: an Array of Char_Capability, one or two per thing worn
+#Notes: What a fight reads beside the sheet and never writes into it
+#	(ItemProjection): the character is asked what they are carrying and what of it
+#	is on them, and the definitions this module holds say what each of those is
+#	worth. A thing carried in from another module has no definition here and
+#	projects nothing until a snapshot carries its numerals too (§5's portability).
+func _worn_capabilities() -> Array:
+	var caps = []
+	for record in _inventory():
+		if typeof(record) != TYPE_DICTIONARY:
+			continue
+		var definition_id = str(record.get("definition_id", ""))
+		caps = caps + ItemProjection.project(_item_definition(definition_id),
+			record, pSingleton.pc)
+	return caps
+
+
+#FUNCTION: Ask a carried thing to do one of the things it can be asked to do
+#Params: the holder the page is on, the id of the definition, and the verb - the
+#	id of one of the definition's uses
+#Returns: what to say, or "" where the holder is not the character's own
+#Notes: A use is a verb with an effect behind it, and this is where the effect
+#	comes off: a thing in the character's hands does what the module says it does,
+#	which is where "use those items to do stuff" lands (ScriptsAndState.md §9).
+#	A thing still lying in a room answers with the module's words and does
+#	nothing, because what a use does is done to the character and the player has
+#	not picked the thing up - the words are worth reading where it lies and the
+#	effect is not theirs to have yet (show_verb).
+#	The words are the module's own where it wrote them for the use coming off and
+#	the game's where it did not, as at every other verb. What the use costs is
+#	spent only where it came off, and a use asking for something nothing works
+#	out yet is said rather than pretended (_use_can_resolve).
+func _use(holder: Dictionary, definition_id: String, use_id: String) -> String:
+	if str(holder.get("holder", "")) != "inventory":
+		return ""
+	var record = _record_at(holder, definition_id)
+	if record.empty():
+		return ""
+	var name_text = ModuleText.thing_name(definition_id, loaded_items)
+	var use = ModuleText.use_of(definition_id, use_id, loaded_items)
+	if use.empty():
+		return ""
+	if not _use_can_resolve(use):
+		return NOT_RESOLVED % [use_id, name_text]
+	if _use_is_spent(record, use):
+		var empty_words = ModuleText.use_text(definition_id, use_id, loaded_items, "empty")
+		return empty_words if empty_words != "" else NOTHING_LEFT % name_text
+	_apply_use(use)
+	_spend_use(holder, record, definition_id, use)
+	var words = ModuleText.use_text(definition_id, use_id, loaded_items)
+	return words if words != "" else USED % [use_id, name_text]
+
+
+#FUNCTION: Whether a use is one the game can work out
+#Params: the use, as the module states it
+#Returns: true when asking the thing for this use is something the game can carry
+#	out
+#Notes: Three things it cannot yet, and each is said rather than pretended
+#	(#128's tail, #126's): a resolution that is a check against a capability or a
+#	contest against somebody - both want a roll this game does not make - an
+#	effect on a stat nothing applies, which is a capability of the character's the
+#	sheet would have to be written to, and a cost in units of a stack, because
+#	nothing spends part of a stack yet. A use that states none of these is worked
+#	out: a thing asked to do something it says nothing about does it (the verb
+#	came off, which is what USED says).
+func _use_can_resolve(use: Dictionary) -> bool:
+	var resolution = use.get("resolution")
+	if typeof(resolution) == TYPE_DICTIONARY \
+			and str(resolution.get("kind", "auto")).strip_edges() != "auto":
+		return false
+	var consumes = use.get("consumes")
+	if typeof(consumes) == TYPE_DICTIONARY \
+			and ItemInstance.is_number(consumes.get("quantity")):
+		return false
+	var effect = use.get("effect")
+	if typeof(effect) != TYPE_DICTIONARY:
+		return true
+	var stats = effect.get("stats")
+	if typeof(stats) != TYPE_ARRAY or stats.empty():
+		return true
+	for stat in stats:
+		if str(stat).strip_edges().to_lower() != "health":
+			return false
+	#An effect has to say how much, and a level whose backend is not decided yet
+	#	says nothing the game can apply (#122's open scale).
+	return _amount_of(effect.get("amount")) != 0
+
+
+#FUNCTION: Whether the pool a thing's uses draw on is spent
+#Params: the record, and the use
+#Returns: true when the record holds charges and fewer of them are left than the
+#	use costs
+#Notes: A thing with no charges of its own - a definition with no `charges`
+#	aspect - is never spent: nothing counts it, so nothing can run out
+#	(_definition_charges).
+func _use_is_spent(record: Dictionary, use: Dictionary) -> bool:
+	if not ItemInstance.is_number(record.get("charges_current")):
+		return false
+	return int(record["charges_current"]) < _use_costs(use)
+
+
+#FUNCTION: How many charges a use costs
+#Params: the use
+#Returns: what its `consumes.charges` states, or one where it states no cost
+#Notes: One is the cost of a use that draws on a pool and says nothing more
+#	(ItemSchemas.md §8 states `consumes.charges` for the uses that cost more).
+func _use_costs(use: Dictionary) -> int:
+	var consumes = use.get("consumes")
+	if typeof(consumes) != TYPE_DICTIONARY:
+		return 1
+	if not ItemInstance.is_number(consumes.get("charges")):
+		return 1
+	return int(consumes["charges"])
+
+
+#FUNCTION: Apply what a use does to the play
+#Params: the use, as the module states it
+#Returns: Nothing; this play-through's own state is what changes
+#Notes: The stats are named capabilities and the amount is written in the
+#	system's notation (§6, §8), so what it comes to is read from the backend
+#	number the author entered while the scale is undecided (#122). Health is the
+#	one this resolves, because hit points are the one stat this play-through
+#	keeps of its own; anything else the module asks for is turned into a refusal
+#	before this is reached (_use_can_resolve).
+func _apply_use(use: Dictionary) -> void:
+	var effect = use.get("effect")
+	if typeof(effect) != TYPE_DICTIONARY:
+		return
+	var stats = effect.get("stats")
+	if typeof(stats) != TYPE_ARRAY:
+		return
+	var amount = _amount_of(effect.get("amount"))
+	for stat in stats:
+		if str(stat).strip_edges().to_lower() == "health":
+			_heal(amount)
+
+
+#FUNCTION: What an amount written in the system's notation comes to
+#Params: the amount as the module writes it - a level, {raw, backend} (§6) - or a
+#	bare number in a module that wrote one
+#Returns: the number, or 0 where there is none the game can read
+#Notes: §6's rule, read where every other one of the module's numbers is read as
+#	a play value, so a use's effect and a worn thing's defence agree about what an
+#	undecided scale means (ItemProjection.level_number).
+func _amount_of(written) -> int:
+	return ItemProjection.level_number(written)
+
+
+#FUNCTION: Spend what a use costs
+#Params: the holder the page is on, the record, the id of its definition, and the
+#	use
+#Returns: Nothing; the record's pool is spent, and the thing is taken off the
+#	character when the last of it goes
+#Notes: The pool is the definition's `charges.max`, held on the instance as what
+#	is left of it (charges_current), because what a play spends is the play's. A
+#	thing whose last charge has just gone is gone: it is not a thing with no
+#	charges left but a spent thing (ItemSchemas.md §8, §5's instance, which a
+#	save does not keep for nothing).
+func _spend_use(holder: Dictionary, record: Dictionary, definition_id: String,
+		use: Dictionary) -> void:
+	if not ItemInstance.is_number(record.get("charges_current")):
+		return
+	var left = int(record["charges_current"]) - _use_costs(use)
+	record["charges_current"] = max(left, 0)
+	if left <= 0:
+		_take_record(holder, definition_id)
+
+
+#FUNCTION: Give the play-through its hit points back
+#Params: how many
+#Returns: Nothing; character_state's hit points are raised, never past whole
+#Notes: The most a character comes back to is their own Health - what their sheet
+#	carries, and what a fight brings them to (playerCharacterTemplate.health_max,
+#	_start_character_state) - so a use that heals past it is worth nothing more.
+#	Asked at the moment it is spent, so a character whose sheet changed underneath
+#	the play is healed in the sheet they have. The box beside the play is written
+#	again, as it is when a fight spends them.
+func _heal(amount: int) -> void:
+	if amount <= 0:
+		return
+	character_state["hp"] = min(int(character_state.get("hp", 0)) + amount,
+		int(pSingleton.pc.health_max()))
+	_draw_character_sheet()
+
+
+#FUNCTION: Show what the character is carrying
+#Params: None
+#Returns: Nothing; the page takes the place of the room's text
+#Notes: A page in the room rather than a window of its own, drawn the way a
+#	container's contents are (show_contents): a line naming what is carried and
+#	then each thing offered by its own replies, which is what keeps the keyboard
+#	working with nothing new - Tab reaches the Inventory option in the room, Enter
+#	opens it, and from there each thing is reached the way a chest's contents are
+#	(ScriptsAndState.md §9, the two-key rule).
+#	The line is the construction the room's own line is, in the character's words
+#	instead of the room's (ModuleText.what_lines, CARRYING_LINE), so a potion
+#	reads as "a potion" here and where it was lying.
+#	Nothing here is a place: nothing is marked and no save is written for it, and
+#	the way back renders the room again through show_space, the one place a space
+#	reaches the screen.
+func show_inventory() -> void:
+	current_holder = _inventory_holder()
+	var words = CARRYING_LINE % "nothing"
+	var listed = ModuleText.what_lines(_shown_provisions(current_holder),
+		loaded_items, CARRYING_LINE)
+	if not listed.empty():
+		words = PoolStringArray(listed).join("\n")
+	create_response(words)
+	clear_prior_options()
+	_add_thing_options(current_holder)
+	create_option(BACK_LABEL, BACK_TOKEN)
+	focus_first_option()
 
 
 #FUNCTION: Show a space
@@ -722,6 +1720,10 @@ func runJSON_NodeBuilder(module_file_path:String)->Array:
 func show_space(space: Locale) -> void:
 	current_space = space
 	space.visited = true
+	#The page is this room's before anything is read out of it, because what is
+	#	here and what can be done with it are read from the play's own things
+	#	rather than from the document (current_holder, _shown_provisions).
+	current_holder = _holder_of_room(space)
 	#A dead play-through is told so in the room's own voice, after the room's own
 	#	words: the room still says what is here and what it offers, and the game's
 	#	last word is the state the play is in (DEAD_LINE).
@@ -733,7 +1735,15 @@ func show_space(space: Locale) -> void:
 	for i in range(space.options_array.size()):
 		if i < space.destinations_array.size() and _option_offered(space, i):
 			create_option(space.options_array[i], space.destinations_array[i])
-	_add_thing_options(space.provisions)
+	#What the character carries comes after the ways on and before the things
+	#	standing here. After them, because it is the character's own page rather
+	#	than something in the place; before the things, because what is lying here
+	#	is the last thing the room has to offer and is offered last. Only where
+	#	they are carrying something: a room is not one option longer for a
+	#	character with empty hands.
+	if not _inventory().empty():
+		create_option(INVENTORY_LABEL, INVENTORY_TOKEN)
+	_add_thing_options(current_holder)
 	#Everything the room offers is still listed and none of it can be done, so a
 	#	player reads what the room is for and what being dead costs them. The
 	#	disabling is said over the room and not over every option the game makes:
@@ -844,17 +1854,22 @@ func _set_flag(name: String, value: int) -> void:
 	flags[name] = value
 
 
-#FUNCTION: Offer what the things a holder states can be asked to do
-#Params: provisions - the things a space states, or the contents of a container
-#	the play has opened
+#FUNCTION: Offer what the things a holder holds can be asked to do
+#Params: holder - the room the character is standing in, what they carry, or a
+#	container the play has opened (current_holder)
 #Returns: Nothing; the options are added after whatever the screen already has
 #Notes: After them, because the ways on and the people are what the space is
 #	for and a thing's pages are side rooms off it - and the keyboard still lands
 #	on the first option, so what a space is for is unmoved.
-#	A holder is a space one noun over: the room hands this its own provisions and
-#	a container the contents the play opened it onto (show_contents), so what is
-#	inside a chest is offered by the same rule as what is in the room, and a
-#	thing inside one is looked at and asked to do things where it lies.
+#	A holder is a space one noun over: the room hands this its own holder, a
+#	container the holder the play opened it onto (show_contents), and the
+#	character's page what they carry (show_inventory), so what is inside a chest
+#	is offered by the same rule as what is in the room and what is in a hand, and
+#	a thing inside one is looked at and asked to do things where it lies.
+#	What the holder gives is what the game may do with a thing there - take it,
+#	put it down, wear it - and it is handed to the same reading as the module's
+#	own replies, so a thing the module wrote nothing about is offered as readily
+#	as one that answers (ModuleText.doable, _holder_verbs_for).
 #	One button is enough for a thing with one verb: "Examine a chest", and the
 #	button says which thing. A thing with several is offered as itself, and its
 #	own page lists them (show_thing) - the rule being that a list of buttons
@@ -864,8 +1879,9 @@ func _set_flag(name: String, value: int) -> void:
 #	(ModuleText.doable): a holder whose things have nothing worth asking about -
 #	which is every space of a module that writes neither descriptions nor uses,
 #	and a chest full of the ordinary - grows no options here at all.
-func _add_thing_options(provisions) -> void:
-	for thing in ModuleText.doable(provisions, loaded_items):
+func _add_thing_options(holder: Dictionary) -> void:
+	for thing in ModuleText.doable(_shown_provisions(holder), loaded_items,
+			_holder_verbs_for(holder)):
 		var verbs = thing["verbs"]
 		if verbs.size() == 1:
 			create_option("%s %s" % [verbs[0]["label"], thing["name"]],
@@ -895,6 +1911,13 @@ func show_thing(item_id: String) -> void:
 	clear_prior_options()
 	for verb in ModuleText.uses_of(item_id, loaded_items):
 		create_option(str(verb["label"]), VERB_TOKEN + item_id + ":" + str(verb["id"]))
+	#What the holder lets be done with it, below the module's own verbs: taking a
+	#	thing, putting it down, wearing it. They are the game's, so they are
+	#	labelled by the game, and they belong to the holder the page was reached
+	#	from - which is what current_holder still is, a thing's page not being a
+	#	holder of its own.
+	for verb in _holder_verbs(current_holder, _record_at(current_holder, item_id)):
+		create_option(str(verb["label"]), VERB_TOKEN + item_id + ":" + str(verb["id"]))
 	create_option(BACK_LABEL, BACK_TOKEN)
 	focus_first_option()
 
@@ -911,11 +1934,16 @@ func show_thing(item_id: String) -> void:
 #	Looking at a thing answers with its description and every other verb with
 #	the use's own words (ModuleText.examine_text, ModuleText.use_text).
 #	Opening a thing that holds something is the one verb whose answer is records
-#	rather than words: the contents are read off the placement and shown with
-#	what can be asked of them (show_contents). A thing that holds nothing - a
-#	chest with nothing in it, the stone door, which holds nothing at all - is
-#	answered like any other verb, by the module's words for the use or the game's
-#	line about what came of it.
+#	rather than words: what the thing holds is read off the record the page was
+#	drawn from and shown with what can be asked of them (show_contents). A thing
+#	that holds nothing - a chest with nothing in it, the stone door, which holds
+#	nothing at all - is answered like any other verb, by the module's words for
+#	the use or the game's line about what came of it.
+#	The game's own verbs are answered here too, and by what the play holds rather
+#	than by words: what was taken, put down or worn has changed, and the answer
+#	is the game's own line about it with the way back to the room, where the
+#	change is read - what is carried is on the Inventory page and what is here is
+#	in the room's own text.
 #	A use the module states and says nothing about is answered here instead,
 #	because the module has no words for it to answer with: a converted module
 #	carries the verbs the original offered on a thing - the toolset's boxes -
@@ -923,18 +1951,30 @@ func show_thing(item_id: String) -> void:
 #	which is nothing yet (ScriptsAndState.md §5, #128). The button that reached
 #	here named both, so the line names them again and nothing else.
 func show_verb(item_id: String, verb_id: String) -> void:
-	if verb_id == ModuleText.OPEN_VERB and current_space != null:
-		var inside = ModuleText.holds_of(current_space.provisions, item_id)
-		if not inside.empty():
-			show_contents(item_id, inside)
-			return
+	if verb_id == ModuleText.OPEN_VERB and _holds_something(item_id):
+		show_contents(item_id)
+		return
 	var words = ""
-	if verb_id == ModuleText.EXAMINE_VERB:
+	if verb_id == TAKE_VERB:
+		words = _take(current_holder, item_id)
+	elif verb_id == DROP_VERB:
+		words = _drop(current_holder, item_id)
+	elif verb_id == EQUIP_VERB:
+		words = _equip(current_holder, item_id, true)
+	elif verb_id == UNEQUIP_VERB:
+		words = _equip(current_holder, item_id, false)
+	elif verb_id == ModuleText.EXAMINE_VERB:
 		words = ModuleText.examine_text(item_id, loaded_items)
 	else:
-		words = ModuleText.use_text(item_id, verb_id, loaded_items)
+		#A use of the module's. A thing in the character's hands does what the use
+		#	says; a thing lying where it is answers with the module's words and
+		#	does nothing, because what a use does is done to the character and the
+		#	player has not picked the thing up (_use).
+		words = _use(current_holder, item_id, verb_id)
 		if words == "":
-			words = NOTHING_YET % [verb_id, ModuleText.thing_name(item_id, loaded_items)]
+			words = ModuleText.use_text(item_id, verb_id, loaded_items)
+			if words == "":
+				words = NOTHING_YET % [verb_id, ModuleText.thing_name(item_id, loaded_items)]
 	if words == "":
 		#The option was built from words that were there when the room was shown,
 		#	so this is a module that changed underneath the play, or a token no
@@ -950,7 +1990,6 @@ func show_verb(item_id: String, verb_id: String) -> void:
 
 #FUNCTION: Show what a container holds
 #Params: item_id - the id of the definition the container was placed from
-#	inside - the contents the space's placement of it states
 #Returns: Nothing; the page takes the place of the room's text
 #Notes: Opening a thing that holds something is the one verb whose answer is
 #	records rather than words, and the page is the room's own shape one noun
@@ -966,23 +2005,36 @@ func show_verb(item_id: String, verb_id: String) -> void:
 #	a holder reads alike whether it is a room or a chest (ModuleText.what_lines).
 #	The sentence above it is the module's own where the module wrote one, and the
 #	game's where it wrote none, as at every other verb.
-#	Two things are not here that the question #126 asks for: nothing moves a
-#	thing out of the container or into it - every option inside is a reply about
-#	the thing where it lies, and taking one is #125 - and what is inside is
-#	carried on the placement rather than on an instance, so the same chest opened
-#	twice is the same list until something can move what it holds.
-func show_contents(item_id: String, inside: Array) -> void:
+#	The page the play is on becomes the container's own while it is open, so a
+#	thing taken out of it is taken out of the chest and not out of the room the
+#	chest stands in (current_holder): the same container opened twice is a
+#	different list the second time if the first visit emptied it, which is the
+#	point of the play's own things.
+func show_contents(item_id: String) -> void:
 	var words = ModuleText.use_text(item_id, ModuleText.OPEN_VERB, loaded_items)
 	if words == "":
 		words = OPENED % ModuleText.thing_name(item_id, loaded_items)
-	var listed = ModuleText.what_lines(inside, loaded_items)
+	current_holder = _holder_with(current_holder, item_id)
+	var listed = ModuleText.what_lines(_shown_provisions(current_holder), loaded_items)
 	if not listed.empty():
 		words = words + "\n" + PoolStringArray(listed).join("\n")
 	create_response(words)
 	clear_prior_options()
-	_add_thing_options(inside)
+	_add_thing_options(current_holder)
 	create_option(BACK_LABEL, BACK_TOKEN)
 	focus_first_option()
+
+
+#FUNCTION: Whether the thing the player named holds anything where it lies
+#Params: item_id - the id of the definition the thing was placed from
+#Returns: true when the holder the page is on holds a record of it that has
+#	contents
+#Notes: Read from the page's own holder and not from the room's provisions, so a
+#	container carried in the character's hands is opened as readily as one
+#	standing in a room - what it holds is on it either way (ItemSchemas.md §5's
+#	container_contents).
+func _holds_something(item_id: String) -> bool:
+	return not _contents_named(_held_records(current_holder), item_id).empty()
 
 
 #FUNCTION: What a space says
@@ -991,10 +2043,12 @@ func show_contents(item_id: String, inside: Array) -> void:
 #Notes: The one place a space becomes words, so the people and the things in it
 #	are read on every screen that shows one and not on some. A space that states
 #	neither - every space of a hand-written module - says exactly what its text
-#	says (ModuleText.space_text).
+#	says (ModuleText.space_text). What is in the space is what the play holds
+#	there rather than what the document states there, so a thing taken off the
+#	floor is not read out again and a thing put down is (_shown_provisions).
 func space_text(space: Locale) -> String:
 	return ModuleText.space_text(space.locale_description, space.occupants,
-		space.provisions, loaded_creatures, loaded_items)
+		_shown_provisions(_holder_of_room(space)), loaded_creatures, loaded_items)
 
 
 #FUNCTION: Write the game's own save
@@ -1073,6 +2127,12 @@ func _module_load_failed(path:String, errors:Array)->Array:
 	current_region = null
 	current_location = null
 	current_space = null
+	#The play-through's own things go with the module they were laid out from,
+	#	for the reason the flags and the moves do below: there is no place to
+	#	stand, so nothing is here and nothing can be done with it.
+	instances = []
+	instance_counter = 0
+	current_holder = {}
 	clear_prior_options()
 	return []
 
@@ -1167,8 +2227,9 @@ func add_option_to_game(optionNew: Control) -> void:
 #Returns: Nothing
 #Notes: The answers are told apart here and nowhere else: a token for a thing
 #	opens that thing's own page, a token for a verb does that verb to that
-#	thing, the way back renders the room the player is standing in, and anything
-#	else names a space in the module.
+#	thing, the token for what the character carries opens that page, the way back
+#	renders the room the player is standing in, and anything else names a space
+#	in the module.
 func _on_option_pressed(destinationSelected: String) -> void:
 	#print("Destination node for pressed option is: " + destinationSelected)
 	if destinationSelected.begins_with(Conflict_Session_Source.TOKEN_PREFIX):
@@ -1179,6 +2240,9 @@ func _on_option_pressed(destinationSelected: String) -> void:
 		return
 	if destinationSelected.begins_with(VERB_TOKEN):
 		_do_verb(destinationSelected.substr(VERB_TOKEN.length()))
+		return
+	if destinationSelected == INVENTORY_TOKEN:
+		show_inventory()
 		return
 	if destinationSelected == BACK_TOKEN:
 		_return_to_room()
@@ -1278,8 +2342,10 @@ func _start_conflict(session_source: GDScript, start_locale: Locale) -> void:
 	#The character's hit points are handed over as the play-through's own state and
 	#	not as part of the character: a conflict spends them in the Dictionary the
 	#	game holds and the save carries, so the character document is not written to
-	#	(PcConflictStats, Documentation/CharacterSchema.md q10).
-	var pc_stats = Pc_Conflict_Stats_Source.new(pSingleton.pc, character_state)
+	#	(PcConflictStats, Documentation/CharacterSchema.md q10). What the character
+	#	is wearing is handed over beside them, derived here and never written there.
+	var pc_stats = Pc_Conflict_Stats_Source.new(pSingleton.pc, character_state,
+		_worn_capabilities())
 	active_conflict = session_source.new(rules, pc_stats, self)
 	active_conflict.connect("finished", self, "_on_conflict_finished")
 	active_conflict.start(start_locale.locale_action_params, start_locale.destinations_array[0],
@@ -1742,6 +2808,10 @@ func load_game_save(path: String) -> void:
 	#	values the game reads beside its sheet, which a save written before they
 	#	were derived for its system does not carry. See CharacterDocument.apply.
 	CharacterDocument.apply(save.character, pSingleton.pc)
+	#The names a new instance may be given come after the character does, because
+	#	the ids to go on from are the ones both lists hold - what is standing in
+	#	the world and what the character carries (_resume_instance_counter).
+	_resume_instance_counter()
 	#The hit points come after the character does: a save written before the game
 	#	kept them of its own has none, and the wound it wrote into the character's
 	#	sheet has only just been applied, so starting from the sheet's Health is
@@ -1889,8 +2959,14 @@ func _show_load_error(kind: String, path: String, what: String, errors: Array) -
 	current_space = null
 	#The play-through goes with the module it was being played on: a flag set and
 	#	a person moved are answers about a document that is no longer loaded, and
-	#	what is left on screen is the message, with no options to press.
+	#	what is left on screen is the message, with no options to press. The
+	#	things it had laid out go with it for the same reason. The character's own
+	#	inventory stays: it is the character's and not this module's, and the
+	#	document that was refused is not the character's own.
 	flags = {}
 	people_moved = []
 	character_state = {}
+	instances = []
+	instance_counter = 0
+	current_holder = {}
 	clear_prior_options()

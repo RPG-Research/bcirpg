@@ -988,13 +988,27 @@ def _placement(thing, by_resref, report):
     The shape is the one ModuleSchemas.md §4 states for a provision, and it is
     the same wherever a thing is held: a chest placed in a space, and a thing
     inside that chest, differ by nesting rather than by shape.
+
+    `carried` is whether the thing was held inside something - a chest's
+    contents, or what a person carries - as against placed in a space itself,
+    and it is written as `takeable`: the line the source draws between an item
+    and a placeable is exactly this one (`_held_in_a_space` is about what a room
+    offers to look at, which a tree the author wrote about is, and that tree is
+    no more a player's to pick up than the chest beside it). Only a true is
+    written, so a module that states nothing says the thing stands where it is -
+    a document hand-written from ModuleSchemas.md puts `takeable` on what a
+    player may walk off with and nothing else.
     """
     identifier, held = _thing_id(thing, by_resref)
     if not held:
         report["placements_without_a_definition"] += 1
         report["undefined_blueprints"].add(identifier)
     placement = {"id": identifier}
-    inside = [_placement(nested, by_resref, report) for nested in thing.get("contents", [])]
+    if carried:
+        placement["takeable"] = True
+        report["takeable"] += 1
+    inside = [_placement(nested, by_resref, report, True)
+              for nested in thing.get("contents", [])]
     if inside:
         placement["contents"] = inside
     return placement
@@ -2099,6 +2113,10 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "descriptions_without_a_place": [],
         "people_placed": 0, "people_without_a_tag": 0,
         "placements": 0, "placements_without_a_definition": 0,
+        # What the placements are, by the source's own line between an item and a
+        # placeable: a thing held inside something is a player's to pick up
+        # (`takeable`), and one the area placed stands where it is.
+        "takeable": 0,
         "undefined_blueprints": set(),
         # The same, for the creatures subschema (see _creature_catalogue): what
         # the module defines about a person, and how much of it is NWN's palette
@@ -3071,6 +3089,9 @@ def main(argv=None):
         print("  entries no reply reaches: %d" % report["unreachable_entries"])
     print("  people in a space: %d   things the original placed: %d" % (
         report["people_placed"], report["placements"]))
+    print("  written as a player's to pick up: %d of them (takeable) - what the source "
+          "held inside a chest or a person, where a thing the area placed stands where "
+          "it is" % report["takeable"])
     print("  item definitions: %d - %d blueprints the module ships, %d containers it "
           "places, %d things it places as scenery (below), and %d stock blueprints it "
           "defines its own copy of; %d with no name in the source" % (

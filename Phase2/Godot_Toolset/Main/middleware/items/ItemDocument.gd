@@ -594,6 +594,24 @@ func _validate_definition(definition: Dictionary, path: String) -> Array:
 	return errors
 
 
+#FUNCTION: A level as the module writes it
+#Params: the value, and the path to name it by
+#Returns: messages for every fault in the value's shape
+#Notes: The schema's `level` (item_schema.json's grammar): the notation the author
+#	writes in `raw`, and the number the game reads in `backend`. The backend is
+#	not checked, because a scale that is not decided yet (#122) leaves it null and
+#	a file written before that may hold anything there; what a level must have is
+#	its raw, so that the author's own words are never lost.
+func _validate_level(value, path: String) -> Array:
+	var errors = []
+	if typeof(value) != TYPE_DICTIONARY:
+		errors.append(path + ": not an object")
+		return errors
+	if not value.has("raw") or typeof(value["raw"]) != TYPE_STRING:
+		errors.append(path + ".raw: missing or not a string")
+	return errors
+
+
 func _validate_text(value, path: String) -> Array:
 	var errors = []
 	if not value.has("default") or typeof(value["default"]) != TYPE_STRING:
@@ -624,10 +642,7 @@ func _validate_gate(gate, path: String) -> Array:
 	if not gate.has("skill") or typeof(gate["skill"]) != TYPE_STRING or gate["skill"] == "":
 		errors.append(path + ".skill: missing or empty")
 	if gate.has("required_level"):
-		if typeof(gate["required_level"]) != TYPE_DICTIONARY:
-			errors.append(path + ".required_level: not an object")
-		elif not gate["required_level"].has("raw") or typeof(gate["required_level"]["raw"]) != TYPE_STRING:
-			errors.append(path + ".required_level.raw: missing or not a string")
+		errors.append_array(_validate_level(gate["required_level"], path + ".required_level"))
 	if gate.has("refusal"):
 		if typeof(gate["refusal"]) != TYPE_DICTIONARY:
 			errors.append(path + ".refusal: not an object")
@@ -649,10 +664,15 @@ func _validate_aspects(aspects, path: String) -> Array:
 		if typeof(weapon) != TYPE_DICTIONARY:
 			errors.append(path + ".weapon: not an object")
 		else:
-			if not weapon.has("damage") or typeof(weapon["damage"]) != TYPE_DICTIONARY:
+			if not weapon.has("damage"):
 				errors.append(path + ".weapon.damage: missing or not an object")
-			elif not weapon["damage"].has("raw") or typeof(weapon["damage"]["raw"]) != TYPE_STRING:
-				errors.append(path + ".weapon.damage.raw: missing or not a string")
+			else:
+				errors.append_array(_validate_level(weapon["damage"], path + ".weapon.damage"))
+			# The flat adjustment a fight adds while the thing is worn
+			# (ItemProjection): a bare number, not a level, because it is a
+			# number of the fight's own scale rather than a notation to convert.
+			if weapon.has("damage_modifier") and not _is_int(weapon["damage_modifier"]):
+				errors.append(path + ".weapon.damage_modifier: not an int")
 			if weapon.has("range"):
 				var reach = weapon["range"]
 				if typeof(reach) != TYPE_DICTIONARY:
@@ -671,6 +691,11 @@ func _validate_aspects(aspects, path: String) -> Array:
 		else:
 			if not equip.has("slot") or typeof(equip["slot"]) != TYPE_STRING:
 				errors.append(path + ".equip.slot: missing or not a string")
+			# The armour class the thing adds while it is worn
+			# (ItemProjection): a level, because it is a notation to convert
+			# once the defence scale is decided (#122).
+			if equip.has("defense"):
+				errors.append_array(_validate_level(equip["defense"], path + ".equip.defense"))
 	if aspects.has("container"):
 		var container = aspects["container"]
 		if typeof(container) != TYPE_DICTIONARY:
@@ -750,10 +775,7 @@ func _validate_uses(definition: Dictionary, path: String) -> Array:
 				if effect.has("stats") and typeof(effect["stats"]) != TYPE_ARRAY:
 					errors.append(upath + ".effect.stats: not an array")
 				if effect.has("amount"):
-					if typeof(effect["amount"]) != TYPE_DICTIONARY:
-						errors.append(upath + ".effect.amount: not an object")
-					elif not effect["amount"].has("raw") or typeof(effect["amount"]["raw"]) != TYPE_STRING:
-						errors.append(upath + ".effect.amount.raw: missing or not a string")
+					errors.append_array(_validate_level(effect["amount"], upath + ".effect.amount"))
 	return errors
 
 

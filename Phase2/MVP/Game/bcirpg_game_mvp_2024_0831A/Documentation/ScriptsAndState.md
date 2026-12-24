@@ -25,9 +25,12 @@ is an option that asks before it is offered — for a person standing in the roo
 the module or into another space (`MovePerson`), which is the source's `EscapeArea` and
 `ActionForceMoveToObject` read as far as a document can carry them. Both are the play-through's
 rather than the module's: they ride in a save beside `place`, and opening one replays them onto the
-document, which is initial state (§4 q1, answered there, and `SaveSchema.md`). What is left is a
-thing that moves and a use that changes the world, which is the rest of piece 5 — nothing takes a
-thing yet. Piece 5 is plan, and the shapes it needs are §4's open decisions. The engine's four other
+document, which is initial state (§4 q1, answered there, and `SaveSchema.md`). A thing that moves
+is done (§9): a provision becomes an instance when a game begins, and a thing can be taken out of a
+room or a chest, carried, put down, worn and used, with what is carried kept as the character
+document's `inventory`. What is left of piece 5 is a use that changes the world rather than the
+character — a key opening the chest it fits, `GrantItem` and `RemoveItem` — which is plan, and
+§4's open decisions are the shapes it needs. The engine's four other
 ways to reach a thing are carried beside them — looking at one, §5, and the verbs the original
 itself offered on it, use,
 open and bash — though only looking at one has the module's own words behind it: the rest are the
@@ -392,13 +395,14 @@ which is what the `NAMES` table is for.
 | 2 | The words come from the records | `ModuleDocument.gd` carries occupants onto the `Locale`, and `ModuleText.space_text` builds the hub's "Here: …" and the line about people with nothing to say from what the space holds — on every screen that shows a space, through `Game.space_text` — so the module stops writing the sentence and a name stays true after someone has moved. The prose a module writes for a place is what the place looks like and not who is in it, and the converter's hand-written area text keeps to it: the scrub's description used to name the animal caught in it, so the words were still there after the dog had gone — what it says now is the tracks crossing it, and the animal is left to the records that place it (`nwn_to_module.py`'s `nwn_area_text.json` notes). The composer builds no line at all for a space that holds nobody: "Nobody is here." was written for an empty list and has been dropped, since it presumes a player who expected somebody — a room that never held anyone was telling them nothing, and a room somebody has just left has already said so, in the words that sent them off and in the options that went with them. The empty list is still a record, and the converter still writes one for an area that recorded nobody; what it is no longer is a sentence | implemented |
 | 3 | A line changes something, and an option can require it | an option gains a condition — a flag set, a thing carried — and a space gains a `SetFlag` action beside the seven the game already dispatches; the flags themselves are the save's (or the character's: §4 q1) | implemented for a flag and for a person standing here; a thing carried is not |
 | 4 | People move, and leave | a `MovePerson` action: the source's `ActionForceMoveToObject`, Trinculo off the shore, the sailor behind him. Needs 2 (the text follows) and 3 (a line does it) | implemented, in both forms: out of the module, and into a named space |
-| 5 | Things move, and a use changes the world | taking the key, opening the chest with it; `GrantItem` / `RemoveItem` are already named in `ModuleSchemas.md` §2's action row, and what a provision materialises into is #125/#127 | reading implemented; the rest plan |
+| 5 | Things move, and a use changes the world | taking the key, opening the chest with it; `GrantItem` / `RemoveItem` are already named in `ModuleSchemas.md` §2's action row, and what a provision materialises into is #125/#127 | reading implemented; taking, carrying and using implemented (§9); a use that changes the world is plan |
 
 The order matters: 2 is what made 1 worth having (the records stopped being a second copy of
 the text), and 3 and 4 are what a line can *do*. 5 is the largest, because it needs an inventory
 and an instance: it is the piece the schema's `provisions` was designed for. Its reading half
 came with 2, since "what is here" and "who is here" are the same kind of record read the same
-way — what is left of 5 is a thing leaving the room, and what it is when it does.
+way, and the half where a thing leaves the room and becomes what it is when it does is §9 — what is
+left of 5 is a use reaching past the character to the world.
 
 **How 3 and 4 were read.** The document runs no script, so what a script did has to be read at
 conversion time and written as a fact — and where the reading cannot be made, the run says so
@@ -484,6 +488,7 @@ flags it keeps on the player to fire once are among the 16 the run cannot read.
 | 9 | **Where does an object's verb answer? Answered: a screen of its own, with the way back made by the engine** (§5) — offered only for a thing whose definition carries an answer the room's own text does not say, whether that is the description a player looks at it with or a use of its own. The words were never in doubt: an item definition already carried `description` (`ItemSchemas.md` §4, §7), `ModuleDocument._validate_definition_words` already checked its shape for items and creatures, and §13's list of what the runtime reads (`name`, `score`, `modifier`, `defend`) showed nothing read it. What decided it: the room's own text is the module's answer for the place and looking at a thing is a second answer to it, so it takes the pane and `Back` puts the room back, which is one `show_space(current_space)` call because the room's options are rebuilt by the render that shows any space. The same answer covers a thing with **several** verbs, which was the open half of it: a thing with one is offered as that verb and the thing, a thing with more is offered as itself and opens a page carrying its description with its other verbs listed under it, so the page is what the thing *is* and looking at it is never one of their buttons — one level, where two would be a page whose only content is that it has a page (§5). What is left of the question: a verb whose whole answer is one sentence and whose right outcome is to stay put — a chest refusing to open — can still say it in the room's own pane, which is what `_relocate_to`'s missing-place error already does with a line, and a container's contents, which were this screen one noun over, are now shown by it: opening a container that holds something shows what it holds, with each thing inside offered by its own replies (§5, and one holder in). What that screen does *not* do is move anything — what is inside is still the placement's, so taking a thing out of a chest is #125, and what an `open` will mean where the module's own script said something is #128. A **person** is not offered: a creature definition carries a description too, and the original's radial menu shows Examine on a creature as well, but whether looking at a person is the same verb as looking at a thing is not decided here (§5). Prior thought, neither half of it a decision: the archived `_toArchive/CommandProcessor.gd` answered it by not having a screen at all — `process_command` returned a string that *became* the room's text, so an examine was a line and there was nothing to go back to — while `talk()`, the one verb of its five that was ever implemented (`Go`, `Wait`, `Talk`, `Examine`, `Scream`, `ItemSchemas.md` §12), was implemented the other way, as conversation spaces the module states with the way back stated too ("Ok. I will be going now."). The conversion document settles only how a verb is *offered*, not where its answer goes: `Phase2/Documentation/BCIRPG_Character_Conversion_2025_0427A.pdf` ("presented to player on list of actions. Use Pistol? Selected", quoted in #128). | #125, #126, #128 |
 | 10 | **Can two alike things be told apart?** A room's things are named by their definitions and definitions repeat: the Great Hall's three chests are three definitions the converter's table (`Phase2/Tools/nwn_to_module.py`, `NAMES`) names "a chest", and two more of its six containers are "a barrel" and "some jars". As prose that is what the source reads like now — "You can see: a chest, a barrel, a chest, a heap of gold, a chest and some jars." — and as a list of options it is not: three buttons reading `a chest` (each opening `Open` and `Bash`) cannot be chosen with Tab and Enter, and cannot be told apart read aloud. The line before them has the same trouble one notch milder: the tracks in Stephano's camp are three placements of one definition, so the room reads "You can see: tracks, tracks and tracks." — which is true of the source and reads like a stutter, and is why `quantity` on a provision is the other shape §4 records without anything reading it. The source never had the problem because identity was the object the player clicked rather than the word on it (a radial menu keyed by the object: *The Aurora Toolset Manual* v1.06 §8.3.6), which a flat option list has nothing of. The format's answer where the problem has been met — people — is `ModuleSchemas.md` §4's "a definition carries what the blueprint says, a placement carries what the author typed over it": an occupant carries `name`, and it wins over the definition's. A provision carries `id`, `quantity` and `contents` and no name (`ModuleDocument._validate_provision`), so a `name` on the provision is the shape; what is open is the other half — whether the converter reaches for the source's own distinguishing word where it has one (these three instances' `LocName`s are `dinnerChest`, `bathChest` and `JailChest`, and the converter's rule is to claim only what the source's handle says) or leaves the generic word and leaves naming to the author in the toolset. | #120, #125 |
 | 11 | **Does a thing or a person have words for the room it is standing in, beyond its name and its description?** Two tiers exist and a third does not. A thing is named in the room's list — "You can see: a chest", built from the definition's `name` by `ModuleText.thing_name` — and answers when it is looked at (a definition's `description`, §5); a person is named in the room's line ("Here: Dog.") and carries a `description` of their own that nothing reads (q9). What neither of them carries is a phrase for the space they stand in — "An oaken chest sits in the corner." — and today the room's own text is the only place those words can live: the converter composes a scene for an area it has no prose for (`_scenery_of` and its `SCENERY` table) and writes hand-made prose for the ones it has (`nwn_area_text.json`), and both are frozen into the text at conversion time, so the words stand whether or not the thing is there and a thing a later piece moves into a space arrives unremarked. That is the fault the scrub's "an animal is caught in rope here, whining" had, and the reason the room's prose now keeps to what a place looks like (§2, and piece 2 of §3). Whose words they would be is the one part already settled one tier up: a *definition* carries what the blueprint says and a *placement* carries what the author typed over it — how an occupant's `name` beats the definition's, and the split q3, q10 and `ModuleSchemas.md` §7 q6 all read — so a room phrase would be the placement's, falling back to the definition's where the placement has none, and a definition whose placements all wanted the same phrase would carry it once. What is unsettled is the shape, and it is not small: these words are a sentence in the room's own voice rather than a name in a list, the built lines have grammar the document states nowhere else (`Here: X.`, the plural "are"/"have", the capital `_sentence` gives a composed line), and a module that could say "a chest sits in the corner" could say it about a person too — which is the only way the document could say anything at all about somebody it will not offer a look at (q9's open half). Nothing is built on this: the room's prose covers the motivating case, the tier would need a row in the toolset's `module_schema.json`, and whether the composed scene should stop being composed at all is q5, which this hinges on. | #125, #126 |
+| 12 | **Does the game show a map, and a map of what?** Where the question comes from: the module's own tutorial tells the player to press 'M' for the map and 'I' for the inventory (`The_ship`, Trinculo's line), which is the original's interface rather than this play's, so the sentence is dropped at conversion (`nwn_to_module.py`, `KEYS_THE_PLAY_HAS_NOT`, and the module's notes) and the author's words in the line stand. The original draws one kind of map and knows nothing above it: NWN's Map panel (M) is one area, over the tileset's own minimap images, fogged until the player walks that area clear. A map of a whole module is not in that engine at all — a module that showed one drew it itself, a picture with hotspots, which is authored content rather than anything the engine knows — and the engine's own answer to "where in the world am I" was the area's map and the pins a player drops on it themselves. The level *below* a region is the one that is empty here: a location is a hub and the ways out of it, with no tiles behind them, and the hub already says those ways in words ("Ways on: the headland, the north-east"), so a map of a single location would be a picture of nothing. The region is the level the document has, and q8's answer already describes what a map of it would be: locations as the places, the 46 ways between them as the ways, the converter's `Unplaced conversations` bucket left off because it is not a place on an island, and no x or y (§6) — a graph rather than a picture. Two things make it drawable rather than invented. **The source supplies the coordinates**: the author named the areas as squares of a grid, a letter running west to east and a row running north to south (`E9`, `d9SebastianWest`, `g5BoatNorth`), and `_map_square`/`_compass` already read the direction between two places out of their names alone — with the wrinkle that interiors (the castle, the Great Hall) have no square, as they had none in the original either. **And the toolset already draws it one level down**: `regions_canvas.gd` is a card for every space and a line for every choice, a `ChangeLocation`'s line already drawn to the space it lands in, so a region map is the same drawing with the locations as the cards — and the module states every edge already (q8). What is open is what the map is *for*, and that decides the shape. "Where in the world am I" is what the original answered without ever naming a place the player had not been to — fog over the tiles, pins only where they were dropped — so the faithful shape grows: a location drawn when it is first reached, which `visited` already records (q8, #127). All 22 places and all 46 ways at once is the other thing a map can be — a directory, and a spoiler on an adventure whose content is not knowing the island, which is why a shop's map in the original was something players chose to avoid. The app's own rule settles one part of the shape before the drawing does: Tab and Enter are the only keys (`TwoKeyInterface.md`), so a picture with hotspots is out, and a region map has to be read or walked — its places as focusable rows in the same traversal the room's options use, or as a text graph. Nothing is built and nothing is scheduled; #127 is where the visited set it would read persists. | #127 |
 
 ## 5. Looking at a thing
 
@@ -518,14 +523,17 @@ to do, so the same work says how any of the rest is offered and where each of th
   chests would be one option, `Examine a chest`. A container's contents are the container's business,
   here as in the line about what is here, so nothing inside a chest is offered with it: what the
   author wrote about the key in the sack and the seal in the bag is reached by opening the container,
-  which shows them and offers them the way the room offers what it holds (#126, below). The
+  which shows them and offers them the way the room offers what it holds (#126, §9). The
   containers are things of the source's own that
   he wrote about too, so the converted module offers **eleven** things today, each with the replies
   the module has for it: the eight containers and the stone door, each read out as prose where it
   stands and offered as `Examine` (where the author wrote words), `Open` and `Bash` beside it; the
   fruit tree, `Examine` and `Bash`; and the tracks, `Examine` alone — the one thing whose words came
   from the converter rather than from the author, and the one box it read as words instead of
-  carrying it as a verb (`WORDS` and `READ_AS_WORDS`, §2). Three of those are scenery, in the
+  carrying it as a verb (`WORDS` and `READ_AS_WORDS`, §2). The module now offers a twelfth, which
+  the conversion is not responsible for: the shield this tool authored and placed in the Great Hall
+  (§9), described the way the author described his own, so a room offers looking at it and nothing
+  else — a thing to take and wear rather than a reply the source wrote. Three of those are scenery, in the
   document only because the author made something of them (§2): the door in the scrub is offered as
   `Examine a stone door` **and** as the way north, which is what it is; the six other trees of
   its resref in the module's other areas are prose, since nobody wrote about those; and the tracks
@@ -693,7 +701,7 @@ to do, so the same work says how any of the rest is offered and where each of th
 
 ## 7. What holds it
 
-- `test_scripts/module_placement_test.gd` — 76 checks over the converted module: that it reads
+- `test_scripts/module_placement_test.gd` — 77 checks over the converted module: that it reads
   and validates, that every record is the shape the schema states and a definition id is in the
   item schema's alphabet, that a person's conversation is one their space actually offers, that
   a container holds what was put in it and says how much that is — the most things any one
@@ -720,7 +728,9 @@ to do, so the same work says how any of the rest is offered and where each of th
   all, each with the replies the module has for it —
   the eight containers and the door opened and bashed, the tree bashed, the tracks looked at and
   nothing else, their box being the one the converter read as words rather than carried as a verb
-  (`READ_AS_WORDS`) — every use of them wordless, for `Game.NOTHING_YET` to answer. And, on top of all of that, the dog: that its conversation's own
+  (`READ_AS_WORDS`) — every use of them wordless, for `Game.NOTHING_YET` to answer; and, beside
+  those eleven, the one thing the conversion did not put there — the shield this tool authored and
+  placed in the Great Hall (§9), looked at and nothing else, which is the twelfth a room offers. And, on top of all of that, the dog: that its conversation's own
   scripts came through the converter — the two `Talk to Dog` options and the condition each asks,
   the two openings they go to, the `SetFlag` of `WeMet` standing on the space the animal whimpers
   on, three of the conversation's four endings carrying `MovePerson` of the animal and the fourth
@@ -821,6 +831,30 @@ to do, so the same work says how any of the rest is offered and where each of th
   same screen again — found two holders in from the room, and left by the same `Back`. None of those
   screens is a place either, and none writes a save.
   `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . res://test_scripts/examine_test.tscn`
+- `test_scripts/inventory_test.gd` and its scene — 76 checks on what a character carries and what
+  it does for them, played rather than read (§9): a module written for the test holds a room with a
+  lantern, a door, a chest, a shield, a blade and a scroll, the chest holding two things, and the
+  character is the test's own (BFRPG, fifty percentiles and a Health of 22). A new game is where
+  the module's provisions become the play's own things — one instance per provision, what a
+  container holds placed inside the container's instance, one `takeable` thing among the four the
+  module left as furniture, and the room reading all six out — and a save written before this
+  feature changes nothing: a save with nothing in its `instances` opens with nothing, and no
+  loaded save lays the provisions out a second time. Take is offered on the thing the module marked
+  a player's to carry off and on each line of what the chest holds, never on the door; it moves the
+  record out of the world's `instances` and into the character's `inventory`, where it states no
+  placement, and the room's own line stops naming it. The Inventory option appears with the first
+  thing carried as one more option in the room, so Tab reaches it and Enter opens it; the page is
+  the room's own options list drawn from what is carried, each thing opening its verbs — Examine,
+  the definition's own `Use` per verb id, `Equip` where the definition carries an `equip` aspect,
+  and `Drop` — and Drop puts the instance back in the space the character stands in. Wearing the
+  shield moves both tallies a fight rolls — `defence_percent()` and `attack_percent()` — and writes
+  nothing: `player_capabilities` and the `Defense` `set_defense()` derives are the same before and
+  after equipping, unequipping and a save. Drinking the potion heals no further than
+  `health_max()`, spends a charge, and is refused in the use's own `empty` words where there is
+  none; a `consumes` use takes the instance with the last charge. And a save and a load bring back
+  the world's instances, what is carried, the `equipped` flag, the charges spent and the hit
+  points, with the room saying exactly what was left in it.
+  `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . res://test_scripts/inventory_test.tscn`
 - `test_scripts/module_document_test.gd` — the reader's own checks, which now include the
   creatures section, the items section and a space's occupants and provisions: the records are
   carried onto the `Locale` with their kit, a space with no `occupants` key carries nothing rather
@@ -1106,3 +1140,92 @@ have no reading at all, and the six openings guarded by one the tool cannot read
 off the player, the endings whose departure script it left unwritten because a death answers them,
 and the lines it wrote of its own — and still lists what it could not read, so a gap in the document
 is visible in the run rather than silent.
+
+## 9. What the play carries
+
+A definition is the module's; what a character *has* is the play's. That was true of the flags and the
+hit points before it was true of items (§4 q1), and "items stored with a character as part of their
+inventory" lands the same way: the list the game reads **is** the list the character document carries,
+so the character-in-the-game's inventory is the character's, and what a play adds to that list is kept
+in the save rather than written into the file. Four things were missing — the module's provisions
+becoming instances, a list to move them between, verbs for them, and a fight that reads what is worn —
+and `ItemSchemas.md` §12 is the same answer from the format's side.
+
+- **A provision becomes an instance when a game begins.** `Game._materialise_provisions()`, called
+  once from `begin_new_game`, walks every space of the module it loaded and makes one instance per
+  provision — the whole stack under `quantity`, since a stack of ten arrows is one thing and §4 q10's
+  "tracks, tracks and tracks" is the same shape read aloud — and a container's own `contents` become
+  instances standing in the container's instance rather than in the room. The record is
+  `ItemSchemas.md` §5's instance, the shape `gamePlay/ItemInstance.gd` states and
+  `CharacterDocument._validate_inventory` already checked: what the definition's `charges.max` starts
+  the pool with, and a `snapshot` of the words the module writes now, so editing a definition does not
+  change a game already being played. A game **resumed** from a save never comes here — the save's
+  `instances` is the truth for it — which is what stops a provision becoming two things, and why the
+  start is `_instance_of`'s only caller.
+- **What the module says about carrying a thing away is `takeable`.** A provision may carry the flag
+  (`ModuleSchemas.md` §4); absent is no, and that is what keeps a module's doors, trees and stone walls
+  out of an inventory. The converter writes it only for what the source held *inside* something — the
+  bath chest's potions, not the chest — and it travels onto the instance, so a save remembers it and
+  what is put down can be picked up again (`Game._placed_record` writes it on whatever is dropped).
+- **The character's list is the document's `inventory`.** `PlayerCharacter.pc.inventory` — the field
+  the character document has carried since the editor was written, and `GameSave` already wrote with
+  the rest of the character block — so "that inventory becomes the inventory of the
+  character-in-the-game" needed no new storage, only a way to move a thing in and out. The move is one
+  pair of functions, so the two lists can never both hold an instance: `Game._take_record` lifts a
+  record out of the holder it lay in, `_carried_record` moves it onto the character (its `placement`
+  comes off, because the character is the container it lies in and `ItemInstance.validate` refuses the
+  pair, and it gains the `id` and `snapshot` nothing addressed it by while it lay in a chest), and
+  `_placed_record` puts it down in the space the character stands in.
+- **A page in the room, and the two keys hold.** The room offers **Inventory** where anything is
+  carried, and `Game.show_inventory()` draws it the way `show_contents()` draws a container — a line
+  per carried thing through `ModuleText.what_lines`, each a button, the same `Back` — so Tab reaches it
+  and Enter opens it with nothing new (`TwoKeyInterface.md`). A line opens the thing's own page: its
+  description, the definition's own uses by their verb id, and the verbs the holder allows — Equip or
+  Unequip where the definition carries an `equip` aspect, Drop always. **Take** is offered where the
+  module says `takeable`, on the thing in the room and on each line of a container's page, so a chest
+  is emptied a stack at a time; a name-only thing — a door, tracks, a tree — offers none, exactly as
+  before.
+- **A use does something.** `Game._use` is where "use those items to do stuff" lands. A use whose
+  `resolution` is `auto` applies `effect.stats[]` + `effect.amount` — for the potion, Health, asked at
+  the moment it is needed and no further than the sheet's own value, `health_max()` — and pays what it
+  costs: `consumes.charges` spent from the pool the definition's `charges.max` started, the use's own
+  `empty` words where the pool has not got it, and the thing gone when the pool empties. A use this
+  play cannot resolve — `check`, `contested`, a `skill_gate` nobody cleared — says so rather than
+  pretending, which is #128's tail; and a thing still lying in a room answers with the module's words
+  and *does* nothing, because the effect is done to the character and the player has not picked it up.
+- **The projection, which is how a shield changes a fight without changing a character.**
+  `gamePlay/ItemProjection.gd` derives the capabilities a **worn** thing is worth and writes them
+  nowhere: a `weapon` aspect becomes one carrying `attack` (the character supplies its `score`, from
+  the definition's `skill_gate.skill`; `weapon.damage_modifier` is its `modifier`) and an `equip`
+  aspect one carrying `defend`, named `<id>_defense` — `ItemSchemas.md` §5's two rows, read by §6's
+  rule for a level whose backend is not decided yet. `PcConflictStats` reads the sheet **and** the
+  projections: `attack_percent()` is the character's `ST` plus what they hold, `defence_percent()`
+  their `AG` plus everything carrying `defend`, and `ExtendedConflict` rolls those two where it always
+  rolled the raw values. An item changes whether you are hit, not how hard — the damage scale is #122.
+  Neither number is ever written into `player_capabilities`, and that is the point rather than a
+  preference: `set_defense()` sums into a capability a save persists, so a shield's bonus that reached
+  the sheet would be written into the character by the next save and would outlive the shield.
+- **The save keeps the changed character; the file does not learn about it.** `GameSave` needed no
+  change: its `instances` holds the world's placements and the character block holds the sheet and the
+  inventory, so a load brings back what was taken, what is worn and what was spent — the "export the
+  updated character" half of the request as far as the save goes. Writing the changed character back
+  into its own file is the other half of #126 and is not here: `CharacterSchema.md`'s "the file is the
+  character; a play borrows it" stands, with the one-writer rule that document already states.
+
+**What Tempestia gained.** One thing and one word, both the tool's: a **shield** standing in the Great
+Hall — the source ships none, and the converter writes only the container and plot aspects it can read
+— authored through the item wizard with a small `weapon.damage_modifier`, an `equip` aspect and the
+`defense` level beside it, and recorded in the module's own `_notes` as this tool's addition; and one
+**use** on one of the bath chest's potions, the thing the room already names ("a potion"), which the
+wizard could not draw before this work and can now (`ItemSchemas.md` §11 q25's writer, `Main/
+screens/wizards/item_creation`). The rest of the request's items are the source's own: Sebastian's
+sack, the dinner chest, the barrels, the loot bags, every one of them a provision the play now stands
+up as a thing a player can take.
+
+**What is not here.** Nothing *grants* or removes an item: `A_Params` still never names one, and a
+space that gives or takes a thing is §4 q7's door (the same arrival mechanism a person would use).
+Splitting a stack, containers inside a carried container, weight and capacity are all unread, and one
+thing to a slot is undecided (`ItemSchemas.md` §11 q24), so two rings are both worn on the fingers.
+The damage and defence scales are #122, which is why `weapon.damage` is not read at all and the two
+numbers that are read are backends an author entered by hand or left null.
+

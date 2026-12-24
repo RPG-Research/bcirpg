@@ -208,6 +208,38 @@ func _run() -> void:
 	api.definitions_of(bad_charges).append(uncharged)
 	_check(not api.validate(bad_charges, true).empty(), "charge consumption requires a charges aspect")
 
+	# The two numbers a fight reads off what a character is wearing
+	# (ItemProjection): a flat damage modifier, which is a number of the fight's
+	# own scale rather than a notation, and a defence, which is a level like any
+	# other. Both are shapes the wizard draws, so both are refused when they are
+	# not the shape it writes.
+	var bad_modifier = api.empty_document()
+	var blunt_wand = _wand()
+	blunt_wand["id"] = "blunt"
+	blunt_wand["aspects"]["weapon"]["damage_modifier"] = "two"
+	api.definitions_of(bad_modifier).append(blunt_wand)
+	_check(_same(api.validate(bad_modifier, true),
+		["items.item_definitions[0].aspects.weapon.damage_modifier: not an int"]),
+		"a damage modifier that is not a number is refused")
+
+	var bare_defense = api.empty_document()
+	var plain_shield = _wand()
+	plain_shield["id"] = "shield"
+	plain_shield["aspects"]["equip"]["defense"] = 2
+	api.definitions_of(bare_defense).append(plain_shield)
+	_check(_same(api.validate(bare_defense, true),
+		["items.item_definitions[0].aspects.equip.defense: not an object"]),
+		"a defence written as a bare number is refused")
+
+	var no_raw_defense = api.empty_document()
+	var silent_shield = _wand()
+	silent_shield["id"] = "shield"
+	silent_shield["aspects"]["equip"]["defense"] = {"backend": 2}
+	api.definitions_of(no_raw_defense).append(silent_shield)
+	_check(_same(api.validate(no_raw_defense, true),
+		["items.item_definitions[0].aspects.equip.defense.raw: missing or not a string"]),
+		"and a defence with the number and no notation is refused")
+
 	# A genre is one genre: the shape the design note writes, and the only one
 	# the wizard can author. A list of them is refused rather than half read.
 	var listed = api.empty_document()
@@ -584,9 +616,10 @@ func _wand() -> Dictionary:
 		"aspects": {
 			"weapon": {
 				"damage": {"raw": "2D", "backend": null},
+				"damage_modifier": 2,
 				"range": {"type": "ranged", "max_range": 30}
 			},
-			"equip": {"slot": "hand"},
+			"equip": {"slot": "hand", "defense": {"raw": "+1", "backend": 1}},
 			"charges": {"max": 5}
 		},
 		"uses": [{

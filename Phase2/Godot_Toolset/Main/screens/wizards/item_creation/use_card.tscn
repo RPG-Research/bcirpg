@@ -34,3 +34,54 @@ mouse_filter = 0
 
 [node name="SuccessEdit" type="LineEdit" parent="VBox/SuccessRow"]
 size_flags_horizontal = 3
+
+[node name="StatRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="StatLabel" type="Label" parent="VBox/StatRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Stat moved"
+hint_tooltip = "Capability this use moves, like Health\nMore than one, comma-separated"
+mouse_filter = 0
+
+[node name="StatEdit" type="LineEdit" parent="VBox/StatRow"]
+size_flags_horizontal = 3
+
+[node name="AmountRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="AmountLabel" type="Label" parent="VBox/AmountRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Amount"
+hint_tooltip = "How far it moves the stat, in the author's notation\nLike +5 or 1D6"
+mouse_filter = 0
+
+[node name="AmountEdit" type="LineEdit" parent="VBox/AmountRow"]
+size_flags_horizontal = 3
+
+[node name="AmountNumberLabel" type="Label" parent="VBox/AmountRow"]
+rect_min_size = Vector2( 90, 0 )
+text = "Number"
+hint_tooltip = "The number the game reads, entered by hand until the scale is settled"
+mouse_filter = 0
+
+[node name="AmountBackendSpin" type="SpinBox" parent="VBox/AmountRow"]
+rect_min_size = Vector2( 78, 0 )
+min_value = -100.0
+max_value = 100.0
+step = 1.0
+
+[node name="ChargesRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="ChargesLabel" type="Label" parent="VBox/ChargesRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Charges spent"
+hint_tooltip = "Charges this use takes from the item's pool\n0 means none"
+mouse_filter = 0
+
+[node name="ChargesSpentSpin" type="SpinBox" parent="VBox/ChargesRow"]
+rect_min_size = Vector2( 78, 0 )
+min_value = 0.0
+max_value = 1000.0
+step = 1.0

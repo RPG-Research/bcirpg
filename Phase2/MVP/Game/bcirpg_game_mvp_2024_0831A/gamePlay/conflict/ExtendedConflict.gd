@@ -141,28 +141,42 @@ func _run_npc_turn() -> void:
 		var situational = 0
 		if pc_dodging:
 			situational -= DODGE_PENALTY
-		var roll = rules.contested_roll(int(npc["caps"]["ST"]), pc_stats.get_percent("AG"), situational, 0)
+		#What the character defends with, not their bare Agility: what is worn adds
+		#	to it (PcConflictStats.defence_percent).
+		var roll = rules.contested_roll(int(npc["caps"]["ST"]), pc_stats.defence_percent(), situational, 0)
 		var margin = int(roll["margin"])
+		#The roll the attack was made of, stated the way the character's own attack
+		#	states theirs: what a thing is worth is in the modifier, and a player
+		#	who cannot read it cannot see what they are wearing doing anything.
+		var line = "[NPC] %s %d (%s) vs your defence %d (%s): " % [npc["name"],
+			int(roll["actor"]["total"]), _roll_text(roll["actor"]),
+			int(roll["opponent"]["total"]), _roll_text(roll["opponent"])]
 		if margin > 0:
 			var damage = 2 + int(margin / 5)
 			if str(roll["outcome"]) == "CRIT_SUCCESS":
 				damage += 3
 			pc_stats.take_damage(damage)
-			say("[NPC] %s hits you for %d damage. PC HP now %d." % [npc["name"], damage, pc_stats.get_hp()])
+			say(line + "hits you for %d damage. PC HP now %d." % [damage, pc_stats.get_hp()])
 		else:
-			say("[NPC] %s attacks but misses." % npc["name"])
+			say(line + "misses.")
 	if _check_end():
 		return
 	_end_turn()
 	step = WAIT_STEP
 
 #FUNCTION: PC attack (internal)
-#Returns: text describing the attack (PC ST vs NPC AG)
+#Returns: text describing the attack (the character's attack vs NPC AG)
+#Notes: What the character attacks with is their own Strength plus what they are
+#	holding (PcConflictStats.attack_percent), so a weapon in hand is worth a
+#	better roll. Damage is unchanged: an item changes whether you are hit and not
+#	how hard, until #122 decides the damage scale.
 func _pc_attack() -> String:
-	var roll = rules.contested_roll(pc_stats.get_percent("ST"), int(npc["caps"]["AG"]))
+	var roll = rules.contested_roll(pc_stats.attack_percent(), int(npc["caps"]["AG"]))
 	var margin = int(roll["margin"])
 	var outcome = str(roll["outcome"])
-	var text = "[Attack] PC %d vs NPC %d (margin %d => %s)\n" % [roll["actor"]["total"], roll["opponent"]["total"], margin, outcome]
+	var text = "[Attack] PC %d (%s) vs NPC %d (%s) (margin %d => %s)\n" % [
+		int(roll["actor"]["total"]), _roll_text(roll["actor"]),
+		int(roll["opponent"]["total"]), _roll_text(roll["opponent"]), margin, outcome]
 	if margin > 0:
 		var damage = 2 + int(margin / 5)
 		if outcome == "CRIT_SUCCESS":
@@ -172,6 +186,18 @@ func _pc_attack() -> String:
 	else:
 		text += "Miss."
 	return text
+
+#FUNCTION: One side of a contested roll, as the log states it (internal)
+#Params: the {"roll":, "mod":, "total":} the rules' contested_roll returned for it
+#Returns: "roll 13 +2"
+#Notes: The total alone does not say what a fight read: the same total is a good
+#	d20 and a poor Strength, or a poor d20 and the thing in your hand. The
+#	modifier is where a worn item shows, so it is the number the log has to carry
+#	for "what you wear affects your combat" to be something a player can see. The
+#	mod is signed ("+2", "-1") because it is added to a d20 and may be a penalty.
+func _roll_text(side: Dictionary) -> String:
+	return "roll %d %+d" % [int(side["roll"]), int(side["mod"])]
+
 
 #FUNCTION: PC try hide (internal)
 #Returns: text describing the attempt (PC AG vs NPC IN)

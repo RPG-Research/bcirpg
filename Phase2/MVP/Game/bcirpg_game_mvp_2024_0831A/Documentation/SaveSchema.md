@@ -7,8 +7,9 @@ directory and plays one; the Save Game screen writes a slot and leaves the game.
 **Status:** implemented for position, where the play-through has been, what it has marked, who
 its actions have moved out of the module and who they have killed, and what it has done to its
 character, the character document and the
-world's item instances. Instances are carried and validated but the game creates none yet — #125
-places items and #126 shows an inventory. Output history, the state of a fight in progress and
+world's item instances. The instances are the game's own now: a new game materialises the module's
+provisions into them (#125) and the inventory page shows and uses what the character carries
+(#126, `ScriptsAndState.md` §9). Output history, the state of a fight in progress and
 provision-drawing bookkeeping are not in this save.
 
 ## A save is a checkpoint
@@ -251,10 +252,14 @@ the game offers no options, so nothing is half-loaded.
 
 ## Not here yet
 
-- Provision drawing: which of a space's `provisions` have materialised, and into which
-  instances. #125's job; it joins `instances` in this document.
-- Inventory UI and item consumption (#126); the character document carries the inventory, and
-  nothing shows or uses one yet.
+- Provision-drawing bookkeeping: which of a space's `provisions` each instance came from. The
+  instances themselves are here, and a new game lays one out per provision (`ScriptsAndState.md`
+  §9); what is not written is *why* one is there, which is how a game that is loaded rather than
+  begun knows not to lay them out again — the save's `instances` is the truth for it.
+- Writing the character back out to the character file. The save keeps the changed character —
+  sheet and inventory — and leaves the file it was read from alone; `CharacterSchema.md`'s "the file
+  is the character; a play borrows it" still holds. Splitting a stack, a container inside a carried
+  container, weight and capacity, and one thing to a slot are not here either.
 - Output/chat history, and a fight's own state, if they are to persist. History is real for the
   play-through — the game records every response it shows in the `History` singleton, and the
   history viewer pages through those same responses — but nothing writes it into a save, and a

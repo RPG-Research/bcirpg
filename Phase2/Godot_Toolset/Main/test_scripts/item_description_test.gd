@@ -283,9 +283,11 @@ func _ready() -> void:
 
 	# The form is the one place a record is typed, so the fields it draws are
 	# checked here: the switches that grey a row rather than take it away, what a
-	# cleared or switched-off field does to the record, the two kinds of card, and
-	# the record the form hands back - the fields it draws written, and everything
-	# it does not draw left as the file had it.
+	# cleared or switched-off field does to the record, the two kinds of card, the
+	# two numbers a fight reads off what is worn (a weapon's flat modifier and an
+	# equip's defence), the effect and cost a use carries, and the record the form
+	# hands back - the fields it draws written, and everything it does not draw
+	# left as the file had it.
 	var form_host = Control.new()
 	add_child(form_host)
 	var form = FORM.instance()
@@ -296,6 +298,8 @@ func _ready() -> void:
 	_check(changes == 0, "filling the form is not an edit")
 	_check(form.weapon_check.pressed and form.damage_edit.text == "1d4",
 		"the form shows the record's weapon and its damage")
+	_check(form.damage_mod_spin.value == 2 and form.damage_mod_spin.editable,
+		"and the flat modifier the fight adds while it is worn")
 	_check(form.ranged_check.pressed and form.max_range_spin.value == 30
 		and form.max_range_spin.editable,
 		"and the range it was written with, the switch holding the field open")
@@ -309,19 +313,23 @@ func _ready() -> void:
 	_check(ranged_off_errors.empty(), "a record the form can build has no problems")
 	_check(not ranged_off["aspects"]["weapon"].has("range"),
 		"and the range is out of the record while the switch is off")
-	_check(ranged_off["aspects"]["weapon"]["damage"]["backend"] == "legacy"
-		and ranged_off["aspects"]["weapon"]["damage_modifier"] == 2,
-		"while the parts of the weapon the form does not draw are left as they were")
+	_check(ranged_off["aspects"]["weapon"]["damage"]["backend"] == "legacy",
+		"while the part of the weapon the form does not draw is left as it was")
+	_check(ranged_off["aspects"]["weapon"]["damage_modifier"] == 2,
+		"and the drawn one is written back as it came")
+	form.damage_mod_spin.value = 0
+	_check(not form.record([])["aspects"]["weapon"].has("damage_modifier"),
+		"a modifier cleared to nothing comes out of the record")
+	form.damage_mod_spin.value = 2
 
 	form.weapon_check.pressed = false
 	_check(form.weapon_fields.visible and form.weapon_fields.modulate.a < 1.0
-		and not form.damage_edit.editable,
+		and not form.damage_edit.editable and not form.damage_mod_spin.editable,
 		"turning Weapon? off greys its row rather than taking it away")
 	var without_weapon = form.record([])
 	_check(not without_weapon["aspects"].has("weapon"),
 		"and the aspect comes out of the record")
-	_check(without_weapon["aspects"].has("plot")
-		and without_weapon["aspects"]["equip"]["defence"] == 1,
+	_check(without_weapon["aspects"].has("plot"),
 		"while the aspects the form does not draw stay")
 	form.weapon_check.pressed = true
 	form.damage_edit.text = ""
@@ -334,6 +342,8 @@ func _ready() -> void:
 	_check(form.equip_check.pressed
 		and form.slot_option.get_item_text(form.slot_option.get_selected()) == "hand",
 		"the form shows the slot the item is worn in")
+	_check(form.defense_edit.text == "+2" and form.defense_backend_spin.value == 2,
+		"and the defence it adds while it is worn, both halves of the level")
 	var tail = _wand()
 	tail["aspects"]["equip"]["slot"] = "tail"
 	form.populate(tail)
@@ -343,6 +353,23 @@ func _ready() -> void:
 		"a slot the list does not name is offered as written and picked")
 	_check(form.record([])["aspects"]["equip"]["slot"] == "tail",
 		"and saved back unchanged")
+	form.defense_edit.text = ""
+	form.defense_backend_spin.value = 0
+	_check(not form.record([])["aspects"]["equip"].has("defense"),
+		"a defence cleared to nothing comes out of the record")
+	form.defense_edit.text = "+2"
+	form.defense_backend_spin.value = 0
+	_check(form.record([])["aspects"]["equip"]["defense"]["backend"] == null,
+		"and one with a notation and no number yet is written with a null backend")
+	form.defense_backend_spin.value = 2
+
+	form.equip_check.pressed = false
+	_check(form.defense_row.modulate.a < 1.0 and not form.defense_edit.editable,
+		"turning Equippable? off greys the defence row with the slot")
+	var without_equip = form.record([])
+	_check(not without_equip["aspects"].has("equip"),
+		"and the whole aspect comes out, defence and all")
+	form.equip_check.pressed = true
 	_check(form.container_check.pressed and form.slots_spin.value == 4,
 		"the form shows how many things a container holds")
 	_check(form.charges_check.pressed and form.charges_spin.value == 3,
@@ -385,6 +412,9 @@ func _ready() -> void:
 	_check(uses.size() == 1 and uses[0].verb_edit.text == "wave"
 		and uses[0].success_edit.text == "Sparkles.",
 		"a use is a card for its verb and its message")
+	_check(uses[0].stat_edit.text == "Health" and uses[0].amount_edit.text == "+5"
+		and uses[0].amount_backend_spin.value == 5 and uses[0].charges_spent_spin.value == 1,
+		"and for what it moves and what it costs")
 	form._on_add_use()
 	uses = form.use_cards.cards()
 	var no_verb = []
@@ -401,6 +431,38 @@ func _ready() -> void:
 		"a card is written as a use of its verb")
 	_check(written_uses[0]["description"]["success"]["default"] == "Sparkles.",
 		"with the message it shows kept")
+	_check(written_uses[0]["effect"]["stats"] == ["Health"]
+		and written_uses[0]["effect"]["amount"]["raw"] == "+5"
+		and written_uses[0]["effect"]["amount"]["backend"] == 5,
+		"and the effect it draws written as the record's list and level")
+	_check(written_uses[0]["consumes"]["charges"] == 1, "and the charges it spends")
+	_check(written_uses[0]["effect"]["duration"]["raw"] == "one scene"
+		and written_uses[0]["resolution"]["kind"] == "check",
+		"while the parts of the use the card does not draw are left as they were")
+	uses[0].stat_edit.text = ""
+	uses[0].amount_edit.text = ""
+	uses[0].amount_backend_spin.value = 0
+	uses[0].charges_spent_spin.value = 0
+	var stripped_use = form.record([])["uses"][0]
+	_check(not stripped_use["effect"].has("stats") and not stripped_use["effect"].has("amount")
+		and not stripped_use.has("consumes"),
+		"an effect and a cost cleared to nothing come out of the use")
+	_check(stripped_use["effect"]["duration"]["raw"] == "one scene",
+		"and the part of the effect the card does not draw stays")
+	_check(stripped_use["description"]["success"]["default"] == "Sparkles.",
+		"and the use the form still draws keeps the rest")
+	uses[0].stat_edit.text = "Health"
+	uses[0].amount_edit.text = "1D6"
+	_check(form.record([])["uses"][0]["effect"]["amount"]["backend"] == null,
+		"a notation with no number yet is written with a null backend")
+	uses[0].amount_backend_spin.value = 1
+	uses[0].charges_spent_spin.value = 2
+	form.charges_check.pressed = false
+	var paying_nothing = []
+	form.record(paying_nothing)
+	_check(paying_nothing.has("a use that spends charges needs Consumable by charges?"),
+		"a use spending charges from an item with no pool is refused: " + str(paying_nothing))
+	form.charges_check.pressed = true
 
 	form.desc_edit.text = ""
 	_check(str(form.record([])["description"]["default"]) == "",
@@ -475,8 +537,8 @@ func _type(window, node_path: String, text: String) -> void:
 
 
 # A record with more in it than the form draws: aspects it only partly shows, a
-# genre the toolset's list does not name, a use with a message, and keys no field
-# of the form is about.
+# genre the toolset's list does not name, a use with a message and an effect, and
+# keys no field of the form is about.
 func _wand() -> Dictionary:
 	return {
 		"id": "wand",
@@ -488,12 +550,19 @@ func _wand() -> Dictionary:
 				"damage_modifier": 2,
 				"range": {"type": "ranged", "max_range": 30},
 			},
-			"equip": {"slot": "hand", "defence": 1},
+			"equip": {"slot": "hand", "defense": {"raw": "+2", "backend": 2}},
 			"container": {"slots": 4},
 			"charges": {"max": 3, "recharge": "dawn"},
 			"plot": true,
 		},
-		"uses": [{"id": "wave", "description": {"success": {"default": "Sparkles."}}}],
+		"uses": [{
+			"id": "wave",
+			"resolution": {"kind": "check", "skill": "MX"},
+			"description": {"success": {"default": "Sparkles."}},
+			"effect": {"stats": ["Health"], "amount": {"raw": "+5", "backend": 5},
+				"duration": {"raw": "one scene", "backend": null}},
+			"consumes": {"charges": 1},
+		}],
 		"system": "OPEND6",
 		"gates": {"plot": ["wand_found"]},
 	}

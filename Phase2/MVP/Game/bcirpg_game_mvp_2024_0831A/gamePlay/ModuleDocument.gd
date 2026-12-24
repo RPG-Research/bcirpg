@@ -260,6 +260,12 @@ static func _validate_provision(provision, path: String, item_ids: Dictionary, e
 	if provision.has("quantity") and typeof(provision["quantity"]) != TYPE_REAL and \
 			typeof(provision["quantity"]) != TYPE_INT:
 		errors.append(path + ".quantity: not a number")
+	# Whether a player may carry this off where it stands (ModuleSchemas.md §4).
+	# Absent is the answer "no", so only the wrong kind of value is refused: a
+	# flag the game reads as true only where the module wrote the boolean true
+	# (Game._bool_field) must not be a string a reader would have to guess at.
+	if provision.has("takeable") and typeof(provision["takeable"]) != TYPE_BOOL:
+		errors.append(path + ".takeable: not a bool")
 	if provision.has("contents"):
 		if typeof(provision["contents"]) != TYPE_ARRAY:
 			errors.append(path + ".contents: not an array")

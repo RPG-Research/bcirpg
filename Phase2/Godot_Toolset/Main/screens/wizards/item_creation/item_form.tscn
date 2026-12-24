@@ -94,6 +94,21 @@ min_value = 0.0
 max_value = 100000.0
 step = 1.0
 
+[node name="DamageModRow" type="HBoxContainer" parent="Rows"]
+size_flags_horizontal = 3
+
+[node name="DamageModLabel" type="Label" parent="Rows/DamageModRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Damage modifier"
+hint_tooltip = "Flat number the fight adds to this weapon's attack\nIn the character's percentile scale, where ten points are one point of the twenty-sided roll a fight makes\n0 means none"
+mouse_filter = 0
+
+[node name="DamageModSpin" type="SpinBox" parent="Rows/DamageModRow"]
+rect_min_size = Vector2( 78, 0 )
+min_value = -100.0
+max_value = 100.0
+step = 1.0
+
 [node name="EquipCheck" type="CheckBox" parent="Rows"]
 text = "Equippable?"
 hint_tooltip = "Lets a character wear or carry it in a slot"
@@ -109,6 +124,30 @@ mouse_filter = 0
 
 [node name="SlotOption" type="OptionButton" parent="Rows/EquipFields"]
 size_flags_horizontal = 3
+
+[node name="DefenseRow" type="HBoxContainer" parent="Rows"]
+size_flags_horizontal = 3
+
+[node name="DefenseLabel" type="Label" parent="Rows/DefenseRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Defence"
+hint_tooltip = "Armour class while worn, in the author's notation\nLike +2 or 1D4"
+mouse_filter = 0
+
+[node name="DefenseEdit" type="LineEdit" parent="Rows/DefenseRow"]
+size_flags_horizontal = 3
+
+[node name="DefenseNumberLabel" type="Label" parent="Rows/DefenseRow"]
+rect_min_size = Vector2( 100, 0 )
+text = "Number"
+hint_tooltip = "The number the game reads, in the character's percentile scale\nTen points there are one point of the twenty-sided roll a fight makes, so a shield's +2 is 20\nEntered by hand until the defence scale is settled"
+mouse_filter = 0
+
+[node name="DefenseBackendSpin" type="SpinBox" parent="Rows/DefenseRow"]
+rect_min_size = Vector2( 78, 0 )
+min_value = -100.0
+max_value = 100.0
+step = 1.0
 
 [node name="ContainerCheck" type="CheckBox" parent="Rows"]
 text = "Container?"

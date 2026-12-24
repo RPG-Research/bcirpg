@@ -209,11 +209,16 @@ holder rather than with either end: the space, a placed container, or — in tim
 starting kit. Under the module document that means the space (`ModuleSchemas.md` §4); the
 definition holds no placements, and the catalogue knows nothing about places.
 
-**Instance** — created at run time, from a provision or a grant: `{ definition_id, quantity,
-charges_current, equipped, container_contents }`. Mutable. A unique item is one instance; a
-stackable item is one instance per stack. No structure for this exists today: `uses_current`
-lives on a capability inside `playerCharacterTemplate`, and imported items are flattened into
-capabilities with their score baked into the sheet.
+**Instance** — created at run time, from a provision or a grant: `{ id, definition_id,
+source_module, quantity, charges_current, equipped, takeable, container_contents, snapshot,
+placement }`. Mutable, and the shape the game holds: `gamePlay/ItemInstance.gd` validates it,
+`Game._materialise_provisions()` makes one per provision when a game begins, and a save keeps
+them (§12). A unique item is one instance; a stackable item is one instance per stack.
+`placement` is what tells a thing in a room from a thing carried; `takeable` is the module's
+own answer to whether a player may carry it off where it stands, absent meaning no
+(`ModuleSchemas.md` §4), and it travels onto the instance so a save remembers it and a thing
+put down can be picked up again; `snapshot` is the portability note below, taken when it is
+picked up.
 
 **Placement** — where an instance is: a space, a container, or a character's inventory.
 Modelled as a field on the instance, but it is the part that changes constantly and the part a
@@ -298,6 +303,16 @@ Units follow from the system — D6 is SI, the D&D family is imperial — so a s
 converted backend value for play. If the running system differs from the item's and no
 converter exists for that field, show the backend value; do not silently show a foreign
 notation.
+
+The backend is in the game's own scale and not the notation's, which is what makes the two
+necessary rather than redundant — and it is the scale a fight rolls against, so a number typed
+in the notation's own units is worth nothing there. A character of the D&D family is read as a
+percentile one and converted per roll: `D20_Converter.FUNC_1()` is `round(percent/5) + 1` and
+the modifier is `(score - 10) / 2`, so **ten percentile points are one point of the
+twenty-sided roll**. A shield whose notation says `+2` therefore carries `20` as its
+`equip.defense.backend`, and a `weapon.damage_modifier` of one point on that roll is `10`. This
+is the scale #122 inherits: it decides whether an author still types it or a converter
+derives it.
 
 **Rejected in this revision:**
 
@@ -718,10 +733,10 @@ module document it writes.
 | 11 | ~~Rename `OPEND6_FANTASY` → `OPEND6` before anything keys off the system id.~~ Done: the id is `OPEND6` in the game's `GAMES` list, its defaults and its converter file. | #121 |
 | 12 | Is one item per `id` enough (converted when the running system differs), or are hand-authored per-system variants needed? Currently one is enough, because nothing converts items at play. | #120 |
 | 13 | `GAMES` has no editor in the toolset and can list systems with no converter. Should the wizard validate the system, or is the toolset out of scope for systems? | #120 |
-| 14 | Does the MVP need an inventory at all, or do items stay as character-sheet capabilities? Nothing in play can hold or use one today (§12). | #120 |
+| 14 | ~~Does the MVP need an inventory at all, or do items stay as character-sheet capabilities? Nothing in play can hold or use one today (§12).~~ Done: it needs one. A play materialises the module's provisions into instances as it begins, the character holds a list of them, and the room's Inventory page takes, wears, uses and drops what is held (§12, `gamePlay/Game.gd`). The sheet still carries capabilities of its own — an imported item is flattened into one — while what a *worn* thing is worth is derived beside the sheet and never written into it (`ItemProjection`). The character file is not written back yet. | #120, #125 |
 | 15 | Should a use entry carry its own requirements and target? A per-use `skill_gate` is now proposed for the requirement half; who a `contested` use rolls against is still unspecified. | #120 |
 | 16 | `empty` is the message for a use that cannot be attempted. Does it cover only exhaustion, or also still-recharging and unloaded states — and does each want its own message? | #128 |
-| 17 | When do provisions materialise into instances: module load, first entry to the space, or first interaction? The save has to record which have (#127). | #125, #127 |
+| 17 | ~~When do provisions materialise into instances: module load, first entry to the space, or first interaction? The save has to record which have (#127).~~ Done: when a game begins. `Game._materialise_provisions()` walks every space of the loaded module once, from `begin_new_game`, and a game resumed from a save does not come here at all — the save's `instances` is the truth for it, which is #127's record being the save's own list rather than a flag per space, and is also what stops a provision materialising twice. Nothing materialises later, so a thing a space gains mid-play has no way to appear yet: that is the `GrantItem` action's door (§1). | #125, #127 |
 | 18 | A per-module items file duplicates items used by several modules (arrow, coin). Add a shared catalogue resolved local-first, or accept the duplication? Under one file per module this becomes the only remaining reference between files, so it is the question the direction does not answer. | #120 |
 | 19 | Does a failed use consume its charge or quantity — a thrown flask that misses is still gone, while a wand that fails may keep its charge — and does the effect scale with the roll margin? | #122, #128 |
 | 20 | A `check` maps onto `make_player_check()`, which rolls d100 and compares roll-under to `score + modifier`; a `contested` use would need `contested_roll()`, which is d20 and margin-based and lives inside the conflict system. Nothing outside a conflict uses the second. Does the item's `system` choose the resolver — and should `to_beat`, never passed by any caller and inverted relative to the other branch, be repaired or dropped? | #122 |
@@ -731,78 +746,122 @@ module document it writes.
 | 24 | `equip.slot` says where an item goes, never how many go there. Two hands, ten fingers, two feet and one head are the wearer's — a creature with none has none — so do counts live as a capacity per slot on the character, and what does an item that fills two places (a two-handed sword, a robe) say: a count on the item, or a list of slots? | #126 |
 | 25 | **Decided: the catalogue is edited as one list; a definition is edited as a node of that tree, never through a placement.** A definition is one record of the module's `items` array, so the window that opens on the file owns that whole section: `ItemDocument.write_path` merges by section and refuses a section changed by another writer (§9), and what keeps that true is the session the window owns — the tree, the file it was read from, the revision, the mark and the save are `middleware/items/ItemSession.gd`, which declares the sections the tree changed by diffing it against the document **as it was read**. Declaring the tree against a copy of itself instead names the header fields and never `items`, and a save on a moved file then takes the other writer's sections and drops this run's edit without a word: the section a save claims has to be worked out from what the file held, not from what the tree has become. A window opened on one node is a different thing from a window owning a section: **on the items side** it is handed the session, loads that node from the tree, and **merges its result back into the tree when it closes** — so it never writes the file and never holds a copy of a section. The merge is a replace of that node's subtree, which is total because a node's pane writes its own fields and its child list and nothing a child owns (`ModuleEditor.md` §8 q14), so two windows on two different nodes cannot collide and two on the same node is answered by the window's key rather than by a rule about who saves. One node is on the form at a time and the session holds the edits to the rest, all written by the one Save; a node that is gone when its window closes — removed in the list, or a reload that pulled another file — is asked about rather than silently re-added or silently dropped. The module tree's item row opens the window on that item alone (`screens/wizards/item_creation/item_description.gd`), keyed by the tag so a second double-click raises the window rather than stacking one, and raises no items window beside it — a row is a way in rather than a claim on the file. The item window is then the same pair's first half one noun over from the creature window: when no window holds the file it reads the file itself, joins the session when one is held (a section window opened later joins that same session rather than reading over it), holds the session for the run, and the app's File > Save writes the items section through the same session save the items window uses. The creatures side is the same pair one noun over — the creatures window (`screens/creatures_editor`) is `creatures`'s list, and the window on a person (`screens/creature_editor`) is where that record is typed — and its creature row opens only that window too, reading the file itself and saving the creatures section the same way. A close never writes: it merges into the session's tree, and the frame keeps that session for the run (`ItemSession.hold`), so what a window merged on its way out is still the file's tree when another window opens it, or when choosing a module or quitting writes it. A Save is a save of the module in memory, so it first asks every open window to keep what it still holds and merges all of them into the one tree (`ItemSession.merge_open_windows`) before validating and writing; the section window still puts the node windows it opened away when it goes, since they were opened from its list. Choosing another module or leaving the app writes every file the run holds — the same merge, then each held session's own validation and save (`ItemSession.flush`) — and a change the rules refuse is not written: the transition is not made, so the work is still there for an explicit Save, while a fault the file already had is reported rather than keeping the author from leaving the module. A module change then closes the windows open on the module it leaves, since they are windows on a file that is no longer current; the module tree is the frame's own window and follows the module in place. The module tree is one window on that same instance: when a session is held it draws the in-memory tree and redraws on each commit, so a change in any window is a change in all of them. Which window loses nothing on a close is a different flag in each: the session's mark is unwritten work in the tree, while what a node window holds is typing the tree has not been given (its `draft`), which is why a close asks about that and not about the mark. Inside the editors the levels follow §5's own shapes: the items window is the section's child list and nothing else — add, remove, select — while a record is typed in its own window and nowhere else, which is why Add makes the record and opens that window at once; and the fields that belong to the file rather than to any item — module, system, notes — are the module window's (`screens/module_editor`), a window on the header rather than on `items` that joins the same session, so one tree is written by the File menu's Save wherever the author is standing; that window also carries the way on to what the module holds — the Module Tree's own row opens it, and its three buttons open or raise the items, creatures and regions editors beside it, each joining the same session — so the module is navigated from its own window as well as from the View menu. A child earns a pane of its own when it can hold children of its own; a `use`, an `option` and a genre override never nest, so they stay rows of the form they appear in. And since a placement is a relation held by its holder, no pane that shows a container's `contents` writes the definition behind it: that is what "the definition holds no placements, and the catalogue knows nothing about places" means read from the editor's side. | #120, #125 |
 
-## 12. There is no runtime inventory
+## 12. The runtime inventory
 
-The wizard produces item *definitions*. Nothing in the MVP game can hold, show or use one.
-Saying so plainly matters, because it changes what "done" means for #120.
+The wizard produces item *definitions*; the game now makes *instances* from the provisions a
+module places and lets a character carry, use, wear and drop them. What exists, and what is
+still missing, is what "done" means for #120.
 
 From the current MVP (`Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A`):
 
-- **No inventory anywhere.** `inventory`, `backpack`, `equipment`, `carrying`, `pickup` and
-  `drop` appear in no runtime script or scene. `playerCharacterTemplate` holds
-  `player_capabilities`, `name`, `profession`, `quote` and `pcText` — no item list. The
-  character-creation UML's `equipment [] : Item` never became code.
-- **The only item-shaped data is capabilities.** Importing a character CSV turns every
-  unrecognised column into a capability, which is why the sample sheets end with
-  `The One Ring`, `Sting`, `Healer's Kit`, `Weapon`, `Armor`. The sheet is displayed as text
-  (`Game.gd:89`), so a player sees `Sting: 50` and nothing more. `Capacity.tscn` is the form
-  that creates such a capability by hand.
-- **No way to touch an item.** `CommandProcessor.gd` handles exactly `Go`, `Wait`, `Talk`,
-  `Examine`, `Scream`; `Examine` is a stub returning "[Dictionary lookup forthcoming]". No
-  take, drop, use, equip or inventory verb exists.
-- **No module action grants one.** `A_Params` never names an item — in the demo modules its
-  values are a target name, an ability code, a location id or a modifier.
-- **Item capabilities are inert.** Nothing outside the character-creation forms reads
-  `attack`, `impact_amount`, `use_range` or `uses_*`. Conflicts pick from fixed stat groups
-  (`ConflictManagerD20.gd:23-28`), so a weapon capability is never consulted, and damage
-  comes from `1 + abs(margin)/5` (`SimpleConflict.gd:90`) regardless of what is carried.
-  See §13.
+- **Materialising.** `Game._materialise_provisions()` runs once from `begin_new_game` and gives
+  every provision of every space an instance: one per provision, the whole stack under
+  `quantity`, and a container's own `contents` become instances lying in the container's
+  instance rather than in the room. A game resumed from a save does not come here — what its
+  save lists is the truth — which is also what stops a provision materialising twice.
+- **Carrying.** `PlayerCharacter.pc.inventory` is the character's list, the field the character
+  document already had and `GameSave` already wrote, and one pair of functions owns the move:
+  `Game._take_record` lifts a record out of the list it lay in, `Game._carried_record` moves it
+  onto the character (its `placement` comes off, because the character is the container it lies
+  in, and it gains the `id` and `snapshot` nothing addressed it by while it lay in a chest), and
+  `Game._placed_record` puts it down in a room with `takeable` written on it, so what is put
+  down can be picked up again. An instance is never in both lists.
+- **A page in the room.** The room offers **Inventory** where anything is carried, and
+  `Game.show_inventory()` draws it as a container's page is drawn — a line per carried thing
+  through `ModuleText.what_lines`, each a button, with the same way back. It is drawn with the
+  room's own options, so Tab and Enter alone reach it. Pressing a line opens the thing's own
+  page: its description, the definition's own uses by their verb id, and the verbs the holder
+  allows — Equip/Unequip where the definition carries an `equip` aspect, Drop always. A thing
+  standing in a room offers Take where the module says `takeable`, and a container's page offers
+  it per line, so a chest can be emptied a stack at a time.
+- **A use does something.** `Game._use`. A use whose `resolution` is `auto` applies
+  `effect.stats[]` + `effect.amount` (Health no further than the sheet's own value,
+  `health_max()`) and pays what it costs: `uses_current` down from the definition's
+  `charges.max`, the use's own `empty` words where the pool has not got it, and the thing gone
+  where the pool empties. A use this game cannot resolve yet — `check`, `contested`, a
+  `skill_gate` the character does not clear — is said rather than pretended (#128's tail).
+- **The projection.** `gamePlay/ItemProjection.gd` is §5's fifth layer in code: the
+  capabilities a *worn* thing is worth, derived on demand and written nowhere. A `weapon` aspect
+  projects a capability carrying `attack` (the character supplies its `score`, from the
+  definition's `skill_gate.skill`; `weapon.damage_modifier` is its `modifier`) and an `equip`
+  aspect one carrying `defend`, named `<id>_defense`. `PcConflictStats` reads the sheet **and**
+  the projections, and the two numbers a fight rolls are `attack_percent()` — the character's
+  `ST` plus what they hold — and `defence_percent()` — their `AG` plus everything carrying
+  `defend`, which is the very tally `set_defense()` derives; `ExtendedConflict` rolls those two
+  at the sites it always rolled. Nothing is written into `player_capabilities`: a shield's bonus
+  that reached the sheet would be persisted by the next save and would outlive the shield.
+- **The save.** `GameSave` is unchanged: its `instances` holds the world's placements and the
+  character block holds the sheet and the inventory, so a save carries everything a play
+  changed, the worn flag and the charges spent included. The character **file** is not written —
+  a play borrows it (`CharacterSchema.md`), so "export the updated character" is, for now, the
+  save (#126's second half).
+
+What is still missing:
+
+- **No module action grants or removes one.** `A_Params` still never names an item; §1's
+  materialisation door is where a `GrantItem`/`RemoveItem` lands.
+- **The damage and defence scales** (#122). A fight's damage is `2 + margin/5`
+  (`ExtendedConflict`) whatever is carried: an item changes whether you are hit, not how hard,
+  and `weapon.damage` is not read at all. The two numbers that *are* read are levels whose
+  `backend` the author entered by hand or left null (§6), and a level with no backend
+  contributes nothing rather than whatever `int()` makes of the dice
+  (`ItemProjection.level_number`).
+- **`check` and `contested` uses**, and a use gated by a skill — #128's tail.
+- **Splitting a stack**, containers inside a carried container, weight and capacity, and the
+  recharge and reload states of `empty` (q16).
+- **One thing to a slot.** `Game._can_equip` asks whether the definition carries an `equip`
+  aspect and nothing about how many things a place holds (q24), so two rings are both worn on
+  the fingers.
 
 Structures that look like an inventory but are not: `Phase2/Archive/Databases/
 TempFolderForDatabases/player.db` (`Actor(..., items INTEGER, gold INTEGER)` — a count, in an
 archived sandbox) and `_toArchive/ImportCharacter_Legacy.gd`, which once had
-`pSingleton.weapon` and `pSingleton.armor` fields.
-
-**Consequence.** With the storage direction in §9, the MVP still needs one of two new things
-before an item can appear in play:
-
-1. an **inventory record** on the character — `{definition_id, quantity, charges_current,
-   equipped}` — state the model has never held; or
-2. **materialisation as capabilities** at grant time, which reuses the existing model but
-   still needs a grant path that does not exist.
-
-Either way the module needs a grant or remove trigger — expressible in the existing format as
-an `<Action>` with the id in `A_Params`, so a code branch rather than a schema change — and
-the module document needs provisions on its spaces and the runtime needs instances. That,
-rather than definition storage, is the larger half of #120.
+`pSingleton.weapon` and `pSingleton.armor` fields. An imported item is still flattened into a
+capability with its score baked into the sheet: carrying a thing and being one are two different
+models, and only the first is implemented. `Capacity.tscn` is the form that creates such a
+capability by hand.
 
 ## 13. What the runtime reads today
 
-Only `name`, `score`, `modifier` and `defend` are consumed by gameplay:
+`name`, `score`, `modifier` and `defend` are consumed by gameplay, as they always were:
 
 - `PcConflictStats.get_percent()` → `score + modifier`
+- `attack_percent()` and `defence_percent()` (§12) → the same line over two views: the character's
+  `ST` plus `score + modifier` of every projected capability carrying `attack`, and their `AG`
+  plus the same over every capability carrying `defend`. These are the two numbers
+  `ExtendedConflict` rolls, and both reduce to the line above when nothing is worn.
 - `set_defense()` → sums `score + modifier` over `defend` capabilities
 - `set_health()` → derives Health from `CO`
 - `AbilityChecks.make_player_check()` → `score + modifier` of one named capability, rolled
   under on a d100 (`game_abilitychecks.gd:31`). It is the nearest existing thing to a use
   `check`, and the only capability read that gates narrative rather than combat.
 
-Nothing reads `attack`, `uses_*`, `impact_*`, `use_range`, `duration`, `recharge` or `reload`
-— the character forms write them and nothing consumes them. Conflict damage is invented on
-the spot (`SimpleConflict.gd:90`, `CombatManager.gd:129`), and the rules are fixed to
-`ConflictManagerD20` regardless of the chosen system.
+The item schema's own fields are read beside the sheet now, all of them through an instance
+(§12): `weapon.damage_modifier` and `equip.defense.backend` as the two projections, `charges.max`
+for the pool an instance starts with, `uses[].effect.stats` + `amount` for what a use does and
+`uses[].consumes.charges` for what it costs, `equip` for whether a thing is worn at all,
+`skill_gate.skill` for which capability a weapon is used with, `takeable` for whether the room
+offers Take, and `name`, `description`, `uses[].description` and `uses[].empty` as the words.
 
-The chosen **system** touches play in exactly one place, a display choice
-(`Game.gd:85`: the percentile sheet for `BCIRPG_PERCENTILE`, otherwise the output sheet),
-plus one indirect effect: conflicts need a percentile character, because `Health` exists only
-on one (`PcConflictStats.gd:8`), so any other system makes conflicts fail with "missing
-capabilities this conflict needs: Health". The setting does not even survive a restart
-(#99), so a session runs as `OPEND6` unless it is set again.
+Nothing reads `weapon.damage`, `range`, `equip.slot`, `impact_*`, `use_range`, `duration`,
+`recharge` or `reload`, nor `attack` on a sheet row — the forms write them and the game does not
+consume them. Conflict damage is invented on the spot (`SimpleConflict.gd:90`,
+`CombatManager.gd:129`), and the rules are fixed to `ConflictManagerD20` regardless of the chosen
+system.
 
-The chosen **genre** is live every turn: `Game.gd:372` runs
+The chosen **system** touches play in one place: which sheet is shown and saved (`Game.gd:473`,
+the percentile sheet for `BCIRPG_PERCENTILE`, otherwise the output sheet). A character with no
+system of its own takes the player's setting when it is read in (`Game.gd:396`), and that
+setting is kept in the player's preferences, so it survives a restart. The values a fight needs
+— `Health` and the abilities — are derived for every system as a sheet is read in
+(`playerCharacterTemplate.ensure_derived`), which is what keeps a fight from starting a character
+at 0 HP.
+
+The chosen **genre** is live every turn: `Game.gd:2153` runs
 `GAL.genrify(settings.genre_selection, ...)` over every `**/word**` flag in module text.
 
-So most of this schema defines a contract the game has not started honouring. Every field
-added here is a commitment, and the ones with no consumer — the whole `weapon` block, the
-whole `equip` block, `uses` and their effects, `charges`, `container`, `scripts` — are the
-ones worth arguing about before they are written down as final.
+So the layers that touch play — provision, instance, placement, the two projections, a use and
+what it costs — have consumers, and the rest of this schema is still the contract the game has
+not started honouring. Every field added here is a commitment, and the ones with no consumer —
+`weapon.damage` and `range`, the rest of `equip`, `uses[].resolution` beyond `auto`, `container`,
+`scripts` — are the ones worth arguing about before they are written down as final.
