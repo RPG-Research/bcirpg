@@ -364,7 +364,7 @@ func _ready() -> void:
 	var edited_space = editor.doc["regions"][0]["locations"][0]["spaces"][1]
 	_check(edited_space["text"] == "The boat rocks, and the sea is wide.",
 		"prose typed in the box is the space's text")
-	_check(edited_space["action_params"] == ["Harbour", "Dock"],
+	_check(edited_space["actions"][0]["action_params"] == ["Harbour", "Dock"],
 		"a parameter to a line is the list the document holds")
 	_check(edited_space.has("start") and editor.doc["regions"][0]["locations"][0]["spaces"][0].has("start") == false,
 		"and flagging a space as the start unflagged the one that had it")
@@ -434,7 +434,8 @@ func _ready() -> void:
 	_check(editor.doc["regions"][2]["locations"][0]["spaces"].size() == 1,
 		"Add space in a location's window adds a space to that location")
 	var made = editor.doc["regions"][2]["locations"][0]["spaces"][0]
-	_check(str(made["id"]) == "space_1" and str(made["action"]) == "ShowText" and made["options"].empty(),
+	_check(str(made["id"]) == "space_1"
+		and str(made["actions"][0]["action"]) == "ShowText" and made["options"].empty(),
 		"a space the toolset made is one the game can load: an id, an action and nothing else")
 	_check(_row(2).get_text(1) == "1 location, 1 space",
 		"and the region's row counts what it now holds")
@@ -489,7 +490,8 @@ func _ready() -> void:
 	_check(_typed(form, "Action") == "TeleportAction", "an action the list does not carry is shown as it is")
 	window._on_close_action("keep")
 	yield(get_tree(), "idle_frame")
-	_check(str(editor.doc["regions"][0]["locations"][0]["spaces"][0]["action"]) == "TeleportAction",
+	_check(str(editor.doc["regions"][0]["locations"][0]["spaces"][0]["actions"][0]["action"])
+		== "TeleportAction",
 		"and closing the window untyped leaves it as the file wrote it")
 	_check(not modified_label.visible,
 		"with nothing marked modified, since the author typed nothing")
@@ -918,12 +920,16 @@ func _indents(form: Node) -> Array:
 # The widget a field row holds, by the field's own name.
 func _widget(form: Node, name: String):
 	for row in form.get_children():
-		if not (row is HBoxContainer):
-			continue
-		var children = row.get_children()
-		if children.size() < 2 or not (children[0] is Label) or children[0].text != name:
-			continue
-		return children[1]
+		if row is HBoxContainer:
+			var children = row.get_children()
+			if children.size() >= 2 and children[0] is Label and children[0].text == name:
+				return children[1]
+		# A space's actions are a repeater, so a row of one sits inside a block of
+		# its own rather than among the form's own rows: the walk goes down through
+		# what it is given rather than only over its children.
+		var found = _widget(row, name)
+		if found != null:
+			return found
 	return null
 
 
@@ -1015,8 +1021,8 @@ func _module() -> Dictionary:
 					_space("Boat_orphan", "Nobody comes here.", []),
 				]},
 				{"name": "Sea", "description": "", "spaces": [
-					{"id": "Sea_000", "action": "ChangeLocation",
-						"action_params": ["Harbour", "Dock", "Dock_000"], "text": "", "options": []},
+					{"id": "Sea_000", "actions": [{"action": "ChangeLocation",
+						"action_params": ["Harbour", "Dock", "Dock_000"]}], "text": "", "options": []},
 				]},
 			]},
 			{"name": "Harbour", "description": "", "locations": [
@@ -1047,7 +1053,7 @@ func _no_start() -> Dictionary:
 # has to keep as the file writes it.
 func _odd_action() -> Dictionary:
 	var doc = _module()
-	doc["regions"][0]["locations"][0]["spaces"][0]["action"] = "TeleportAction"
+	doc["regions"][0]["locations"][0]["spaces"][0]["actions"][0]["action"] = "TeleportAction"
 	return doc
 
 
@@ -1064,8 +1070,8 @@ func _gapped() -> Dictionary:
 
 
 func _space(id: String, text: String, options: Array, start := false) -> Dictionary:
-	var space = {"id": id, "action": "ShowText", "action_params": [], "text": text,
-		"options": options}
+	var space = {"id": id, "actions": [{"action": "ShowText", "action_params": []}],
+		"text": text, "options": options}
 	if start:
 		space["start"] = true
 	return space

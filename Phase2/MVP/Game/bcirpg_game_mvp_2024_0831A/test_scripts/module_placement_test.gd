@@ -59,9 +59,11 @@
 #	    READ_AS_WORDS)
 #	  * and what the source's conversation scripts did, which a document holds as
 #	    state rather than as scripts: the flag a talk sets, the option a later one
-#	    guards, and the people it takes out of the module - the dog in the scrub,
-#	    Stephano on the line his offer of the walk back leads on to, and Caliban,
-#	    whose own escape scripts the module ships and carries nowhere
+#	    guards - Sebastian's boat line, and the second meetings the Great Hall's
+#	    two talks and Trinculo's are each offered as - and the people it takes out
+#	    of the module: the dog in the scrub, Stephano on the line his offer of the
+#	    walk back leads on to, and Caliban, whose own escape scripts the module
+#	    ships and carries nowhere
 #	The records are read at play: this is pieces 1 and 2 of
 #	Documentation/ScriptsAndState.md, and the first half of piece 5 - the module
 #	records what the original placed, and the words about it are built when a
@@ -107,12 +109,14 @@ const CALIBAN = "CALIBAN"
 const STEPHANO = "NPC_Stephano"
 
 # The flags a condition asks after and the document sets nowhere, with the
-#	reason. Sebastian's boat line is the one: its opening is guarded by a script
-#	the module ships compiled, so nothing this tool reads sets the flag and no
-#	reading of the module can. The opening is kept as the source lists it - its
-#	words in the document, its state out of reach - and the converter's own
-#	report says as much of it.
-const UNREADABLE = ["iGoneToBoat"]
+#	reason. It is empty now: Sebastian's boat line was the one, the flag being set
+#	on a *reply* by p1d0seb_teleport, and a reply's own script is read for what a
+#	player watched and for a person it takes away and for nothing else. The
+#	source's send-him-to-the-boat script `p1d0seb_telenpc` sets the same flag on
+#	an entry, and reading that one is what put the flag within reach - so the boat
+#	line is a state a play-through can now be in, and nothing here is out of
+#	reach. The list stays for the next one that is.
+const UNREADABLE = []
 
 var failures = 0
 
@@ -370,8 +374,8 @@ func _run() -> void:
 
 	var key = str(by_name.get("Sebastian's Key", ""))
 	var hold = _holder_of(holdings, key)
-	_check(key != "" and hold != "" and hold.find("Sebastian's camp") >= 0,
-		"the key is placed where the original put it: inside the sack in Sebastian's camp")
+	_check(key != "" and hold != "" and hold.find("a camp in the woods") >= 0,
+		"the key is placed where the original put it: inside the sack in a camp in the woods")
 
 	var jail = _provisions_named(holdings, "jailchest")
 	_check(jail.size() == 1 and jail[0].get("contents", []).size() == 7,
@@ -379,7 +383,7 @@ func _run() -> void:
 
 	var sack = _provisions_named(holdings, "p1d10seb_loot")
 	_check(sack.size() == 1 and sack[0].get("contents", []).size() == 4,
-		"and the sack in Sebastian's camp holds the four the original left in that")
+		"and the sack in a camp in the woods holds the four the original left in that")
 
 	# A definition is written for a thing the module's own blueprints define, and
 	# for a container it places - a container is a holder, and a holder has to be
@@ -562,20 +566,22 @@ func _run() -> void:
 		% [dangling, people.size()])
 
 	# The one it does define is the authored Sebastian: his blueprint, not the
-	# walk-on of the same name on the tutorial ship, and the definition carries
-	# what a placement of him would otherwise repeat.
-	var sebastian = null
-	for whose in people:
-		if str(whose["person"].get("id", "")) == "p1D10Sebastian":
-			sebastian = whose["person"]
+	# walk-on of the same name on the tutorial ship. Nothing places him in an area
+	# - the source spawns him as the player walks in, which is the camp's own
+	# arrival action rather than an occupant - so the definition is where his name
+	# and his dialogue live, and the one action that brings him in names it.
 	var authored = _creature(creatures, "p1d10sebastian")
-	_check(sebastian != null and str(sebastian.get("creature", "")) == "p1d10sebastian",
-		"the authored Sebastian is placed from the creature definition he is")
 	_check(authored != null and str(authored.get("name", {}).get("default", "")) == "Sebastian" and \
 			str(authored.get("conversation", "")) == "p1d10seb_dialog1",
-		"and the definition, not the placement, is where his name and dialogue live")
-	_check(sebastian != null and not sebastian.has("name") and not sebastian.has("conversation"),
-		"so the placement of him adds no words of its own")
+		"the authored Sebastian is a definition of his own, and the definition is where his name and dialogue live")
+	var spawned = 0
+	for whose in holdings:
+		if _does(whose["space"], "SpawnPerson", "p1D10Sebastian,p1d10sebastian"):
+			spawned += 1
+	_check(spawned == 1,
+		"and the one place that brings him in names that definition rather than standing him in a room from the start")
+	_check(_space_of_id(doc, "a_camp_in_the_woods_hub").get("occupants", []).empty(),
+		"so a camp walked into for the first time holds nobody until he comes")
 
 	# The words the author wrote about the things he placed, which are what a room
 	# offers a player to look at (ScriptsAndState.md §5). Six descriptions are in
@@ -695,7 +701,7 @@ func _run() -> void:
 	#	is where the source set it - on the player, when the conversation began,
 	#	the engine having nowhere else to keep it (ScriptsAndState.md §4 q1).
 	var whines = _entry_of(doc, "p1_f7_inj_dog_e00")
-	_check(str(whines.get("action", "")) == "SetFlag" and _params(whines) == "WeMet,1",
+	_check(_does(whines, "SetFlag", "WeMet,1"),
 		"the space the talk opens in is where the mark is set, as the source's own script set it")
 
 	# And the other half: the conversation's end script belongs to the
@@ -712,9 +718,9 @@ func _run() -> void:
 	for ending in ["p1_f7_inj_dog_e02", "p1_f7_inj_dog_e03",
 			"p1_f7_inj_dog_e04", "p1_f7_inj_dog_e05"]:
 		var leave = _entry_of(doc, ending)
-		if str(leave.get("action", "")) == "MovePerson" and _params(leave) == DOG:
+		if _does(leave, "MovePerson", DOG):
 			moved.append(ending)
-		elif str(leave.get("action", "")) == "KillPerson" and _params(leave) == DOG:
+		elif _does(leave, "KillPerson", DOG):
 			killed.append(ending)
 	_check(moved.size() == 3,
 		"the three lines the talk can end on without killing the animal take it out of the module, which is what the source's end script did however the talk went")
@@ -734,7 +740,7 @@ func _run() -> void:
 	# where the person goes (`takes`, CONVERSATION_SCRIPTS).
 	var offer = "You should come back to the ship with me, Stephano. (You will return to the ship in silence.)"
 	var to_the_ship = _entry_of(doc, "p1f4shipstephano_e05")
-	_check(str(to_the_ship.get("action", "")) == "MovePerson" and _params(to_the_ship) == STEPHANO,
+	_check(_does(to_the_ship, "MovePerson", STEPHANO),
 		"the line the offer of the walk back leads on to is where Stephano goes, which is the space his reply's own script takes him away on")
 	var lines_leading_there = 0
 	for line in ["p1f4shipstephano_e01", "p1f4shipstephano_e02",
@@ -755,7 +761,7 @@ func _run() -> void:
 	for ending in ["calibanf6_e04", "calibanf6_e05",
 			"calibanf6_e06"]:
 		var leave = _entry_of(doc, ending)
-		if str(leave.get("action", "")) == "MovePerson" and _params(leave) == CALIBAN:
+		if _does(leave, "MovePerson", CALIBAN):
 			caliban_out.append(ending)
 	_check(caliban_out.size() == 3,
 		"every line Caliban's conversation can end on takes him out of the module, which is what the pair of escape scripts the module ships for him and carries nowhere says - the converter's reading of them, not the engine's word")
@@ -782,7 +788,7 @@ func _run() -> void:
 	_check(_entry_text(doc, "p1_f7_fruit_tree_e00") == tree_line,
 		"and the line is kept as the module's own words in the bucket of dialogues nothing starts, rather than dropped")
 
-	# -- the shore: a starting list of three, written as three whole states
+	# -- the camp: a starting list of three, written as three whole states
 	#
 	# Sebastian's talk is the source's one dialogue offered in three states, and
 	# it is what a condition asking several things at once is for
@@ -790,13 +796,14 @@ func _run() -> void:
 	# belongs to - the guard on its own link, and what the guards the source lists
 	# before it come to - so whichever state a play-through is in it is offered
 	# exactly one of the three, and which one does not depend on the order the
-	# options are in. The state it turns on is a flag only one of the module's
-	# scripts sets and a flag that ships compiled, which is why the boat line is
-	# the one condition here nothing can satisfy (UNREADABLE).
-	var shore = _space_of_id(doc, "Sebastian's_camp_hub")
-	var meets = _options_labelled(shore, "Talk to Sebastian")
+	# options are in. The state the boat line turns on is set by the source's own
+	# send-him-to-the-boat script, which the converter reads as the two things it
+	# does (ScriptsAndState.md §9) - so the line is reachable, and reachable only
+	# where he is sent, which is why the beach offers the same three.
+	var camp = _space_of_id(doc, "a_camp_in_the_woods_hub")
+	var meets = _options_labelled(camp, "Talk to Sebastian")
 	_check(meets.size() == 3,
-		"the shore Sebastian waits on offers his talk as the three states the source's starting list picks between")
+		"the camp Sebastian waits in offers his talk as the three states the source's starting list picks between")
 	_check(meets.size() == 3 and \
 			_condition(meets[0]) == "flag=iGoneToBoat,is=1,occupant=p1D10Sebastian" and \
 			_condition(meets[1]) == "flags=iTalkedToSebastian=1;iGoneToBoat=0,occupant=p1D10Sebastian" and \
@@ -807,14 +814,91 @@ func _run() -> void:
 			str(meets[1].get("entry", "")) == "p1d10seb_dialog1_e17" and \
 			str(meets[2].get("entry", "")) == "p1d10seb_dialog1_e00",
 		"and each reaching the line the source's own guard chose it for, in the order it lists them")
+	# And where a script sends him: `p1d0seb_telenpc` takes him to the beach, so
+	#	the same three choices are written on the beach too - each already asking
+	#	for him, so exactly one is ever offered, and only where he stands. Without
+	#	them the flag would be set and nobody could act on it.
+	var beach = _space_of_id(doc, "The_beach_hub")
+	var there = _options_labelled(beach, "Talk to Sebastian")
+	_check(there.size() == 3 and \
+			str(there[0].get("entry", "")) == "p1d10seb_dialog1_e18" and \
+			str(there[2].get("entry", "")) == "p1d10seb_dialog1_e00",
+		"and the beach he is sent to offers the same three, so the boat line is reachable where he then stands")
 	# The first talk is where the state changes: the source's own set-talk script
 	#	runs on the entry he runs up on, and that is the line the third opening
 	#	reaches, so the next time he is spoken to the second opening is the one on
 	#	offer.
 	var runs_up = _entry_of(doc, "p1d10seb_dialog1_e00")
-	_check(str(runs_up.get("action", "")) == "SetFlag" and \
-			_params(runs_up) == "iTalkedToSebastian,1",
+	_check(_does(runs_up, "SetFlag", "iTalkedToSebastian,1"),
 		"and the line he first talks on being where the source's own script marks the talk as had")
+
+	# -- the ambush: what the camp does as the player walks in
+	#
+	# The source spawns him on the player's entry and he comes at them, which a
+	# room states as what happens on arrival (ScriptsAndState.md §9): he is
+	# brought in, and then - the first time only - the talk opens on the line the
+	# state he is in calls for. The once-ness is the room not having been seen,
+	# not a flag, so the ambush happens once because it happened once, and on
+	# every later walk-in the room is shown with the same three choices among its
+	# own.
+	_check(_does(camp, "SpawnPerson", "p1D10Sebastian,p1d10sebastian"),
+		"the camp brings Sebastian in as the player arrives, rather than standing him there from the start")
+	var opens = {}
+	for action in _actions_of(camp):
+		if action["action"] != "StartConversation":
+			continue
+		var once = action["requires"].get("visited", null)
+		_check(typeof(once) == TYPE_BOOL and not once,
+			"every opening it starts on arrival being for the first arrival only, which is what the room not having been seen is")
+		_check(str(action["requires"].get("occupant", "")) == "p1D10Sebastian",
+			"and being about him, who the same arrival is what brings in")
+		opens[action["params"]] = true
+	_check(opens.size() == 3 and \
+			opens.has("p1d10seb_dialog1,p1d10seb_dialog1_e18") and \
+			opens.has("p1d10seb_dialog1,p1d10seb_dialog1_e17") and \
+			opens.has("p1d10seb_dialog1,p1d10seb_dialog1_e00"),
+		"and the lines it opens on being the three the source's own starting list chooses between")
+	_check(_does(camp, "ShowText", ""),
+		"the room says its own words first, so what is read is walking in and then him coming at you")
+
+	# -- the Great Hall: two conversations whose second meeting is the same shape
+	#
+	# Alonso's talk and the katana's are the source's ordered starting list again,
+	#	with one flag between them: the opening for a player they have not spoken
+	#	to yet asks nothing and the line it opens on sets `nFirstTimeTalked`, so
+	#	the other opening is the second meeting. The kelp shore's Trinculo is the
+	#	same with a number of his own - his first line sets `trinculoQuest` to 100,
+	#	which is what his guard asks for - and the state is written the way it is
+	#	because the converter reads the script that sets the flag, so the guard
+	#	asking for a number other than 1 can be negated (ScriptsAndState.md §3).
+	var hall = _space_of_id(doc, "The_Great_Hall_hub")
+	var king = _options_labelled(hall, "Talk to King")
+	_check(king.size() == 2 and \
+			_condition(king[0]) == "flag=nFirstTimeTalked,is=1,occupant=KingAlanso" and \
+			_condition(king[1]) == "flag=nFirstTimeTalked,is=0,occupant=KingAlanso",
+		"the Great Hall offers Alonso's talk as the two states the source's starting list picks between")
+	_check(king.size() == 2 and \
+			str(king[0].get("entry", "")) == "fixed_alanso_e04" and \
+			str(king[1].get("entry", "")) == "fixed_alanso_e00",
+		"and each reaching the line the source's own guard chose it for: the greeting for a player he has met, and the first meeting")
+	var katana = _options_labelled(hall, "Talk to Katana")
+	_check(katana.size() == 2 and \
+			str(katana[0].get("entry", "")) == "fixed_katana_e02" and \
+			str(katana[1].get("entry", "")) == "fixed_katana_e00",
+		"and the katana's the same two, the second meeting being the line it has for a player it has already pondered for")
+	var first_meeting = _entry_of(doc, "fixed_alanso_e00")
+	_check(_does(first_meeting, "SetFlag", "nFirstTimeTalked,1"),
+		"the first meeting being what puts the play-through in the state the other opening answers")
+	var shore_again = _options_labelled(_space_of_id(doc, "The_kelp_shore_hub"), "Talk to Trinculo")
+	_check(shore_again.size() == 2 and \
+			_condition(shore_again[0]) == "flag=trinculoQuest,is=100,occupant=TRINCULO" and \
+			_condition(shore_again[1]) == "flag=trinculoQuest,is=0,occupant=TRINCULO" and \
+			str(shore_again[0].get("entry", "")) == "p1i3conv_trnculo_e06" and \
+			str(shore_again[1].get("entry", "")) == "p1i3conv_trnculo_e00",
+		"and Trinculo's the same again, on a flag the module gives the number 100 rather than 1")
+	var quest_mark = _entry_of(doc, "p1i3conv_trnculo_e00")
+	_check(_does(quest_mark, "SetFlag", "trinculoQuest,100"),
+		"his first line setting that number, which is what the guard asks after")
 
 	# What the game reads, read here instead: a condition is about somebody the
 	#	room it stands in holds, a flag it asks after is one the document sets
@@ -829,6 +913,7 @@ func _run() -> void:
 	var one_sided = 0
 	var unset = {}
 	var marks = _flags_set_in(doc)
+	var sent = _people_sent(doc)
 	for whose in holdings:
 		var options = whose["space"].get("options", [])
 		for option in options:
@@ -836,7 +921,7 @@ func _run() -> void:
 				continue
 			gated += 1
 			var who = str(option["requires"].get("occupant", ""))
-			if who != "" and not _person_here(whose["space"], who):
+			if who != "" and not _person_here(whose["space"], who, sent):
 				homeless += 1
 				print("        %s: '%s' asks for %s, who is not here"
 					% [whose["space"].get("id"), option.get("label"), who])
@@ -852,11 +937,17 @@ func _run() -> void:
 						% [whose["space"].get("id"), option.get("label"), flag])
 	# One more than there are people asked after: Prospero's abode asks for him
 	#	twice over - a talk with him, and a fight with him - and both are about the
-	#	same person standing in the same room. Two more than the shore had while its
+	#	same person standing in the same room. Two more than the camp had while its
 	#	conversation was offered as one opening: it is offered as the three states
 	#	the source's starting list picks between, each with the whole condition it
-	#	holds in (ScriptsAndState.md §8).
-	_check(gated == 16 and homeless == 0,
+	#	holds in (ScriptsAndState.md §8). Three more again for the conversations the
+	#	module gives a second meeting to: the Great Hall's two people are each asked
+	#	for twice, and Trinculo once more than he was - every one of them a state a
+	#	play-through is in or is not, so exactly one of each pair is on offer. And
+	#	three more for the beach, which offers the same three choices as the camp
+	#	because that is where `p1d0seb_telenpc` sends him: he is asked after in the
+	#	room he is brought to as well as the room he is brought in at.
+	_check(gated == 22 and homeless == 0,
 		"every option that asks for somebody asks about a room's own people (%d condition(s), none homeless)" % gated)
 	_check(unset.empty(),
 		"and every flag one asks after is one the document sets somewhere, or one the source sets where this tool cannot read it (%s)" % str(unset.keys()))
@@ -865,13 +956,19 @@ func _run() -> void:
 	# The marks are the play-through's own: the source kept them on the player
 	#	character because the engine had nowhere else, and here they are the save's
 	#	(ScriptsAndState.md §4 q1), which is why the document names each and sets it
-	#	in one place and nowhere else. Two scripts set one now: the dog's space
-	#	action sets `WeMet`, and the entry Sebastian runs up on sets
-	#	`iTalkedToSebastian`, whose other two states the shore's other options ask
-	#	after.
-	_check(_flags_set_in(doc).size() == 2 and marks.has("WeMet") and \
-			marks.has("iTalkedToSebastian"),
-		"the two flags the module's conditions turn on being the two its own scripts set")
+	#	in one place and nowhere else. Five scripts set one now: the dog's space
+	#	action sets `WeMet`, the entry Sebastian runs up on sets
+	#	`iTalkedToSebastian`, whose other two states the camp's other options ask
+	#	after, and the line each of Alonso's and the katana's talks opens on sets
+	#	`nFirstTimeTalked`, which the Great Hall's other openings ask after -
+	#	Trinculo's sets `trinculoQuest` to 100, the number rather than the one - and
+	#	`p1d0seb_telenpc`, the source's own send-him-to-the-boat script, sets
+	#	`iGoneToBoat` on the line it also moves him on, which is what the boat line's
+	#	condition asks after and what makes it reachable at all.
+	_check(_flags_set_in(doc).size() == 5 and marks.has("WeMet") and \
+			marks.has("iTalkedToSebastian") and marks.has("nFirstTimeTalked") and \
+			marks.has("trinculoQuest") and marks.has("iGoneToBoat"),
+		"the five flags the module's conditions turn on being the five its own scripts set")
 
 	_finish()
 
@@ -1174,13 +1271,50 @@ func _options_labelled(space, label: String) -> Array:
 	return out
 
 
-#FUNCTION: An action's parameters as one string
-func _params(space) -> String:
-	var params = space.get("action_params", [])
+#FUNCTION: The parameters of one action, as one string
+func _params(action) -> String:
+	var params = action.get("action_params", [])
 	var said = []
 	for param in params:
 		said.append(str(param))
 	return PoolStringArray(said).join(",")
+
+
+#FUNCTION: A record's arrival actions as the document writes them, each a dict
+#Notes: A space and a conversation entry both say what happens as the player
+#	arrives, as an ordered list - a script with two effects is two elements. The
+#	singular `action`/`action_params` is the one-element spelling of the same
+#	thing, and is read here the way the game reads it, so a module written either
+#	way is read the same.
+func _action_lists(record) -> Array:
+	var said = []
+	var listed = record.get("actions")
+	if typeof(listed) == TYPE_ARRAY:
+		for element in listed:
+			if typeof(element) == TYPE_DICTIONARY:
+				said.append(element)
+		return said
+	if record.has("action"):
+		said.append(record)
+	return said
+
+
+#FUNCTION: A record's arrival actions, each as {"action", "params", "requires"}
+func _actions_of(record) -> Array:
+	var said = []
+	for element in _action_lists(record):
+		said.append({"action": str(element.get("action", "")),
+			"params": _params(element),
+			"requires": element.get("requires", {})})
+	return said
+
+
+#FUNCTION: Whether a record does this one thing, with these parameters
+func _does(record, action: String, params: String) -> bool:
+	for said in _actions_of(record):
+		if said["action"] == action and said["params"] == params:
+			return true
+	return false
 
 
 #FUNCTION: A condition as one string, its parts sorted, so two can be compared
@@ -1211,12 +1345,55 @@ func _flags_said(tests) -> String:
 	return PoolStringArray(said).join(";")
 
 
-#FUNCTION: Whether a space holds a person by that id
-func _person_here(space, id: String) -> bool:
+#FUNCTION: Whether a space holds a person by that id, brings them in, or is sent them
+#Notes: A room's people are its occupants; a person the source spawns where the
+#	player walks in is one of its arrival actions instead (ScriptsAndState.md §9);
+#	and a room a script sends somebody to holds them once it has run - the beach
+#	offers Sebastian's talk because `p1d0seb_telenpc` takes him there. A choice
+#	asking after somebody is asking about a room that has them one way or another,
+#	so all three are read here. `sent` is _people_sent's map.
+func _person_here(space, id: String, sent = {}) -> bool:
 	for person in space.get("occupants", []):
 		if typeof(person) == TYPE_DICTIONARY and str(person.get("id", "")) == id:
 			return true
-	return false
+	for action in _action_lists(space):
+		if str(action.get("action", "")) != "SpawnPerson":
+			continue
+		var params = action.get("action_params", [])
+		if typeof(params) == TYPE_ARRAY and params.size() == 2 and str(params[0]) == id:
+			return true
+	var here = sent.get(str(space.get("id", "")), {})
+	return here.has(id)
+
+
+#FUNCTION: Where the document's moves send people, {space id: {person id: true}}
+#Notes: A move out of the module names the person alone, so only the four-part
+#	spelling is a place; the rest are people the document takes away.
+func _people_sent(doc) -> Dictionary:
+	var sent = {}
+	for whose in _holdings(doc):
+		_note_moves(sent, whose["space"])
+	for definition in _conversations(doc):
+		if typeof(definition) != TYPE_DICTIONARY:
+			continue
+		for entry in definition.get("entries", []):
+			if typeof(entry) == TYPE_DICTIONARY:
+				_note_moves(sent, entry)
+	return sent
+
+
+#FUNCTION: One record's MovePerson actions, by the place each sends to, into `sent`
+func _note_moves(sent, record) -> void:
+	for action in _action_lists(record):
+		if str(action.get("action", "")) != "MovePerson":
+			continue
+		var params = action.get("action_params", [])
+		if typeof(params) != TYPE_ARRAY or params.size() < 4:
+			continue
+		var to = str(params[3])
+		if not sent.has(to):
+			sent[to] = {}
+		sent[to][str(params[0])] = true
 
 
 #FUNCTION: Every flag a condition asks after, each with the number it asks for
@@ -1272,13 +1449,14 @@ func _flags_set_in(doc) -> Dictionary:
 	return marks
 
 
-#FUNCTION: One record's SetFlag action, by the flag's name, into `marks`
+#FUNCTION: One record's SetFlag actions, by each flag's name, into `marks`
 func _mark(marks, record) -> void:
-	if str(record.get("action", "")) != "SetFlag":
-		return
-	var params = record.get("action_params", [])
-	if params.size() == 2:
-		marks[str(params[0])] = true
+	for action in _action_lists(record):
+		if str(action.get("action", "")) != "SetFlag":
+			continue
+		var params = action.get("action_params", [])
+		if typeof(params) == TYPE_ARRAY and params.size() == 2:
+			marks[str(params[0])] = true
 
 
 #FUNCTION: One definition by id, or null

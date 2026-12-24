@@ -2,9 +2,9 @@
 #	The rows that show one place of the module document - a region, a location or a
 #	space - and take what the author types about it. A region and a location are
 #	named and described here; a space is here in full: the id every reference
-#	names it by, the action it runs, what the action is given, whether the module
-#	starts in it, the prose a player reads, the choices it offers, the people
-#	standing in it and the things placed in it (ModuleSchemas.md §4).
+#	names it by, the actions it runs on arriving, what each is given, whether the
+#	module starts in it, the prose a player reads, the choices it offers, the
+#	people standing in it and the things placed in it (ModuleSchemas.md §4).
 #	The form knows nothing of the document. It is filled from a record and asked
 #	for what was made of it, so the window decides what an edit means - which
 #	mutation a changed field is, and in what order they have to run - and this file
@@ -20,7 +20,15 @@
 #	define is kept the same way and marked beside its id, since an author may place
 #	a thing ahead of its definition. A choice row with neither a label nor a
 #	destination is left out rather than refused, the way the items wizard leaves out
-#	a new definition with no tag yet.
+#	a new definition with no tag yet, and an action row with no verb picked is left
+#	out the same way.
+#	A space's arrival is a list rather than one action, and an entry's is the same
+#	list, because a room may set a flag, bring somebody in and start a talk as the
+#	player walks in, in that order. Each row draws the verb and its parameters and
+#	carries the rest of what it was filled from - a `requires`, the condition the
+#	action runs under - through untouched, as a choice row carries its own. The form
+#	draws no condition for either: what a condition says is the document's little
+#	language, and the toolset has no widget for it yet.
 #	Every picker that names another record is a reference, and each one carries an
 #	Open button beside it that follows the reference to that record's own window:
 #	a choice's destination to the space it leads to (or to the conversation it
@@ -66,6 +74,7 @@ extends VBoxContainer
 
 const PlaceTable = preload("res://user_interface/place_table.gd")
 const Ids = preload("res://middleware/module/Ids.gd")
+const Actions = preload("res://middleware/module/ModuleActions.gd")
 
 signal changed
 # A place under this one was asked for: open its window, add one, or remove it.
@@ -146,8 +155,16 @@ var name_edit = null
 # A region's and a location's prose. A space's prose is its `text` field.
 var description_edit = null
 var id_edit = null
-var action_option = null
-var params_edit = null
+# One per action row: {action: OptionButton, params: TextEdit, held: Dictionary,
+# line: HBoxContainer}, in the order the actions run. What arriving at a space does
+# is a list - a room may set a flag, bring somebody in and start a talk as the
+# player walks in - and each row is one of them.
+var action_rows = []
+# The count beside the Actions heading, so a row added by hand is counted.
+var action_count = null
+# The verbs an action row is picked from, as they were when the form was filled, so
+# a row the author adds offers the same list.
+var actions = []
 var start_check = null
 var text_edit = null
 # One per choice row: {label: LineEdit, destination: OptionButton, goto: String,
@@ -233,8 +250,9 @@ func clear() -> void:
 	name_own = ""
 	name_taken = []
 	name_folded = false
-	action_option = null
-	params_edit = null
+	action_rows = []
+	action_count = null
+	actions = []
 	start_check = null
 	text_edit = null
 	choice_rows = []
@@ -343,12 +361,12 @@ func fill_space(space: Dictionary, address: Dictionary, context: Dictionary) -> 
 	id_edit = _name_row("Space",
 		"The id every choice, every ChangeLocation and every script names this space by",
 		id, context.get("ids", []), id, false, "id")
-	action_option = _action_row(str(space.get("action", "")), context["actions"])
-	params_edit = _params_row(space.get("action_params"))
 	start_check = _start_row(bool(context["is_start"]))
 	text_edit = _text_row(str(space.get("text", "")))
 	destinations = context["ids"]
 	talks = context.get("conversation_entries", {})
+	actions = context.get("actions", [])
+	_actions_row(space, context)
 	_choices_row(space, context)
 	_people_rows(space)
 	_things_rows(space)
@@ -363,9 +381,11 @@ func fill_space(space: Dictionary, address: Dictionary, context: Dictionary) -> 
 #	place that has no such field hands back nothing for it.
 #Notes: A choice row with neither half filled in is left out - the button was
 #	pressed and the row not used - so pressing Add choice and moving on is not a
-#	refusal. A choice with one half written is handed over as it stands, and the
-#	document refuses it in its own words. The rest of a choice goes back as it came:
-#	a `requires` the form does not draw is not this form's to drop. What the space
+#	refusal. An action row with no verb picked is left out the same way. A choice
+#	with one half written, or an action with a verb and no parameters, is handed over
+#	as it stands, and the document refuses it in its own words. The rest of a choice
+#	and the rest of an action go back as they came: a `requires` the form does not
+#	draw is not this form's to drop. What the space
 #	holds is not read here: a
 #	placement is its own record in the session's tree, edited in its own window
 #	(placement_editor.gd), so the space's form never writes it.
@@ -376,8 +396,7 @@ func edited() -> Dictionary:
 	if kind == "space":
 		out["name"] = _typed(id_edit)
 		out["fields"] = {
-			"action": _action_value(),
-			"action_params": _lines_of(params_edit),
+			"actions": _actions_value(),
 			"text": text_edit.text,
 			"start": start_check.pressed,
 		}
@@ -548,12 +567,12 @@ func _text_box_height(edit: TextEdit, lines: int) -> float:
 # action reads them, and a line each is what a list is on a form. They are strings
 # whatever the action makes of them, which is what a ChangeLocation's three place
 # names are.
-func _params_row(params) -> TextEdit:
+func _params_row(form: VBoxContainer, params) -> TextEdit:
 	var edit = TextEdit.new()
 	edit.wrap_enabled = true
 	edit.size_flags_horizontal = SIZE_EXPAND_FILL
 	edit.connect("text_changed", self, "_on_changed")
-	row(self, "Parameters", "What the action is given, one to a line, in the order it reads them").add_child(edit)
+	row(form, "Parameters", "What the action is given, one to a line, in the order it reads them").add_child(edit)
 	edit.rect_min_size = Vector2(0, _text_box_height(edit, 3))
 	_fill_passage(edit, PoolStringArray(_texts(params)).join("\n"))
 	return edit
@@ -601,13 +620,62 @@ func _remeasure_passage(edit: TextEdit) -> void:
 	edit.rect_min_size = Vector2(0, _text_box_height(edit, 3))
 
 
-# The action is picked rather than typed, and the list is the actions the game
+# The actions: a heading with the count and the button that adds one, then a row
+# each - what it does, what it is given, and the button that takes it out. The order
+# is the order the game runs them in, so the rows are in document order.
+func _actions_row(space: Dictionary, context: Dictionary) -> void:
+	var heading = row(self, "Actions", "What the game runs as the player arrives, in this order")
+	action_count = Label.new()
+	action_count.mouse_filter = Control.MOUSE_FILTER_STOP
+	heading.add_child(action_count)
+	var add = Button.new()
+	add.text = "Add action"
+	add.hint_tooltip = "Adds an action to run on arriving here"
+	add.connect("pressed", self, "_on_add_action")
+	heading.add_child(add)
+	for entry in Actions.list_of(space):
+		_add_action_row(str(entry.get("action", "")), entry.get("action_params"), context, entry)
+	_refresh_action_count()
+
+
+# One action row: what the action does, and what it is given. A block of its own
+# rather than one line, because the parameters are a list and a list is a box of
+# lines - and two actions in a room are two blocks, read down rather than across.
+#	`held` is the action this row was filled from, which the row keeps so that a key
+#	it does not draw - `requires`, the condition the action runs under - goes back as
+#	it came (edited()). A row the author adds holds nothing.
+func _add_action_row(action: String, params, context: Dictionary, held = {}) -> Dictionary:
+	var block = VBoxContainer.new()
+	block.size_flags_horizontal = SIZE_EXPAND_FILL
+	add_child(block)
+	var picker = OptionButton.new()
+	picker.clip_text = true
+	picker.size_flags_horizontal = SIZE_EXPAND_FILL
+	picker.hint_tooltip = "What the game does on arriving here"
+	picker.connect("item_selected", self, "_on_changed")
+	_fill_action_picker(picker, action, context.get("actions", []))
+	var remove = Button.new()
+	remove.text = "Remove"
+	remove.hint_tooltip = "Takes this action out"
+	var verb_row = row(block, "Action", "The verb, and the button that takes this action out")
+	verb_row.add_child(picker)
+	verb_row.add_child(remove)
+	var edit = _params_row(block, params)
+	# What the row was filled from, so the keys it does not draw go back as they came
+	# rather than being dropped by an action the author only reworded.
+	var kept = held.duplicate(true) if typeof(held) == TYPE_DICTIONARY else {}
+	var entry = {"action": picker, "params": edit, "line": block, "held": kept}
+	action_rows.append(entry)
+	remove.connect("pressed", self, "_on_remove_action", [entry])
+	_refresh_action_count()
+	return entry
+
+
+# The actions are picked rather than typed, and the list is the actions the game
 # dispatches; a module naming one the list does not carry keeps it, appended after
 # them, rather than being rewritten behind the author's back.
-func _action_row(action: String, actions: Array) -> OptionButton:
-	var picker = OptionButton.new()
-	picker.size_flags_horizontal = SIZE_EXPAND_FILL
-	picker.connect("item_selected", self, "_on_changed")
+func _fill_action_picker(picker: OptionButton, action: String, actions: Array) -> void:
+	picker.clear()
 	var selected = -1
 	for known in actions:
 		picker.add_item(str(known))
@@ -619,8 +687,6 @@ func _action_row(action: String, actions: Array) -> OptionButton:
 		picker.set_item_metadata(picker.get_item_count() - 1, action)
 		selected = picker.get_item_count() - 1
 	picker.select(selected)
-	row(self, "Action", "The one action the game runs on arriving here").add_child(picker)
-	return picker
 
 
 func _start_row(is_start: bool) -> CheckBox:
@@ -969,6 +1035,25 @@ func _on_destination_open(choice: Dictionary) -> void:
 	if goto == "" or not destinations.has(goto):
 		return
 	emit_signal("reference_opened", "destinations", goto)
+
+
+func _on_add_action() -> void:
+	_add_action_row("", [], {"actions": actions})
+	_on_changed()
+
+
+func _on_remove_action(entry: Dictionary) -> void:
+	action_rows.erase(entry)
+	remove_child(entry["line"])
+	entry["line"].queue_free()
+	_refresh_action_count()
+	_on_changed()
+
+
+func _refresh_action_count() -> void:
+	if action_count == null:
+		return
+	action_count.text = "none" if action_rows.empty() else str(action_rows.size())
 
 
 func _on_add_choice() -> void:
@@ -1616,10 +1701,32 @@ func _typed(edit) -> String:
 	return "" if edit == null else edit.text.strip_edges()
 
 
-func _action_value() -> String:
-	if action_option == null or action_option.get_item_count() == 0:
+# The actions as the document holds them, in the order the rows stand: a list of
+# {action, action_params}, each with whatever else it was filled from - a
+# `requires` - put back as it came. A row whose picker says no action is left out,
+# the way a choice row with neither half filled in is: the button was pressed and
+# the row not used. A row with a verb and no parameters is handed over as it
+# stands, and the document refuses it in its own words.
+func _actions_value() -> Array:
+	var out = []
+	for entry in action_rows:
+		var verb = _action_of(entry)
+		if verb == "":
+			continue
+		var action = entry["held"].duplicate(true)
+		action["action"] = verb
+		action["action_params"] = _lines_of(entry["params"])
+		out.append(action)
+	return out
+
+
+# What one action row's picker says: the verb it picked, or "" where it says no
+# action at all.
+func _action_of(entry: Dictionary) -> String:
+	var picker = entry["action"]
+	if picker == null or picker.get_item_count() == 0:
 		return ""
-	return str(action_option.get_item_metadata(action_option.get_selected()))
+	return str(picker.get_item_metadata(picker.get_selected()))
 
 
 # The parameters as a list of strings: the box holds one to a line, and a blank

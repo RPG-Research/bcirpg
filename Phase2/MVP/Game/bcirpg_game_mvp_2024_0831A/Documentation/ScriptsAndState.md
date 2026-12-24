@@ -141,7 +141,7 @@ Piece 1 is the converter writing the source's placement into the module document
 later pieces have something to act on. A space now carries two records beside its text:
 
 ```json
-{ "id": "The_Great_Hall_hub", "action": "ShowText", "action_params": [],
+{ "id": "The_Great_Hall_hub", "actions": [ { "action": "ShowText", "action_params": [] } ],
   "text": "You are in the Great Hall.\nIn the castle at night: …\nWays on: Prospero's abode and the outer castle.",
   "options": [ { "label": "Talk to King", "goto": "The_Great_Hall__fixed_alanso_e04",
                  "requires": { "occupant": "KingAlanso" } },
@@ -414,9 +414,12 @@ the injured animal out of the module, and `p1f4steph_exit` takes Stephano out of
 offers to walk him back to the ship. Three more names are Sebastian's and are read below; six are
 §8's — a death (`deaddog_f7`), a wound (`p1d10seb_hit`), and the four scripts the kelp shore's
 conversation runs between its words, which staged something a player watched and a document can
-only say. Those thirteen are the whole of what 26 scripts hanging on a conversation's events add to
-the document — two flags and **three departures**, a death, a wound and four lines, from the
-thirteen the table knows and not from the 13 it does not. Two of the departures
+only say. Seven more are the second meetings Alonso's, the katana's and Trinculo's conversations
+open on: the guards `alanso1`, `sc_katana_add01`, `sc_001` and `p1i3s_trnc2`, and the lines that set
+what they ask (`alanso2`, `at_katana_add01`, `p1i3s_trnc1`), all read below. Those twenty are the
+whole of what 26 scripts hanging on a conversation's events add to the document — four flags and
+**three departures**, a death, a wound and four lines, from the twenty the table knows and not from
+the six it does not. Two of the departures
 are the conversation's own scripts, and they sit in two different places in it: `rundoggy` is the
 DLG's EndConversation, which the engine runs when the dialogue closes however it closes, so every
 ending the conversation has carries `MovePerson` of the dog — except where a death answers the same
@@ -424,16 +427,17 @@ space instead (§8); `p1f4steph_exit` is on one *line* of
 Stephano's — the player's offer, on three lines of the conversation — which the engine runs as that
 reply is taken, so the space the reply leads on to is the entry that answers it and there the
 `MovePerson` stands (`takes`, `CONVERSATION_SCRIPTS`). An entry's line can say the same thing about
-its own space; none does here. **13 scripts on a conversation** have no reading at all, and nothing
+its own space; none does here. **6 scripts on a conversation** have no reading at all, and nothing
 they did is in the document; the run lists them, and the dog's own kill script used to be one of
 them, which is why the dog could be killed and nothing in the document
 died — now that script is read as the death it is, and the dog's kill ending carries that rather
-than the escape and nothing else (§8). **Four openings**
-are guarded by a script the tool cannot read, so the option is left opening where the original
-lists it first rather than hidden behind a condition nobody wrote: `alanso1`, `sc_katana_add01`,
-`p1i3s_trnc2`, and `sc_001`
-on a conversation no one carries — all four of them also in the 13, so the guard is a script the
-run is already reporting, not a third kind of gap.
+than the escape and nothing else (§8). **One opening** the original lists comes after one that asks
+nothing at all, which the engine never reaches: `b11convokingal` opens on a way in guarded by
+nothing — the line that greets a player Prospero has been waiting for — so the way in it lists
+*below* that one, the greeting for a player who has not been introduced, is dead in the module as it
+ships, and the document offers what the engine would rather than an option no player could be shown.
+The run names the openings it dropped. That conversation is one nobody in the module carries, so the
+loss is the run's to report and not a player's to feel.
 
 **Where the guards are read, nothing is ranked.** Sebastian's conversation has three ways in — a
 player the figure runs up on, a player he has already spoken to, and a player he has been taken
@@ -449,9 +453,14 @@ for `iGoneToBoat`: exactly one of the three passes at any moment, and which one 
 the order they are written in. The first talk is what puts the play in the second state —
 `p1d10seb_settalk` is on the entry he runs up on, so arriving there sets `iTalkedToSebastian`
 (`sets`, `CONVERSATION_SCRIPTS`). The boat opening is written as the original guards it and stays
-closed, since nothing the tool can read sets `iGoneToBoat`: the reply that takes him back to the
-ship, `p1d0seb_teleport`, ships compiled only, and the run counts it among the 13 it could not
-read.
+closed, since nothing the tool reads sets `iGoneToBoat`. Two scripts of the source's would, and
+neither is read, for two different reasons. `p1d0seb_telenpc` is on the entry that answers "Yes, I
+think so" — the player telling him the way back — and sets the flag as it sends him to the boat
+alone; it is one of the 6 the run lists as unread, and a reading of it is the tool's to write.
+`p1d0seb_teleport` is on a *reply*, the player's "we should return to the ship at once", and sets
+the flag as it moves the whole party there; a reply's script is read for what it shows and who it
+takes away and for nothing else (`takes`, and §3's narration), so a flag one sets is a thing the
+document has no place for at all rather than a script nobody read.
 
 Where a script's effect is real but a document
 cannot carry it whole, the run says what it read and the shape changes to fit: `rundoggy`'s
@@ -491,7 +500,7 @@ person out of the module, `calibanf6`'s reading moves one out, and these three n
 person never left. The other is `p1d10seb_onheart`, which walks Sebastian toward whichever player
 he can see and then starts a conversation with them: its target is a person rather than a place,
 and what it does is an opening, not a move — it is a heartbeat that fires again and again and the
-flags it keeps on the player to fire once are among the 13 the run cannot read.
+flags it keeps on the player to fire once are among the 6 the run cannot read.
 
 ## 4. Open decisions
 
@@ -503,8 +512,8 @@ flags it keeps on the player to fire once are among the 13 the run cannot read.
 | 4 | 26 of the 31 item definitions and 11 of the 17 creature definitions carry nothing but an id: the module is self-contained now, but for NWN's stock blueprints it has no words to be self-contained *with*, and a player shown one of them is shown a machine key. **Answered**: the converter names them from `NAMES` on the way in (§2), which is where an author puts words to the rest — all 26 things ("a gem", "a potion", "a creature's weapon") and all 11 people. None is left for the author's own word: the last, `nw_it_crewps031`, has no word of its own in its resref, so it is named by what the module does with it — the crab wears it. The names are the source's handle read aloud, so a thing is "a gem" and not which gem, and a person is "a traveller" and not anyone in particular. | #120, #125 |
 | 5 | Do the records replace the composed text or sit beside it? 21 of 21 areas carry hand-written prose, and the composed scene is still the converter's fallback for the ones that do not. Answered for the half this work has reached: who is here is the records', and the composed text no longer says it (piece 2). Whether the scene itself stops being composed is open. | #125 |
 | 6 | Does a use live on the item (`ItemSchemas.md`'s `uses[]`) or on the space's options? The key opens a chest by the chest's own rule, which is neither. | #126 |
-| 7 | How does the document say a space fills after the game has begun — a person who arrives, or a thing that appears — when the source's only way of saying it is an encounter (§1)? The document holds no polygon and no trigger, so the granularity it does have is "the player comes into this space", and an arrival that has happened is state, the same kind as a chest that stays unlocked (q1). Whatever the shape is, it has to carry **a thing as well as a person**: an occupant and a provision are both a placement of a definition (§2), so a thing that arrives must not be a second mechanism. The source cannot help here — no script in the module creates, gives, takes or destroys an item, and the one script that creates anything at all is the unwired `p1d10_trigger` (§1) — so a thing's only state in the original is a chest's lock. Nor does the source show a second arrival: the crab's encounter is single-shot (`Reset` 0, `Respawns` 0), so nothing here says whether a space may fill more than once, or whether what arrives can leave again. | #125 |
-| 8 | Does a play-through remember where it has been? **Answered for the record; the reading is still open.** A save now carries `places` — one `{region, location, space, ...}` record per place the play-through has state for, `visited` today, beside `place` and keyed the same way (`SaveSchema.md`) — the flag is set in `Game.show_space()`, the one place a space reaches the screen, collected by `Game.place_states()` and put back by `Game._restore_place_states()`. `Locale.visited`, declared and un-used until now, **is** the record rather than a flag beside one (`UserInterface/Locale.gd`). A place's own record is the shape the rest of a place's state will take, a field rather than a list beside it. Nothing reads any of it to decide anything yet, and that half is not a save's: "if it has not been visited, then on entering…" is an arrival condition, which is q7's question, and the word for it belongs to the module document. What settled the record: nothing in the source remembers a place either — every flag the author set is on the speaker (§1) and none is a place — and the `History` singleton, the only thing a play-through accumulates, is memory only. A set of places reached is **the world's state rather than the character's** — the same call q1 asks for — so it belongs beside `place` and not in the character document, which is a sheet and an inventory. It is the one shape here that asks nothing of the module: every move already goes through `change_node()` or `_relocate_to()`/`_set_place()`, and the document already states the map — 22 locations in Ilmatar, 46 distinct ways between them, every one of them reachable, each way a choice on one location's hub whose `goto` names the other location's hub, and every space in the module one id — so a map can be drawn from what is already here. What such a map would be, and what it would be for, is q12. The same question asked of a creature — has this person been met — the source answers as a flag on the player, which is what piece 3 sets and the save keeps (q1); asked of a place — has this place been entered before — a place's record is shaped for it; and asked of an item — is this chest open, is this thing broken — it is a field on the instance, which is already the world's per-object record (q1, q6). | #127 |
+| 7 | How does the document say a space fills after the game has begun — a person who arrives, or a thing that appears — when the source's only way of saying it is an encounter (§1)? **Answered for a person, and the answer is the source's own mechanism read in the document's vocabulary** (§11): a space states what happens as the player arrives as `actions`, an ordered list of the same `{action, action_params}` a space has always stated one of, and each element may carry the `requires` a choice already carried — so the trigger *is* the arrival, and "once" is a condition on it rather than a second mechanism. The verb that brings somebody in is `SpawnPerson`, which stands a person the module holds a blueprint for and has placed nowhere in this space; it does nothing where they already stand somewhere, which is what stops a second walk-in duplicating them and keeps somebody a script moved away moved. The document holds no polygon and no trigger, so the granularity is "the player comes into this space", and an arrival that has happened is state, the same kind as a chest that stays unlocked (q1) — the state is q8's `visited`, read as a condition (`actions[].requires.visited`), and it is deliberately not a flag: the ambush happens once because it happened once, not because the ambush's own entry set something. The source cannot help here — no script in the module creates, gives, takes or destroys an item, and the one script that creates anything at all is the unwired `p1d10_trigger` (§1) — so a thing's only state in the original is a chest's lock, and **the thing half is still open**: nothing grants or removes an item yet (§9, "What is not here"), so a thing that arrives is the same list with a verb nobody has written. What the source does settle is that one arrival is enough to state: the crab's encounter is single-shot (`Reset` 0, `Respawns` 0), and the ambush is written the same way. | #125 |
+| 8 | Does a play-through remember where it has been? **Answered for the record and now read.** A save carries `places` — one `{region, location, space, ...}` record per place the play-through has state for, `visited` today, beside `place` and keyed the same way (`SaveSchema.md`) — the flag is set in `Game.show_space()`, the one place a space reaches the screen, collected by `Game.place_states()` and put back by `Game._restore_place_states()`. `Locale.visited`, declared and un-used until now, **is** the record rather than a flag beside one (`UserInterface/Locale.gd`). A place's own record is the shape the rest of a place's state will take, a field rather than a list beside it. The reading that was open is q7's and it has landed: `visited` is a test a condition may ask (`actions[].requires.visited`), so "if it has not been visited, then on entering…" is written on the arriving space itself rather than in the save, and the word for it is the module document's (§11). It is read **before** the arrival runs and marked after it, so the first arrival sees false and every later one true. What settled the record: nothing in the source remembers a place either — every flag the author set is on the speaker (§1) and none is a place — and the `History` singleton, the only thing a play-through accumulates, is memory only. A set of places reached is **the world's state rather than the character's** — the same call q1 asks for — so it belongs beside `place` and not in the character document, which is a sheet and an inventory. It is the one shape here that asks nothing of the module: every move already goes through `change_node()` or `_relocate_to()`/`_set_place()`, and the document already states the map — 22 locations in Ilmatar, 46 distinct ways between them, every one of them reachable, each way a choice on one location's hub whose `goto` names the other location's hub, and every space in the module one id — so a map can be drawn from what is already here. What such a map would be, and what it would be for, is q12. One consequence to know rather than fix: a save keys a place by name (`place_states`), so renaming a location — as `area001` was renamed from "Sebastian's camp" to "a camp in the woods" (§11) — leaves an older save's record for that place matching nothing, and that location's `visited` mark is lost. The same question asked of a creature — has this person been met — the source answers as a flag on the player, which is what piece 3 sets and the save keeps (q1); asked of a place — has this place been entered before — a place's record is shaped for it; and asked of an item — is this chest open, is this thing broken — it is a field on the instance, which is already the world's per-object record (q1, q6). | #127 |
 | 9 | **Where does an object's verb answer? Answered: a screen of its own, with the way back made by the engine** (§5) — offered only for a thing whose definition carries an answer the room's own text does not say, whether that is the description a player looks at it with or a use of its own. The words were never in doubt: an item definition already carried `description` (`ItemSchemas.md` §4, §7), `ModuleDocument._validate_definition_words` already checked its shape for items and creatures, and §13's list of what the runtime reads (`name`, `score`, `modifier`, `defend`) showed nothing read it. What decided it: the room's own text is the module's answer for the place and looking at a thing is a second answer to it, so it takes the pane and `Back` puts the room back, which is one `show_space(current_space)` call because the room's options are rebuilt by the render that shows any space. The same answer covers a thing with **several** verbs, which was the open half of it: a thing with one is offered as that verb and the thing, a thing with more is offered as itself and opens a page carrying its description with its other verbs listed under it, so the page is what the thing *is* and looking at it is never one of their buttons — one level, where two would be a page whose only content is that it has a page (§5). What is left of the question: a verb whose whole answer is one sentence and whose right outcome is to stay put — a chest refusing to open — can still say it in the room's own pane, which is what `_relocate_to`'s missing-place error already does with a line, and a container's contents, which were this screen one noun over, are now shown by it: opening a container that holds something shows what it holds, with each thing inside offered by its own replies (§5, and one holder in). What that screen itself does *not* do is move anything: what is inside is still the placement's, and taking it is a second press on the line that screen offers it by (#125, §9). What an `open` will mean where the module's own script said something is #128. A **person** is not offered: a creature definition carries a description too, and the original's radial menu shows Examine on a creature as well, but whether looking at a person is the same verb as looking at a thing is not decided here (§5). Prior thought, neither half of it a decision: the archived `_toArchive/CommandProcessor.gd` answered it by not having a screen at all — `process_command` returned a string that *became* the room's text, so an examine was a line and there was nothing to go back to — while `talk()`, the one verb of its five that was ever implemented (`Go`, `Wait`, `Talk`, `Examine`, `Scream`, `ItemSchemas.md` §12), was implemented the other way, as conversation spaces the module states with the way back stated too ("Ok. I will be going now."). The conversion document settles only how a verb is *offered*, not where its answer goes: `Phase2/Documentation/BCIRPG_Character_Conversion_2025_0427A.pdf` ("presented to player on list of actions. Use Pistol? Selected", quoted in #128). | #125, #126, #128 |
 | 10 | **Can two alike things be told apart?** A room's things are named by their definitions and definitions repeat: the Great Hall's three chests are three definitions the converter's table (`Phase2/Tools/nwn_to_module.py`, `NAMES`) names "a chest", and two more of its six containers are "a barrel" and "some jars". As prose that is what the source reads like now — "You can see: a chest, a barrel, a chest, a heap of gold, a chest and some jars." — and as a list of options it is not: three buttons reading `a chest` (each opening `Open` and `Bash`) cannot be chosen with Tab and Enter, and cannot be told apart read aloud. The line before them has the same trouble one notch milder: the tracks in Stephano's camp are three placements of one definition, so the room reads "You can see: tracks, tracks and tracks." — which is true of the source and reads like a stutter, and is why `quantity` on a provision is the other shape §4 records without anything reading it. The source never had the problem because identity was the object the player clicked rather than the word on it (a radial menu keyed by the object: *The Aurora Toolset Manual* v1.06 §8.3.6), which a flat option list has nothing of. The format's answer where the problem has been met — people — is `ModuleSchemas.md` §4's "a definition carries what the blueprint says, a placement carries what the author typed over it": an occupant carries `name`, and it wins over the definition's. A provision carries `id`, `quantity` and `contents` and no name (`ModuleDocument._validate_provision`), so a `name` on the provision is the shape; what is open is the other half — whether the converter reaches for the source's own distinguishing word where it has one (these three instances' `LocName`s are `dinnerChest`, `bathChest` and `JailChest`, and the converter's rule is to claim only what the source's handle says) or leaves the generic word and leaves naming to the author in the toolset. | #120, #125 |
 | 11 | **Does a thing or a person have words for the room it is standing in, beyond its name and its description?** Two tiers exist and a third does not. A thing is named in the room's list — "You can see: a chest", built from the definition's `name` by `ModuleText.thing_name` — and answers when it is looked at (a definition's `description`, §5); a person is named in the room's line ("Here: Dog.") and carries a `description` of their own that nothing reads (q9). What neither of them carries is a phrase for the space they stand in — "An oaken chest sits in the corner." — and today the room's own text is the only place those words can live: the converter composes a scene for an area it has no prose for (`_scenery_of` and its `SCENERY` table) and writes hand-made prose for the ones it has (`nwn_area_text.json`), and both are frozen into the text at conversion time, so the words stand whether or not the thing is there and a thing a later piece moves into a space arrives unremarked. That is the fault the scrub's "an animal is caught in rope here, whining" had, and the reason the room's prose now keeps to what a place looks like (§2, and piece 2 of §3). Whose words they would be is the one part already settled one tier up: a *definition* carries what the blueprint says and a *placement* carries what the author typed over it — how an occupant's `name` beats the definition's, and the split q3, q10 and `ModuleSchemas.md` §7 q6 all read — so a room phrase would be the placement's, falling back to the definition's where the placement has none, and a definition whose placements all wanted the same phrase would carry it once. What is unsettled is the shape, and it is not small: these words are a sentence in the room's own voice rather than a name in a list, the built lines have grammar the document states nowhere else (`Here: X.`, the plural "are"/"have", the capital `_sentence` gives a composed line), and a module that could say "a chest sits in the corner" could say it about a person too — which is the only way the document could say anything at all about somebody it will not offer a look at (q9's open half). Nothing is built on this: the room's prose covers the motivating case, the tier would need a row in the toolset's `module_schema.json`, and whether the composed scene should stop being composed at all is q5, which this hinges on. | #125, #126 |
@@ -941,9 +950,10 @@ to do, so the same work says how any of the rest is offered and where each of th
   each of those (one today), and the creatures two areas placed with different numbers, where the
   first placement is the one kept and both are named so the author can see the disagreement —
   nothing, today. And then the two kinds of reading it could not make, named so that nothing is
-  silently missing: the **four openings** guarded by a script it cannot read, each left opening where
-  the original lists it first and named with the conversation it belongs to, and the **13 scripts on
-  a conversation** it had no reading for at all, so nothing they did is in the document.
+  silently missing: the **openings** the original lists below one that asks nothing, which the
+  engine never reads and the document does not offer — one today, on the conversation no one
+  carries — and the **6 scripts on a conversation** it had no reading for at all, so nothing they
+  did is in the document.
   `python3 Phase2/Tools/nwn_to_module.py Phase1/P1_Ilmatar_Masterv5c_DKM_updates.mod Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/modules/Module_Demo_004_Tempestia.json --system BFRPG --check`
 - `test_scripts/shipped_modules_test.gd` — the converted module still opens, every goto
   resolves (including one that names a space in another location), and every `ChangeLocation`
@@ -1154,14 +1164,15 @@ either. An NPC fighting an NPC is the shape that would have to exist to carry it
 for here (§4 q7 is about a person arriving, and a fight between two people already in a room has no
 question of its own yet).
 
-**And what the table reads, as it stands.** The table §3 describes now holds thirteen script names:
+**And what the table reads, as it stands.** The table §3 describes now holds twenty script names:
 four that change the play-through (`meetdog`, `metdog`, `rundoggy`, `p1f4steph_exit`), one death
 (`deaddog_f7`), one wound (`p1d10seb_hit`), four that stage something (`p1i3s_s_punch_t`,
-`p1i3s_s_pnch_wlk`, `p1i3s_s_wlk_away`, `p1i3s_t_wlk_away`), and Sebastian's three (§3) — the
-script that marks the first talk as had, and the two guards on his other openings, which is what
-let his conversation be read at all. Thirteen scripts on a conversation still
-have no reading at all, and the four openings guarded by one the tool cannot read are among them
-(§3). The run names every group — the meanings it read, the person it killed, the hit points it took
+`p1i3s_s_pnch_wlk`, `p1i3s_s_wlk_away`, `p1i3s_t_wlk_away`), Sebastian's three (§3) — the script
+that marks the first talk as had, and the two guards on his other openings, which is what let his
+conversation be read at all — and seven more (§3): the second meetings' three guards (`alanso1`,
+`sc_katana_add01`, `p1i3s_trnc2`) and the three lines that set what they ask (`alanso2`,
+`at_katana_add01`, `p1i3s_trnc1`), and `sc_001`, the same guard again on the conversation nobody
+carries. Six scripts on a conversation still have no reading at all (§3). The run names every group — the meanings it read, the person it killed, the hit points it took
 off the player, the endings whose departure script it left unwritten because a death answers them,
 and the lines it wrote of its own — and still lists what it could not read, so a gap in the document
 is visible in the run rather than silent.
@@ -1314,3 +1325,111 @@ offers it). Where a conversation is offered from a person, the condition on the 
 (§4 q1), which is unchanged: the talk is still guarded by who is in the room and what the play-through
 has marked. A conversation card on the Space Map, and the toolset's editing of a reply's `requires`,
 are the toolset's side of this and are described in its own documentation.
+
+## 11. What a room does as you arrive
+
+A space has always run one action on every arrival, and a choice has always carried a condition
+(`options[].requires`, §2). Those two facts are now one: a space's arrival is a **list** of
+`{action, action_params, requires?}` — `actions` — and each element runs only where the condition it
+carries holds. That is an area's `OnEnter` script in the document's own vocabulary, and it is the
+answer to §4 q7. Nothing new was invented to get there: the verbs, the flag store and the tests were
+all here, and the work was letting the list be a list and the condition be shared.
+
+**What happens, in order.** `change_node` is the one way into a space — a choice, an action, a fight
+ending — and `show_space` is the render-only path (a talk ending, a save being restored). Arriving:
+
+1. the destination is found across the module; a crossing to another location rebuilds that
+   location's spaces and clears `talk_origin`, and arriving at an entry from elsewhere in the room
+   sets `talk_origin` to the room being left;
+2. `current_space` becomes the destination;
+3. a **dead** character is shown the space and nothing runs — no flag, no move, no wound, no roll, no
+   fight (the way back from a fight the player died in comes through here);
+4. **the space's own actions run**, in the order the module states them, each skipped where its
+   `requires` does not hold. `was_visited` is read from the space **before** anything runs, because
+   showing the room is what sets the mark: the first arrival sees `false`, every later one `true`;
+5. the walk **stops at the first action that takes the screen** — a `ChangeLocation`, an ability
+   check, a die roll, a `StartConversation` — because an action that drew its own screen has said
+   what the arrival is, and one after it would be said over the top of it. A fight goes further and
+   owns the play outright;
+6. `show_space` renders the room where the actions left the screen to it: the mark set, the words
+   composed (the room's text, then who is here, then what is here, then the ways on), the choices
+   each offered only where its own `requires` holds, the Inventory page where anything is carried,
+   and an autosave.
+
+**The three triggers are conditions, not names.** Nothing asked is every arrival; `{visited: false}`
+is the first; `{visited: true}` is every one after it. `visited` is a test a condition may ask, read
+by the same `_requires_holds` a choice's `requires` is read by, so a choice and an action cannot come
+to disagree about what the document means (§4 q8). It is deliberately not a flag: the ambush happens
+once because it happened once, not because the ambush's own entry set something. An author who wants
+more than that has the same tests a choice has — `occupant`, `flag` with `is`, `flags` — so "on enter
+once he is here" and "on enter in a play-through's state" are written, not named.
+
+**A game opens by rendering the start space, not by arriving in it** (`show_space`, not
+`change_node`), so the start space's guarded actions never run. That is worth knowing before writing
+one there; a load ends the same way.
+
+**Two verbs bring something about rather than state something.** The rest of the vocabulary says what
+is true (`ShowText`, `SetFlag`, `MovePerson`, `KillPerson`, `DamagePlayer`, the checks and the
+fights); these two make something happen:
+
+- **`SpawnPerson ["<tag>", "<blueprint>"]`** — a person the module holds a blueprint for and has
+  placed nowhere stands in this space, with the name and the conversation
+  `creatures.creature_definitions` give that blueprint. It does **nothing** where they already stand
+  somewhere in the module: a person who is here is here, which is what stops a second walk-in
+  duplicating them and keeps somebody a script moved away moved. The arrival is recorded in
+  `people_moved` in the same shape a move writes, so a save taken in the room brings them back on
+  load.
+- **`StartConversation ["<conversation>", "<entry>"]`** — the room says its own words first (which is
+  also what marks it seen), and then the talk begins at that entry, exactly as pressing a "Talk to …"
+  choice does: `talk_origin` is the room, so leaving the talk returns there, and History reads in the
+  right order — you walked in, then he came at you. It takes the screen, so the room is not rendered
+  a second time.
+
+**The camp, which is what the work was for.** Sebastian's ambush was an area `OnEnter` script in the
+source: he arrives and comes at the player. One action could not say it — a spawn *and* an opening —
+and nothing could say "once", so the room stood him in it from the start and offered "Talk to
+Sebastian" before he had ever spoken. The converter now writes no occupant for him and states:
+
+```json
+"actions": [
+  { "action": "SpawnPerson", "action_params": ["p1D10Sebastian", "p1d10sebastian"] },
+  { "action": "StartConversation",
+    "action_params": ["p1d10seb_dialog1", "p1d10seb_dialog1_e00"],
+    "requires": { "visited": false } } ]
+```
+
+The first walk-in brings him in and opens the ambush; a later one shows the room as it is, with "Talk
+to Sebastian" among its choices — which the module's own flags already guard. The room's words are
+composed after the actions, so no arrival ever says "Here: Sebastian." before he has come at you.
+
+**`p1d0seb_telenpc`, and where Sebastian can be talked to.** The script does two things —
+`SetLocalInt(GetPCSpeaker(), "iGoneToBoat", 1)` and `ActionJumpToLocation(GetObjectByTag(
+"p1D10Sebastian"), WP_boatTeleportNPC)` — and the entry that runs it now states both, in that order:
+`SetFlag`, then `MovePerson` to The beach. The move is the source's own, and `_move_person` already
+erases him from the camp, so he really leaves. That makes the boat opening (`e18`) reachable only
+where he then stands, so the same "Talk to Sebastian" choices the camp carries are written on The
+beach too, each already guarded by `occupant` and flags. Without that the flag would be set and
+nobody could act on it. The camp's own `e18` choice stays where it is: its `occupant` condition
+simply fails once he has gone. The converter's table comment (`nwn_to_module.py`,
+`CONVERSATION_SCRIPTS`) is corrected to match: `iGoneToBoat` is set by two scripts —
+`p1d0seb_telenpc` on entry 13, which is readable, and `p1d0seb_teleport` on a *reply*, whose `sets` a
+document has no place for, since an option acts nowhere.
+
+**`a camp in the woods`.** `area001` was titled "Sebastian's camp", which the room's first line and
+every choice leading there repeated ("Go north-east to Sebastian's camp"). `nwn_area_text.json` now
+titles it **"a camp in the woods"** — one line, and it fixes both, because a location's name is what
+both read. The one consequence, noted in §4 q8 rather than fixed: a save records a place by name, so
+an older save's record for that location matches nothing and its `visited` mark is lost.
+
+**Five slips of the pen mended.** `TYPOS_MENDED` (`nwn_to_module.py`) gained the four the author
+never had pointed out — `shab isle` → `shabby isle` (one sentence the module says four times),
+`foward` → `forward`, `enfuriated` → `infuriated`, `voilence` → `violence` — beside the one a player
+had (`What do truth do you seek` → `What truth do you seek`), and the two from the report before it.
+A slip written as the whole of a line is mended only where the line is nothing else, since the same
+words open a line the author got right.
+
+**What is not here.** A space's list is the only list an event reads. Triggers that fire on anything
+but arrival — on leaving, on a turn passing — have the shape's place and nothing that reads them.
+`StartConversation` names the entry it opens on, as a choice does; a verb that picks the opening
+itself needs the starting list in the document. And nothing grants or removes an item, so a *thing*
+that arrives is this same list with a verb nobody has written (§4 q7, §9).

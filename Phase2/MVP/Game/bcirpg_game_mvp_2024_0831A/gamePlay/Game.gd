@@ -198,6 +198,17 @@ const DEAD_LINE := "You are dead."
 #	button states why it is (hint_tooltip).
 const DEAD_HINT := "You are dead, so you cannot do this."
 
+#What running one of a space's own actions did to the screen (Game._run_action).
+#	A space states what arriving does as an ordered list (Locale.actions), and
+#	most actions only change the play-through's state - a flag set, a person
+#	moved - so the room is shown after them and says what the change made true.
+#	The three answers are what the dispatch chain said before it was a list: the
+#	conflict actions left the node, and the ones that rolled their own dice drew
+#	their own screen and let the caller go on focusing.
+const ACTION_SHOWS_ROOM := 0   # nothing was drawn; the room is shown next
+const ACTION_TOOK_SCREEN := 1  # the action drew its own screen; the room is not
+const ACTION_LEFT_NODE := 2    # the action owns the play from here; go no further
+
 #Name: nodeArray
 #Use: Contains Locales of type SPACE for current location of the party in the game.
 #	Location instance, instantiated from the UserInterface/Location.gd script.
@@ -1817,11 +1828,29 @@ func _disable_dead_options() -> void:
 #Params: the space, and the option's row in the space's three parallel arrays
 #Returns: true when the option is shown, which is what an option that asks
 #	nothing always is
+#Notes: An option past the end of the array asks nothing: a space built by a
+#	loader that states no conditions (the XML one) has no rows to read. What an
+#	option does ask is read by the one reader a space's own actions are read by
+#	(_requires_holds), so a choice and an action cannot come to disagree about
+#	what the module means.
+#	`visited` is answered true here without being asked: a choice is only ever
+#	offered on a screen, and a screen is a space that has been shown, so the
+#	place has been visited by the time any option of it is read
+#	(ModuleDocument._validate_requires says the same of writing one).
+func _option_offered(space: Locale, index: int) -> bool:
+	if index >= space.requires_array.size():
+		return true
+	return _requires_holds(space, space.requires_array[index], true)
+
+
+#FUNCTION: Whether a condition holds
+#Params: the space the condition is read on, the condition as the module states
+#	it (or null where it asks nothing), and whether that space had already been
+#	shown before this arrival
+#Returns: true when what the condition asks for is the case
 #Notes: The one place a condition in the module is read, so an option asking for
-#	somebody who is not here and one asking for a flag the play-through is not in
-#	the state of are answered the same way on every screen. An option past the
-#	end of the array asks nothing: a space built by a loader that states no
-#	conditions (the XML one) has no rows to read.
+#	somebody who is not here and an action asking for a state the play-through is
+#	not in are answered the same way, and every screen answers alike.
 #	A person has to be standing in this space, which is what the option is on: a
 #	conversation is something done with somebody in the room, and a person the
 #	play-through has seen leave is no longer offered. A flag has to be the number
@@ -1831,12 +1860,18 @@ func _disable_dead_options() -> void:
 #	enough to leave the option out. That is what lets a converted conversation
 #	offer its openings one at a time with nothing ordering them: each option
 #	states the whole of the state its opening belongs to, so exactly one passes.
-func _option_offered(space: Locale, index: int) -> bool:
-	if index >= space.requires_array.size():
-		return true
-	var requires = space.requires_array[index]
+#	`visited` is the play-through's own record of where it has been, read for
+#	this arrival and not for the screen: an action asking `{visited: false}` runs
+#	the first time the room is walked into and never again, which is how a thing
+#	that happens once happens once with no flag to say so, and one asking
+#	`{visited: true}` is what a room does to somebody who has been here before.
+#	A condition that is not an object, and a space whose options carry no
+#	condition at all, ask nothing and always hold.
+func _requires_holds(space: Locale, requires, was_visited: bool) -> bool:
 	if typeof(requires) != TYPE_DICTIONARY:
 		return true
+	if requires.has("visited") and bool(requires["visited"]) != was_visited:
+		return false
 	if requires.has("occupant") and not _person_is_here(space, str(requires["occupant"])):
 		return false
 	if requires.has("flag"):
@@ -2579,68 +2614,132 @@ func change_node(destinationNode: String, _destinationParams: Array = []) -> voi
 		show_space(target_Locale)
 		return
 
-	#Run provided action:
-	if target_Locale.locale_action == "ShowText":
+	#Run provided actions:
+	#	What arriving here does, in the order the module states it. The mark a
+	#	`visited` condition is read against is taken before anything runs,
+	#	because showing the room is what sets it (show_space): an action asking
+	#	for the first arrival sees false, and one asking for a later arrival sees
+	#	true. A dead character never reaches this - the guard above shows the room
+	#	and returns - so no action of a space is run for them.
+	var was_visited = target_Locale.visited
+	var done = _run_actions(target_Locale, was_visited)
+	#The room is shown only where the actions left the screen to it: an action
+	#	that drew its own screen has already said what the arrival is, and showing
+	#	the room over it would say the arrival twice. An action that owns the play
+	#	from here - a conflict, which draws its own screens - is not drawn over
+	#	either, and the keyboard is left where it put it.
+	if done == ACTION_SHOWS_ROOM:
 		show_space(target_Locale)
-	#The play-through's own state, changed by the action and then shown: a space
-	#	that sets a flag or moves a person still says its own words, and the screen
-	#	it says them on is the one the change is read from - a room whose people
-	#	have changed says so in the same breath. SetFlag stands where ShowText
-	#	would, and MovePerson stands on the space the conversation ends in, so
-	#	neither is ever run beside a text of its own.
-	elif target_Locale.locale_action == "SetFlag" && target_Locale.locale_action_params.size() == 2:
-		_set_flag(target_Locale.locale_action_params[0],
-			int(target_Locale.locale_action_params[1]))
-		show_space(target_Locale)
-	elif target_Locale.locale_action == "MovePerson" && \
-			target_Locale.locale_action_params.size() >= 1:
-		_move_person(target_Locale.locale_action_params)
-		show_space(target_Locale)
-	#A death and a wound stand where MovePerson and SetFlag stand: the space that
-	#	runs one is the space the play reads the change on, so it says its own
-	#	words afterwards and neither action is ever run beside a text of its own.
-	elif target_Locale.locale_action == "KillPerson" && \
-			target_Locale.locale_action_params.size() >= 1:
-		_kill_person(target_Locale.locale_action_params)
-		show_space(target_Locale)
-	elif target_Locale.locale_action == "DamagePlayer" && \
-			target_Locale.locale_action_params.size() >= 1:
-		_spend_hit_points(int(target_Locale.locale_action_params[0]))
-		show_space(target_Locale)
-	elif target_Locale.locale_action == "ChangeLocation" && target_Locale.destinations_array.size() == 1:
-		if (target_Locale.locale_action_params.size() == 3):
-			_relocate_to(target_Locale.locale_action_params)
+	if done != ACTION_LEFT_NODE:
+		focus_first_option()
+
+
+#FUNCTION: What arriving at a space does
+#Params: the space, and whether it had already been shown before this arrival
+#Returns: ACTION_SHOWS_ROOM when the screen is left to the room,
+#	ACTION_TOOK_SCREEN when an action drew its own, ACTION_LEFT_NODE when an
+#	action owns the play from here
+#Notes: The module's own list, in its own order (Locale.actions). What was one
+#	action run on every arrival is now as many as the module states, each running
+#	only where the condition it carries holds (_requires_holds) - so the three
+#	arrivals an author means are written rather than named (nothing asked is
+#	every arrival, `{visited: false}` the first, `{visited: true}` every one
+#	after it), and an action that brings somebody into the room and one that
+#	begins a talk are two entries of one list rather than a verb that does both.
+#	The walk stops at the first action that takes the screen: an action drawing
+#	its own screen has said what the arrival is, and one after it would be said
+#	over the top of it. Actions that only change the play-through's state (a flag
+#	set, a move, a wound, a person arriving) leave the screen to the room and are
+#	all run, so a space may set a flag and bring somebody in on the same walk-in.
+#	A space stating no actions at all is a room and nothing else, and is shown.
+func _run_actions(space: Locale, was_visited: bool) -> int:
+	var done = ACTION_SHOWS_ROOM
+	for one in space.actions:
+		if typeof(one) != TYPE_DICTIONARY:
+			continue
+		if not _requires_holds(space, one.get("requires"), was_visited):
+			continue
+		done = _run_action(space, str(one.get("action", "")),
+			one.get("action_params", []))
+		if done != ACTION_SHOWS_ROOM:
+			return done
+	return done
+
+
+#FUNCTION: One action of a space's own
+#Params: the space, the verb, and its parameters
+#Returns: whether the action took the screen for itself, left the play to
+#	another node, or left the screen to the room
+#Notes: The play-through's own state, changed by the action and then shown: a
+#	space that sets a flag or moves a person still says its own words, and the
+#	screen it says them on is the one the change is read from - a room whose
+#	people have changed says so in the same breath. SetFlag stands where ShowText
+#	would, and MovePerson stands on the space the conversation ends in, so
+#	neither is ever run beside a text of its own. A death and a wound stand in
+#	the same place, for the same reason.
+#	The three that draw their own screen - a relocation, an ability check and a
+#	die roll - are the ones the room is not rendered over. A conflict goes
+#	further and owns the play: it builds its own screens and its own way back
+#	(_on_conflict_finished), so nothing after it is run and the room is not
+#	rendered at all.
+#	A verb nothing here knows, or one the module states in a shape this game
+#	cannot run it in (a ChangeLocation with no destination), leaves the screen to
+#	the room: the play goes on and the reader still sees where they are, which is
+#	better than a screen with nothing on it. The loader's validator refuses
+#	these, so this is the second line and not the only one.
+func _run_action(space: Locale, action: String, params: Array) -> int:
+	if action == "ShowText":
+		return ACTION_SHOWS_ROOM
+	elif action == "SetFlag" && params.size() == 2:
+		_set_flag(params[0], int(params[1]))
+		return ACTION_SHOWS_ROOM
+	elif action == "MovePerson" && params.size() >= 1:
+		_move_person(params)
+		return ACTION_SHOWS_ROOM
+	elif action == "KillPerson" && params.size() >= 1:
+		_kill_person(params)
+		return ACTION_SHOWS_ROOM
+	elif action == "DamagePlayer" && params.size() >= 1:
+		_spend_hit_points(int(params[0]))
+		return ACTION_SHOWS_ROOM
+	elif action == "SpawnPerson" && params.size() >= 2:
+		_spawn_person(params, space)
+		return ACTION_SHOWS_ROOM
+	elif action == "ChangeLocation" && space.destinations_array.size() == 1:
+		if (params.size() == 3):
+			_relocate_to(params)
+		return ACTION_TOOK_SCREEN
 	#DKM TEMP: This is a test of the new ability check class and check result.
-	elif target_Locale.locale_action == "TestAbilityCheck" && target_Locale.destinations_array.size() == 1:
+	elif action == "TestAbilityCheck" && space.destinations_array.size() == 1:
 		var nodeParameters = []
-		var ability_to_use = target_Locale.locale_action_params[0]
-		var modifier_to_check = target_Locale.locale_action_params[1]
+		var ability_to_use = params[0]
+		var modifier_to_check = params[1]
 		var outputText = "Ability to be checked: " + str(ability_to_use) + "; at mod of " + str(modifier_to_check)
 
 		var results_of_check = Ability_Checker.make_player_check(str(ability_to_use),int(modifier_to_check))
 
 		outputText = outputText + "; with result (true pass; false fail) of check being: " + str(results_of_check.check_pass) +"; on a roll of: " + str(results_of_check.rolled)
 		create_response(outputText)
+		return ACTION_TOOK_SCREEN
 
-	elif target_Locale.locale_action == "AbilityCheck_Conditional" && target_Locale.destinations_array.size() == 2:
-		create_response(space_text(target_Locale))
+	elif action == "AbilityCheck_Conditional" && space.destinations_array.size() == 2:
+		create_response(space_text(space))
 		var nodeParameters = []
-		var ability_to_use = target_Locale.locale_action_params[0]
-		var modifier_to_check = target_Locale.locale_action_params[1]
+		var ability_to_use = params[0]
+		var modifier_to_check = params[1]
 		var results_of_check = Ability_Checker.make_player_check(str(ability_to_use),int(modifier_to_check))
 		clear_prior_options()
 
 		if !(results_of_check.check_pass):
-			create_option(target_Locale.options_array[0], target_Locale.destinations_array[0])
+			create_option(space.options_array[0], space.destinations_array[0])
 		else:
-			create_option(target_Locale.options_array[1], target_Locale.destinations_array[1])
+			create_option(space.options_array[1], space.destinations_array[1])
+		return ACTION_TOOK_SCREEN
 
-
-
-	elif target_Locale.locale_action == "TestDieRollAction" && target_Locale.destinations_array.size() == 1:
+	elif action == "TestDieRollAction" && space.destinations_array.size() == 1:
 		var nodeParameters = []
 		var outputText = "Die types to be rolled: "
-		for param in target_Locale.locale_action_params:
+		for param in params:
 			outputText = outputText + str(param) + " sided; "
 			nodeParameters.append(param)
 		#DKM TEST: testing the die roller with Andrew's code; randomly assigning percentage to pass.
@@ -2660,15 +2759,23 @@ func change_node(destinationNode: String, _destinationParams: Array = []) -> voi
 #		var degreeOfSuccess = result[4]
 #		var dice = result[5]
 
-		#change_node(target_Locale.destinations_array[0])
+		#change_node(space.destinations_array[0])
+		return ACTION_TOOK_SCREEN
+	#The room says its own words first and the talk begins after them, so the
+	#	words read in History in the order they happened and the room is marked
+	#	seen before the entry is arrived at (_start_conversation).
+	elif action == "StartConversation" && params.size() >= 2:
+		_start_conversation(params, space)
+		return ACTION_TOOK_SCREEN
 	#Conflict actions (d20 conflict system, see gamePlay/conflict/):
-	elif target_Locale.locale_action == "StartSimpleConflict":
-		_start_conflict(Simple_Conflict_Source, target_Locale)
-		return
-	elif target_Locale.locale_action == "StartExtendedConflict":
-		_start_conflict(Extended_Conflict_Source, target_Locale)
-		return
-	focus_first_option()
+	elif action == "StartSimpleConflict":
+		_start_conflict(Simple_Conflict_Source, space)
+		return ACTION_LEFT_NODE
+	elif action == "StartExtendedConflict":
+		_start_conflict(Extended_Conflict_Source, space)
+		return ACTION_LEFT_NODE
+	push_warning("Action '%s' could not be run as the module states it." % action)
+	return ACTION_SHOWS_ROOM
 
 
 #FUNCTION: Move a person out of the module, or to another space
@@ -2714,6 +2821,82 @@ func _move_person(params: Array) -> void:
 		to.occupants = []
 	to.occupants.append(person)
 	people_moved.append({"person": id, "to": where})
+
+
+#FUNCTION: Stand a person in a space who the module placed nowhere
+#Params: the action's parameters - the id the module knows them by (the tag an
+#	option asks after) and the definition they are built from - and the space
+#	they arrive in
+#Returns: Nothing; a definition the module does not hold is reported and nobody
+#	arrives
+#Notes: The one way somebody comes into the module after it has started, which
+#	is what the original's area OnEnter scripts did with CreateObject. The record
+#	is written exactly as the document writes one (id and creature), so a person
+#	who arrived this way is who the document's own person would have been: the
+#	name and the conversation come from the definition either way
+#	(ModuleText.person_name).
+#	A person already standing somewhere in the module is not placed again - a
+#	person who is here is here. That is what stops a second walk-in duplicating
+#	them, and what keeps somebody a script moved away moved.
+#	The arrival is recorded the way a move is (people_moved), because the module
+#	document is initial state and holds this person nowhere at all: without the
+#	record a save taken after the arrival would lose them (_replay_moves). The
+#	record says `spawned` so the replay makes the same arrival rather than
+#	looking for somebody to move.
+func _spawn_person(params: Array, into) -> void:
+	var id = str(params[0])
+	var definition = str(params[1])
+	if into == null:
+		return
+	if _space_holding(id) != null:
+		return
+	if not loaded_creatures.has(definition):
+		push_warning("SpawnPerson: the module holds no definition '%s'." % definition)
+		return
+	if typeof(into.occupants) != TYPE_ARRAY:
+		into.occupants = []
+	into.occupants.append({"id": id, "creature": definition})
+	#Where they arrived is read off the space itself rather than off where the
+	#	player is, so the record is the same one a move would have written and a
+	#	replay can find the place without knowing who was looking at it.
+	var location = _location_holding(into)
+	var region = _region_holding(location) if location != null else null
+	people_moved.append({"person": id, "creature": definition, "spawned": true,
+		"to": [region.locale_name if region != null else "",
+			location.locale_name if location != null else "",
+			into.locale_name]})
+
+
+#FUNCTION: Begin a talk as the player walks in
+#Params: the action's parameters - the conversation and the entry of it to open
+#	on, the two things a choice that starts a talk states - and the space the
+#	player is arriving at
+#Returns: Nothing; the room is said, then the talk's entry is arrived at
+#Notes: The room says its own words before the talk begins, which is also what
+#	marks it seen (show_space) - so an action guarded on `visited` and the words
+#	the player reads are in step, and the room's words read in History in the
+#	order they happened: you walked in, then somebody came at you.
+#	The talk is entered by the same path a choice takes (change_node), so where
+#	it returns to is the room the player is standing in (talk_origin, which
+#	change_node sets for any talk entered from a space that is not of it) and
+#	every entry of it behaves as it does anywhere else.
+#	A conversation offered from more than one location has a room in each, and
+#	the room this is run in decides which copy of the entries is meant - the
+#	entry id the module states is qualified by what this room holds
+#	(Locale.talk_prefixes, ModuleDocument._build_location), the way a choice's
+#	entry is. In the room the conversation calls home the prefix is "" and the
+#	id is the module's own.
+func _start_conversation(params: Array, space: Locale) -> void:
+	var conversation = str(params[0])
+	var entry = str(params[1])
+	if entry == "":
+		push_warning("StartConversation: '%s' names no entry." % conversation)
+		return
+	var prefix = ""
+	if space != null:
+		prefix = str(space.talk_prefixes.get(conversation, ""))
+	show_space(space)
+	change_node(prefix + entry)
 
 
 #FUNCTION: Take a person out of the module by their death
@@ -3018,7 +3201,10 @@ func _restore_place_states(places) -> void:
 #	one way of moving a person stands in the game, and not two. A record that
 #	says the person died is replayed through _kill_person for the same reason:
 #	the play-through is made the same way again, and a death reloaded is a death
-#	and not a person who merely walked off.
+#	and not a person who merely walked off. A record that says the person was
+#	brought into the module - somebody the document places nowhere, who an
+#	arrival put here (_spawn_person) - is replayed through _spawn_person, which
+#	is the one way they can be here at all.
 #	A record the module can no longer make - a person the document has stopped
 #	placing, a space it has dropped - is passed over the way a place record is,
 #	and the play goes on: what is restored is what can be.
@@ -3032,7 +3218,17 @@ func _replay_moves(moves) -> void:
 		if id == "":
 			continue
 		var where = entry.get("to")
-		if bool(entry.get("dead", false)):
+		#A person the play-through brought into the module was never in the
+		#	document to be moved, so they are made again where they arrived
+		#	rather than looked for (_spawn_person). A record naming a place the
+		#	module no longer has is passed over, the way a move's is.
+		if bool(entry.get("spawned", false)):
+			var into = null
+			if typeof(where) == TYPE_ARRAY and where.size() >= 3:
+				into = findRelocationLocation([str(where[0]), str(where[1]),
+					str(where[2])])["space"]
+			_spawn_person([id, str(entry.get("creature", ""))], into)
+		elif bool(entry.get("dead", false)):
 			_kill_person([id])
 		elif typeof(where) != TYPE_ARRAY or where.empty():
 			_move_person([id])

@@ -34,6 +34,7 @@ extends Reference
 
 const Regions = preload("res://middleware/module/RegionsDocument.gd")
 const Conversations = preload("res://middleware/module/Conversations.gd")
+const Actions = preload("res://middleware/module/ModuleActions.gd")
 
 # The document reader this class reads through: names, addresses, the start and
 # how a goto resolves. One instance, because it holds nothing of its own.
@@ -87,7 +88,7 @@ func cards(doc: Dictionary) -> Array:
 			"id": id,
 			"region": str(placed["region"].get("name", "")),
 			"location": str(placed["location"].get("name", "")),
-			"action": str(space.get("action", "")),
+			"action": _action_text(space),
 			"text": str(space.get("text", "")),
 			"start": not start.empty() and _same_at(start.get("at", {}), placed["at"]),
 			"unreachable": not start.empty() and not reached.has(id),
@@ -211,15 +212,34 @@ func _next(space: Dictionary) -> Array:
 	return next
 
 
-# The space a ChangeLocation lands in, or "" when the space is not one or its
-# parameters are not written far enough to say.
+# What a card says a space does: the verb of its first action, and how many more
+# the space states after it. A space that does several things as the player arrives
+# is one card, and a card that named only the first would read as a space that does
+# one thing.
+func _action_text(space: Dictionary) -> String:
+	var said = []
+	for element in Actions.list_of(space):
+		if typeof(element) == TYPE_DICTIONARY and str(element.get("action", "")) != "":
+			said.append(str(element["action"]))
+	if said.empty():
+		return ""
+	if said.size() == 1:
+		return said[0]
+	return "%s +%d" % [said[0], said.size() - 1]
+
+
+# The space a ChangeLocation lands in, or "" when the space has no such action or
+# none of them is written far enough to say. A space may state several actions and
+# the first that lands is the one the wire is drawn to: a room that does several
+# things as the player arrives has one wire out of it on the canvas.
 func _landing(space: Dictionary) -> String:
-	if str(space.get("action", "")) != "ChangeLocation":
-		return ""
-	var params = space.get("action_params")
-	if typeof(params) != TYPE_ARRAY or params.size() <= Regions.DESTINATION_SPACE:
-		return ""
-	return str(params[Regions.DESTINATION_SPACE])
+	for element in Actions.list_of(space):
+		if typeof(element) != TYPE_DICTIONARY or str(element.get("action", "")) != "ChangeLocation":
+			continue
+		var params = element.get("action_params")
+		if typeof(params) == TYPE_ARRAY and params.size() > Regions.DESTINATION_SPACE:
+			return str(params[Regions.DESTINATION_SPACE])
+	return ""
 
 
 # How many records a space holds under a key - the people standing in it, the

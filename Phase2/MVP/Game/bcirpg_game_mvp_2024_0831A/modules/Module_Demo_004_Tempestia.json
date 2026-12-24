@@ -9,6 +9,7 @@
     "NWN areas carry no prose, so an area's line is synthesised and its description is empty. The dialogue is the original text.",
     "Empty dialogue lines in the source became '\u2026' for text and '[Continue]' for a label.",
     "A line that told the player to press a key - 'M' for the original's map, 'I' for its inventory - loses the sentence that says so: the play has no map screen and no inventory screen, and neither key. The author's own words in the line stand.",
+    "A word the author misspelt, and a comma he left where a full stop belongs, are mended, and a line break he left in the middle of a sentence is closed for the same reason - this play wraps a line itself, so a break inside one is his editor's window rather than a line he chose. What he wrote is in the source; the run counts what was mended.",
     "What the original placed is placed here: the chests and bags an area holds, with what is inside them, the scenery the author made something of - wrote words about or gave a verb to - and the people standing in it. A thing's verbs are the toolset's own boxes rather than the author's prose, so a converted use carries no words, and a room offers the verb all the same. Every blueprint anything was placed from is defined here too, including the stock NWN ones the module does not ship, whose ids are the source's own resrefs and whose records carry only what the source says about them.",
     "A thing the source put inside something carries no box of its own, so one kind of thing is given the verb it is: a potion is drunk, its resref being the whole of what NWN's stock palette says about it. Drinking it is its last - the potion is gone when it goes down - and what it does is not written, because how much a potion heals is in NWN's data files and not in this module.",
     "The people are placed the same way and read the same way: an occupant names the creature definition it was placed from. The creatures section holds what this module's own blueprints say about a person, and a stock blueprint anything places, placed or not.",
@@ -23,14 +24,80 @@
       "description": "The island of the Phase 1 Neverwinter Nights adventure.",
       "locations": [
         {
-          "name": "Sebastian's camp",
+          "name": "a camp in the woods",
           "description": "Sebastian's things, left in a bag under the trees where he means to come back for them. The rain keeps on. Ways on: the beach, the southern woods and the western woods.",
           "spaces": [
             {
-              "id": "Sebastian's_camp_hub",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "You are in Sebastian's camp.\nSebastian's things, left in a bag under the trees where he means to come back for them. The rain keeps on.\nWays on: the beach, the southern woods and the western woods.",
+              "id": "a_camp_in_the_woods_hub",
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                },
+                {
+                  "action": "SpawnPerson",
+                  "action_params": [
+                    "p1D10Sebastian",
+                    "p1d10sebastian"
+                  ]
+                },
+                {
+                  "action": "StartConversation",
+                  "action_params": [
+                    "p1d10seb_dialog1",
+                    "p1d10seb_dialog1_e18"
+                  ],
+                  "requires": {
+                    "occupant": "p1D10Sebastian",
+                    "flag": "iGoneToBoat",
+                    "is": 1,
+                    "visited": false
+                  }
+                },
+                {
+                  "action": "StartConversation",
+                  "action_params": [
+                    "p1d10seb_dialog1",
+                    "p1d10seb_dialog1_e17"
+                  ],
+                  "requires": {
+                    "occupant": "p1D10Sebastian",
+                    "flags": [
+                      {
+                        "flag": "iTalkedToSebastian",
+                        "is": 1
+                      },
+                      {
+                        "flag": "iGoneToBoat",
+                        "is": 0
+                      }
+                    ],
+                    "visited": false
+                  }
+                },
+                {
+                  "action": "StartConversation",
+                  "action_params": [
+                    "p1d10seb_dialog1",
+                    "p1d10seb_dialog1_e00"
+                  ],
+                  "requires": {
+                    "occupant": "p1D10Sebastian",
+                    "flags": [
+                      {
+                        "flag": "iGoneToBoat",
+                        "is": 0
+                      },
+                      {
+                        "flag": "iTalkedToSebastian",
+                        "is": 0
+                      }
+                    ],
+                    "visited": false
+                  }
+                }
+              ],
+              "text": "You are in a camp in the woods.\nSebastian's things, left in a bag under the trees where he means to come back for them. The rain keeps on.\nWays on: the beach, the southern woods and the western woods.",
               "options": [
                 {
                   "label": "Talk to Sebastian",
@@ -114,12 +181,7 @@
                   ]
                 }
               ],
-              "occupants": [
-                {
-                  "id": "p1D10Sebastian",
-                  "creature": "p1d10sebastian"
-                }
-              ]
+              "occupants": []
             }
           ]
         },
@@ -129,8 +191,12 @@
           "spaces": [
             {
               "id": "Prospero's_abode_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in Prospero's abode.\nIn the castle at night.\nWays on: the Great Hall.",
               "options": [
                 {
@@ -164,9 +230,13 @@
             },
             {
               "id": "Prospero's_abode_fight_prospero",
-              "action": "StartExtendedConflict",
-              "action_params": [
-                "Prospero"
+              "actions": [
+                {
+                  "action": "StartExtendedConflict",
+                  "action_params": [
+                    "Prospero"
+                  ]
+                }
               ],
               "text": "You square up to Prospero.",
               "options": [
@@ -184,8 +254,12 @@
           "spaces": [
             {
               "id": "The_outer_castle_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in the outer castle.\nIn the castle grounds, in occasional rain and wind.\nWays on: the Great Hall and the beach.",
               "options": [
                 {
@@ -203,21 +277,25 @@
         },
         {
           "name": "The western woods",
-          "description": "In the forest. Ways on: Sebastian's camp and the woods.",
+          "description": "In the forest. Ways on: the woods and a camp in the woods.",
           "spaces": [
             {
               "id": "The_western_woods_hub",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "You are in the western woods.\nIn the forest.\nWays on: Sebastian's camp and the woods.",
-              "options": [
+              "actions": [
                 {
-                  "label": "Go south to Sebastian's camp",
-                  "goto": "Sebastian's_camp_hub"
-                },
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
+              "text": "You are in the western woods.\nIn the forest.\nWays on: the woods and a camp in the woods.",
+              "options": [
                 {
                   "label": "Go east to the woods",
                   "goto": "The_woods_hub"
+                },
+                {
+                  "label": "Go south to a camp in the woods",
+                  "goto": "a_camp_in_the_woods_hub"
                 }
               ],
               "occupants": []
@@ -226,21 +304,25 @@
         },
         {
           "name": "The southern woods",
-          "description": "In the forest. Ways on: Sebastian's camp and the woods.",
+          "description": "In the forest. Ways on: the woods and a camp in the woods.",
           "spaces": [
             {
               "id": "The_southern_woods_hub",
-              "action": "ShowText",
-              "action_params": [],
-              "text": "You are in the southern woods.\nIn the forest.\nWays on: Sebastian's camp and the woods.",
-              "options": [
+              "actions": [
                 {
-                  "label": "Go west to Sebastian's camp",
-                  "goto": "Sebastian's_camp_hub"
-                },
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
+              "text": "You are in the southern woods.\nIn the forest.\nWays on: the woods and a camp in the woods.",
+              "options": [
                 {
                   "label": "Go north to the woods",
                   "goto": "The_woods_hub"
+                },
+                {
+                  "label": "Go west to a camp in the woods",
+                  "goto": "a_camp_in_the_woods_hub"
                 }
               ],
               "occupants": []
@@ -253,8 +335,12 @@
           "spaces": [
             {
               "id": "The_beach_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in the beach.\nWhere the boat lands, at the head of the bay, and the island's paths begin. One path leads towards the castle; others lead inland.\nWays on: the green shade, the headland, the outer castle and the scrub.",
               "options": [
                 {
@@ -272,6 +358,52 @@
                 {
                   "label": "Go north to the scrub",
                   "goto": "The_scrub_hub"
+                },
+                {
+                  "label": "Talk to Sebastian",
+                  "conversation": "p1d10seb_dialog1",
+                  "entry": "p1d10seb_dialog1_e18",
+                  "requires": {
+                    "occupant": "p1D10Sebastian",
+                    "flag": "iGoneToBoat",
+                    "is": 1
+                  }
+                },
+                {
+                  "label": "Talk to Sebastian",
+                  "conversation": "p1d10seb_dialog1",
+                  "entry": "p1d10seb_dialog1_e17",
+                  "requires": {
+                    "occupant": "p1D10Sebastian",
+                    "flags": [
+                      {
+                        "flag": "iTalkedToSebastian",
+                        "is": 1
+                      },
+                      {
+                        "flag": "iGoneToBoat",
+                        "is": 0
+                      }
+                    ]
+                  }
+                },
+                {
+                  "label": "Talk to Sebastian",
+                  "conversation": "p1d10seb_dialog1",
+                  "entry": "p1d10seb_dialog1_e00",
+                  "requires": {
+                    "occupant": "p1D10Sebastian",
+                    "flags": [
+                      {
+                        "flag": "iGoneToBoat",
+                        "is": 0
+                      },
+                      {
+                        "flag": "iTalkedToSebastian",
+                        "is": 0
+                      }
+                    ]
+                  }
                 }
               ],
               "occupants": []
@@ -284,8 +416,12 @@
           "spaces": [
             {
               "id": "The_cove_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in the cove.\nOpen ground at the island's north, with a cove cut in beside it. The open sea is past the cove, and the land ends here.\nWays on: the long grass and the north shore.",
               "options": [
                 {
@@ -307,8 +443,12 @@
           "spaces": [
             {
               "id": "The_ship_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in the ship.\nBelow decks, at night. A door leads up to the deck, and past that, the beach.\nWays on: the beach.",
               "options": [
                 {
@@ -379,8 +519,12 @@
           "spaces": [
             {
               "id": "The_Great_Hall_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in the Great Hall.\nIn the castle at night: treasure, broken furniture, hay and rubble.\nYou can hear water and steam.\nWays on: Prospero's abode and the outer castle.",
               "options": [
                 {
@@ -388,7 +532,19 @@
                   "conversation": "fixed_alanso",
                   "entry": "fixed_alanso_e04",
                   "requires": {
-                    "occupant": "KingAlanso"
+                    "occupant": "KingAlanso",
+                    "flag": "nFirstTimeTalked",
+                    "is": 1
+                  }
+                },
+                {
+                  "label": "Talk to King",
+                  "conversation": "fixed_alanso",
+                  "entry": "fixed_alanso_e00",
+                  "requires": {
+                    "occupant": "KingAlanso",
+                    "flag": "nFirstTimeTalked",
+                    "is": 0
                   }
                 },
                 {
@@ -396,7 +552,19 @@
                   "conversation": "fixed_katana",
                   "entry": "fixed_katana_e02",
                   "requires": {
-                    "occupant": "plotMirror"
+                    "occupant": "plotMirror",
+                    "flag": "nFirstTimeTalked",
+                    "is": 1
+                  }
+                },
+                {
+                  "label": "Talk to Katana",
+                  "conversation": "fixed_katana",
+                  "entry": "fixed_katana_e00",
+                  "requires": {
+                    "occupant": "plotMirror",
+                    "flag": "nFirstTimeTalked",
+                    "is": 0
                   }
                 },
                 {
@@ -509,8 +677,12 @@
           "spaces": [
             {
               "id": "The_green_shade_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in the green shade.\nThe edge of the wood, where the trees begin. The light comes through green here, and the ground is still half sand.\nWays on: the beach and the woods.",
               "options": [
                 {
@@ -532,8 +704,12 @@
           "spaces": [
             {
               "id": "Caliban's_ground_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in Caliban's ground.\nDead trees and driftwood, tracks crossing dry ground, and a dragon's skull picked clean.\nWays on: the dry bed and the scrub.",
               "options": [
                 {
@@ -575,8 +751,12 @@
           "spaces": [
             {
               "id": "The_north_shore_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in the north shore.\nOpen ground at the bay's north end. Short grass, and the sound of water never far off.\nWays on: the cove and the headland.",
               "options": [
                 {
@@ -598,8 +778,12 @@
           "spaces": [
             {
               "id": "The_headland_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in the headland.\nA rise of open ground where the trees give out. Short grass, bare rock, and the sky overhead.\nWays on: the beach and the north shore.",
               "options": [
                 {
@@ -621,8 +805,12 @@
           "spaces": [
             {
               "id": "The_kelp_shore_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in the kelp shore.\nIn tropical ground: palms, trees, kelp and boulders.\nWays on: the beach and the hay field.",
               "options": [
                 {
@@ -630,7 +818,19 @@
                   "conversation": "p1i3conv_trnculo",
                   "entry": "p1i3conv_trnculo_e06",
                   "requires": {
-                    "occupant": "TRINCULO"
+                    "occupant": "TRINCULO",
+                    "flag": "trinculoQuest",
+                    "is": 100
+                  }
+                },
+                {
+                  "label": "Talk to Trinculo",
+                  "conversation": "p1i3conv_trnculo",
+                  "entry": "p1i3conv_trnculo_e00",
+                  "requires": {
+                    "occupant": "TRINCULO",
+                    "flag": "trinculoQuest",
+                    "is": 0
                   }
                 },
                 {
@@ -664,8 +864,12 @@
           "spaces": [
             {
               "id": "The_woods_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in the woods.\nThe trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in.\nWays on: the green shade, the southern woods and the western woods.",
               "options": [
                 {
@@ -706,8 +910,12 @@
           "spaces": [
             {
               "id": "Stephano's_camp_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in Stephano's camp.\nA campfire among the rocks and driftwood.\nWays on: the beach and the dry bed.",
               "options": [
                 {
@@ -755,8 +963,12 @@
           "spaces": [
             {
               "id": "The_dry_bed_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in the dry bed.\nA watercourse the rain has left dry. Stones and cracked mud underfoot, and nothing growing in it.\nWays on: Caliban's ground and Stephano's camp.",
               "options": [
                 {
@@ -778,8 +990,12 @@
           "spaces": [
             {
               "id": "The_scrub_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in the scrub.\nTracks cross the scrub.\nWays on: Caliban's ground and the beach.",
               "options": [
                 {
@@ -842,8 +1058,12 @@
           "spaces": [
             {
               "id": "The_mushroom_grove_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in the mushroom grove.\nIn tropical ground, in wind: mushrooms, butterflies, boulders and fungus.\nWays on: the hay field and the long grass.",
               "options": [
                 {
@@ -876,8 +1096,12 @@
           "spaces": [
             {
               "id": "The_long_grass_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in the long grass.\nOpen grass, waist high. Somebody's bag lies in among the stalks, where it was dropped.\nWays on: the cove and the mushroom grove.",
               "options": [
                 {
@@ -910,8 +1134,12 @@
           "spaces": [
             {
               "id": "The_hay_field_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "You are in the hay field.\nIn tropical ground: trees, a rail fence, hay and boulders.\nWays on: the kelp shore and the mushroom grove.",
               "options": [
                 {
@@ -933,8 +1161,12 @@
           "spaces": [
             {
               "id": "Unplaced_conversations_hub",
-              "action": "ShowText",
-              "action_params": [],
+              "actions": [
+                {
+                  "action": "ShowText",
+                  "action_params": []
+                }
+              ],
               "text": "The module holds these conversations, but nothing in it starts them: the original opens one from a script, and a thing that carries one - a door, a tree - speaks it only where an event on the thing does. They are kept here so the text is not lost.",
               "options": [
                 {
@@ -1470,8 +1702,12 @@
         "entries": [
           {
             "id": "b11convokingal_e00",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Greetings <FirstName>! What do you wish to know?",
             "options": [
               {
@@ -1486,8 +1722,12 @@
           },
           {
             "id": "b11convokingal_e01",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Dear God....",
             "options": [
               {
@@ -1498,9 +1738,13 @@
           },
           {
             "id": "b11convokingal_e02",
-            "action": "ShowText",
-            "action_params": [],
-            "text": "I feared that someone would see this. It is true what these words say. Prospero had his title removed and was deserted on this shab isle. I wish for you to proceed with caution, as I know Prospero is quite the dualist.",
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
+            "text": "I feared that someone would see this. It is true what these words say. Prospero had his title removed and was deserted on this shabby isle. I wish for you to proceed with caution, as I know Prospero is quite the duelist.",
             "options": [
               {
                 "label": "Say nothing more."
@@ -1509,8 +1753,12 @@
           },
           {
             "id": "b11convokingal_e03",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "I feel that you should respect his privacy, being his guest after all.",
             "options": [
               {
@@ -1520,8 +1768,12 @@
           },
           {
             "id": "b11convokingal_e04",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Hello <FullName>! Prospero and I have been waiting for you.",
             "options": [
               {
@@ -1532,8 +1784,12 @@
           },
           {
             "id": "b11convokingal_e05",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "What do you wish to know?",
             "options": [
               {
@@ -1548,9 +1804,13 @@
           },
           {
             "id": "b11convokingal_e06",
-            "action": "ShowText",
-            "action_params": [],
-            "text": "I feared that someone would see this. It is true what these words say. Prospero had his title removed and was deserted on this shab isle. I wish for you to proceed with caution, as I know Prospero is quite the dualist.",
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
+            "text": "I feared that someone would see this. It is true what these words say. Prospero had his title removed and was deserted on this shabby isle. I wish for you to proceed with caution, as I know Prospero is quite the duelist.",
             "options": [
               {
                 "label": "Thank you for telling the truth."
@@ -1559,8 +1819,12 @@
           },
           {
             "id": "b11convokingal_e07",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Nothing more than you already know....",
             "options": [
               {
@@ -1575,8 +1839,12 @@
         "entries": [
           {
             "id": "calibanf6_e00",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Ah... A new face.",
             "options": [
               {
@@ -1587,8 +1855,12 @@
           },
           {
             "id": "calibanf6_e01",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Hmmm... Hello stranger.",
             "options": [
               {
@@ -1599,8 +1871,12 @@
           },
           {
             "id": "calibanf6_e02",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "My name is Caliban.",
             "options": [
               {
@@ -1611,8 +1887,12 @@
           },
           {
             "id": "calibanf6_e03",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "I am gathering ingredients for dinner. Did you happen to see any edible fruits on your way here?",
             "options": [
               {
@@ -1631,9 +1911,13 @@
           },
           {
             "id": "calibanf6_e04",
-            "action": "MovePerson",
-            "action_params": [
-              "CALIBAN"
+            "actions": [
+              {
+                "action": "MovePerson",
+                "action_params": [
+                  "CALIBAN"
+                ]
+              }
             ],
             "text": "Hmmm... I see. Well I must go I need to find something edible on this island.",
             "options": [
@@ -1644,9 +1928,13 @@
           },
           {
             "id": "calibanf6_e05",
-            "action": "MovePerson",
-            "action_params": [
-              "CALIBAN"
+            "actions": [
+              {
+                "action": "MovePerson",
+                "action_params": [
+                  "CALIBAN"
+                ]
+              }
             ],
             "text": "... Let's hope you pay attention to your surroundings next time.",
             "options": [
@@ -1657,9 +1945,13 @@
           },
           {
             "id": "calibanf6_e06",
-            "action": "MovePerson",
-            "action_params": [
-              "CALIBAN"
+            "actions": [
+              {
+                "action": "MovePerson",
+                "action_params": [
+                  "CALIBAN"
+                ]
+              }
             ],
             "text": "Excellent, Master will be pleased.",
             "options": [
@@ -1675,8 +1967,12 @@
         "entries": [
           {
             "id": "door_e00",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Entering this door will take you back to the ship.",
             "options": [
               {
@@ -1691,8 +1987,12 @@
         "entries": [
           {
             "id": "figure1_e00",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "The woods rise up around you and you feel as though there are distant whispers. Between two trees up ahead, you swear you can make out the figure of a person.",
             "options": [
               {
@@ -1703,8 +2003,12 @@
           },
           {
             "id": "figure1_e01",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "You approach the figure. As you get closer, it seems as though what you saw disappears into the darkness of the forest. You start to think you were mistaken.",
             "options": [
               {
@@ -1719,8 +2023,12 @@
         "entries": [
           {
             "id": "figure2_e00",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "You approach the trees where the figure was. You decide to look around the area a little more. At the bottom of a tree, you see something glimmer.",
             "options": [
               {
@@ -1731,8 +2039,12 @@
           },
           {
             "id": "figure2_e01",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "You dig around in the mud and pull out a key. You don't know what it is for.",
             "options": [
               {
@@ -1743,8 +2055,12 @@
           },
           {
             "id": "figure2_e02",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "You continue on your way.",
             "options": [
               {
@@ -1755,8 +2071,12 @@
           },
           {
             "id": "figure2_e03",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "The woods continue to press around you, and the farther in you go, the more it feels like you are being watched.",
             "options": [
               {
@@ -1771,9 +2091,16 @@
         "entries": [
           {
             "id": "fixed_alanso_e00",
-            "action": "ShowText",
-            "action_params": [],
-            "text": "Greetings <FullName>. Prospero and I have been looking foward to seeing you. What can I do for our guest?",
+            "actions": [
+              {
+                "action": "SetFlag",
+                "action_params": [
+                  "nFirstTimeTalked",
+                  "1"
+                ]
+              }
+            ],
+            "text": "Greetings <FullName>. Prospero and I have been looking forward to seeing you. What can I do for our guest?",
             "options": [
               {
                 "label": "Good to know. Greetings as well. Can I have some information about has happened?",
@@ -1783,8 +2110,12 @@
           },
           {
             "id": "fixed_alanso_e01",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "What do you wish to know <FirstName>?",
             "options": [
               {
@@ -1799,8 +2130,12 @@
           },
           {
             "id": "fixed_alanso_e02",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Nothing more than you already know....",
             "options": [
               {
@@ -1810,9 +2145,13 @@
           },
           {
             "id": "fixed_alanso_e03",
-            "action": "ShowText",
-            "action_params": [],
-            "text": "Dear God.... I feared that someone would see this. It is true what these words say. Prospero had his title removed and was deserted on this shab isle. I wish for you to proceed with caution, as I know Prospero is quite the dualist.",
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
+            "text": "Dear God.... I feared that someone would see this. It is true what these words say. Prospero had his title removed and was deserted on this shabby isle. I wish for you to proceed with caution, as I know Prospero is quite the duelist.",
             "options": [
               {
                 "label": "Thank you for telling the truth."
@@ -1821,8 +2160,12 @@
           },
           {
             "id": "fixed_alanso_e04",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Hello Again <FirstName>! What can I do for you?",
             "options": [
               {
@@ -1833,8 +2176,12 @@
           },
           {
             "id": "fixed_alanso_e05",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "What do you wish to know now <FirstName>?",
             "options": [
               {
@@ -1849,8 +2196,12 @@
           },
           {
             "id": "fixed_alanso_e06",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "I feel that you should respect his privacy, being his guest after all.",
             "options": [
               {
@@ -1860,9 +2211,13 @@
           },
           {
             "id": "fixed_alanso_e07",
-            "action": "ShowText",
-            "action_params": [],
-            "text": "Dear God.... I feared that someone would see this. It is true what these words say. Prospero had his title removed and was deserted on this shab isle. I wish for you to proceed with caution, as I know Prospero is quite the dualist.",
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
+            "text": "Dear God.... I feared that someone would see this. It is true what these words say. Prospero had his title removed and was deserted on this shabby isle. I wish for you to proceed with caution, as I know Prospero is quite the duelist.",
             "options": [
               {
                 "label": "Thank you for telling me the truth."
@@ -1876,8 +2231,15 @@
         "entries": [
           {
             "id": "fixed_katana_e00",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "SetFlag",
+                "action_params": [
+                  "nFirstTimeTalked",
+                  "1"
+                ]
+              }
+            ],
             "text": "What do you seek from me, Two Legs?",
             "options": [
               {
@@ -1888,8 +2250,12 @@
           },
           {
             "id": "fixed_katana_e01",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "I see, You seek that which has taken Arms, Legs, Speech, and Hearing. Information, Truths, and the like. What do you wish to know, will require the Katana to ponder. Come back once you are ready to confront your enemy.",
             "options": [
               {
@@ -1899,12 +2265,16 @@
           },
           {
             "id": "fixed_katana_e02",
-            "action": "ShowText",
-            "action_params": [],
-            "text": "Hello again, Two Legs...\nWhat do truth do you seek at this time?",
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
+            "text": "Hello again, Two Legs...\nWhat truth do you seek at this time?",
             "options": [
               {
-                "label": "What can you tel me about Prospero?",
+                "label": "What can you tell me about Prospero?",
                 "goto": "fixed_katana_e05"
               },
               {
@@ -1919,19 +2289,27 @@
           },
           {
             "id": "fixed_katana_e03",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Katana displays several images in quick succession. You gather from those images, that Alonso was involved with Prospero somehow.",
             "options": [
               {
-                "label": "Thank you,"
+                "label": "Thank you."
               }
             ]
           },
           {
             "id": "fixed_katana_e04",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Katana's story shows you images, relating to the castle. From what you can tell, the castle is tied to Prospero by magic.",
             "options": [
               {
@@ -1941,8 +2319,12 @@
           },
           {
             "id": "fixed_katana_e05",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Once you ask Katana about Prospero, you see a series of images. You gather that Prospero used to be nobility and had his title taken away from him.",
             "options": [
               {
@@ -1957,8 +2339,12 @@
         "entries": [
           {
             "id": "p1_b12_final_ft_e00",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "So, you have finally come to my humble abode. I'm glad that you managed to get here.",
             "options": [
               {
@@ -1969,8 +2355,12 @@
           },
           {
             "id": "p1_b12_final_ft_e01",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "I thought anyone associated with the King is a wicked and evil person, but you have proven me wrong.",
             "options": [
               {
@@ -1981,8 +2371,12 @@
           },
           {
             "id": "p1_b12_final_ft_e02",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Yes. I was acting out of revenge and evil. You have proven to be better than that, and for that I will let you go.",
             "options": [
               {
@@ -1997,8 +2391,12 @@
         "entries": [
           {
             "id": "p1_f7_fruit_tree_e00",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "There is fruit growing on the tree... Are those oranges?",
             "options": [
               {
@@ -2013,10 +2411,14 @@
         "entries": [
           {
             "id": "p1_f7_inj_dog_e00",
-            "action": "SetFlag",
-            "action_params": [
-              "WeMet",
-              "1"
+            "actions": [
+              {
+                "action": "SetFlag",
+                "action_params": [
+                  "WeMet",
+                  "1"
+                ]
+              }
             ],
             "text": "*whines*",
             "options": [
@@ -2028,8 +2430,12 @@
           },
           {
             "id": "p1_f7_inj_dog_e01",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "*whine*",
             "options": [
               {
@@ -2048,9 +2454,13 @@
           },
           {
             "id": "p1_f7_inj_dog_e02",
-            "action": "KillPerson",
-            "action_params": [
-              "p1_F7_injured_animal"
+            "actions": [
+              {
+                "action": "KillPerson",
+                "action_params": [
+                  "p1_F7_injured_animal"
+                ]
+              }
             ],
             "text": "You kill the animal for reasons best known to yourself.",
             "options": [
@@ -2061,9 +2471,13 @@
           },
           {
             "id": "p1_f7_inj_dog_e03",
-            "action": "MovePerson",
-            "action_params": [
-              "p1_F7_injured_animal"
+            "actions": [
+              {
+                "action": "MovePerson",
+                "action_params": [
+                  "p1_F7_injured_animal"
+                ]
+              }
             ],
             "text": "You decide to leave the animal to its own business and continue on your way.",
             "options": [
@@ -2074,9 +2488,13 @@
           },
           {
             "id": "p1_f7_inj_dog_e04",
-            "action": "MovePerson",
-            "action_params": [
-              "p1_F7_injured_animal"
+            "actions": [
+              {
+                "action": "MovePerson",
+                "action_params": [
+                  "p1_F7_injured_animal"
+                ]
+              }
             ],
             "text": "You feel bad for the creature and release it from the ropes. After resting for a bit, it gets back up and trots off into the rocks.",
             "options": [
@@ -2087,9 +2505,13 @@
           },
           {
             "id": "p1_f7_inj_dog_e05",
-            "action": "MovePerson",
-            "action_params": [
-              "p1_F7_injured_animal"
+            "actions": [
+              {
+                "action": "MovePerson",
+                "action_params": [
+                  "p1_F7_injured_animal"
+                ]
+              }
             ],
             "text": "*Bark*",
             "options": [
@@ -2105,8 +2527,12 @@
         "entries": [
           {
             "id": "p1_g1_tut2_trink_e00",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Hello, my name is Trinculo, a pleasure to meet you.",
             "options": [
               {
@@ -2117,8 +2543,12 @@
           },
           {
             "id": "p1_g1_tut2_trink_e01",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Why yes I can.",
             "options": [
               {
@@ -2129,8 +2559,12 @@
           },
           {
             "id": "p1_g1_tut2_trink_e02",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Try talking to Sebastian, he may know a thing or two. Or you can talk to Stephano if you want to move on.",
             "options": [
               {
@@ -2145,8 +2579,12 @@
         "entries": [
           {
             "id": "p1_g1_tut_sebtin_e00",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Hello, my name is Sebastian.",
             "options": [
               {
@@ -2157,8 +2595,12 @@
           },
           {
             "id": "p1_g1_tut_sebtin_e01",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Yes. I can teach you about combat.",
             "options": [
               {
@@ -2169,8 +2611,12 @@
           },
           {
             "id": "p1_g1_tut_sebtin_e02",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "It's more of a last resort than anything else. It's important to know how to defend yourself.",
             "options": [
               {
@@ -2181,8 +2627,12 @@
           },
           {
             "id": "p1_g1_tut_sebtin_e03",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "First, go into your inventory and make sure that you have weapons equipped into your weapon slot.",
             "options": [
               {
@@ -2193,8 +2643,12 @@
           },
           {
             "id": "p1_g1_tut_sebtin_e04",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Then after making sure you have equipped it, then you right click on the thing you want to attack and select the \"fight\" option.",
             "options": [
               {
@@ -2205,8 +2659,12 @@
           },
           {
             "id": "p1_g1_tut_sebtin_e05",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "If you can use spells, you can also cast a spell on things that you want as well, just right click and select the \"cast spell\" option",
             "options": [
               {
@@ -2221,8 +2679,12 @@
         "entries": [
           {
             "id": "p1_g1_tut_steph_e00",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Hello, my name is Stephano.",
             "options": [
               {
@@ -2233,8 +2695,12 @@
           },
           {
             "id": "p1_g1_tut_steph_e01",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Nothing much that the others can't teach you. Did you talk to them?",
             "options": [
               {
@@ -2249,8 +2715,12 @@
           },
           {
             "id": "p1_g1_tut_steph_e02",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "I see. Make sure that you talk to the others first, they have important stuff to talk to you about.",
             "options": [
               {
@@ -2260,8 +2730,12 @@
           },
           {
             "id": "p1_g1_tut_steph_e03",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "I see. Why don't you take that door behind you to go to the top of the deck?",
             "options": [
               {
@@ -2276,8 +2750,12 @@
         "entries": [
           {
             "id": "p1_g9_tut_trin_e00",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Here is how you speak to people: you can click on them using the Left Mouse button, or Right Click on them and find the \"Talk\" option.",
             "options": [
               {
@@ -2292,12 +2770,16 @@
         "entries": [
           {
             "id": "p1d10seb_dialog1_e00",
-            "action": "SetFlag",
-            "action_params": [
-              "iTalkedToSebastian",
-              "1"
+            "actions": [
+              {
+                "action": "SetFlag",
+                "action_params": [
+                  "iTalkedToSebastian",
+                  "1"
+                ]
+              }
             ],
-            "text": "A familiar-looking figure races up on you from the woods. He screams: \"A pox o' your throat, you bawling, blasphemous,\nincharitable dog!\" It looks like he's going to charge right into you. Do you:",
+            "text": "A familiar-looking figure races up on you from the woods. He screams: \"A pox o' your throat, you bawling, blasphemous, incharitable dog!\" It looks like he's going to charge right into you. Do you:",
             "options": [
               {
                 "label": "[Brace for impact]",
@@ -2311,8 +2793,12 @@
           },
           {
             "id": "p1d10seb_dialog1_e01",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "[You move just in time to see Sebastian hurtle past you, presumably in his attempt to punch you.]",
             "options": [
               {
@@ -2323,9 +2809,13 @@
           },
           {
             "id": "p1d10seb_dialog1_e02",
-            "action": "DamagePlayer",
-            "action_params": [
-              "1"
+            "actions": [
+              {
+                "action": "DamagePlayer",
+                "action_params": [
+                  "1"
+                ]
+              }
             ],
             "text": "You tense up and get ready for the blow. You get punched, but you figure it would have hurt more if you hadn't been prepared. As it turns out, the person punching you is Sebastian, from the ship...",
             "options": [
@@ -2337,8 +2827,12 @@
           },
           {
             "id": "p1d10seb_dialog1_e03",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "You say:",
             "options": [
               {
@@ -2357,8 +2851,12 @@
           },
           {
             "id": "p1d10seb_dialog1_e04",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "You slide to the side, sticking out your leg. He catches on it and falls to the ground.",
             "options": [
               {
@@ -2377,8 +2875,12 @@
           },
           {
             "id": "p1d10seb_dialog1_e05",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "\"What? <LastName> you... why do you strike me? You have taken it wiselier than I meant you should. \"",
             "options": [
               {
@@ -2388,8 +2890,12 @@
           },
           {
             "id": "p1d10seb_dialog1_e06",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "He looks at you in silence.  He might be thinking, or he might just be looking at you, nonplussed.",
             "options": [
               {
@@ -2404,8 +2910,12 @@
           },
           {
             "id": "p1d10seb_dialog1_e07",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "\"Huh. Fortunate indeed, against so potent a <class>... \"",
             "options": [
               {
@@ -2420,8 +2930,12 @@
           },
           {
             "id": "p1d10seb_dialog1_e08",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "\"<FirstName>? Oh... uh... apologies.  I did not recognize you.  It is dark in this wood.\"",
             "options": [
               {
@@ -2435,8 +2949,12 @@
           },
           {
             "id": "p1d10seb_dialog1_e09",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "\"A most high miracle! When the ship wrecked I came ashore to see where we had come, and I felt someone watching.  I called out, but the figure retreated before me like a coward.  I chased after -- but this figure... kept vanishing...\"",
             "options": [
               {
@@ -2447,8 +2965,12 @@
           },
           {
             "id": "p1d10seb_dialog1_e10",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "\"Always ahead of me.  I got lost here in the woods and set a camp with what I had.  But still, I felt that presence is here... with me.  When I saw you here in the clearing I thought you were that spy at last.\"",
             "options": [
               {
@@ -2459,8 +2981,12 @@
           },
           {
             "id": "p1d10seb_dialog1_e11",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Ask him:",
             "options": [
               {
@@ -2479,8 +3005,12 @@
           },
           {
             "id": "p1d10seb_dialog1_e12",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Wait <FirstName> -- do you know the way back to the boat? I have some things at my camp I could give you for reward.",
             "options": [
               {
@@ -2494,8 +3024,24 @@
           },
           {
             "id": "p1d10seb_dialog1_e13",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "SetFlag",
+                "action_params": [
+                  "iGoneToBoat",
+                  "1"
+                ]
+              },
+              {
+                "action": "MovePerson",
+                "action_params": [
+                  "p1D10Sebastian",
+                  "Ilmatar",
+                  "The beach",
+                  "The_beach_hub"
+                ]
+              }
+            ],
             "text": "He sets off at once, but then stops. \"Take my things,\" he says. Pointing towards a fire at a nearby camp. \"Ha, ha, ha! So, you're paid.\" And he leaves.",
             "options": [
               {
@@ -2505,8 +3051,12 @@
           },
           {
             "id": "p1d10seb_dialog1_e14",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "\"I... it must have been the wreck. Yes, the drama of that crash has filled me with a spirit of vengeance! <FirstName>, do you not feel the desire to strike out?\"",
             "options": [
               {
@@ -2521,8 +3071,12 @@
           },
           {
             "id": "p1d10seb_dialog1_e15",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "\"OUCH! What...? <FirstName> why would you do that to me? I am a nobleman! We are comrades are we not? I should not have stricken thee, no but...? Leave me be!\"",
             "options": [
               {
@@ -2532,9 +3086,13 @@
           },
           {
             "id": "p1d10seb_dialog1_e16",
-            "action": "ShowText",
-            "action_params": [],
-            "text": "\"It was... human-shaped?  It stayed ahead of me like a coward, hiding in the shadows.  I was enfuriated by it -- the audacity to spy on me, to run from me.  Anyone who would do that deserves nothing but the sword or the bottom of my boot.\"",
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
+            "text": "\"It was... human-shaped?  It stayed ahead of me like a coward, hiding in the shadows.  I was infuriated by it -- the audacity to spy on me, to run from me.  Anyone who would do that deserves nothing but the sword or the bottom of my boot.\"",
             "options": [
               {
                 "label": "[Ask him more questions.]",
@@ -2544,8 +3102,12 @@
           },
           {
             "id": "p1d10seb_dialog1_e17",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "\"More of you, <FullName>. I'm out of patience.\"",
             "options": [
               {
@@ -2560,8 +3122,12 @@
           },
           {
             "id": "p1d10seb_dialog1_e18",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "\"I am content back at the boat <FullName>. You have shown me the way back here. If you have not yet, find my things at my camp site. There is a key in there that may be of use to you. Ha, ha, ha! So, you're paid.\" And he turns away.",
             "options": [
               {
@@ -2576,8 +3142,12 @@
         "entries": [
           {
             "id": "p1f4shipstephano_e00",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Oh hello there. I didn't see you walk up. What are you doing over this way?",
             "options": [
               {
@@ -2588,8 +3158,12 @@
           },
           {
             "id": "p1f4shipstephano_e01",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Yeah very strange things have been happening",
             "options": [
               {
@@ -2607,8 +3181,12 @@
           },
           {
             "id": "p1f4shipstephano_e02",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "There was a storm when the ship was beached. I left to see how everyone else had fared. I didn't run into anyone, but felt a presence calling me to this area. When I got here there was no one to be found.",
             "options": [
               {
@@ -2630,8 +3208,12 @@
           },
           {
             "id": "p1f4shipstephano_e03",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "I haven't seen much in this area. Well, now that you mention it there may have been some strange shadows in the woods on my way over here.",
             "options": [
               {
@@ -2649,8 +3231,12 @@
           },
           {
             "id": "p1f4shipstephano_e04",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "I felt a presence as if I was being watched, but couldn't tell by whom. I distantly heard what sounded like a woman's voice in the distance.",
             "options": [
               {
@@ -2668,9 +3254,17 @@
           },
           {
             "id": "p1f4shipstephano_e05",
-            "action": "MovePerson",
-            "action_params": [
-              "NPC_Stephano"
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              },
+              {
+                "action": "MovePerson",
+                "action_params": [
+                  "NPC_Stephano"
+                ]
+              }
             ],
             "text": "Alright I will meet with you back at the ship. I really do wish we knew more about this island.",
             "options": [
@@ -2686,8 +3280,15 @@
         "entries": [
           {
             "id": "p1i3conv_trnculo_e00",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "SetFlag",
+                "action_params": [
+                  "trinculoQuest",
+                  "100"
+                ]
+              }
+            ],
             "text": "Sea this sailor right here? It seems like life on the oceans has made him salty.",
             "options": [
               {
@@ -2706,12 +3307,16 @@
           },
           {
             "id": "p1i3conv_trnculo_e01",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "A punch?? Kelp! This is getting out of sand!",
             "options": [
               {
-                "label": "[To sailor] Actually, maybe voilence was uncalled for. I'm sorry. I feel partly responsible.",
+                "label": "[To sailor] Actually, maybe violence was uncalled for. I'm sorry. I feel partly responsible.",
                 "goto": "p1i3conv_trnculo_shows_p1i3s_s_wlk_away"
               },
               {
@@ -2726,8 +3331,12 @@
           },
           {
             "id": "p1i3conv_trnculo_e02",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "[[Sailor]] Trinculo is bombarding me with these puns despite me asking him to stop.",
             "options": [
               {
@@ -2738,8 +3347,12 @@
           },
           {
             "id": "p1i3conv_trnculo_e03",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "What a load of carp!",
             "options": [
               {
@@ -2758,8 +3371,12 @@
           },
           {
             "id": "p1i3conv_trnculo_e04",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Saving my puns would be the shellfish thing to do. Set sail in the endless ocean of puns we shell!",
             "options": [
               {
@@ -2770,8 +3387,12 @@
           },
           {
             "id": "p1i3conv_trnculo_e05",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Ahh.. okay, okay. Maybe I did go overboard with them - no pun intended! And don't call me Shirley.",
             "options": [
               {
@@ -2782,8 +3403,12 @@
           },
           {
             "id": "p1i3conv_trnculo_e06",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "The sailor has ofishally left.",
             "options": [
               {
@@ -2798,8 +3423,12 @@
           },
           {
             "id": "p1i3conv_trnculo_e07",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "The storm that caused the shipwreck wasn't the most enjoyable event in the world, so naturally I departed. I did, however, stay along the coast. Then I stumbled upon the sailor. Since he was on land, I assumed he'd at least be fishing for puns - guess not.",
             "options": [
               {
@@ -2814,8 +3443,12 @@
           },
           {
             "id": "p1i3conv_trnculo_e08",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "There was so much commocean that I darted straight ahead and never looked back. Nonetheless, I swear I saw something running towards the woods as I left the ship.",
             "options": [
               {
@@ -2826,8 +3459,12 @@
           },
           {
             "id": "p1i3conv_trnculo_shows_p1i3s_s_pnch_wlk",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "The sailor lands a punch on Trinculo and walks off along the water's edge.",
             "options": [
               {
@@ -2837,8 +3474,12 @@
           },
           {
             "id": "p1i3conv_trnculo_shows_p1i3s_s_punch_t",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "The sailor turns on Trinculo and lands a punch on him.",
             "options": [
               {
@@ -2849,8 +3490,12 @@
           },
           {
             "id": "p1i3conv_trnculo_shows_p1i3s_s_wlk_away",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "The sailor walks off along the water's edge.",
             "options": [
               {
@@ -2860,8 +3505,12 @@
           },
           {
             "id": "p1i3conv_trnculo_shows_p1i3s_t_wlk_away",
-            "action": "ShowText",
-            "action_params": [],
+            "actions": [
+              {
+                "action": "ShowText",
+                "action_params": []
+              }
+            ],
             "text": "Trinculo sets off along the water's edge, making for the ship.",
             "options": [
               {

@@ -422,7 +422,8 @@ func _ready() -> void:
 	_check(str(space["id"]) == "Boat_010", "the id typed is the id the record has")
 	_check(session.doc["regions"][0]["locations"][0]["spaces"][1]["options"][0]["goto"] == "Boat_010",
 		"and the choice that named it names it still")
-	_check(space["action_params"] == ["Harbour", "Dock"], "a parameter to a line is the list the record holds")
+	_check(space["actions"][0]["action_params"] == ["Harbour", "Dock"],
+		"a parameter to a line is the list the record holds")
 	window.close_now()
 	yield(get_tree(), "idle_frame")
 
@@ -1213,12 +1214,16 @@ func _indents(form: Node) -> Array:
 # The widget a field row holds, by the field's own name.
 func _widget(form: Node, name: String):
 	for row in form.get_children():
-		if not (row is HBoxContainer):
-			continue
-		var children = row.get_children()
-		if children.size() < 2 or not (children[0] is Label) or children[0].text != name:
-			continue
-		return children[1]
+		if row is HBoxContainer:
+			var children = row.get_children()
+			if children.size() >= 2 and children[0] is Label and children[0].text == name:
+				return children[1]
+		# A space's actions are a repeater, so a row of one sits inside a block of
+		# its own rather than among the form's own rows: the walk goes down through
+		# what it is given rather than only over its children.
+		var found = _widget(row, name)
+		if found != null:
+			return found
 	return null
 
 
@@ -1281,8 +1286,8 @@ func _module() -> Dictionary:
 					_space("Boat_orphan", "Nobody comes here.", []),
 				]},
 				{"name": "Sea", "description": "", "spaces": [
-					{"id": "Sea_000", "action": "ChangeLocation",
-						"action_params": ["Harbour", "Dock", "Dock_000"], "text": "", "options": []},
+					{"id": "Sea_000", "actions": [{"action": "ChangeLocation",
+						"action_params": ["Harbour", "Dock", "Dock_000"]}], "text": "", "options": []},
 				]},
 			]},
 			{"name": "Harbour", "description": "", "locations": [
@@ -1294,8 +1299,8 @@ func _module() -> Dictionary:
 
 
 func _space(id: String, text: String, options: Array, start := false) -> Dictionary:
-	var space = {"id": id, "action": "ShowText", "action_params": [], "text": text,
-		"options": options}
+	var space = {"id": id, "actions": [{"action": "ShowText", "action_params": []}],
+		"text": text, "options": options}
 	if start:
 		space["start"] = true
 	return space

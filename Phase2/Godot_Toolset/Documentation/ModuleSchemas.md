@@ -90,12 +90,29 @@ A space is what the player is in: a node with prose and choices.
 | --- | --- |
 | `id` | the space's id, unique across the module, and what a goto names |
 | `start` | `true` on the space whose location the module starts in; absent otherwise |
-| `action` | what pressing the space does: `ShowText`, `ChangeLocation`, `AbilityCheck_Conditional`, `TestAbilityCheck`, `TestDieRollAction`, `StartSimpleConflict`, `StartExtendedConflict`, `SetFlag`, `MovePerson`, `KillPerson`, `DamagePlayer` (later `GrantItem`, `RemoveItem`) |
-| `action_params` | that action's parameters, in order, as strings |
+| `actions` | `[ { action, action_params, requires? } ]`: what happens as the player arrives, in order. Each element runs on every arrival unless its own `requires` says otherwise, and the walk stops at the first that takes the screen — a `ChangeLocation`, an ability check, a die roll, a `StartConversation`. A space written before this list existed states its one action as `action` with `action_params`; either spelling is read as a one-element unguarded list, and a space stating both is refused rather than guessed at |
 | `text` | the prose shown, carrying `**/word**` genre flags — opaque to the schema |
 | `options` | `[ { label, goto?, conversation?, entry?, requires? } ]`: the choices, in order; a choice states `goto` (a space) or `conversation` (a dialogue to start), never both |
 | `provisions` | what may start here (§4); absent when nothing does |
 | `occupants` | who is standing here (§4): `[ { id, creature, name?, conversation?, provisions? } ]`, where `id` is the tag the module placed them under; absent when nobody is |
+
+**What an action is.** A verb and its parameters, in order, as strings: `ShowText`, `ChangeLocation`,
+`AbilityCheck_Conditional`, `TestAbilityCheck`, `TestDieRollAction`, `StartSimpleConflict`,
+`StartExtendedConflict`, `SetFlag`, `MovePerson`, `KillPerson`, `DamagePlayer`, `SpawnPerson`,
+`StartConversation` (later `GrantItem`, `RemoveItem`). The last two bring something about rather than
+state something: `SpawnPerson` `["<tag>", "<blueprint>"]` stands a person the module holds a blueprint
+for and has placed nowhere in this space — and does nothing where they already stand somewhere, so a
+second walk-in does not duplicate them — and `StartConversation` `["<conversation>", "<entry>"]` says
+the room's own words and then begins the talk at that entry, taking the screen.
+
+**An action may ask before it runs.** `requires` on an action is the same record a choice's is, read
+by the same reader, so the two cannot come to disagree about what the document means: `occupant`,
+`flag` with `is`, `flags`, and `visited`. `visited` is whether this space had already been shown
+before this arrival — `false` is the first time, `true` every time after — which is how a one-time
+arrival is written. The three triggers an author means are therefore conditions rather than names:
+nothing asked is every arrival, `{"visited": false}` the first, `{"visited": true}` every one after
+it. It is read before the arrival runs and marked after it. A game opens by *rendering* the start
+space rather than arriving in it, so the start space's guarded actions never run.
 
 **Identity rules.** The engine resolves names by walking the tree, case-insensitively and
 first-match-wins (`Game.gd`'s `findRelocationLocation`), so:
@@ -284,8 +301,8 @@ location. A record is its resref and its entries:
 "conversations": { "conversation_definitions": [
   { "id": "p1_f7_inj_dog",
     "entries": [
-      { "id": "p1_f7_inj_dog_e00", "text": "…", "action": "SetFlag",
-        "action_params": ["WeMet", "1"],
+      { "id": "p1_f7_inj_dog_e00", "text": "…",
+        "actions": [ { "action": "SetFlag", "action_params": ["WeMet", "1"] } ],
         "options": [ { "label": "Farewell." },
                      { "label": "Who are you?", "goto": "p1_f7_inj_dog_e01" } ] }
     ] } ] }
@@ -297,9 +314,11 @@ location. A record is its resref and its entries:
   document, the spaces included: the loader plays each entry as a space and resolves a reply by
   id, so an entry may not take a room's.
 - An entry's `text` is the line the talk shows, with the same genre flags a space's text carries.
-  Its `action` is optional (absent means `ShowText`) and is any of the space actions — the
+  Its `actions` are a space's list, in the same shape and for the same reason (§2): one script's
+  work may be two things — a flag set and somebody sent away — and absent means `ShowText`. The
   converter writes what the source's own conversation scripts did (`SetFlag`, `MovePerson`,
-  `KillPerson`, `DamagePlayer`) onto the entry the script ran on.
+  `KillPerson`, `DamagePlayer`) onto the entry the script ran on, and the singular
+  `action`/`action_params` an older document carries is read as a one-element list.
 - An entry's `options` are the replies. A reply's `goto`, when it has one, names **an entry of
   the same conversation**; a reply with no `goto` is the end of the talk, and the game takes the
   player back to the space it was entered from. `requires` is a space option's, unchanged.

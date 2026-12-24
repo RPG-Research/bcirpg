@@ -7,6 +7,7 @@ extends MainLoop
 
 const Regions = preload("res://middleware/module/RegionsDocument.gd")
 const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
+const Actions = preload("res://middleware/module/ModuleActions.gd")
 
 const DIR = "user://regions_document_test"
 const PATH = "user://regions_document_test/module.json"
@@ -17,6 +18,7 @@ const REWRITTEN = "user://regions_document_test/rewritten.json"
 const UNSOUND = "user://regions_document_test/unsound.json"
 const GATE = "user://regions_document_test/gate.json"
 const GATE_BROKEN = "user://regions_document_test/gate_broken.json"
+const LISTED = "user://regions_document_test/listed.json"
 
 var rd = Regions.new()
 var items = ItemDocument.new()
@@ -40,6 +42,7 @@ func _run() -> void:
 	_warnings()
 	_unreachable()
 	_spaces()
+	_spellings()
 	_places()
 	_files()
 	_save_gate()
@@ -55,7 +58,7 @@ func _clean() -> void:
 	if not dir.dir_exists(DIR):
 		dir.make_dir_recursive(DIR)
 		return
-	for path in [PATH, BROKEN, GARBAGE, REWRITTEN, UNSOUND, GATE, GATE_BROKEN]:
+	for path in [PATH, BROKEN, GARBAGE, REWRITTEN, UNSOUND, GATE, GATE_BROKEN, LISTED]:
 		dir.remove(path)
 
 
@@ -295,10 +298,16 @@ func _validator_rules() -> void:
 	_refuses("_break_option_entry_unknown",
 		"regions[0].locations[0].spaces[2].options[0].entry: names no entry of conversation 'boat_talk'",
 		"an entry the conversation does not hold")
-	_refuses("_break_offered_twice",
-		"regions[1].locations[0].spaces[0].options[0].conversation: 'boat_talk' is offered from "
-			+ "another location, and its entries can be in one",
-		"a conversation offered from two locations")
+	# A conversation may be offered from more than one location: a person a script
+	# sends into another area is spoken to where they arrive, and the game gives
+	# each room offering the talk its own copy of the entries, named so that no
+	# two copies share an id (ModuleDocument._build_location).
+	var twice = _module()
+	_break_offered_twice(twice)
+	_check(rd.report(twice)["errors"].empty(),
+		"a conversation offered from two locations is sound")
+	if not rd.report(twice)["errors"].empty():
+		print("   reported: ", rd.report(twice)["errors"])
 	_refuses("_break_no_start", "no space is marked start",
 		"a module with nowhere to begin")
 	_refuses("_break_ability_check",
@@ -629,10 +638,10 @@ func _spaces() -> void:
 	_check(_json(found["at"]) == _json({"region": 0, "location": 1, "space": 1}),
 		"and it lands where it was asked for")
 	var space = found["space"]
-	_check(space.has("id") and space.has("action") and space.has("action_params")
-		and space.has("text") and space.has("options"),
-		"a new space carries all five fields the validator asks for")
-	_check(space["action"] == "ShowText" and space["action_params"].empty()
+	_check(space.has("id") and space.has("actions") and space.has("text") and space.has("options"),
+		"a new space carries every field the validator asks for")
+	_check(space["actions"].size() == 1 and space["actions"][0]["action"] == "ShowText"
+		and space["actions"][0]["action_params"].empty()
 		and space["text"] == "" and space["options"].empty(),
 		"and it is ShowText with nothing to say and no choices")
 	_check(not space.has("start"), "a module that has a start does not gain a second one")
@@ -656,6 +665,85 @@ func _spaces() -> void:
 	_check(fresh_report["errors"].empty(), "a module built from nothing loads")
 	_check(fresh_report["unreachable"].empty(), "with nothing stranded")
 	_check(fresh_report["warnings"].empty(), "and nothing to warn about")
+
+
+# ============================================================
+# One thing said two ways
+# ============================================================
+
+# A space states what happens as the player arrives in `actions`: an ordered list
+# of {action, action_params, requires?} which the game runs one after the other
+# (Game._run_actions). The suite's own fixture says it the older way - one action
+# in `action` and `action_params` beside the space's other fields - because that is
+# what every module written before the list existed says, and a module that loads
+# unchanged is the whole reason the older spelling is still read. This block is the
+# other half: the list is read, judged and written the same way, and a record that
+# says both is refused rather than guessed at.
+func _spellings() -> void:
+	var listed = _listed()
+	_check(rd.report(listed)["errors"].empty(), "a module stating the list loads")
+	var one = listed["regions"][0]["locations"][0]["spaces"][2]
+	_check(not one.has("action") and not one.has("action_params") and one["actions"].size() == 1,
+		"and a space in it says its one action in the list")
+
+	# The list's own words, element by element. An element is reported at its own
+	# place in the list, which is where the game reports it too.
+	var nameless = _listed()
+	nameless["regions"][0]["locations"][0]["spaces"][2]["actions"][0]["action"] = ""
+	_check_same(rd.report(nameless)["errors"],
+		["regions[0].locations[0].spaces[2].actions[0].action: missing or not a non-empty string"],
+		"an element with no verb is refused where it sits in the list")
+	var loose = _listed()
+	loose["regions"][0]["locations"][0]["spaces"][2]["actions"] = "ShowText"
+	_check_same(rd.report(loose)["errors"],
+		["regions[0].locations[0].spaces[2].actions: not an array"],
+		"a list that is not a list is refused")
+	var not_objects = _listed()
+	not_objects["regions"][0]["locations"][0]["spaces"][2]["actions"] = ["ShowText"]
+	_check_same(rd.report(not_objects)["errors"],
+		["regions[0].locations[0].spaces[2].actions[0]: not an object"],
+		"an element that is not an object is refused")
+	var no_params = _listed()
+	no_params["regions"][0]["locations"][0]["spaces"][2]["actions"][0]["action_params"] = "D6"
+	_check_same(rd.report(no_params)["errors"],
+		["regions[0].locations[0].spaces[2].actions[0].action_params: not an array"],
+		"an element whose parameters are not a list is refused")
+
+	# Two spellings of one thing, with no rule for which stands, is what `flag` and
+	# `flags` are refused for: a record stating both is refused rather than one of
+	# them being picked, which would leave the other in the file to be read again.
+	var both = _listed()
+	both["regions"][0]["locations"][0]["spaces"][2]["action"] = "ShowText"
+	_check_same(rd.report(both)["errors"],
+		["regions[0].locations[0].spaces[2]: actions is the list spelling of action and action_params"],
+		"a space stating both spellings is refused")
+
+	# What the toolset reads and writes is the list: a file saying the older thing
+	# comes back in the list spelling (Actions.with_list, ItemDocument.load_path) and
+	# is written back as one, so a save never leaves a module stating the old
+	# spelling beside the new.
+	var writer = File.new()
+	writer.open(LISTED, File.WRITE)
+	writer.store_string(JSON.print(_module(), "  "))
+	writer.close()
+	var read = rd.load_path(LISTED)
+	_check(read.ok, "a file stating the older single action is read")
+	var read_space = read.doc["regions"][0]["locations"][0]["spaces"][0]
+	_check(not read_space.has("action") and not read_space.has("action_params")
+		and _json(read_space.get("actions")) == _json([{"action": "ShowText", "action_params": []}]),
+		"and its space comes back saying the one action as a list")
+	var saved = rd.save_path(LISTED, read.doc, read.revision, read.doc)
+	_check(saved.ok, "and the module saves as it stands")
+	var on_disk = rd.load_path(LISTED).doc["regions"][0]["locations"][0]["spaces"][0]
+	_check(not on_disk.has("action") and not on_disk.has("action_params"),
+		"with the file it wrote holding nothing of the old spelling")
+
+
+# The same module with every record stating `actions`, built by the loader's own
+# normaliser so the fixture is the spelling the toolset reads rather than a second
+# hand-written copy of it that could drift.
+func _listed() -> Dictionary:
+	return Actions.with_list(_module())
 
 
 func _places() -> void:
@@ -849,23 +937,31 @@ func _places() -> void:
 	doc = _module()
 	_check(rd.set_space(doc, "Boat_000", {"text": "It begins."}).ok, "a space's text is set")
 	_check(rd.find_space(doc, "Boat_000")["space"]["text"] == "It begins.", "and the space says it")
-	_check(rd.set_space(doc, "Boat_orphan", {"action": "ChangeLocation"}).ok, "a space's action is set")
-	_check(rd.find_space(doc, "Boat_orphan")["space"]["action"] == "ChangeLocation", "and the space carries it")
+	_check(rd.set_space(doc, "Boat_orphan", {"actions": [{"action": "ChangeLocation"}]}).ok,
+		"a space's action is set")
+	_check(rd.find_space(doc, "Boat_orphan")["space"]["actions"][0]["action"] == "ChangeLocation",
+		"and the space carries it")
 	var params = ["Harbour", "Dock", "Dock_000"]
-	_check(rd.set_space(doc, "Boat_orphan", {"action_params": params}).ok, "a space's parameters are set")
+	_check(rd.set_space(doc, "Boat_orphan",
+		{"actions": [{"action": "ChangeLocation", "action_params": params}]}).ok,
+		"a space's parameters are set")
 	params.append("a change the caller made afterwards")
-	_check(rd.find_space(doc, "Boat_orphan")["space"]["action_params"].size() == 3,
+	_check(rd.find_space(doc, "Boat_orphan")["space"]["actions"][0]["action_params"].size() == 3,
 		"and they are a copy rather than the caller's array")
 	_check(_same(rd.set_space(_module(), "Boat_000", {"nonsense": 1})["errors"], ["nonsense: not a space field"]),
 		"a field that is not a space field is refused")
-	_check(_same(rd.set_space(_module(), "Boat_000", {"action": ""})["errors"],
-		["action: missing or not a non-empty string"]), "an empty action is refused")
+	_check(_same(rd.set_space(_module(), "Boat_000", {"actions": [{"action": ""}]})["errors"],
+		["actions[0].action: missing or not a non-empty string"]), "an empty action is refused")
 	_check(_same(rd.set_space(_module(), "Boat_000", {"text": 4})["errors"], ["text: not a string"]),
 		"text that is not text is refused")
-	_check(_same(rd.set_space(_module(), "Boat_000", {"action_params": "D6"})["errors"],
-		["action_params: not an array"]), "parameters that are not a list are refused")
-	_check(_same(rd.set_space(_module(), "Boat_000", {"action_params": ["ok", 2]})["errors"],
-		["action_params[1]: not a string"]), "a parameter that is not text is refused")
+	_check(_same(rd.set_space(_module(), "Boat_000", {"actions": "D6"})["errors"],
+		["actions: not an array"]), "actions that are not a list are refused")
+	_check(_same(rd.set_space(_module(), "Boat_000",
+		{"actions": [{"action": "ShowText", "action_params": "D6"}]})["errors"],
+		["actions[0].action_params: not an array"]), "parameters that are not a list are refused")
+	_check(_same(rd.set_space(_module(), "Boat_000",
+		{"actions": [{"action": "ShowText", "action_params": ["ok", 2]}]})["errors"],
+		["actions[0].action_params[1]: not a string"]), "a parameter that is not text is refused")
 	_check(_same(rd.set_space(_module(), "Boat_000", {"start": "True"})["errors"],
 		["start: not a bool"]), "a start flag that is not a bool is refused")
 	_check(_contains(rd.set_space(_module(), "Ghost_000", {"text": "x"})["errors"], "no space 'Ghost_000'"),

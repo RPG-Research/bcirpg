@@ -208,12 +208,15 @@ func _rules() -> void:
 	_check(_has(document.errors(missed), "names no entry of this conversation"),
 		"a reply leads only within its own conversation")
 
+	# A conversation may be offered from more than one location: the game gives
+	# each room offering it its own copy of the entries, named so that no two
+	# copies share an id (ModuleDocument._build_location).
 	var twice = _doc()
 	twice["regions"][0]["locations"].append({"name": "Camp", "spaces": [
 		{"id": "Camp_000", "options": [
 			{"label": "The dog again.", "conversation": "dog_talk"}]}]})
-	_check(_has(document.errors(twice), "offered from another location"),
-		"a conversation is offered from one location, its entries being expandable there")
+	_check(not _has(document.errors(twice), "offered from another location"),
+		"a conversation offered from two locations is sound")
 
 	var shape = {"conversations": {"conversation_definitions": 3}}
 	_check(_has(document.errors(shape), "missing or not an array"),

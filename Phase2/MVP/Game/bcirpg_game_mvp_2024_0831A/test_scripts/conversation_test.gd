@@ -22,8 +22,11 @@
 #	    every entry, rather than trapping the play in the talk
 #	  * and the reader refuses every malformed conversation: an entry taking a
 #	    space's id or another's, a reply leading nowhere in its own conversation,
-#	    a choice leading into what the module does not hold, a conversation with
-#	    nothing to open on, and a conversation offered from two locations
+#	    a choice leading into what the module does not hold, and a conversation with
+#	    nothing to open on
+#	  * a conversation offered from more than one room is sound, and each room
+#	    gets its own copy of the entries, named for the room
+#	    (ModuleDocument.ENTRY_OF_A_TALK), so a talk is played where it is offered
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    res://test_scripts/conversation_test.tscn
@@ -248,12 +251,36 @@ func _run() -> void:
 	empty_talk["conversations"]["conversation_definitions"][0]["entries"] = []
 	_refuses(empty_talk, "a choice opening a conversation with no entries",
 		"opens a conversation with no entries")
+	# A conversation may be offered from more than one room, which is what a
+	#	person a script sends somewhere needs: the room they are sent to offers
+	#	their talk too. Each room it is offered from gets its own copy of the
+	#	entries, named for the room (ModuleDocument.ENTRY_OF_A_TALK), so a talk is
+	#	played where it is offered and leaving it returns there. The room that
+	#	holds the bare ids is the first one the document offers it from, so every
+	#	id a module written before this rule had is unchanged.
 	var twice = _base_doc()
 	twice["regions"][0]["locations"].append({"name": "The Shore", "spaces": [
 		{"id": "banks", "action": "ShowText", "action_params": [], "text": SHORE_TEXT,
 			"options": [{"label": "Talk to the boat", "conversation": "boat_talk"}]}]})
-	_refuses(twice, "a conversation offered from two locations",
-		"is offered from another location, and its entries can be in one")
+	var twice_errors = ModuleDocument.validate(twice)
+	_check(twice_errors.empty(),
+		"a conversation offered from two locations is sound (%s)"
+		% PoolStringArray(twice_errors).join("; "))
+	var twice_regions = ModuleDocument.build_regions(twice)
+	var banks = _location(twice_regions, "The Shore")
+	var there = []
+	for space in banks.contained_subLocations:
+		there.append(str(space.locale_name))
+	_check(str(there) == str(["banks", "banks@boat_talk_e00", "banks@boat_talk_e01"]),
+		"the room it is offered from a second time holds its own copy of the entries, named for the room")
+	_check(_space(twice_regions, "boat_talk_e00") != null and
+		_space(twice_regions, "boat_talk_e01") != null,
+		"and the room the document offers it from first keeps the bare ids")
+	var copy = _space(twice_regions, "banks@boat_talk_e00")
+	_check(copy != null and str(copy.talk_home) == "banks" and
+		str(copy.destinations_array) == str(["banks@boat_talk_e01",
+			ModuleDocument.LEAVE_TALK_TOKEN]),
+		"and a reply inside the copy leads to the copy, so the talk is played in the room it was entered from")
 	var other = _base_doc()
 	other["conversations"]["conversation_definitions"].append({"id": "other_talk",
 		"entries": [{"id": "boat_talk_e00", "text": "Other.", "options": [

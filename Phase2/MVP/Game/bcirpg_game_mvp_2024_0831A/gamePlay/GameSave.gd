@@ -36,9 +36,13 @@
 #	`place`: `flags`, {name: number}, is what the module's SetFlag
 #	actions have marked - the original's SetLocalInt on the player character,
 #	which the engine kept on the object because a module has nowhere else to put
-#	it - and `moves` is one {person, to} record per MovePerson action, `to` being
-#	[region, location, space] or [] for a person the play-through has taken out
-#	of the module. A flag belongs to the play-through rather than to the
+#	it - and `moves` is one record per thing an action did to where somebody
+#	stands: {person, to}, `to` being [region, location, space] or [] for a person
+#	the play-through has taken out of the module. A record may also say `dead`
+#	(KillPerson, replayed as the death it was) or `spawned` with the `creature`
+#	they were made from (SpawnPerson, for somebody the module document places
+#	nowhere and a replay must therefore make rather than look for). A flag
+#	belongs to the play-through rather than to the
 #	character, whose document is a sheet and an inventory, so it is kept here and
 #	not there (Documentation/ScriptsAndState.md §4 q1); and a person's record is
 #	a placement's, so the move is kept here as the fact it is and replayed onto
@@ -265,6 +269,13 @@ static func _validate_moves(moves, errors: Array) -> void:
 			continue
 		if not ItemInstance.non_empty_string(moves[i].get("person")):
 			errors.append("moves[%d].person: missing or not a non-empty string" % i)
+		#A person the play-through brought into the module has to say what they
+		#	were made from: a replay makes them again rather than looking for
+		#	somebody to move, and a definition nothing names is a person who
+		#	cannot come back (Game._spawn_person).
+		if bool(moves[i].get("spawned", false)) \
+				and not ItemInstance.non_empty_string(moves[i].get("creature")):
+			errors.append("moves[%d].creature: a spawned person must name their definition" % i)
 		var to = moves[i].get("to")
 		if to == null:
 			continue

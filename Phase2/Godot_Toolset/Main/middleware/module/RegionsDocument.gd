@@ -57,18 +57,20 @@ const ACTIONS = Actions.ACTIONS
 # naming any other count rolls nothing (ModuleSchemas.md §2).
 const DIE_FACES = [4, 6, 8, 10, 12, 20]
 
-# What a space of this class's making carries: the five fields the validator asks
-# for, so a space added here is one the game can load.
+# What a space of this class's making carries: the fields the validator asks for,
+# so a space added here is one the game can load. It says its words and does
+# nothing else, which is ShowText: what arriving at a space does is a list of
+# actions (spaces[].actions), and a space with one action is what almost every
+# space is.
 const NEW_SPACE_FIELDS = {
-	"action": "ShowText",
-	"action_params": [],
+	"actions": [{"action": "ShowText", "action_params": []}],
 	"text": "",
 	"options": [],
 }
 
 # The fields set_space will set, one at a time. The id is rename_place's, because
 # changing it rewrites the options that name it.
-const SETTABLE_SPACE_FIELDS = ["text", "action", "action_params", "start"]
+const SETTABLE_SPACE_FIELDS = ["text", "actions", "start"]
 
 # What an option row is (module_schema.json: options[].label, options[].goto,
 # options[].conversation, options[].entry), and what it asks of the play-through
@@ -482,8 +484,13 @@ func set_space(doc: Dictionary, id: String, fields: Dictionary) -> Dictionary:
 		var field = str(key)
 		if field == "start":
 			_set_start(doc, space, fields[key] == true)
-		elif field == "action_params":
-			space[field] = (fields[key] as Array).duplicate()
+		elif field == "actions":
+			space[field] = (fields[key] as Array).duplicate(true)
+			# The older single action is the same thing said one way, and a record
+			#	stating both is refused (Actions.with_list): what the form hands over
+			#	replaces it rather than standing beside it.
+			space.erase("action")
+			space.erase("action_params")
 		else:
 			space[field] = fields[key]
 	return {"ok": true, "errors": []}
@@ -683,7 +690,6 @@ func _errors(doc: Dictionary) -> Array:
 	for goto in gotos:
 		if not ids.has(goto["id"]):
 			errors.append(goto["path"] + ".goto: unknown space '" + goto["id"] + "'")
-	errors.append_array(_offered_from_errors(doc))
 	if starts == 0:
 		errors.append("no space is marked start")
 	return errors
@@ -714,15 +720,6 @@ func _space_errors(doc: Dictionary, space, path: String, ids: Dictionary, gotos:
 		errors.append(path + ".id: duplicate space id '" + id + "'")
 	else:
 		ids[id] = true
-	if typeof(space.get("action")) != TYPE_STRING or space["action"] == "":
-		errors.append(path + ".action: missing or not a non-empty string")
-	var params = space.get("action_params")
-	if typeof(params) != TYPE_ARRAY:
-		errors.append(path + ".action_params: missing or not an array")
-	else:
-		for i in range(params.size()):
-			if typeof(params[i]) != TYPE_STRING:
-				errors.append(path + ".action_params[%d]: not a string" % i)
 	if typeof(space.get("text")) != TYPE_STRING:
 		errors.append(path + ".text: missing or not a string")
 	var options = space.get("options")
@@ -735,9 +732,103 @@ func _space_errors(doc: Dictionary, space, path: String, ids: Dictionary, gotos:
 		errors.append(path + ".start: not a bool")
 	if space.has("provisions") and typeof(space["provisions"]) != TYPE_ARRAY:
 		errors.append(path + ".provisions: not an array")
-	errors.append_array(Actions.errors(space.get("action"), params, options, path))
+	errors.append_array(_actions_errors(space, path, options, true))
 	var start = space.get("start", false)
 	return 1 if typeof(start) == TYPE_BOOL and start else 0
+
+
+#FUNCTION: What arriving at a record does, as the document states it
+#Params: the record, its path, the options it offers, and whether it has to state
+#	an action at all
+#Returns: the errors, in the game's words (ModuleDocument._validate_actions)
+#Notes: `actions` is an ordered list of {action, action_params, requires?} which the
+#	game runs one after the other as the player arrives (Game._run_actions), and a
+#	conversation entry states it the same way because an entry is played as a space.
+#	A space has to state one - it is what a space is for - and an entry need not,
+#	since saying its words and nothing else is what a line of dialogue mostly does
+#	(ShowText). The older spelling is one action in `action` and `action_params`,
+#	read as the one-element list it always meant (Actions.list_of), and a record
+#	stating both is refused: two spellings of one thing, with no rule for which
+#	stands, is what `flag` and `flags` are refused for too.
+func _actions_errors(record: Dictionary, path: String, options, required: bool) -> Array:
+	var errors = []
+	if record.has("actions") and (record.has("action") or record.has("action_params")):
+		errors.append(path + ": actions is the list spelling of action and action_params")
+		return errors
+	if record.has("actions"):
+		var list = record["actions"]
+		if typeof(list) != TYPE_ARRAY:
+			errors.append(path + ".actions: not an array")
+			return errors
+		for a in range(list.size()):
+			var at = "%s.actions[%d]" % [path, a]
+			var element = list[a]
+			if typeof(element) != TYPE_DICTIONARY:
+				errors.append(at + ": not an object")
+				continue
+			var verb = element.get("action")
+			if typeof(verb) != TYPE_STRING or verb == "":
+				errors.append(at + ".action: missing or not a non-empty string")
+				continue
+			var params = element.get("action_params", [])
+			if typeof(params) != TYPE_ARRAY:
+				errors.append(at + ".action_params: not an array")
+			else:
+				for i in range(params.size()):
+					if typeof(params[i]) != TYPE_STRING:
+						errors.append(at + ".action_params[%d]: not a string" % i)
+			if element.has("requires"):
+				errors.append_array(_requires_errors(element["requires"], at + ".requires"))
+			errors.append_array(Actions.errors(verb, params, options, at, path + ".options"))
+		return errors
+	# The older spelling. An entry stating no action says its words and nothing else,
+	#	which is ShowText: the verb is not required of it, and the parameters it does
+	#	state are still read, because they are still a shape the game would have to
+	#	make sense of.
+	if not record.has("action") and not required:
+		if not record.has("action_params"):
+			return errors
+		var lone = record["action_params"]
+		if typeof(lone) != TYPE_ARRAY:
+			errors.append(path + ".action_params: not an array")
+		else:
+			for i in range(lone.size()):
+				if typeof(lone[i]) != TYPE_STRING:
+					errors.append(path + ".action_params[%d]: not a string" % i)
+		return errors
+	var action = record.get("action")
+	if typeof(action) != TYPE_STRING or action == "":
+		errors.append(path + ".action: missing or not a non-empty string")
+	var params = record.get("action_params")
+	if typeof(params) != TYPE_ARRAY:
+		# A space's parameters are what its action runs on and are required of it; an
+		#	entry's are read only where it states any. Both are refused, each in its
+		#	own words - the two records have always said it so.
+		errors.append(path + ".action_params: " + ("missing or not an array" if required else "not an array"))
+	else:
+		for i in range(params.size()):
+			if typeof(params[i]) != TYPE_STRING:
+				errors.append(path + ".action_params[%d]: not a string" % i)
+	errors.append_array(Actions.errors(action, params, options, path))
+	return errors
+
+
+#FUNCTION: The first action of a record
+#Params: a space or an entry
+#Returns: {action, action_params, requires?}, or an empty dictionary when it states
+#	none
+#Notes: What reads a record's action to say something about it - a die that names no
+#	die type, a ChangeLocation that names a place which is not there - reads this
+#	one. A room that does several things as the player arrives states them in order
+#	and this is the first of them; every other record has exactly one, and for those
+#	the verb and its parameters are the whole story. The list is what the game runs
+#	(Actions.list_of), so this is a reading of it and never a second place it is
+#	kept.
+func first_action(record: Dictionary) -> Dictionary:
+	var list = Actions.list_of(record)
+	if list.empty() or typeof(list[0]) != TYPE_DICTIONARY:
+		return {}
+	return list[0]
 
 
 func _option_errors(doc: Dictionary, option, path: String, gotos: Array, errors: Array) -> void:
@@ -800,32 +891,12 @@ func _conversation_option_errors(option: Dictionary, path: String, doc: Dictiona
 	return errors
 
 
-# The one-location rule, the same one ConversationsDocument keeps: a conversation
-# offered from two locations cannot have its entries expanded in both, and the
-# engine resolves a choice against the location it is in. The first offering in
-# document order says where the entries live; a later one elsewhere is the fault.
-func _offered_from_errors(doc: Dictionary) -> Array:
-	var errors = []
-	var first = {}
-	for placed in _placed(doc):
-		var options = placed["space"].get("options")
-		if typeof(options) != TYPE_ARRAY:
-			continue
-		for o in range(options.size()):
-			if typeof(options[o]) != TYPE_DICTIONARY:
-				continue
-			var conversation = str(options[o].get("conversation", ""))
-			if conversation == "" or not Conversations.holds(doc, conversation):
-				continue
-			var where = str(placed["region"].get("name", "")) + "/" \
-				+ str(placed["location"].get("name", ""))
-			var path = "%s.options[%d].conversation" % [_path_of(placed["at"]), o]
-			if not first.has(conversation):
-				first[conversation] = where
-			elif first[conversation] != where:
-				errors.append(path + ": '" + conversation
-					+ "' is offered from another location, and its entries can be in one")
-	return errors
+# A conversation may be offered from more than one location, and there is no rule
+# against it: a person a script sends into another area is spoken to where they
+# arrive, and the game gives each room that offers a talk its own copy of the
+# entries, named so that no two copies share an id
+# (ModuleDocument._build_location). What this section checks about a choice is
+# what it names and where it leads, not how many rooms offer the same talk.
 
 
 #FUNCTION: What a choice asks of the play-through
@@ -841,6 +912,10 @@ func _offered_from_errors(doc: Dictionary) -> Array:
 #	Several questions are `flags`, one test for each, all of which must hold; a
 #	condition asking the same thing both ways at once is refused, having two
 #	spellings and no rule for which stands.
+#	One question is `visited`, which is what an action on a space is written with
+#	to happen once - on the first arrival - rather than every time the player walks
+#	in. It is asked of the arrival rather than of the play-through's flags, so it
+#	stands beside them and not among them.
 func _requires_errors(requires, path: String) -> Array:
 	var errors = []
 	if typeof(requires) != TYPE_DICTIONARY:
@@ -849,6 +924,13 @@ func _requires_errors(requires, path: String) -> Array:
 	if requires.has("occupant"):
 		if typeof(requires["occupant"]) != TYPE_STRING or requires["occupant"] == "":
 			errors.append(path + ".occupant: not a non-empty string")
+	# Whether the place has been shown before this arrival: what an action asks about
+	# to happen once rather than every time the player walks in (Game._requires_holds).
+	# A choice may ask it too - it is the same reader - though a choice is only ever
+	# offered where its space has been shown, so `visited: true` is the only answer a
+	# choice can get.
+	if requires.has("visited") and typeof(requires["visited"]) != TYPE_BOOL:
+		errors.append(path + ".visited: not a bool")
 	if requires.has("flag") != requires.has("is"):
 		errors.append(path + ": flag and is are asked together or not at all")
 		return errors
@@ -927,7 +1009,8 @@ func _name_warnings(doc: Dictionary) -> Array:
 
 
 # What one space says about itself: more than one start, an action the engine does
-# not dispatch, and a die that names no die type.
+# not dispatch, and a die that names no die type. A space stating several actions
+# is told about each of them, at its own place in the list.
 func _space_warnings(doc: Dictionary) -> Array:
 	var warnings = []
 	var flagged = 0
@@ -938,23 +1021,40 @@ func _space_warnings(doc: Dictionary) -> Array:
 			flagged += 1
 			if flagged > 1:
 				warnings.append(path + ".start: more than one space is flagged start")
-		var action = str(space.get("action", ""))
-		if action != "" and not ACTIONS.has(action):
-			warnings.append(path + ".action: '" + action + "' is not an action the game dispatches")
-		if action == "TestDieRollAction":
-			warnings.append_array(_die_warnings(space, path))
+		var list = Actions.list_of(space)
+		for a in range(list.size()):
+			var element = list[a]
+			if typeof(element) != TYPE_DICTIONARY:
+				continue
+			var at = _action_path(space, path, a)
+			var action = str(element.get("action", ""))
+			if action != "" and not ACTIONS.has(action):
+				warnings.append(at + ".action: '" + action + "' is not an action the game dispatches")
+			if action == "TestDieRollAction":
+				warnings.append_array(_die_warnings(element, at))
 	return warnings
 
 
-func _die_warnings(space: Dictionary, path: String) -> Array:
+func _die_warnings(element: Dictionary, path: String) -> Array:
 	var warnings = []
-	var params = space.get("action_params")
+	var params = element.get("action_params")
 	if typeof(params) != TYPE_ARRAY:
 		return warnings
 	for i in range(params.size()):
 		if not _names_a_die(str(params[i])):
 			warnings.append("%s.action_params[%d]: '%s' names no die type" % [path, i, str(params[i])])
 	return warnings
+
+
+# Where one action of a record sits, for the messages that name it: the address the
+# verb and its parameters hang under. A record stating the older single action says
+# it in `action` and `action_params` beside the rest of its own fields, so the
+# address is the record's own; one stating the list says each at its own place in
+# it, which is where the game says it too (ModuleDocument._validate_actions).
+func _action_path(record: Dictionary, path: String, index: int) -> String:
+	if typeof(record.get("actions")) == TYPE_ARRAY:
+		return "%s.actions[%d]" % [path, index]
+	return path
 
 
 # A person carrying a conversation the document does not hold. The field is the
@@ -988,22 +1088,26 @@ func _destination_warnings(doc: Dictionary) -> Array:
 	var known = _known_places(doc)
 	for placed in _placed(doc):
 		var space = placed["space"]
-		if str(space.get("action", "")) != "ChangeLocation":
-			continue
 		var path = _path_of(placed["at"])
-		var params = space.get("action_params")
-		if typeof(params) != TYPE_ARRAY or params.size() < 3:
-			warnings.append(path + ".action_params: ChangeLocation names a place by three parameters")
-			continue
-		var region_name = str(params[DESTINATION_REGION])
-		var location_name = str(params[DESTINATION_LOCATION])
-		var space_id = str(params[DESTINATION_SPACE])
-		if not known["regions"].has(region_name.to_lower()):
-			warnings.append("%s.action_params: ChangeLocation names no region '%s'" % [path, region_name])
-		elif not known["locations"].has(region_name.to_lower() + "/" + location_name.to_lower()):
-			warnings.append("%s.action_params: ChangeLocation names no location '%s'" % [path, location_name])
-		if not known["spaces"].has(space_id):
-			warnings.append("%s.action_params: ChangeLocation names no space '%s'" % [path, space_id])
+		var list = Actions.list_of(space)
+		for a in range(list.size()):
+			var element = list[a]
+			if typeof(element) != TYPE_DICTIONARY or str(element.get("action", "")) != "ChangeLocation":
+				continue
+			var at = _action_path(space, path, a)
+			var params = element.get("action_params")
+			if typeof(params) != TYPE_ARRAY or params.size() < 3:
+				warnings.append(at + ".action_params: ChangeLocation names a place by three parameters")
+				continue
+			var region_name = str(params[DESTINATION_REGION])
+			var location_name = str(params[DESTINATION_LOCATION])
+			var space_id = str(params[DESTINATION_SPACE])
+			if not known["regions"].has(region_name.to_lower()):
+				warnings.append("%s.action_params: ChangeLocation names no region '%s'" % [at, region_name])
+			elif not known["locations"].has(region_name.to_lower() + "/" + location_name.to_lower()):
+				warnings.append("%s.action_params: ChangeLocation names no location '%s'" % [at, location_name])
+			if not known["spaces"].has(space_id):
+				warnings.append("%s.action_params: ChangeLocation names no space '%s'" % [at, space_id])
 	return warnings
 
 
@@ -1065,8 +1169,8 @@ func _unreachable(doc: Dictionary) -> Array:
 	return unreachable
 
 
-# Where a space leads: the space of every choice it offers, and where its
-# ChangeLocation lands, if it is one. A conversation choice is not a step to
+# Where a space leads: the space of every choice it offers, and where each of its
+# ChangeLocations lands, if any of its actions is one. A conversation choice is not a step to
 # another space of this walk: its entries are expanded beside the space that
 # offers them (one location only), and the talk is left where it was entered, so
 # it neither hides a space from the walk nor reaches one.
@@ -1077,10 +1181,12 @@ func _neighbours(space: Dictionary) -> Array:
 		for option in options:
 			if typeof(option) == TYPE_DICTIONARY and str(option.get("goto", "")) != "":
 				next.append(str(option["goto"]))
-	var params = space.get("action_params")
-	if str(space.get("action", "")) == "ChangeLocation" and typeof(params) == TYPE_ARRAY \
-			and params.size() > DESTINATION_SPACE:
-		next.append(str(params[DESTINATION_SPACE]))
+	for element in Actions.list_of(space):
+		if typeof(element) != TYPE_DICTIONARY or str(element.get("action", "")) != "ChangeLocation":
+			continue
+		var params = element.get("action_params")
+		if typeof(params) == TYPE_ARRAY and params.size() > DESTINATION_SPACE:
+			next.append(str(params[DESTINATION_SPACE]))
 	return next
 
 
@@ -1177,17 +1283,23 @@ func _rename_space(doc: Dictionary, resolved: Dictionary, name: String) -> Dicti
 
 
 # Every ChangeLocation that names the old name of a renamed region or location,
-# at the parameter that place sits at.
+# at the parameter that place sits at. A space states its actions in a list, so
+# each element is read where it sits: one space may both land somewhere by a
+# ChangeLocation and do something else beside it.
 func _rewrite_destinations(doc: Dictionary, index: int, old: String, new: String) -> void:
 	for placed in _placed(doc):
-		var space = placed["space"]
-		if str(space.get("action", "")) != "ChangeLocation":
-			continue
-		var params = space.get("action_params")
-		if typeof(params) != TYPE_ARRAY or params.size() <= index:
-			continue
-		if str(params[index]) == old:
-			params[index] = new
+		var list = Actions.list_of(placed["space"])
+		for a in range(list.size()):
+			var element = list[a]
+			if typeof(element) != TYPE_DICTIONARY:
+				continue
+			if str(element.get("action", "")) != "ChangeLocation":
+				continue
+			var params = element.get("action_params")
+			if typeof(params) != TYPE_ARRAY or params.size() <= index:
+				continue
+			if str(params[index]) == old:
+				params[index] = new
 
 
 # Whether another place at the same level already holds this name: regions in the
@@ -1224,21 +1336,37 @@ func _set_start(doc: Dictionary, space: Dictionary, start: bool) -> void:
 		space.erase("start")
 
 
-# What a check of one settable field says about the value it was given.
+# What a check of one settable field says about the value it was given. The shape
+# is what is checked here: whether an action's own rule is satisfied is asked of
+# the space as a whole, where the module is read and where a save is written
+# (_space_errors), in the game's own words.
 func _field_errors(field: String, value) -> Array:
 	if field == "text":
 		return [] if typeof(value) == TYPE_STRING else ["text: not a string"]
-	if field == "action":
-		if typeof(value) != TYPE_STRING or value == "":
-			return ["action: missing or not a non-empty string"]
-		return []
-	if field == "action_params":
+	if field == "actions":
 		if typeof(value) != TYPE_ARRAY:
-			return ["action_params: not an array"]
+			return ["actions: not an array"]
 		var errors = []
-		for i in range(value.size()):
-			if typeof(value[i]) != TYPE_STRING:
-				errors.append("action_params[%d]: not a string" % i)
+		for a in range(value.size()):
+			var element = value[a]
+			if typeof(element) != TYPE_DICTIONARY:
+				errors.append("actions[%d]: not an object" % a)
+				continue
+			if typeof(element.get("action")) != TYPE_STRING or element["action"] == "":
+				errors.append("actions[%d].action: missing or not a non-empty string" % a)
+			var params = element.get("action_params", [])
+			if typeof(params) != TYPE_ARRAY:
+				errors.append("actions[%d].action_params: not an array" % a)
+			else:
+				for i in range(params.size()):
+					if typeof(params[i]) != TYPE_STRING:
+						errors.append("actions[%d].action_params[%d]: not a string" % [a, i])
+			# A condition is checked here as well as where the module is read: the
+			#	form hands the whole list over at once, so a malformed one would
+			#	otherwise reach the document and be refused only on the next read.
+			if element.has("requires"):
+				errors.append_array(_requires_errors(element["requires"],
+					"actions[%d].requires" % a))
 		return errors
 	if field == "start":
 		return [] if typeof(value) == TYPE_BOOL else ["start: not a bool"]
@@ -1295,14 +1423,19 @@ func _references_to(doc: Dictionary, resolved: Dictionary, gone: Dictionary) -> 
 				var goto = str(options[o].get("goto", ""))
 				if gone["ids"].has(goto):
 					errors.append("%s.options[%d].goto: '%s' is being removed" % [path, o, goto])
-		if str(space.get("action", "")) == "ChangeLocation":
-			errors.append_array(_references_in_destination(space, path, gone))
+		var list = Actions.list_of(space)
+		for a in range(list.size()):
+			var element = list[a]
+			if typeof(element) != TYPE_DICTIONARY:
+				continue
+			if str(element.get("action", "")) == "ChangeLocation":
+				errors.append_array(_references_in_destination(element, _action_path(space, path, a), gone))
 	return errors
 
 
 # The three names a ChangeLocation writes, each against what is going.
-func _references_in_destination(space: Dictionary, path: String, gone: Dictionary) -> Array:
-	var params = space.get("action_params")
+func _references_in_destination(element: Dictionary, path: String, gone: Dictionary) -> Array:
+	var params = element.get("action_params")
 	if typeof(params) != TYPE_ARRAY:
 		return []
 	var errors = []

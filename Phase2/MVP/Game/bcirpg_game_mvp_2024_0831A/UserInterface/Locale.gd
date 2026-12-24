@@ -17,6 +17,18 @@ var locale_type = "Space"
 var locale_description = "This is the description of the location."
 var locale_action = "Default action"
 var locale_action_params = []
+# What arriving at this space does, as the module document states it: an ordered
+# list of {action, action_params, requires?} - the verb, its parameters, and what
+# the play-through has to be for it to run at all. Every element carries its own
+# condition, so one arrival can do several things in the order the module wrote
+# them, and the three triggers a module might want fall out of that one list:
+# no condition is "on any enter", {visited: false} is "on the first enter", and
+# {visited: true} is "on every enter after that" (Game._run_actions).
+#	A space written before this field existed states one action in
+#	locale_action/locale_action_params above; the loader reads that as a
+#	one-element list with no condition, so an old document and a converted one
+#	play the same (ModuleDocument.build_regions).
+var actions = []
 var options_array = []
 var destinations_array = []
 # What each option of the two arrays above asks of the play-through, by the same
@@ -63,6 +75,15 @@ var conversation = ""
 # player came from - a save written before a talk recorded its origin. It is
 # "" on every space that is not an entry.
 var talk_home = ""
+# Which copy of a conversation this space holds, {resref: prefix}, as the loader
+# worked it out (ModuleDocument._build_location): "" where this room is the
+# conversation's home, and the id of the space offering it here otherwise. A
+# conversation offered from two locations has a room in each - a person a script
+# sends into another area is spoken to where they arrive - and each room's copy
+# of the entries is named with its own prefix, so no two spaces share a name. An
+# action naming a conversation (StartConversation) is entered by the room it is
+# run in, which is what this says (Game._start_conversation).
+var talk_prefixes = {}
 
 # Whether this play-through has been shown this space. Game.show_space() sets it
 #	as the player arrives, and the place's record in a save carries it, so it is
@@ -71,8 +92,10 @@ var talk_home = ""
 #	later piece puts the rest of it (GameSave.gd's `places`). It is about what was
 #	shown rather than how it was reached: a space arrived at, relocated to or
 #	restored onto is marked, and a portal space, which is never rendered, is not.
-#	Nothing reads it to decide anything yet - what a space does the first time
-#	and what it does after is the module document's to say
+#	What a space does the first time and what it does after is the module
+#	document's to say, in a condition on one of the space's own actions
+#	(Game._requires_holds): `visited` is the state an author asks about to write
+#	"on the first enter" and "on every enter after that"
 #	(Documentation/ScriptsAndState.md §4 q8).
 var visited = false;
 

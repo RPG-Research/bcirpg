@@ -203,8 +203,10 @@ func _ready() -> void:
 	watch.entries_table.get_root().get_children().get_next().select(0)
 	watch.entries_table.emit_signal("item_selected")
 	_check(watch.id_value.text == "watchtalk_e01", "picking the second row fills the form from it")
-	_check(watch.action_option.text == "SetFlag", "with its action")
-	_check(watch.params_edit.text == "MetGuard\n1", "and the parameters the action reads")
+	_check(watch.action_rows.size() == 1 and watch.action_rows[0]["action"].text == "SetFlag",
+		"with its action, one row of the list")
+	_check(watch.action_rows[0]["params"].text == "MetGuard\n1",
+		"and the parameters the action reads")
 	_check(not watch.has_draft(), "picking about is not an edit")
 
 	watch.text_edit.text = "A guard of the night watch."

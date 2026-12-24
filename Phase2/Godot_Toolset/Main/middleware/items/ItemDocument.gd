@@ -16,11 +16,20 @@
 #	The items had a file of their own before the module document held them: a
 #	document with item_definitions at the top is lifted into the module shape on
 #	the way in, and written back in it.
+#	Two things are put in one shape on the way in and on the way out, so that what
+#	the toolset reads, draws and writes is one spelling of each: a container's slot
+#	count, which a document may leave to this side to work out, and the actions a
+#	space or a conversation entry does as the player arrives, which an older
+#	document states as a single action beside the rest of the record's fields
+#	(ModuleActions.with_list). Neither is this side's to author; both are read by
+#	every screen that draws the regions, so the shape is settled before any of them
+#	sees the document.
 
 extends Reference
 
 const GameSystems = preload("res://middleware/systems/GameSystems.gd")
 const Conversations = preload("res://middleware/module/Conversations.gd")
+const Actions = preload("res://middleware/module/ModuleActions.gd")
 
 const VERSION = "module-schema-draft-1"
 
@@ -247,7 +256,7 @@ func load_path(path: String) -> Dictionary:
 		out.errors.append("top level is not an object: " + path)
 		out.doc = empty_document()
 		return out
-	out.doc = _with_container_slots(_normalize(parsed.result))
+	out.doc = _with_container_slots(Actions.with_list(_normalize(parsed.result)))
 	out.errors = validate(out.doc, false)
 	if not out.errors.empty():
 		out.ok = false
@@ -979,8 +988,8 @@ func save_path(path: String, base: Dictionary, expected_revision: String, doc: D
 func write_path(path: String, base: Dictionary, expected_revision: String, doc: Dictionary,
 		changed_sections: Array) -> Dictionary:
 	var out = {"ok": true, "revision": "", "merged": false, "errors": []}
-	doc = _with_container_slots(_normalize(doc))
-	base = _normalize(base)
+	doc = _with_container_slots(Actions.with_list(_normalize(doc)))
+	base = Actions.with_list(_normalize(base))
 
 	var current = empty_document()
 	var current_revision = ""
@@ -997,7 +1006,11 @@ func write_path(path: String, base: Dictionary, expected_revision: String, doc: 
 			out.ok = false
 			out.errors.append("existing file does not parse: " + path)
 			return out
-		current = _normalize(parsed.result)
+		# The file's own document is put in the same shape as the two above before
+		#	the sections are compared: a file stating the older single action and a
+		#	base stating the list are the same document, and a merge that read them
+		#	as two would refuse a save nothing had changed.
+		current = Actions.with_list(_normalize(parsed.result))
 
 	var to_write = doc
 	if current_revision != expected_revision:

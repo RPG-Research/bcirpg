@@ -2,7 +2,9 @@
 #	The conversations a module document holds (Documentation/ModuleSchemas.md
 #	§3): a `conversations` section beside `items` and `creatures`, one definition
 #	per dialogue. A definition is `{id, entries}`, its id the dialogue's resref; an
-#	entry is `{id, text, action, action_params, options}`, its id `<resref>_eNN`;
+#	entry is `{id, text, actions, options}`, its id `<resref>_eNN`, and what
+#	reading it does is the same ordered list of actions a space states
+#	(ModuleActions.list_of);
 #	an entry's option is `{label, goto?, requires?}`, its `goto` naming another
 #	entry of the same conversation and its absence ending the talk. A space offers
 #	a conversation with an option's `conversation` (a definition's id) and an

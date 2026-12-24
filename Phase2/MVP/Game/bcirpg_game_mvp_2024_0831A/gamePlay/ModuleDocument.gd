@@ -396,17 +396,7 @@ static func _validate_space(space, path: String, ids: Dictionary, gotos: Array,
 	else:
 		ids[id] = true
 
-	var action = space.get("action")
-	if typeof(action) != TYPE_STRING or action == "":
-		errors.append(path + ".action: missing or not a non-empty string")
-
-	var params = space.get("action_params")
-	if typeof(params) != TYPE_ARRAY:
-		errors.append(path + ".action_params: missing or not an array")
-	else:
-		for i in range(params.size()):
-			if typeof(params[i]) != TYPE_STRING:
-				errors.append(path + ".action_params[%d]: not a string" % i)
+	_validate_actions(space, path, space.get("options"), errors, true)
 
 	if typeof(space.get("text")) != TYPE_STRING:
 		errors.append(path + ".text: missing or not a string")
@@ -444,7 +434,6 @@ static func _validate_space(space, path: String, ids: Dictionary, gotos: Array,
 				_validate_occupant(space["occupants"][o], path + ".occupants[%d]" % o,
 					creature_ids, item_ids, errors)
 
-	_check_action(action, params, options, path, errors)
 	var start = space.get("start", false)
 	return 1 if typeof(start) == TYPE_BOOL and start else 0
 
@@ -479,10 +468,12 @@ static func _validate_option(option, path: String, gotos: Array, talks: Array,
 
 
 # A choice's way into a conversation, in shape, kept for the conversations to be
-# read first. The one-location rule is kept here as it is in the toolset: the
-# entries are expanded into the location that offers the conversation, so two
-# locations offering it would each hold a copy and the engine would resolve the
-# reply against the room it is in.
+# read first. A conversation may be offered from more than one location - a person
+# a script sends into another area is spoken to where they arrive - and each of
+# those rooms then holds its own copy of the talk's entries, named so that no two
+# copies share an id (_build_location). What is kept here is only which
+# conversations are offered at all, and each talk's own path, so the entries can
+# be checked once the conversations have been read.
 static func _validate_talk_destination(option: Dictionary, path: String, talks: Array,
 		offered: Dictionary, location_path: String, errors: Array) -> void:
 	var conversation = option["conversation"]
@@ -498,9 +489,6 @@ static func _validate_talk_destination(option: Dictionary, path: String, talks: 
 	talks.append({"path": path, "conversation": conversation, "entry": entry})
 	if not offered.has(conversation):
 		offered[conversation] = location_path
-	elif offered[conversation] != location_path:
-		errors.append(path + ".conversation: '" + conversation
-			+ "' is offered from another location, and its entries can be in one")
 
 
 # Whether the conversation a space's choice leads into is one the module holds,
@@ -623,24 +611,95 @@ static func _validate_entries(entries: Array, path: String, resref: String,
 			ids[id] = true
 		if entry.has("text") and typeof(entry["text"]) != TYPE_STRING:
 			errors.append(epath + ".text: not a string")
-		if entry.has("action") and (typeof(entry["action"]) != TYPE_STRING
-				or entry["action"] == ""):
-			errors.append(epath + ".action: not a non-empty string")
-		var params = entry.get("action_params")
-		if entry.has("action_params"):
-			if typeof(params) != TYPE_ARRAY:
-				errors.append(epath + ".action_params: not an array")
-			else:
-				for i in range(params.size()):
-					if typeof(params[i]) != TYPE_STRING:
-						errors.append(epath + ".action_params[%d]: not a string" % i)
 		var options = entry.get("options")
 		if typeof(options) != TYPE_ARRAY:
 			errors.append(epath + ".options: missing or not an array")
 			continue
 		for o in range(options.size()):
 			_validate_reply(options[o], "%s.options[%d]" % [epath, o], known, errors)
-		_check_action(entry.get("action"), params, options, epath, errors)
+		# An entry that states no action at all says its words and nothing else,
+		# which is ShowText - so one is not required of it the way it is of a
+		# space (ModuleDocument._build_entry_space).
+		_validate_actions(entry, epath, options, errors, false)
+
+
+# What arriving at a space does, as the document states it: `actions`, an ordered
+# list of {action, action_params, requires?}, which the game runs one after the
+# other (Game._run_actions). A space and a conversation entry state it the same
+# way, because an entry is played as a space.
+#
+# The older spelling is one action in `action` and `action_params`, which reads
+# as a one-element list asking nothing - so a document written before this field
+# existed plays as it did. A record states one spelling or the other: two
+# spellings of one thing, with no rule for which of them stands, is what `flag`
+# and `flags` are refused for too.
+#
+# `required` is whether the record has to state an action at all: a space does -
+# it is what a space is for - and an entry need not, since saying its words and
+# nothing else is what a line of dialogue mostly does (ShowText).
+static func _validate_actions(record: Dictionary, path: String, options,
+		errors: Array, required: bool) -> void:
+	if record.has("actions"):
+		if record.has("action") or record.has("action_params"):
+			errors.append(path + ": actions is the list spelling of action and action_params")
+			return
+		var actions = record["actions"]
+		if typeof(actions) != TYPE_ARRAY:
+			errors.append(path + ".actions: not an array")
+			return
+		for a in range(actions.size()):
+			var at = "%s.actions[%d]" % [path, a]
+			var element = actions[a]
+			if typeof(element) != TYPE_DICTIONARY:
+				errors.append(at + ": not an object")
+				continue
+			var verb = element.get("action")
+			if typeof(verb) != TYPE_STRING or verb == "":
+				errors.append(at + ".action: missing or not a non-empty string")
+				continue
+			var params = element.get("action_params", [])
+			if typeof(params) != TYPE_ARRAY:
+				errors.append(at + ".action_params: not an array")
+			else:
+				for i in range(params.size()):
+					if typeof(params[i]) != TYPE_STRING:
+						errors.append(at + ".action_params[%d]: not a string" % i)
+			if element.has("requires"):
+				_validate_requires(element["requires"], at + ".requires", errors)
+			_check_action(verb, params, options, at, errors, path + ".options")
+		return
+	if not record.has("action") and not required:
+		# An entry stating no action says its words and nothing else, which is
+		#	ShowText (ModuleDocument._build_entry_space): the verb is not
+		#	required of it. The parameters it does state are still read, because
+		#	they are still a shape the game would have to make sense of.
+		if not record.has("action_params"):
+			return
+		var lone = record["action_params"]
+		if typeof(lone) != TYPE_ARRAY:
+			errors.append(path + ".action_params: not an array")
+		else:
+			for i in range(lone.size()):
+				if typeof(lone[i]) != TYPE_STRING:
+					errors.append(path + ".action_params[%d]: not a string" % i)
+		return
+	var action = record.get("action")
+	if typeof(action) != TYPE_STRING or action == "":
+		errors.append(path + ".action: not a non-empty string")
+	var params = record.get("action_params")
+	if typeof(params) != TYPE_ARRAY:
+		# A space's parameters are what its action runs on and are required of
+		#	it; an entry's are read only where it states any. Both are refused,
+		#	each in its own words - the two records have always said it so.
+		if required:
+			errors.append(path + ".action_params: missing or not an array")
+		else:
+			errors.append(path + ".action_params: not an array")
+	else:
+		for i in range(params.size()):
+			if typeof(params[i]) != TYPE_STRING:
+				errors.append(path + ".action_params[%d]: not a string" % i)
+	_check_action(action, params, options, path, errors)
 
 
 # One reply of an entry: what it says, whether it leads anywhere inside the
@@ -687,6 +746,13 @@ static func _validate_requires(requires, path: String, errors: Array) -> void:
 	if requires.has("occupant"):
 		if typeof(requires["occupant"]) != TYPE_STRING or requires["occupant"] == "":
 			errors.append(path + ".occupant: not a non-empty string")
+	# Whether the place has been shown before this arrival: what an action asks
+	# about to happen once rather than every time the player walks in
+	# (Game._requires_holds). A choice may ask it too - it is the same reader -
+	# though a choice is only ever offered where its space has been shown, so
+	# `visited: true` is the only answer a choice can get.
+	if requires.has("visited") and typeof(requires["visited"]) != TYPE_BOOL:
+		errors.append(path + ".visited: not a bool")
 	if requires.has("flag") != requires.has("is"):
 		errors.append(path + ": flag and is are asked together or not at all")
 		return
@@ -737,7 +803,8 @@ static func _validate_flag_test(test, path: String, errors: Array) -> void:
 # a move this game can make.
 # KillPerson names the one person it takes away, and DamagePlayer the one number
 # of hit points it spends: neither can be run without it.
-static func _check_action(action, params, options, path: String, errors: Array) -> void:
+static func _check_action(action, params, options, path: String, errors: Array,
+		options_at: String = "") -> void:
 	if typeof(action) != TYPE_STRING:
 		return
 	if action == "TestAbilityCheck" and typeof(params) == TYPE_ARRAY and params.size() < 2:
@@ -746,7 +813,8 @@ static func _check_action(action, params, options, path: String, errors: Array) 
 		if typeof(params) == TYPE_ARRAY and params.size() < 2:
 			errors.append(path + ".action_params: AbilityCheck_Conditional requires 2 parameters")
 		if typeof(options) == TYPE_ARRAY and options.size() < 2:
-			errors.append(path + ".options: AbilityCheck_Conditional requires 2 options")
+			var at = options_at if options_at != "" else path
+			errors.append(at + ".options: AbilityCheck_Conditional requires 2 options")
 	elif action == "SetFlag":
 		if typeof(params) != TYPE_ARRAY or params.size() != 2:
 			errors.append(path + ".action_params: SetFlag requires 2 parameters")
@@ -778,6 +846,28 @@ static func _check_action(action, params, options, path: String, errors: Array) 
 			errors.append(path + ".action_params[0]: not a number of hit points")
 		elif int(float(str(params[0]).strip_edges())) < 0:
 			errors.append(path + ".action_params[0]: a wound is 0 hit points or more")
+	# The two that bring something about rather than state something. SpawnPerson
+	# names the person and the definition they are placed from - the tag an option
+	# asks after and the blueprint the module holds - and StartConversation names
+	# the conversation and the entry of it to open on, the two things a choice
+	# that starts a talk states. A parameter neither can do without is refused
+	# here rather than at the moment the room is walked into.
+	elif action == "SpawnPerson":
+		if typeof(params) != TYPE_ARRAY or params.size() != 2:
+			errors.append(path +
+				".action_params: SpawnPerson requires 2 parameters (the person and the definition)")
+		else:
+			for i in range(params.size()):
+				if typeof(params[i]) != TYPE_STRING or params[i] == "":
+					errors.append(path + ".action_params[%d]: not a non-empty string" % i)
+	elif action == "StartConversation":
+		if typeof(params) != TYPE_ARRAY or params.size() != 2:
+			errors.append(path +
+				".action_params: StartConversation requires 2 parameters (the conversation and its entry)")
+		else:
+			for i in range(params.size()):
+				if typeof(params[i]) != TYPE_STRING or params[i] == "":
+					errors.append(path + ".action_params[%d]: not a non-empty string" % i)
 
 
 # Whether a parameter states a whole number, which the game reads a flag as.
@@ -810,6 +900,12 @@ static func build_regions(doc) -> Array:
 	if typeof(region_dicts) != TYPE_ARRAY:
 		return regions
 	var conversations = conversation_definitions(doc)
+	# Which space each conversation calls home, before anything is built: the
+	#	first space of the document that offers it. A talk is played in the room
+	#	it happens in, and a conversation offered from more than one location -
+	#	a person a script sends to another area is spoken to where they arrive -
+	#	has a room in each of them (see _build_location).
+	var homes = _conversation_homes(doc)
 	for region_dict in region_dicts:
 		if typeof(region_dict) != TYPE_DICTIONARY:
 			continue
@@ -823,28 +919,83 @@ static func build_regions(doc) -> Array:
 				if typeof(location_dict) != TYPE_DICTIONARY:
 					continue
 				region.contained_subLocations.append(
-					_build_location(location_dict, conversations))
+					_build_location(location_dict, conversations, homes))
 		regions.append(region)
 	return regions
 
 
-static func _build_location(location_dict: Dictionary, conversations: Dictionary):
+# The space each conversation is offered from first, in the order the document
+#	states its locations: {resref: space id}. It is what tells a room whether it
+#	is the room a talk is played in or a second one offering the same talk - and
+#	so whether the entry spaces it holds take the ids every document has always
+#	had, or ids of their own (see _build_location).
+static func _conversation_homes(doc: Dictionary) -> Dictionary:
+	var homes = {}
+	var region_dicts = doc.get("regions")
+	if typeof(region_dicts) != TYPE_ARRAY:
+		return homes
+	for region_dict in region_dicts:
+		if typeof(region_dict) != TYPE_DICTIONARY:
+			continue
+		var location_dicts = region_dict.get("locations")
+		if typeof(location_dicts) != TYPE_ARRAY:
+			continue
+		for location_dict in location_dicts:
+			if typeof(location_dict) != TYPE_DICTIONARY:
+				continue
+			var space_dicts = location_dict.get("spaces")
+			if typeof(space_dicts) != TYPE_ARRAY:
+				continue
+			for space_dict in space_dicts:
+				if typeof(space_dict) != TYPE_DICTIONARY:
+					continue
+				var offered = {}
+				_note_offerings(space_dict, str(space_dict.get("id", "")), offered)
+				for resref in offered:
+					if not homes.has(resref):
+						homes[resref] = offered[resref]
+	return homes
+
+
+# The qualifier a second room's copy of a talk takes: the id of the space
+#	offering it, then this. An entry space is named by its conversation and its
+#	place in it, so two rooms offering one conversation would otherwise build two
+#	spaces with one name - and the game finds a space by name across the whole
+#	module, so the second would be unreachable and the first would be played from
+#	the wrong room.
+const ENTRY_OF_A_TALK := "@"
+
+
+static func _build_location(location_dict: Dictionary, conversations: Dictionary,
+		homes: Dictionary = {}):
 	var location = Locale.new()
 	location.locale_name = str(location_dict.get("name", ""))
 	location.locale_description = str(location_dict.get("description", ""))
 	var space_dicts = location_dict.get("spaces")
+	# Which conversations this location offers, and from which of its spaces,
+	#	noted before anything is built: a choice names its entry by the id the
+	#	document gives it, and what that id is in this room depends on whether
+	#	this room is the conversation's home (_conversation_homes).
 	var offered = {}
 	if typeof(space_dicts) == TYPE_ARRAY:
 		for space_dict in space_dicts:
 			if typeof(space_dict) != TYPE_DICTIONARY:
 				continue
-			var space = _build_space(space_dict, conversations)
+			_note_offerings(space_dict, str(space_dict.get("id", "")), offered)
+	var prefixes = {}
+	for resref in offered:
+		prefixes[resref] = "" if str(homes.get(resref, offered[resref])) == offered[resref] \
+			else offered[resref] + ENTRY_OF_A_TALK
+	if typeof(space_dicts) == TYPE_ARRAY:
+		for space_dict in space_dicts:
+			if typeof(space_dict) != TYPE_DICTIONARY:
+				continue
+			var space = _build_space(space_dict, conversations, prefixes)
 			# The game finds the starting location, not the starting space: the
 			# location is flagged, and its first space is what opens the module.
 			if space.is_starting_locale:
 				location.is_starting_locale = true
 			location.contained_subLocations.append(space)
-			_note_offerings(space_dict, space.locale_name, offered)
 	# The conversations this location offers, after its own spaces: the engine
 	# addresses a location's spaces by id, and every entry of a talk has to be in
 	# the room the talk happens in (Game.talk_origin's leave).
@@ -859,7 +1010,7 @@ static func _build_location(location_dict: Dictionary, conversations: Dictionary
 			if typeof(entry) != TYPE_DICTIONARY:
 				continue
 			location.contained_subLocations.append(
-				_build_entry_space(entry, resref, offered[resref]))
+				_build_entry_space(entry, resref, offered[resref], prefixes))
 	return location
 
 
@@ -879,16 +1030,20 @@ static func _note_offerings(space_dict: Dictionary, space_id: String,
 			offered[conversation] = space_id
 
 
-static func _build_space(space_dict: Dictionary, conversations: Dictionary = {}):
+static func _build_space(space_dict: Dictionary, conversations: Dictionary = {},
+		prefixes: Dictionary = {}):
 	var space = Locale.new()
 	space.locale_type = "SPACE"
 	space.locale_name = str(space_dict.get("id", ""))
 	space.locale_description = str(space_dict.get("text", ""))
-	space.locale_action = str(space_dict.get("action", ""))
-	var params = space_dict.get("action_params")
-	if typeof(params) == TYPE_ARRAY:
-		for param in params:
-			space.locale_action_params.append(str(param))
+	space.actions = _build_actions(space_dict, "")
+	_say_the_first_action(space)
+	# What a talk begun in this room is entered by: the entry ids this room holds
+	#	a copy of the conversation under (see _build_location). An action naming a
+	#	conversation - StartConversation, which is how a script that walked the
+	#	player into a talk is written - resolves its entry the same way a choice
+	#	does, so the room it is run in decides which copy is meant.
+	space.talk_prefixes = prefixes.duplicate()
 	# One option object fills all three arrays, so a label, its destination and
 	# what it asks of the play-through cannot land on different rows.
 	var options = space_dict.get("options")
@@ -897,7 +1052,7 @@ static func _build_space(space_dict: Dictionary, conversations: Dictionary = {})
 			if typeof(option) != TYPE_DICTIONARY:
 				continue
 			space.options_array.append(str(option.get("label", "")))
-			space.destinations_array.append(_destination_of(option, conversations))
+			space.destinations_array.append(_destination_of(option, conversations, prefixes))
 			var requires = option.get("requires")
 			if typeof(requires) != TYPE_DICTIONARY:
 				space.requires_array.append({})
@@ -919,13 +1074,75 @@ static func _build_space(space_dict: Dictionary, conversations: Dictionary = {})
 	return space
 
 
+# What arriving at a space does, as Locale.actions holds it: the document's own
+# list, or the older single action read as a one-element list asking nothing.
+#	`default_action` is the verb a record stating no action at all is taken to
+#	mean. A space states one - it is what a space is for - and an entry may state
+#	none, which is ShowText: the line says its words and does nothing else.
+static func _build_actions(record: Dictionary, default_action: String) -> Array:
+	var out = []
+	var list = record.get("actions")
+	if typeof(list) == TYPE_ARRAY:
+		for element in list:
+			if typeof(element) != TYPE_DICTIONARY:
+				continue
+			out.append(_one_action(element.get("action", default_action),
+				element.get("action_params"), element.get("requires")))
+		return out
+	# A record stating nothing at all takes the default where there is one: an
+	#	entry says its words and does nothing else (ShowText), and a space states
+	#	its own action or is refused by the validator, so the default is "".
+	if record.has("action") or default_action != "":
+		out.append(_one_action(record.get("action", default_action),
+			record.get("action_params"), null))
+	return out
+
+
+# One element of the list above, in the one shape the game reads: the verb, its
+# parameters as strings, and the condition it runs under - carried as the
+# document states it, because the game reads the fields it knows
+# (Game._requires_holds) rather than this reader inventing a shape for them.
+static func _one_action(action, params, requires) -> Dictionary:
+	var one = {"action": str(action), "action_params": []}
+	if typeof(params) == TYPE_ARRAY:
+		for param in params:
+			one["action_params"].append(str(param))
+	if typeof(requires) == TYPE_DICTIONARY:
+		one["requires"] = requires.duplicate(true)
+	return one
+
+
+# The first action, said again in the two fields a reader of one thing looks at.
+# Every space but a room that does several things as the player walks in has
+# exactly one, and for those the verb and its parameters are the whole story;
+# the list is what the game runs, so these are a reading of it and never a
+# second place it is kept (Locale.locale_action).
+static func _say_the_first_action(space) -> void:
+	if space.actions.empty():
+		space.locale_action = ""
+		return
+	space.locale_action = str(space.actions[0]["action"])
+	space.locale_action_params = space.actions[0]["action_params"].duplicate()
+
+
 # Where one choice of a space leads: its goto's space, or the entry of the
-# conversation it opens.
-static func _destination_of(option: Dictionary, conversations: Dictionary) -> String:
+# conversation it opens. `prefixes` is which copy of a conversation this room
+# holds ({resref: prefix}, _build_location): the entry is named by the id the
+# document gives it, and the room it is offered from decides what that id is.
+static func _destination_of(option: Dictionary, conversations: Dictionary,
+		prefixes: Dictionary = {}) -> String:
 	var conversation = option.get("conversation")
 	if typeof(conversation) == TYPE_STRING and conversation != "" and not option.has("goto"):
-		return _entry_the_talk_opens_on(conversation, option, conversations)
+		return _entry_prefix(conversation, prefixes) \
+			+ _entry_the_talk_opens_on(conversation, option, conversations)
 	return str(option.get("goto", ""))
+
+
+# How a room's own copy of a conversation's entries is named, given the copies
+#	this room holds: "" where this room is the conversation's home, which is every
+#	room of every module written before a conversation could be offered from two.
+static func _entry_prefix(conversation: String, prefixes: Dictionary) -> String:
+	return str(prefixes.get(conversation, ""))
 
 
 # The entry a conversation choice opens on: the one it names, or the first the
@@ -950,16 +1167,26 @@ static func _entry_the_talk_opens_on(conversation: String, option: Dictionary,
 # leads to the leave token, which the game reads as ending the talk and
 # returning the player to where it began. The two conversation fields are what
 # tells the game this space is an entry rather than a room.
-static func _build_entry_space(entry: Dictionary, resref: String, home: String):
+#
+# `prefixes` is what this room's copies of the conversations it offers are named
+#	by ({resref: prefix}, _build_location): "" in the room the conversation calls
+#	home, and the offering space's id otherwise, so that two rooms offering one
+#	conversation do not build two spaces with one name. A reply's goto names an
+#	entry of the same conversation and is qualified the same way, so a reply leads
+#	to the copy in the room the player is in.
+static func _build_entry_space(entry: Dictionary, resref: String, home: String,
+		prefixes: Dictionary = {}):
 	var space = Locale.new()
+	var prefix = _entry_prefix(resref, prefixes)
 	space.locale_type = "SPACE"
-	space.locale_name = str(entry.get("id", ""))
+	space.locale_name = prefix + str(entry.get("id", ""))
 	space.locale_description = str(entry.get("text", ""))
-	space.locale_action = str(entry.get("action", "ShowText"))
-	var params = entry.get("action_params")
-	if typeof(params) == TYPE_ARRAY:
-		for param in params:
-			space.locale_action_params.append(str(param))
+	space.actions = _build_actions(entry, "ShowText")
+	_say_the_first_action(space)
+	# An entry is a space the game may be standing in when an action of it names
+	#	a conversation, so it holds the same reading of the room's copies a room
+	#	does (Locale.talk_prefixes).
+	space.talk_prefixes = prefixes.duplicate()
 	var options = entry.get("options")
 	if typeof(options) == TYPE_ARRAY:
 		for option in options:
@@ -967,7 +1194,7 @@ static func _build_entry_space(entry: Dictionary, resref: String, home: String):
 				continue
 			space.options_array.append(str(option.get("label", "")))
 			var goto = str(option.get("goto", ""))
-			space.destinations_array.append(goto if goto != "" else LEAVE_TALK_TOKEN)
+			space.destinations_array.append(prefix + goto if goto != "" else LEAVE_TALK_TOKEN)
 			var requires = option.get("requires")
 			if typeof(requires) != TYPE_DICTIONARY:
 				space.requires_array.append({})

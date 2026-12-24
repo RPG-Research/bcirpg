@@ -87,6 +87,41 @@ KEYS_THE_PLAY_HAS_NOT = (
     "To open your map, press 'M' and press 'I' to open up your inventory.",
 )
 
+# The source's own slips of the pen, as its author left them: a word misspelt, a
+# comma where a full stop belongs, and one word that is a word either way. The
+# original was written in a toolset that underlined nothing, and this is what
+# came of it. Written out rather than matched by pattern, the way the table above
+# is, because the wrong words are ordinary ones - "tel", "dualist" - and a rule
+# for them would reach anything that happened to spell them that way.
+#
+# Each row is (the source's words, this play's words, whether the source's words
+# are the whole of a line). The third is for the one slip that opens a line the
+# author got right: "Thank you," is the katana's, and "Thank you, TRINCULO." is
+# Trinculo's own and right as it stands, so only a line that is the two words
+# alone is mended.
+TYPOS_MENDED = (
+    ("What can you tel me about Prospero?", "What can you tell me about Prospero?", False),
+    ("Thank you,", "Thank you.", True),
+    ("quite the dualist", "quite the duelist", False),
+    # The rest are the same slips, found by reading the whole document's words
+    # rather than the lines a player had complained about: a word with a letter
+    # short ("shab"), a letter wrong ("foward", "enfuriated"), a letter the ear
+    # supplies and the hand does not ("voilence"), and one line where a word is
+    # left in from a first draft ("What do truth do you seek"). "shab isle" is
+    # one sentence the module says four times, in the two conversations that
+    # describe the island, so mending it mends all four.
+    ("shab isle", "shabby isle", False),
+    ("foward", "forward", False),
+    ("enfuriated", "infuriated", False),
+    ("voilence", "violence", False),
+    ("What do truth do you seek", "What truth do you seek", False),
+)
+
+# Where a sentence ends, for the break closed below: after one of these a source
+# line's own break is a line the author chose, and anywhere else it is where his
+# editor's window ended.
+SENTENCE_ENDS = ".!?…"
+
 # The events a script on a thing would start its conversation from: a door's
 #   failed open or its click while open, a placeable's use. Nothing else plays a
 #   Conversation field, so a thing with none of these set carries a line the
@@ -1529,13 +1564,30 @@ CONVERSATION_SCRIPTS = {
     # out of patience.").
     "p1d10seb_talked": {"starts_when": {"flag": "iTalkedToSebastian", "is": 1}},
     # p1d10seb_atboat answers whether iGoneToBoat is 1, and guards the opening
-    # for a Sebastian who has been taken back to the ship ("I am content back at
-    # the boat <FullName>."). Nothing this tool can read sets that flag: it is
-    # set by p1d0seb_teleport, the reply that takes him there, which the module
-    # ships compiled only - so the opening is written as the original guards it
-    # and never comes round in a converted play, and the run counts that reply
-    # among the scripts on the conversation it had no reading for.
+    # for a Sebastian who has been taken back to the boat ("I am content back at
+    # the boat <FullName>."). Two scripts set that flag and this tool reads one
+    # of them: p1d0seb_telenpc, below, which runs on the line where the player
+    # agrees to take him with them, and p1d0seb_teleport, which is attached to
+    # one of the *replies* of that conversation. A reply's script is read here
+    # for what it shows and for taking a person away ("takes"), and never for
+    # what it sets: a reply is an option of the document and an option acts
+    # nowhere, so what p1d0seb_teleport sets has no space to be set on and the
+    # run counts it among the scripts on the conversation it had no reading for.
     "p1d10seb_atboat": {"starts_when": {"flag": "iGoneToBoat", "is": 1}},
+    # p1d0seb_telenpc is the other one, and the reason the list of actions
+    # exists: SetLocalInt(GetPCSpeaker(), "iGoneToBoat", 1) and then
+    # ActionJumpToLocation(GetObjectByTag("p1D10Sebastian"),
+    # WP_boatTeleportNPC) - the flag the opening above answers, and Sebastian
+    # sent to the waypoint. Two things on one line, which one action could not
+    # say: the document writes both, in this order, and the second is a move
+    # like any other. Both boat waypoints are in f8_homebase (The beach), which
+    # is where he is sent and so where he is spoken to from then on - see
+    # _where_a_script_sends_them.
+    "p1d0seb_telenpc": {
+        "sets": {"flag": "iGoneToBoat", "is": 1},
+        "moves": {"person": "p1D10Sebastian",
+                  "to": ["Ilmatar", "The beach", "The_beach_hub"]},
+    },
     # p1d10seb_hit is Sebastian's punch: EffectDamage(1, DAMAGE_TYPE_BLUDGEONING)
     # on GetPCSpeaker(), one point off the player. It runs on the entry the
     # player's own line leads to when they stand still and take it ("You tense up
@@ -1543,6 +1595,28 @@ CONVERSATION_SCRIPTS = {
     # which is one of the two ways past him at the start of the conversation: the
     # other, stepping aside, runs p1d0_impactsound and costs nothing.
     "p1d10seb_hit": {"wounds": 1},
+    # The guards the module's own second openings turn on, and the scripts that
+    # set what they ask about. Alonso's conversation and the katana's are the
+    # same shape twice: the opening for a player who has not spoken to them yet
+    # asks nothing, and the line it starts on - alanso2, at_katana_add01 - gives
+    # nFirstTimeTalked 1, so the other opening, the one alanso1 and
+    # sc_katana_add01 guard, is where the second meeting begins. sc_001 guards
+    # the same state on b11convokingal, where it is the *second* link and the
+    # first asks nothing, so the engine never reads it: the run says which
+    # openings that leaves out (_conversation_openings).
+    "alanso2": {"sets": {"flag": "nFirstTimeTalked", "is": 1}},
+    "at_katana_add01": {"sets": {"flag": "nFirstTimeTalked", "is": 1}},
+    "alanso1": {"starts_when": {"flag": "nFirstTimeTalked", "is": 1}},
+    "sc_001": {"starts_when": {"flag": "nFirstTimeTalked", "is": 1}},
+    "sc_katana_add01": {"starts_when": {"flag": "nFirstTimeTalked", "is": 1}},
+    # Trinculo's is the same shape with a number of its own. p1i3s_trnc1 is the
+    # line the conversation opens on the first time, and it gives trinculoQuest
+    # 100; p1i3s_trnc2 guards the opening for a player who has heard him out
+    # ("The sailor has ofishally left."). Nothing else in the module gives that
+    # flag anything, which is what lets the guard's own opening be written - see
+    # _what_a_guard_is_not.
+    "p1i3s_trnc1": {"sets": {"flag": "trinculoQuest", "is": 100}},
+    "p1i3s_trnc2": {"starts_when": {"flag": "trinculoQuest", "is": 100}},
 }
 
 
@@ -1574,6 +1648,35 @@ def _script_of_the_table(name):
     return CONVERSATION_SCRIPTS.get(str(name or "").strip(), {})
 
 
+def _who_a_script_sends(name):
+    """Who a script sends somewhere, as [{person, to}] - [] for one that sends nobody.
+
+    `to` is the region, location and space they are sent to, as a MovePerson
+    action gives them. A script may do this beside something else - the flag it
+    sets, the line it runs on - which is what a space's list of actions is for.
+    """
+    told = _script_of_the_table(name).get("moves")
+    if not told:
+        return []
+    return [{"person": str(told["person"]),
+             "to": [str(part) for part in told["to"]]}]
+
+
+def _add_a_move(record, sent):
+    """Write a MovePerson on a record of the document, for `sent` = {person, to}.
+
+    A record that already moves that person is left alone: two moves of one
+    person on one line is a thing the source cannot mean, and the first is the
+    one that happens (Game._run_actions runs the list in order).
+    """
+    params = [str(sent["person"])] + [str(part) for part in sent.get("to") or []]
+    for action in record["actions"]:
+        if action["action"] == "MovePerson" \
+                and action["action_params"][:1] == params[:1]:
+            return
+    record["actions"].append({"action": "MovePerson", "action_params": params})
+
+
 def _record_scripts(dialogue, report):
     """Count the scripts a conversation names, and say which are not read."""
     named = [entry.get("script") for entry in dialogue.get("entries") or []]
@@ -1587,16 +1690,40 @@ def _record_scripts(dialogue, report):
             report["scripts_not_read"].add(name)
 
 
+def _values_the_table_gives(flag):
+    """Every number the table's own scripts give a flag, as a set.
+
+    What a flag can hold, as far as this tool can see. A script the table does
+    not read may give it anything, which is why a guard whose flag is not here
+    is one this tool cannot answer for.
+    """
+    return {int(what["sets"]["is"]) for what in CONVERSATION_SCRIPTS.values()
+            if (what.get("sets") or {}).get("flag") == flag}
+
+
 def _what_a_guard_is_not(guard):
     """The test that says a guard's own is not the case, where a document can.
 
-    A guard this table reads asks whether a flag is one value. A flag that is
-    not that value is the flag unset - which reads as 0, the way GetLocalInt
-    reads one - where the guard's value is 1: that is every guard here, a
-    script that sets a flag setting it to one number. Anywhere else the answer
-    is None and the caller says so.
+    A guard this table reads asks whether a flag is one value, and what the
+    engine does with the answer is take the first opening whose guard passes -
+    so every opening below one asks that that one did not pass. What "did not
+    pass" is in a document is the flag holding 0, which is what a flag nothing
+    has set reads as.
+
+    That is the whole answer where the guard asks for 1, which is every guard
+    here but Trinculo's: a script that sets a flag sets it to one number, so the
+    flag is either 1 or unset. Trinculo's asks for 100, and the same answer holds
+    there only because the table reads the script that sets it - p1i3s_trnc1
+    gives trinculoQuest 100 and nothing else gives it anything, so the flag is
+    either 100 or unset. Where the table reads no such script, or reads one
+    giving the flag a different number, the answer is None and the caller says
+    so.
     """
-    return {"flag": guard["flag"], "is": 0} if int(guard["is"]) == 1 else None
+    if int(guard["is"]) == 1:
+        return {"flag": guard["flag"], "is": 0}
+    if _values_the_table_gives(guard["flag"]) == {int(guard["is"])}:
+        return {"flag": guard["flag"], "is": 0}
+    return None
 
 
 def _conversation_openings(dialogue, where, report):
@@ -1616,10 +1743,15 @@ def _conversation_openings(dialogue, where, report):
       such a guard is not is one more test in the same condition, and an
       opening's condition is the whole of the state it belongs to rather than
       the openings being ranked against each other;
+    * an opening listed below one that asks nothing is left out: a link that asks
+      nothing always passes, so the engine never reads past it and nothing below
+      it is ever reached. The run names each one it dropped
+      (report["openings_never_reached"]) - the source's own author wrote the list
+      that way, and what the module keeps is the one way in the original had;
     * a conversation this cannot be said of - a guard this table does not read,
-      or one asking for a number other than 1, whose "not" a document cannot
-      write - is left as it was, opening where the original lists its first
-      entry, and the run names the dialogue and the guard
+      or one asking for a number whose "not" a document cannot write (see
+      _what_a_guard_is_not) - is left as it was, opening where the original
+      lists its first entry, and the run names the dialogue and the guard
       (report["guards_not_read"]), which is where the author puts the next
       script into the table.
 
@@ -1648,12 +1780,22 @@ def _conversation_openings(dialogue, where, report):
             report["guards_not_read"].append("%s guarding %s" % (name, where))
         return [(starting[0], [])]
 
-    openings = []
+    openings, asked_nothing = [], False
     for at, link in enumerate(links):
+        if asked_nothing:
+            # An opening below one that asks nothing: the engine takes the first
+            # link whose guard passes, and a link that asks nothing always
+            # passes, so this one and every one below it is never reached. The
+            # original lists them all the same, and the run says which it left
+            # out rather than writing a way in that nothing can take.
+            report["openings_never_reached"].append(
+                "entry %d of %s" % (link["index"], where))
+            continue
         tests = [link["guard"]] if link["guard"] else []
+        # Every opening asks too that none before it passed, which is what the
+        # original's order comes to. Each of them asks something: a link that
+        # asks nothing ends the list, above.
         for ahead in links[:at]:
-            if not ahead["guard"]:
-                continue
             not_it = _what_a_guard_is_not(ahead["guard"])
             if not_it is None:
                 # A guard whose flag can hold more than the one number: what the
@@ -1663,6 +1805,7 @@ def _conversation_openings(dialogue, where, report):
                 return [(starting[0], [])]
             tests.append(not_it)
         openings.append((link["index"], tests))
+        asked_nothing = link["guard"] is None
     return openings
 
 
@@ -1677,13 +1820,24 @@ def _conversation_openings(dialogue, where, report):
 # One test is the `flag` with `is` every converted module already uses; asking
 # several is `flags`, the same test written down once per question, all of which
 # must hold.
-def _conversation_option(label, resref, index, requires, occupant=None):
-    option = {"label": label, "conversation": resref, "entry": "%s_e%02d" % (resref, index)}
+def _a_condition(requires, occupant=None, first_arrival=False):
+    """The condition a choice and an action both carry, written once.
+
+    A conversation's opening is offered to the player as an option and, where a
+    script walked them into it, begun by an action as well (SpawnPerson /
+    StartConversation). The two have to ask the same thing: written apart, a
+    play-through could be shown a way to talk that the arrival does not take, or
+    have a talk begin that its own choices do not offer.
+
+    `occupant` asks that the person be here - the module does not offer to speak
+    to someone who is not, nor begin a talk with them. `first_arrival` adds the
+    test that this room has not been shown before, which is what makes an
+    arrival happen once, the way the original's area OnEnter script did: the
+    mark is read before the room is shown, so the first arrival sees false and
+    every later one true (Game._requires_holds).
+    """
     condition = {}
     if occupant:
-        # A person carried the conversation into the area, so the option goes
-        # when they do: the module does not offer to speak to someone who is
-        # not here (ScriptsAndState.md, the dog's escape).
         condition["occupant"] = occupant
     tests = [{"flag": str(test["flag"]), "is": int(test["is"])} for test in (requires or [])]
     if len(tests) == 1:
@@ -1691,6 +1845,14 @@ def _conversation_option(label, resref, index, requires, occupant=None):
         condition["is"] = tests[0]["is"]
     elif tests:
         condition["flags"] = tests
+    if first_arrival:
+        condition["visited"] = False
+    return condition
+
+
+def _conversation_option(label, resref, index, requires, occupant=None):
+    option = {"label": label, "conversation": resref, "entry": "%s_e%02d" % (resref, index)}
+    condition = _a_condition(requires, occupant)
     if condition:
         option["requires"] = condition
     return option
@@ -2299,8 +2461,23 @@ def _object_label(obj, dialogue):
     return _opening_line(dialogue)
 
 
+def _as_this_play_says_it(text, report):
+    """A line of the source's as this play says it: the author's own words, with
+    what is about the machine the original ran on, his own slips of the pen, and
+    a break his editor left in the middle of a sentence taken out.
+
+    The one place a line of the source's is mended, so an entry's words and a
+    reply's label are the same words by the same rules. A space's own text is not
+    passed through here: that text is this tool's, written for the play it is
+    written in.
+    """
+    out = _without_keys_the_play_has_not(text, report)
+    out = _without_the_typos_the_author_left(out, report)
+    return _without_a_break_inside_a_sentence(out, report)
+
+
 def _without_keys_the_play_has_not(text, report):
-    """The line as this play can say it: the source's key-hints taken out.
+    """The line with the source's key-hints taken out.
 
     Only the sentences written out in KEYS_THE_PLAY_HAS_NOT go, so a line of the
     author's own that happens to use the word stands. The drop closes the gap it
@@ -2315,6 +2492,45 @@ def _without_keys_the_play_has_not(text, report):
             re.sub(r"[ \t]+", " ", line).strip()
             for line in out.replace(sentence, "").split("\n"))
     return out
+
+
+def _without_the_typos_the_author_left(text, report):
+    """The line with the source's own slips of the pen mended (TYPOS_MENDED).
+
+    A slip written as the whole of a line is mended only where the line is
+    nothing else: the same words open a line the author got right, and that line
+    is his. Every other slip is mended wherever it falls, since the wrong words
+    are the author's own and no phrase the module uses for anything.
+    """
+    out = str(text)
+    for wrong, right, whole in TYPOS_MENDED:
+        if whole and out.strip() != wrong:
+            continue
+        if not whole and wrong not in out:
+            continue
+        report["typos_mended"] += 1
+        out = right if whole else out.replace(wrong, right)
+    return out
+
+
+def _without_a_break_inside_a_sentence(text, report):
+    """The line with the source's own mid-line breaks closed.
+
+    The original's dialogue box wrapped a long line itself, so a break the author
+    left where no sentence ends is where his editor's window ended and not a line
+    he chose: this play wraps the line too, and reads it as one. A break after a
+    sentence ends stands, since a line may be several.
+    """
+    lines = str(text).split("\n")
+    kept = [lines[0]]
+    for line in lines[1:]:
+        before = kept[-1].rstrip()
+        if line.strip() and before and before[-1] not in SENTENCE_ENDS:
+            report["breaks_closed"] += 1
+            kept[-1] = before + " " + line.lstrip()
+        else:
+            kept.append(line)
+    return "\n".join(kept)
 
 
 def _conversation_definition(dialogue, resref, report, leaving=None):
@@ -2344,9 +2560,11 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
     the one the reply leads on to. A line that killed the person rather than
     walking them off takes KillPerson, which is what the ending's own
     MovePerson would otherwise have said on that one entry, and a line that
-    wounded the player takes DamagePlayer for what it took. An entry that both
-    sets a flag and does one of the others cannot say both, and says so instead
-    of choosing.
+    wounded the player takes DamagePlayer for what it took. A line a script
+    sends somebody from takes a MovePerson of its own for where they went, after
+    whatever else the line did: an entry states a list of actions and not one,
+    so a line that sets a flag and sends somebody off says both, in the order
+    the script did them (p1d0seb_telenpc).
     A script read as showing something - a fight the original played out in the
     world, somebody walking off - gets an entry of its own between the reply and
     where that reply leads, since what a player saw is not an effect a document
@@ -2399,7 +2617,7 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
         if onward:
             answer["goto"] = onward
         narration.append({
-            "id": identifier, "action": "ShowText", "action_params": [],
+            "id": identifier, "actions": [{"action": "ShowText", "action_params": []}],
             "text": told, "options": [answer],
         })
         report["shown_from_the_table"].add(script)
@@ -2457,7 +2675,7 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
     entries = []
     reached = set()
     for i, entry in enumerate(dialogue["entries"]):
-        text = _without_keys_the_play_has_not(entry["text"], report)
+        text = _as_this_play_says_it(entry["text"], report)
         if not text:
             report["empty_entry_texts"] += 1
             text = EMPTY_LINE_TEXT
@@ -2465,7 +2683,7 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
         if entry["replies"]:
             for reply_index in entry["replies"]:
                 reply = dialogue["replies"][reply_index]
-                label = (_without_keys_the_play_has_not(reply["text"], report)
+                label = (_as_this_play_says_it(reply["text"], report)
                          or CONTINUE_LABEL)
                 if not reply["text"]:
                     report["empty_reply_labels"] += 1
@@ -2493,14 +2711,14 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
         else:
             options.append({"label": "Say nothing more."})
             ways_out.append(True)
-        record = {"id": entry_id(i), "action": "ShowText", "action_params": [],
-                  "text": text, "options": options}
+        record = {"id": entry_id(i), "actions": [], "text": text, "options": options}
         # What the conversation's own scripts do, read out of the name of each
         # (CONVERSATION_SCRIPTS). A script that set a flag ran as the line was
         # spoken, and the entry is the line: SetFlag shows its entry the way
-        # ShowText does, so it takes that action's place rather than being run
-        # beside it. An entry that both sets a flag and does one of the other
-        # things cannot say both, and the run says which it kept.
+        # ShowText does, so it stands where ShowText would rather than beside it
+        # - and everything else the line does is an action of its own after it,
+        # because a line that sets a flag and sends somebody off is one line
+        # doing two things and the list is what says so.
         sets = the_flag_an_entry_sets(entry)
         wound = the_wound_an_entry_deals(entry)
         # A line whose own script kills the person the conversation is with is a
@@ -2521,22 +2739,21 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
             report["departures_a_death_replaced"].add("%s in %s (%s)" % (
                 death, dialogue.get("resref"), said or "the conversation's ending"))
             leaves, said = "", ""
-        if sets and (leaves or death or wound):
-            report["effects_in_one_space"].append(
-                "%s in %s" % (record["id"], dialogue.get("resref")))
         if sets:
-            record["action"], record["action_params"] = "SetFlag", sets
+            record["actions"].append({"action": "SetFlag", "action_params": sets})
             report["flags_from_the_source"].setdefault(sets[0], int(sets[1]))
-        elif death:
-            record["action"], record["action_params"] = "KillPerson", [death]
+        if death:
+            record["actions"].append({"action": "KillPerson", "action_params": [death]})
             report["people_killed_by_script"].add("%s in %s (%s)" % (
                 death, dialogue.get("resref"), entry.get("script")))
         elif wound:
-            record["action"], record["action_params"] = "DamagePlayer", [str(wound)]
+            record["actions"].append(
+                {"action": "DamagePlayer", "action_params": [str(wound)]})
             report["people_wounded_by_script"].add("the player in %s (%s)" % (
                 dialogue.get("resref"), entry.get("script")))
         elif leaves:
-            record["action"], record["action_params"] = "MovePerson", [leaves]
+            record["actions"].append(
+                {"action": "MovePerson", "action_params": [leaves]})
             # One line per conversation rather than per entry: a leaving script
             # takes the same person out of every ending the conversation has.
             if said:
@@ -2545,6 +2762,19 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
             else:
                 report["people_leaving_unwired"].add("%s from %s" % (
                     leaves, dialogue.get("resref")))
+        # Where this line's own script sends somebody: a move of its own, after
+        # whatever else the line did, because it is the one effect that is about
+        # a person's place rather than about the line (the flag above and this
+        # are the two things p1d0seb_telenpc does).
+        for sent in _who_a_script_sends(entry.get("script")):
+            _add_a_move(record, sent)
+            report["people_sent_by_script"].add("%s to %s (from %s)" % (
+                sent["person"], sent["to"][1], entry.get("script")))
+        if not record["actions"]:
+            # A line that does nothing but say its words: ShowText, which is what
+            # the reader takes a record stating no action at all to mean
+            # (ModuleDocument._build_entry_space).
+            record["actions"].append({"action": "ShowText", "action_params": []})
         entries.append(record)
 
     # The entries that show what a reply's script did, after the lines they are
@@ -2576,11 +2806,10 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
                 report["end_effects_with_nowhere_to_go"].append(entry_id(i))
                 continue
             onward = by_id[entry_id(targets[0])]
-            if onward["action"] != "ShowText":
-                report["effects_in_one_space"].append(
-                    "%s in %s" % (onward["id"], dialogue.get("resref")))
-                continue
-            onward["action"], onward["action_params"] = "MovePerson", [leaving]
+            # The move is one action of that entry's own, after whatever the
+            # entry already does: the line that answers the player is the line
+            # the person is gone by, and it says so however much else it says.
+            _add_a_move(onward, {"person": leaving, "to": []})
             report["people_leaving_by_script"].add("%s from %s (%s)" % (
                 leaving, dialogue.get("resref"), reply.get("script")))
 
@@ -2604,7 +2833,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     report = {
         "areas": [], "dialogues": [], "creatures": [],
         "empty_entry_texts": 0, "empty_reply_labels": 0,
-        "key_hints_dropped": 0,
+        "key_hints_dropped": 0, "typos_mended": 0, "breaks_closed": 0,
         "renamed_locations": [], "multi_target_replies": 0,
         "unreachable_entries": 0,
         "entry_area": "", "door_links": 0, "self_links": 0,
@@ -2617,15 +2846,29 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # (LEAVING_CONVERSATIONS) - and every script name it met and had no
         # reading for.
         "scripts_from_the_table": set(), "scripts_not_read": set(),
-        "guards_not_read": [], "flags_from_the_source": {},
+        "guards_not_read": [], "openings_never_reached": [],
+        "flags_from_the_source": {},
         "people_leaving_by_script": set(), "people_leaving_unwired": set(),
         # What the conversations' scripts did that is neither a flag nor a
         # departure: a line that killed the person it was spoken with, a line
         # that wounded the player, and where an ending's own departure script
         # would have written a MovePerson on a space a death answers instead.
         "people_killed_by_script": set(), "people_wounded_by_script": set(),
+        # And where a conversation's own script sends somebody: the person, the
+        # place, and the script that says so - a move of its own, which is the
+        # other thing a line can do besides set a flag (p1d0seb_telenpc does
+        # both, and the list of actions is what lets one line say so).
+        "people_sent_by_script": set(),
+        # And where that move means a talk has to be offered: a person a script
+        # sends somewhere is placed nowhere in the area they arrive in, so the
+        # offer their conversation makes is written there by hand (see the moves
+        # block in build_module). Listed as "person in place (sent by script)",
+        # and anything the table sends to a place the module does not hold is
+        # named instead of being written nowhere.
+        "talks_written_where_a_script_sends_them": set(),
+        "sent_nowhere_to_be_met": [],
         "departures_a_death_replaced": set(),
-        "end_effects_with_nowhere_to_go": [], "effects_in_one_space": [],
+        "end_effects_with_nowhere_to_go": [],
         "left_by_script": [], "written_area_text": [], "text_for_no_area": [],
         "silent_creatures": [], "nameless_creatures": [], "spawned_creatures": [],
         "conversations_with_things": [],
@@ -2862,6 +3105,12 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     placed = set()
     inbound = {}                               # area -> the areas whose doors lead into it
     linked_out = {}                            # area -> whether any door or trigger leads out
+    # Who a script brings into the module, by the id the document knows them by,
+    # and the conversation they carry: read where they arrive (the `spawned`
+    # loop below) and used again where a later script sends them on - a talk is
+    # offered where the person stands, and that is not always where they first
+    # appeared (see the moves block after this loop).
+    spawned_people = {}
     for resref in sorted(areas):
         loc_name, slug = names[resref], slug_of(resref)
         hub_id = hub_of(resref)
@@ -2871,6 +3120,10 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         who = []                               # who can be talked to, for the options
         people = []                            # the same reading, as records
         offered = set()                        # conversations this area already offers
+        # What arriving in this area does, over and above showing it: what the
+        # original's area OnEnter script did. Written on the hub, which is where
+        # a player walks in, and run in the order it is listed here.
+        arrivals = []
 
         # Who is here. A placed creature carries its conversation in
         # Conversation, which names a dialogue this module holds. One that
@@ -2928,16 +3181,31 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                 options.append({"label": "Attack %s" % label, "goto": fight_id,
                                 "requires": {"occupant": person["id"]}})
                 spaces.append({
-                    "id": fight_id, "action": "StartExtendedConflict",
-                    "action_params": [person["id"]],
+                    "id": fight_id,
+                    "actions": [{"action": "StartExtendedConflict",
+                                 "action_params": [person["id"]]}],
                     "text": "You square up to %s." % label,
                     "options": [{"label": "Continue", "goto": hub_id}],
                 })
                 report["fights_offered"].add("%s in %s" % (person["id"], loc_name))
 
-        # A creature the module never places, put here by its blueprint: it is
-        # named as being present, because the script that spawns it puts it in
-        # this area, and it can be spoken to like anyone else.
+        # A creature the module never places, brought here by a script: the
+        # script is bytecode, which a module document cannot run, so what the
+        # document says is what the script did - walking into this area puts
+        # them in it (SpawnPerson). That is why they are not written as an
+        # occupant: they are not standing here until a player has walked in, and
+        # the game's own account of a room's people is then true of the room.
+        # What the script did once, the action does once: a person already
+        # standing somewhere in the module is not placed again, so a second
+        # walk-in neither duplicates them nor brings back somebody who has been
+        # moved away (Game._spawn_person).
+        #
+        # The talk the script led into is offered the same way it is for anybody
+        # else - "Talk to ...", asking for them by name - and the opening it
+        # began on is begun on the first arrival too (StartConversation, asking
+        # for a place not yet visited), so a player who walks in meets them and
+        # hears the line the original played, rather than finding them standing
+        # there in silence.
         for blueprint, convo in spawned.get(resref, []):
             if convo in offered:
                 continue
@@ -2949,16 +3217,24 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             # their own to be known by, so the blueprint's tag is theirs - and
             # nothing is written over the definition, which already carries the
             # blueprint's name and the dialogue it hangs on.
-            people.append(_person({"Tag": blueprint.get("tag"),
-                                   "TemplateResRef": blueprint.get("resref")},
-                                  "", "", by_resref, creature_by_resref, report))
+            person = _person({"Tag": blueprint.get("tag"),
+                              "TemplateResRef": blueprint.get("resref")},
+                             "", "", by_resref, creature_by_resref, report)
             report["spawned_creatures"].append(
                 "%s in %s (blueprint %s)" % (label, loc_name, blueprint.get("resref")))
+            spawned_people[person["id"]] = {"conversation": convo, "label": label,
+                                            "where": loc_name}
+            arrivals.append({"action": "SpawnPerson",
+                             "action_params": [person["id"], person["creature"]]})
             for index, requires in _conversation_openings(
                     dialogues[convo], "%s in %s" % (convo, loc_name), report):
                 options.append(_conversation_option("Talk to %s" % label,
-                    convo, index, requires,
-                    str(blueprint.get("tag") or "").strip()))
+                    convo, index, requires, person["id"]))
+                arrivals.append({
+                    "action": "StartConversation",
+                    "action_params": [convo, "%s_e%02d" % (convo, index)],
+                    "requires": _a_condition(requires, person["id"],
+                                             first_arrival=True)})
 
         # A conversation can hang on a thing as well as on a person: the toolset
         # gives a placeable or a door one when using it should say something -
@@ -3090,7 +3366,12 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             about.append("Ways on: %s." % _and_list(exits))
 
         spaces.insert(0, {
-            "id": hub_id, "action": "ShowText", "action_params": [],
+            "id": hub_id,
+            # The room's own words are the first thing arriving does, so that an
+            #	arrival which begins a talk still says where the player is, and
+            #	says it before the talk does (Game._run_actions runs the list in
+            #	order, and _start_conversation shows the room itself).
+            "actions": [{"action": "ShowText", "action_params": []}] + arrivals,
             "text": "\n".join(about), "options": options,
         })
         # What is here, as records rather than words: the things the module
@@ -3122,12 +3403,56 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                           "description": " ".join(about[1:]),
                           "spaces": spaces})
 
+    # -- a person a script sends somewhere else
+    # A conversation is offered where the person who carries it stands, which the
+    # converter reads off the area's own placement - and that reading is the
+    # area the person is placed in. A person a script moves is placed in the area
+    # they came from and stands in another one from the moment that line is
+    # spoken (p1d0seb_telenpc sends Sebastian back to the boat), so the offer has
+    # to be written where they arrive as well, or the flag that line sets would
+    # open an opening nothing could ever ask for.
+    #
+    # What is written is the same offer the area they came from carries, opening
+    # by opening, with the same condition: each asks for the person by name
+    # (`occupant`), so exactly one of the two areas offers it and only while they
+    # are there, and the module does not offer to speak to somebody who is not
+    # (Game._requires_holds).
+    #
+    # Where a script sends whom is the table's own reading of it, checked against
+    # the waypoint it names (CONVERSATION_SCRIPTS[...]["moves"]); the same reading
+    # is what MovePerson carries, so the place the talk is offered in and the
+    # place the person is sent to cannot come apart.
+    locations_by_name = {loc["name"]: loc for loc in locations}
+    for script in sorted(CONVERSATION_SCRIPTS):
+        sent = CONVERSATION_SCRIPTS[script].get("moves")
+        if not sent:
+            continue
+        who = spawned_people.get(str(sent["person"]))
+        if not who:
+            # Somebody the module placed: their own area's offer already moves
+            # with them, because a placed person's offer is guarded the same way.
+            continue
+        to = [str(part) for part in sent["to"]]
+        loc = locations_by_name.get(to[1]) if len(to) >= 2 else None
+        if loc is None:
+            report["sent_nowhere_to_be_met"].append(
+                "%s, sent by %s to %s" % (str(sent["person"]), script, " / ".join(to)))
+            continue
+        hub = loc["spaces"][0]
+        for index, requires in _conversation_openings(
+                dialogues[who["conversation"]],
+                "%s where %s sends them" % (who["conversation"], script), report):
+            hub["options"].append(_conversation_option(
+                "Talk to %s" % who["label"], who["conversation"], index, requires,
+                str(sent["person"])))
+        report["talks_written_where_a_script_sends_them"].add(
+            "%s in %s (sent by %s)" % (who["label"], loc["name"], script))
+
     # -- an area with no door out of it
     # The original can still leave such a place: its script moves the player
     # (the boss arena ends its fight that way). A module document runs no
     # scripts, so the way back the player came in by is offered instead, and
     # recorded, because it is the converter's link and not the module's.
-    locations_by_name = {loc["name"]: loc for loc in locations}
     for resref in sorted(areas):
         loc = locations_by_name[names[resref]]
         if linked_out.get(resref):
@@ -3196,7 +3521,8 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                     _opening_line(dialogues[resref]) or resref, resref, index, requires))
         u_options.append({"label": "Leave", "goto": hub_of(entry_area)})
         u_spaces = [
-            {"id": u_hub, "action": "ShowText", "action_params": [],
+            {"id": u_hub,
+             "actions": [{"action": "ShowText", "action_params": []}],
              "text": "The module holds these conversations, but nothing in it "
                      "starts them: the original opens one from a script, and a "
                      "thing that carries one - a door, a tree - speaks it only "
@@ -3265,6 +3591,11 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             "'I' for its inventory - loses the sentence that says so: the play has no "
             "map screen and no inventory screen, and neither key. The author's own "
             "words in the line stand.",
+            "A word the author misspelt, and a comma he left where a full stop belongs, "
+            "are mended, and a line break he left in the middle of a sentence is closed "
+            "for the same reason - this play wraps a line itself, so a break inside one "
+            "is his editor's window rather than a line he chose. What he wrote is in the "
+            "source; the run counts what was mended.",
             "What the original placed is placed here: the chests and bags an area holds, "
             "with what is inside them, the scenery the author made something of - wrote "
             "words about or gave a verb to - and the people standing in it. A thing's "
@@ -3352,12 +3683,12 @@ def _check_placements(owner, path, definition_ids, errors):
 
 
 def _check_requires(requires, path, errors):
-    """What an option or reply asks of the play-through, in shape.
+    """What an option, a reply or an action asks of the play-through, in shape.
 
-    Both are optional and an option stating neither is offered always. The two
-    a condition is made of are asked together or not at all: a `flag` with
-    nothing to compare it to would be a condition the reader has to invent an
-    answer for. A flag is the play-through's own, set as it goes, so nothing
+    All three are optional and one stating nothing is offered - or run - always.
+    The two a condition is made of are asked together or not at all: a `flag`
+    with nothing to compare it to would be a condition the reader has to invent
+    an answer for. A flag is the play-through's own, set as it goes, so nothing
     here asks the module to define one.
 
     The same question asked several times is `flags`, a list of those tests of
@@ -3365,6 +3696,11 @@ def _check_requires(requires, path, errors):
     rather than one opening being ranked above another. A condition written both
     ways at once is refused: the reader would have two answers to the same
     question, and no rule for which of them is the condition.
+
+    `visited` is the one test that is not the play-through's flags: whether this
+    space had been shown before the arrival being run. It is what makes an
+    arrival happen once - `{"visited": false}` - or only afterwards, and it is a
+    bool because the question has two answers (Game._requires_holds).
     """
     if not isinstance(requires, dict):
         errors.append(path + ": not an object")
@@ -3372,6 +3708,8 @@ def _check_requires(requires, path, errors):
     if "occupant" in requires:
         if not isinstance(requires["occupant"], str) or not requires["occupant"]:
             errors.append(path + ".occupant: not a non-empty string")
+    if "visited" in requires and not isinstance(requires["visited"], bool):
+        errors.append(path + ".visited: not a bool")
     if ("flag" in requires) != ("is" in requires):
         errors.append(path + ": flag and is are asked together or not at all")
         return
@@ -3406,7 +3744,7 @@ def _check_flag_test(test, path, errors):
         errors.append(path + ".is: not a whole number")
 
 
-def _check_action(action, params, options, path, errors):
+def _check_action(action, params, options, path, errors, options_at=""):
     """The checks the game indexes into before it knows the counts, so a module
     that would run out of parameters or options is refused here rather than in
     the middle of play (ModuleDocument.gd, _check_action).
@@ -3417,7 +3755,16 @@ def _check_action(action, params, options, path, errors):
     by are: SetFlag names a flag and the number to give it, MovePerson names the
     person and then either nothing (they are out of the module) or the region,
     location and space they are standing in now, KillPerson the one person it
-    takes away, and DamagePlayer the one number of hit points it spends.
+    takes away, and DamagePlayer the one number of hit points it spends. The two
+    a person is met by are the same shape: SpawnPerson names the person and the
+    definition they are made from, and StartConversation the conversation and the
+    entry it begins on, which is where a "Talk to ..." choice leads as well.
+
+    `options_at` is where the options of this action's own space are, which is
+    not the same place as the action: an entry's actions are written inside the
+    entry, and the options the game counts belong to the entry as well, so the
+    caller passes where its options are. A space's are its own, and the default
+    is then right.
     """
     if not isinstance(action, str):
         return
@@ -3427,7 +3774,8 @@ def _check_action(action, params, options, path, errors):
         if isinstance(params, list) and len(params) < 2:
             errors.append(path + ".action_params: AbilityCheck_Conditional requires 2 parameters")
         if isinstance(options, list) and len(options) < 2:
-            errors.append(path + ".options: AbilityCheck_Conditional requires 2 options")
+            errors.append((options_at or path) +
+                          ".options: AbilityCheck_Conditional requires 2 options")
     elif action == "SetFlag":
         if not isinstance(params, list) or len(params) != 2:
             errors.append(path + ".action_params: SetFlag requires 2 parameters")
@@ -3455,6 +3803,97 @@ def _check_action(action, params, options, path, errors):
             errors.append(path + ".action_params[0]: not a number of hit points")
         elif int(float(str(params[0]).strip())) < 0:
             errors.append(path + ".action_params[0]: a wound is 0 hit points or more")
+    elif action in ("SpawnPerson", "StartConversation"):
+        if not isinstance(params, list) or len(params) != 2:
+            errors.append(path + ".action_params: %s requires 2 parameters (%s)"
+                          % (action, "the person and the definition"
+                             if action == "SpawnPerson"
+                             else "the conversation and its entry"))
+        else:
+            for i, param in enumerate(params):
+                if not isinstance(param, str) or not param:
+                    errors.append(path + ".action_params[%d]: not a non-empty string" % i)
+
+
+def _check_actions(record, path, options, errors, required, options_at=""):
+    """What a record's arrival effects are, in shape.
+
+    The mirror of ModuleDocument._validate_actions. A space and an entry both
+    state what happens as they are reached, and both state it the same way:
+    `actions`, an ordered list of one verb and its parameters, each element of
+    which may carry the condition a choice carries. Every module written before
+    the list existed states the singular `action` and `action_params` instead,
+    which is read as a one-element list with no condition, and a record stating
+    both spellings at once is refused: the reader would have two accounts of what
+    arriving does and no rule for which of them runs.
+
+    `required` is whether the record has to state an action at all. A space does
+    - the game dispatches on the verb, and a space stating none would do nothing
+    and say nothing - and an entry need not: one stating none says its words and
+    nothing else, which is what ShowText is (ModuleDocument._build_entry_space).
+    Its parameters are read all the same, because they are still a shape the game
+    would have to make sense of.
+
+    `options_at` is where the options this action is checked against are: a
+    space's are its own, and an entry's are written beside its actions, so the
+    caller passes where its options are.
+    """
+    if "actions" in record:
+        if "action" in record or "action_params" in record:
+            errors.append(path + ": actions is the list spelling of action and action_params")
+            return
+        listed = record["actions"]
+        if not isinstance(listed, list):
+            errors.append(path + ".actions: not an array")
+            return
+        for a, element in enumerate(listed):
+            at = "%s.actions[%d]" % (path, a)
+            if not isinstance(element, dict):
+                errors.append(at + ": not an object")
+                continue
+            verb = element.get("action")
+            if not isinstance(verb, str) or not verb:
+                errors.append(at + ".action: missing or not a non-empty string")
+                continue
+            params = element.get("action_params", [])
+            if not isinstance(params, list):
+                errors.append(at + ".action_params: not an array")
+            else:
+                for i, param in enumerate(params):
+                    if not isinstance(param, str):
+                        errors.append(at + ".action_params[%d]: not a string" % i)
+            if "requires" in element:
+                _check_requires(element["requires"], at + ".requires", errors)
+            _check_action(verb, params, options, at, errors, options_at or path)
+        return
+    if "action" not in record and not required:
+        if "action_params" not in record:
+            return
+        lone = record["action_params"]
+        if not isinstance(lone, list):
+            errors.append(path + ".action_params: not an array")
+        else:
+            for i, param in enumerate(lone):
+                if not isinstance(param, str):
+                    errors.append(path + ".action_params[%d]: not a string" % i)
+        return
+    action = record.get("action")
+    if not isinstance(action, str) or not action:
+        errors.append(path + ".action: not a non-empty string")
+    params = record.get("action_params")
+    if not isinstance(params, list):
+        # A space's parameters are what its action runs on and are required of
+        # it; an entry's are read only where it states any. Both are refused,
+        # each in its own words - the two records have always said it so.
+        if required:
+            errors.append(path + ".action_params: missing or not an array")
+        else:
+            errors.append(path + ".action_params: not an array")
+    else:
+        for i, param in enumerate(params):
+            if not isinstance(param, str):
+                errors.append(path + ".action_params[%d]: not a string" % i)
+    _check_action(action, params, options, path, errors, options_at or path)
 
 
 def _is_whole_number(text):
@@ -3554,23 +3993,16 @@ def _check_entries(entries, path, resref, space_ids, owners, errors):
             held.add(identifier)
         if "text" in entry and not isinstance(entry["text"], str):
             errors.append(epath + ".text: not a string")
-        if "action" in entry and (not isinstance(entry["action"], str) or not entry["action"]):
-            errors.append(epath + ".action: not a non-empty string")
-        params = entry.get("action_params")
-        if "action_params" in entry:
-            if not isinstance(params, list):
-                errors.append(epath + ".action_params: not an array")
-            else:
-                for i, param in enumerate(params):
-                    if not isinstance(param, str):
-                        errors.append(epath + ".action_params[%d]: not a string" % i)
         options = entry.get("options")
         if not isinstance(options, list):
             errors.append(epath + ".options: missing or not an array")
             continue
         for o, option in enumerate(options):
             _check_reply(option, "%s.options[%d]" % (epath, o), reached, errors)
-        _check_action(entry.get("action"), params, options, epath, errors)
+        # An entry states its effects the way a space does, and need not state
+        # any: one that states none says its words and nothing else. The options
+        # an ability check counts are the entry's own, which is where they are.
+        _check_actions(entry, epath, options, errors, False, epath)
     return held
 
 
@@ -3701,11 +4133,6 @@ def check_module(doc):
                                   % (sid, ids[sid]))
                 else:
                     ids[sid] = loc_key
-                action = sp.get("action")
-                if not isinstance(action, str) or not action:
-                    errors.append(spl + ".action: missing or not a non-empty string")
-                if not isinstance(sp.get("action_params"), list):
-                    errors.append(spl + ".action_params: missing or not an array")
                 if not isinstance(sp.get("text"), str):
                     errors.append(spl + ".text: missing or not a string")
                 if sp.get("start"):
@@ -3764,12 +4191,15 @@ def check_module(doc):
                             errors.append(op + ".entry: missing or not a non-empty string")
                             entry = ""
                         talks.append((op, conversation, entry))
+                        # A conversation may be offered from more than one
+                        # location - a person a script sends into another area
+                        # is spoken to where they arrive - and each of those
+                        # rooms holds its own copy of the talk's entries, named
+                        # so that no two copies share an id
+                        # (ModuleDocument._build_location). Only the first room
+                        # is recorded, for the report.
                         if conversation not in offered:
                             offered[conversation] = loc_key
-                        elif offered[conversation] != loc_key:
-                            errors.append(op + ".conversation: '%s' is offered from "
-                                          "another location, and its entries can be in one"
-                                          % conversation)
                     elif not isinstance(o.get("goto"), str) or not o["goto"]:
                         errors.append(op + ".goto: missing or not a non-empty string")
                     else:
@@ -3778,7 +4208,9 @@ def check_module(doc):
                         errors.append(op + ".entry: named without a conversation")
                     if "requires" in o:
                         _check_requires(o["requires"], op + ".requires", errors)
-                _check_action(action, sp.get("action_params"), opts, spl, errors)
+                # A space states what arriving does, and has to state something:
+                # the game dispatches on the verb (ModuleDocument._validate_actions).
+                _check_actions(sp, spl, opts, errors, True)
 
     # The conversations, and the choices that start one: read after the spaces,
     # since an entry may not take a space's id and a choice may name an entry.
@@ -3815,6 +4247,10 @@ def check_module(doc):
                        "names a blueprint nothing in it defines" % unheld_creatures)
 
     # ChangeLocation's parameters must name a real region, location and space.
+    # Read from the arrival list, and from the singular spelling a module written
+    # before the list existed states, which the game reads as a one-element list
+    # (ModuleDocument._build_actions): a place named by either is a place the game
+    # will look for, and the two are the same check.
     by_region = {r.get("name", "").upper(): r for r in doc.get("regions", [])
                  if isinstance(r, dict)}
     for r_i, region in enumerate(doc.get("regions", [])):
@@ -3824,29 +4260,51 @@ def check_module(doc):
             if not isinstance(loc, dict):
                 continue
             for s_i, sp in enumerate(loc.get("spaces", [])):
-                if not isinstance(sp, dict) or sp.get("action") != "ChangeLocation":
+                if not isinstance(sp, dict):
                     continue
-                params = sp.get("action_params") or []
                 spl = "regions[%d].locations[%d].spaces[%d]" % (r_i, l_i, s_i)
-                if len(params) != 3:
-                    errors.append(spl + ".action_params: ChangeLocation requires 3 parameters")
-                    continue
-                reg = by_region.get(str(params[0]).upper())
-                if reg is None:
-                    errors.append(spl + ": region '%s' does not exist" % params[0])
-                    continue
-                target = None
-                for l2 in reg.get("locations", []):
-                    if isinstance(l2, dict) and l2.get("name", "").upper() == str(params[1]).upper():
-                        target = l2
-                if target is None:
-                    errors.append(spl + ": location '%s' is not in region '%s'"
-                                  % (params[1], params[0]))
-                    continue
-                if not any(isinstance(s2, dict) and s2.get("id", "").upper() == str(params[2]).upper()
-                           for s2 in target.get("spaces", [])):
-                    errors.append(spl + ": space '%s' is not in '%s'" % (params[2], params[1]))
+                for at, action, params in _actions_of(sp, spl):
+                    if action != "ChangeLocation":
+                        continue
+                    if len(params) != 3:
+                        errors.append(at + ".action_params: ChangeLocation requires 3 parameters")
+                        continue
+                    reg = by_region.get(str(params[0]).upper())
+                    if reg is None:
+                        errors.append(at + ": region '%s' does not exist" % params[0])
+                        continue
+                    target = None
+                    for l2 in reg.get("locations", []):
+                        if isinstance(l2, dict) and l2.get("name", "").upper() == str(params[1]).upper():
+                            target = l2
+                    if target is None:
+                        errors.append(at + ": location '%s' is not in region '%s'"
+                                      % (params[1], params[0]))
+                        continue
+                    if not any(isinstance(s2, dict) and s2.get("id", "").upper() == str(params[2]).upper()
+                               for s2 in target.get("spaces", [])):
+                        errors.append(at + ": space '%s' is not in '%s'" % (params[2], params[1]))
     return errors, caveats
+
+
+def _actions_of(record, path):
+    """A record's arrival effects as [(where to say it, verb, parameters)].
+
+    The list spelling, or the singular one read as a one-element list with no
+    condition - which is what the game does with a module written before the
+    list existed (ModuleDocument._build_actions). `path` is where the record is,
+    and the first element of each triple is where that action's own fields are:
+    inside the list, or on the record itself for the older spelling.
+    """
+    listed = record.get("actions")
+    if isinstance(listed, list):
+        return [("%s.actions[%d]" % (path, i), str(a.get("action", "")),
+                 a.get("action_params") if isinstance(a.get("action_params"), list) else [])
+                for i, a in enumerate(listed) if isinstance(a, dict)]
+    if "action" in record:
+        params = record.get("action_params")
+        return [(path, str(record.get("action", "")), params if isinstance(params, list) else [])]
+    return []
 
 
 # ---------------------------------------------------------------- entry point
@@ -3898,6 +4356,12 @@ def main(argv=None):
     if report["key_hints_dropped"]:
         print("  lines the source told the player to press a key in, dropped "
               "because this play has no such key: %d" % report["key_hints_dropped"])
+    if report["typos_mended"]:
+        print("  lines mended where the source misspelt a word or left a comma "
+              "for a full stop: %d" % report["typos_mended"])
+    if report["breaks_closed"]:
+        print("  line breaks the source left inside a sentence, closed because "
+              "this play wraps the line itself: %d" % report["breaks_closed"])
     if report["conversations_with_things"]:
         print("  conversations carried by a thing rather than a person: %d (%s)"
               % (len(report["conversations_with_things"]),
@@ -3986,6 +4450,10 @@ def main(argv=None):
     if report["guards_not_read"]:
         print("  openings whose state this tool cannot read or write, left opening "
               "where the original lists them first: %s" % "; ".join(report["guards_not_read"]))
+    if report["openings_never_reached"]:
+        print("  openings the original lists below one that asks nothing, which the "
+              "engine never reads and this document does not offer: %s"
+              % "; ".join(report["openings_never_reached"]))
     if report["scripts_not_read"]:
         print("  scripts on a conversation this tool had no reading for, so nothing "
               "they did is in the document: %d (%s)"
@@ -3994,9 +4462,18 @@ def main(argv=None):
         print("  conversations that can end in a space without ending there, so the "
               "end script has no home: %s"
               % ", ".join(report["end_effects_with_nowhere_to_go"]))
-    if report["effects_in_one_space"]:
-        print("  spaces a flag and an ending both claim, so the flag was kept: %s"
-              % ", ".join(report["effects_in_one_space"]))
+    if report["people_sent_by_script"]:
+        print("  people a conversation's own script sends somewhere, written as a "
+              "MovePerson action beside whatever else the line does: %d (%s)"
+              % (len(report["people_sent_by_script"]),
+                 ", ".join(sorted(report["people_sent_by_script"]))))
+    if report["talks_written_where_a_script_sends_them"]:
+        print("  talks offered where a script sends somebody, since a person sent on "
+              "is placed nowhere in the area they arrive in: %s"
+              % "; ".join(sorted(report["talks_written_where_a_script_sends_them"])))
+    if report["sent_nowhere_to_be_met"]:
+        print("  people a script sends to a place this module does not hold, so no talk "
+              "could be offered there: %s" % "; ".join(report["sent_nowhere_to_be_met"]))
     if report["empty_areas"]:
         print("  areas with nothing to do: %s" % ", ".join(report["empty_areas"]))
     if report["renamed_locations"]:

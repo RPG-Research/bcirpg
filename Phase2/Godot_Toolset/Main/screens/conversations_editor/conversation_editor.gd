@@ -1,10 +1,16 @@
 #CONVERSATION EDITOR:
 #	The window on one conversation of the module document (ModuleSchemas.md §3):
 #	its entries on the left, and the entry picked on the right - the id the game
-#	addresses it by, the words the player hears, the action that runs with it, and
+#	addresses it by, the actions that run with it, the words the player hears, and
 #	the replies it offers. A reply either leads to another entry of the same
 #	conversation or, with no destination, ends the talk, which returns the player
 #	to the space the talk was entered from.
+#	An entry's actions are a list, in the order they run, for the same reason a
+#	space's are (place_form's rule): one script's work may be two things. Each row
+#	draws the verb and its parameters and carries the rest of what it was filled
+#	from - a `requires` - through untouched; the form draws no condition for either
+#	an action or a reply, because what a condition says is the document's little
+#	language and the toolset has no widget for it yet.
 #	The entries are the document's whole list for this conversation, edited in the
 #	window and written to the tree at once through the session
 #	(ItemSession.set_entries -> ConversationsDocument). The window holds a draft:
@@ -79,10 +85,16 @@ var problems_title := "Problems"
 var entries_table = null
 # The entry form's fields, made in code beside the table.
 var id_value = null
-var action_option = null
-var action_mark = null
-var params_edit = null
 var text_edit = null
+# What the entry's actions are drawn in: the box the rows go in, the count beside
+# the heading, and one entry per row - {action: OptionButton, params: TextEdit,
+# mark: Label, line: VBoxContainer, held: Dictionary} - in the order they run. An
+# entry states a list for the same reason a space does (place_form's rule): one
+# script's work may be two things - a flag set and somebody sent away - and the
+# document holds them as the list it is.
+var action_box = null
+var action_count = null
+var action_rows = []
 var reply_box = null
 var reply_count = null
 # One per reply row, in the order the replies are offered: {label, destination,
@@ -314,17 +326,22 @@ func _build_entries_table() -> void:
 
 func _build_form() -> void:
 	id_value = _value_row("Entry id", "The id the game addresses this entry by - every reply names it")
-	action_option = OptionButton.new()
-	action_option.size_flags_horizontal = SIZE_EXPAND_FILL
-	action_option.connect("item_selected", self, "_on_action_picked")
-	action_mark = Label.new()
-	action_mark.visible = false
-	var action_line = HBoxContainer.new()
-	action_line.add_child(action_option)
-	action_line.add_child(action_mark)
-	_field_row("Action", "What runs when the player hears this entry", action_line)
-	params_edit = _passage_row("Parameters", "What the action is given, one to a line")
-	text_edit = _passage_row("Text", "What the player hears")
+	var actions_header = HBoxContainer.new()
+	var actions_label = Label.new()
+	actions_label.text = "Actions"
+	actions_label.size_flags_horizontal = SIZE_EXPAND_FILL
+	actions_header.add_child(actions_label)
+	action_count = Label.new()
+	actions_header.add_child(action_count)
+	var add_action = Button.new()
+	add_action.text = "Add action"
+	add_action.hint_tooltip = "Adds an action to run when the player hears this entry"
+	add_action.connect("pressed", self, "_on_add_action")
+	actions_header.add_child(add_action)
+	form.add_child(actions_header)
+	action_box = VBoxContainer.new()
+	form.add_child(action_box)
+	text_edit = _passage_row(form, "Text", "What the player hears")
 	var replies_header = HBoxContainer.new()
 	var replies_label = Label.new()
 	replies_label.text = "Replies"
@@ -346,11 +363,15 @@ func _value_row(text: String, hint: String) -> Label:
 	label.autowrap = true
 	label.size_flags_horizontal = SIZE_EXPAND_FILL
 	label.hint_tooltip = hint
-	var line = _field_row(text, hint, label)
+	_field_row(form, text, hint, label)
 	return label
 
 
-func _field_row(text: String, hint: String, control: Control) -> HBoxContainer:
+# One row of the form: the field's name in its own column, and the control beside
+# it. The column is what lets a row be read down rather than across, so a block
+# under the form - an action's own two rows - is passed its own box and the rows
+# line up with the form's.
+func _field_row(parent: VBoxContainer, text: String, hint: String, control: Control) -> HBoxContainer:
 	var line = HBoxContainer.new()
 	var label = Label.new()
 	label.text = text
@@ -360,16 +381,16 @@ func _field_row(text: String, hint: String, control: Control) -> HBoxContainer:
 	line.add_child(label)
 	control.size_flags_horizontal = SIZE_EXPAND_FILL
 	line.add_child(control)
-	form.add_child(line)
+	parent.add_child(line)
 	return line
 
 
-func _passage_row(text: String, hint: String) -> TextEdit:
+func _passage_row(parent: VBoxContainer, text: String, hint: String) -> TextEdit:
 	var edit = TextEdit.new()
 	edit.wrap_enabled = true
 	edit.size_flags_horizontal = SIZE_EXPAND_FILL
 	edit.connect("text_changed", self, "_on_changed")
-	_field_row(text, hint, edit)
+	_field_row(parent, text, hint, edit)
 	edit.rect_min_size = Vector2(0, TEXT_HEIGHT)
 	return edit
 
@@ -378,7 +399,10 @@ func _passage_row(text: String, hint: String) -> TextEdit:
 # theme change swaps underneath them; the text is put in again so the boxes
 # measure it in the new font (place_form._fill_passage says why).
 func _fit_passages() -> void:
-	for edit in [text_edit, params_edit]:
+	var boxes = [text_edit]
+	for entry in action_rows:
+		boxes.append(entry["params"])
+	for edit in boxes:
 		if edit == null or not is_instance_valid(edit):
 			continue
 		var line = edit.cursor_get_line()
@@ -444,7 +468,8 @@ func _update_row(index: int) -> void:
 func _on_add_entry() -> void:
 	_take_entry()
 	var id = _next_entry_id()
-	working.append({"id": id, "text": "", "action": "ShowText", "action_params": [],
+	working.append({"id": id, "text": "",
+		"actions": [{"action": "ShowText", "action_params": []}],
 		"options": [{"label": ENTRY_ADDED_REPLY}]})
 	_touch()
 	_show_entries(working.size() - 1)
@@ -498,9 +523,9 @@ func _fill_entry(index: int) -> void:
 	selected = index
 	var entry = working[index]
 	id_value.text = str(entry.get("id", ""))
-	_fill_actions(entry)
-	params_edit.text = PoolStringArray(_texts(entry.get("action_params"))).join("\n")
 	text_edit.text = str(entry.get("text", ""))
+	# The replies first: an action's mark is the rule read against the entry as it
+	# stands, and the replies are part of what the rule reads.
 	_clear_replies()
 	var options = entry.get("options")
 	for option in options if typeof(options) == TYPE_ARRAY else []:
@@ -509,49 +534,121 @@ func _fill_entry(index: int) -> void:
 		_add_reply_row(str(option.get("label", "")), str(option.get("goto", "")),
 			option.get("requires"))
 	_update_reply_count()
-	_show_action_mark(str(entry.get("action", "")))
+	_fill_actions(entry)
 
 
 func _clear_form() -> void:
 	if id_value == null:
 		return
 	id_value.text = ""
-	action_option.clear()
-	params_edit.text = ""
+	_clear_actions()
 	text_edit.text = ""
 	_clear_replies()
 	_update_reply_count()
 
 
-# The action is picked rather than typed, and an entry naming one the list does
+# The action rows, one per action the entry states, in the order they run.
+func _fill_actions(entry: Dictionary) -> void:
+	_clear_actions()
+	for action in Actions.list_of(entry):
+		_add_action_row(str(action.get("action", "")), action.get("action_params"), action)
+	_update_action_count()
+
+
+func _clear_actions() -> void:
+	action_rows = []
+	if action_box == null:
+		return
+	for child in action_box.get_children():
+		action_box.remove_child(child)
+		child.queue_free()
+
+
+# One action row: what runs and what it is given, in a block of its own because the
+# parameters are a list and a list is a box of lines. The mark beside the picker is
+# what the action's own rule says about the entry as it stands, and the Remove
+# button takes the row out.
+#	`held` is the action this row was filled from, which the row keeps so that a key
+# it does not draw - `requires`, the condition the action runs under - goes back as
+# it came (_take_entry). A row the author adds holds nothing.
+func _add_action_row(action: String, params, held = {}) -> Dictionary:
+	var block = VBoxContainer.new()
+	action_box.add_child(block)
+	var picker = OptionButton.new()
+	picker.clip_text = true
+	var mark = Label.new()
+	mark.visible = false
+	var line = HBoxContainer.new()
+	line.add_child(picker)
+	line.add_child(mark)
+	var remove = Button.new()
+	remove.text = "Remove"
+	remove.hint_tooltip = "Takes this action out of the entry"
+	line.add_child(remove)
+	_field_row(block, "Action", "What runs when the player hears this entry", line)
+	var edit = _passage_row(block, "Parameters", "What the action is given, one to a line")
+	edit.text = PoolStringArray(_texts(params)).join("\n")
+	var kept = held.duplicate(true) if typeof(held) == TYPE_DICTIONARY else {}
+	var entry = {"action": picker, "params": edit, "mark": mark, "line": block, "held": kept}
+	action_rows.append(entry)
+	_fill_action_picker(picker, action)
+	picker.connect("item_selected", self, "_on_action_picked", [entry])
+	remove.connect("pressed", self, "_on_remove_action", [entry])
+	_show_action_mark(entry)
+	return entry
+
+
+# The actions are picked rather than typed, and an entry naming one the list does
 # not carry keeps it, appended after the list rather than rewritten (place_form's
 # rule for a space).
-func _fill_actions(entry: Dictionary) -> void:
-	action_option.clear()
-	action_option.add_item(NO_ACTION_TEXT)
-	action_option.set_item_metadata(0, "")
-	var action = str(entry.get("action", ""))
+func _fill_action_picker(picker: OptionButton, action: String) -> void:
+	picker.clear()
+	picker.add_item(NO_ACTION_TEXT)
+	picker.set_item_metadata(0, "")
 	var chosen = 0
 	for known in Actions.ACTIONS:
-		action_option.add_item(str(known))
-		action_option.set_item_metadata(action_option.get_item_count() - 1, str(known))
+		picker.add_item(str(known))
+		picker.set_item_metadata(picker.get_item_count() - 1, str(known))
 		if str(known) == action:
-			chosen = action_option.get_item_count() - 1
+			chosen = picker.get_item_count() - 1
 	if action != "" and chosen == 0:
-		action_option.add_item(action)
-		action_option.set_item_metadata(action_option.get_item_count() - 1, action)
-		chosen = action_option.get_item_count() - 1
-	action_option.select(chosen)
+		picker.add_item(action)
+		picker.set_item_metadata(picker.get_item_count() - 1, action)
+		chosen = picker.get_item_count() - 1
+	picker.select(chosen)
 
 
 # What the action's own rule says about the entry as it stands, marked beside the
 # picker: the document refuses the same thing when the window is kept, so the mark
-# is early news rather than the rule.
-func _show_action_mark(action: String) -> void:
-	var errors = Actions.errors(action, _lines_of(params_edit),
+# is early news rather than the rule. A row saying no action is not marked - the
+# row is not an action, and pressing Add action and moving on is not a refusal
+# (place_form's rule for a choice).
+func _show_action_mark(entry: Dictionary) -> void:
+	var mark = entry["mark"]
+	var action = _action_of(entry)
+	if action == "":
+		mark.text = ""
+		mark.visible = false
+		return
+	var errors = Actions.errors(action, _lines_of(entry["params"]),
 		_read_replies(), "entry")
-	action_mark.text = "" if errors.empty() else str(errors[0])
-	action_mark.visible = not errors.empty()
+	mark.text = "" if errors.empty() else str(errors[0])
+	mark.visible = not errors.empty()
+
+
+# What one action row's picker says: the verb it picked, or "" where it says no
+# action at all.
+func _action_of(entry: Dictionary) -> String:
+	var picker = entry["action"]
+	if picker == null or picker.selected < 0:
+		return ""
+	return str(picker.get_item_metadata(picker.selected))
+
+
+func _update_action_count() -> void:
+	if action_count != null:
+		action_count.text = "%d %s" % [action_rows.size(),
+			"action" if action_rows.size() == 1 else "actions"]
 
 
 # The reply rows: what they say, where they lead and whether they lead anywhere at
@@ -661,22 +758,42 @@ func _take_entry() -> void:
 		return
 	var entry = working[selected]
 	entry["text"] = text_edit.text
-	var action = ""
-	if action_option.selected >= 0:
-		action = str(action_option.get_item_metadata(action_option.selected))
-	if action == "":
-		entry.erase("action")
-	else:
-		entry["action"] = action
-	entry["action_params"] = _lines_of(params_edit)
+	var actions = []
+	for row in action_rows:
+		var verb = _action_of(row)
+		if verb == "":
+			continue
+		# The rest of the action goes back as it came: a `requires` the form does not
+		# draw is not this form's to drop.
+		var action = row["held"].duplicate(true)
+		action["action"] = verb
+		action["action_params"] = _lines_of(row["params"])
+		actions.append(action)
+	# An entry stating no action states no actions, and states it one way: the list.
+	entry["actions"] = actions
+	entry.erase("action")
+	entry.erase("action_params")
 	entry["options"] = _read_replies()
 
 
-func _on_action_picked(_index := 0) -> void:
-	var action = ""
-	if action_option.selected >= 0:
-		action = str(action_option.get_item_metadata(action_option.selected))
-	_show_action_mark(action)
+func _on_action_picked(_index: int, row: Dictionary) -> void:
+	_show_action_mark(row)
+	_on_changed()
+
+
+func _on_add_action() -> void:
+	if working.empty():
+		return
+	_add_action_row("", [], {})
+	_update_action_count()
+	_on_changed()
+
+
+func _on_remove_action(row: Dictionary) -> void:
+	action_rows.erase(row)
+	action_box.remove_child(row["line"])
+	row["line"].queue_free()
+	_update_action_count()
 	_on_changed()
 
 

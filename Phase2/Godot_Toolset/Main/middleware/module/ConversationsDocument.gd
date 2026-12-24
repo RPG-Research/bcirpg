@@ -8,10 +8,12 @@
 #	here declares the conversations section, and a save from a stale revision
 #	merges when another writer changed another section meanwhile.
 #	A definition is `{id, entries}`: its id the dialogue's resref and its entries
-#	what the player hears. An entry is `{id, text, action, action_params,
-#	options}`, its id `<resref>_eNN`; an entry's option is `{label, goto?,
-#	requires?}`, its goto naming another entry of the same conversation and its
-#	absence ending the talk. A space offers a conversation with an option's
+#	what the player hears. An entry is `{id, text, actions, options}`, its id
+#	`<resref>_eNN`, and what reading it does is the same ordered list of actions a
+#	space states - a line that says its words and nothing else being one ShowText
+#	(ModuleActions.list_of); an entry's option is `{label, goto?, requires?}`, its
+#	goto naming another entry of the same conversation and its absence ending the
+#	talk. A space offers a conversation with an option's
 #	`conversation` and an optional `entry` naming which entry it opens on; a
 #	person carries one by the same resref, on the placement or the definition.
 #	The record is referred to by its resref everywhere, so renaming one rewrites
@@ -81,8 +83,7 @@ func add_conversation(doc: Dictionary, resref: String) -> Dictionary:
 		"entries": [{
 			"id": next_entry_id(doc, name),
 			"text": "",
-			"action": "ShowText",
-			"action_params": [],
+			"actions": [{"action": "ShowText", "action_params": []}],
 			"options": [{"label": NEW_CONVERSATION_REPLY}],
 		}],
 	})
@@ -236,7 +237,6 @@ func errors(doc: Dictionary) -> Array:
 			continue
 		errors.append_array(_entries_errors(entries, path + ".entries", space_ids,
 			_other_entry_ids(doc, str(id))))
-	errors.append_array(_offered_from_errors(doc))
 	return errors
 
 
@@ -375,24 +375,85 @@ func _entries_errors(entries: Array, path: String, space_ids: Array,
 			ids[id] = true
 		if entry.has("text") and typeof(entry["text"]) != TYPE_STRING:
 			errors.append(epath + ".text: not a string")
-		if entry.has("action") and (typeof(entry["action"]) != TYPE_STRING
-				or entry["action"] == ""):
-			errors.append(epath + ".action: not a non-empty string")
-		var params = entry.get("action_params")
-		if entry.has("action_params"):
-			if typeof(params) != TYPE_ARRAY:
-				errors.append(epath + ".action_params: not an array")
-			else:
-				for i in range(params.size()):
-					if typeof(params[i]) != TYPE_STRING:
-						errors.append(epath + ".action_params[%d]: not a string" % i)
 		var options = entry.get("options")
+		# What reading the line does, in the game's own words and in the same shape a
+		#	space states it (RegionsDocument._actions_errors): an entry may state no
+		#	action at all, which is saying its words and nothing else.
+		errors.append_array(_actions_errors(entry, epath, options))
 		if typeof(options) != TYPE_ARRAY:
 			errors.append(epath + ".options: missing or not an array")
 			continue
 		for o in range(options.size()):
 			_option_errors(options[o], "%s.options[%d]" % [epath, o], known, errors)
-		errors.append_array(Actions.errors(entry.get("action"), params, options, epath))
+	return errors
+
+
+#FUNCTION: What reading a line does, as the document states it
+#Params: the entry, its path, the replies it offers, and whether it has to state an
+#	action at all
+#Returns: the errors, in the game's words (ModuleDocument._validate_actions)
+#Notes: The same rule RegionsDocument keeps for a space, since an entry is played as
+#	a space: `actions` is an ordered list of {action, action_params, requires?} which
+#	the game runs one after the other, and the older spelling is one action in
+#	`action` and `action_params`, read as the one-element list it always meant
+#	(Actions.list_of). An entry need not state one - a line saying its words and
+#	nothing else is ShowText - so the verb is required of a space and not of it.
+func _actions_errors(entry: Dictionary, path: String, options) -> Array:
+	var errors = []
+	if entry.has("actions") and (entry.has("action") or entry.has("action_params")):
+		errors.append(path + ": actions is the list spelling of action and action_params")
+		return errors
+	if entry.has("actions"):
+		var list = entry["actions"]
+		if typeof(list) != TYPE_ARRAY:
+			errors.append(path + ".actions: not an array")
+			return errors
+		for a in range(list.size()):
+			var at = "%s.actions[%d]" % [path, a]
+			var element = list[a]
+			if typeof(element) != TYPE_DICTIONARY:
+				errors.append(at + ": not an object")
+				continue
+			var verb = element.get("action")
+			if typeof(verb) != TYPE_STRING or verb == "":
+				errors.append(at + ".action: missing or not a non-empty string")
+				continue
+			var params = element.get("action_params", [])
+			if typeof(params) != TYPE_ARRAY:
+				errors.append(at + ".action_params: not an array")
+			else:
+				for i in range(params.size()):
+					if typeof(params[i]) != TYPE_STRING:
+						errors.append(at + ".action_params[%d]: not a string" % i)
+			if element.has("requires"):
+				errors.append_array(_requires_errors(element["requires"], at + ".requires"))
+			errors.append_array(Actions.errors(verb, params, options, at, path + ".options"))
+		return errors
+	# An entry stating no action says its words and nothing else, which is ShowText:
+	#	the verb is not required of it. The parameters it does state are still read,
+	#	because they are still a shape the game would have to make sense of.
+	if not entry.has("action"):
+		if not entry.has("action_params"):
+			return errors
+		var lone = entry["action_params"]
+		if typeof(lone) != TYPE_ARRAY:
+			errors.append(path + ".action_params: not an array")
+		else:
+			for i in range(lone.size()):
+				if typeof(lone[i]) != TYPE_STRING:
+					errors.append(path + ".action_params[%d]: not a string" % i)
+		return errors
+	var action = entry["action"]
+	if typeof(action) != TYPE_STRING or action == "":
+		errors.append(path + ".action: not a non-empty string")
+	var params = entry.get("action_params")
+	if typeof(params) != TYPE_ARRAY:
+		errors.append(path + ".action_params: not an array")
+	else:
+		for i in range(params.size()):
+			if typeof(params[i]) != TYPE_STRING:
+				errors.append(path + ".action_params[%d]: not a string" % i)
+	errors.append_array(Actions.errors(action, params, options, path))
 	return errors
 
 
@@ -420,9 +481,9 @@ func _option_errors(option, path: String, known: Dictionary, errors: Array) -> v
 
 # A reply's condition, in the game's words (ModuleDocument._validate_requires),
 # the same rule RegionsDocument keeps for a space's choice: a person standing
-# here, and the flags the play-through carries. Several questions are `flags`,
-# one test for each, all of which must hold; asking the same thing both ways at
-# once is refused.
+# here, the flags the play-through carries, and whether the place has been shown
+# before this arrival. Several questions are `flags`, one test for each, all of
+# which must hold; asking the same thing both ways at once is refused.
 func _requires_errors(requires, path: String) -> Array:
 	var errors = []
 	if typeof(requires) != TYPE_DICTIONARY:
@@ -431,6 +492,8 @@ func _requires_errors(requires, path: String) -> Array:
 	if requires.has("occupant"):
 		if typeof(requires["occupant"]) != TYPE_STRING or requires["occupant"] == "":
 			errors.append(path + ".occupant: not a non-empty string")
+	if requires.has("visited") and typeof(requires["visited"]) != TYPE_BOOL:
+		errors.append(path + ".visited: not a bool")
 	if requires.has("flag") != requires.has("is"):
 		errors.append(path + ": flag and is are asked together or not at all")
 		return errors
@@ -470,22 +533,12 @@ func _flag_test_errors(test, path: String) -> Array:
 	return errors
 
 
-# The one-location rule: a conversation offered from two locations cannot have its
-# entries in both, and the engine resolves a choice against the location it is in.
-func _offered_from_errors(doc: Dictionary) -> Array:
-	var errors = []
-	var first = {}
-	for offered in _offerings(doc):
-		var conversation = str(offered["conversation"])
-		if not Conversations.holds(doc, conversation):
-			continue
-		var where = str(offered["region"]) + "/" + str(offered["location"])
-		if not first.has(conversation):
-			first[conversation] = where
-		elif first[conversation] != where:
-			errors.append(offered["path"] + ".conversation: '" + conversation
-				+ "' is offered from another location, and its entries can be in one")
-	return errors
+# A conversation may be offered from more than one location, and there is no rule
+# against it: a person a script sends into another area is spoken to where they
+# arrive, and the game gives each room that offers a talk its own copy of the
+# entries, named so that no two copies share an id
+# (ModuleDocument._build_location). What this section checks is the entries
+# themselves, and what RegionsDocument checks is where a choice leads.
 
 
 # Every space option in the document that offers a conversation, with the
