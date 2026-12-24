@@ -85,3 +85,8 @@ rect_min_size = Vector2( 78, 0 )
 min_value = 0.0
 max_value = 1000.0
 step = 1.0
+
+[node name="ItselfCheck" type="CheckBox" parent="VBox/ChargesRow"]
+text = "Spends the item"
+hint_tooltip = "Ticked, this use is the item's own last: the item is gone when the use comes off, whatever charges it holds - what a potion is drunk as
+Unticked, the use draws on the charges beside it, if any"

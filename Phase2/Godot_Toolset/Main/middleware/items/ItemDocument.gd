@@ -755,8 +755,16 @@ func _validate_uses(definition: Dictionary, path: String) -> Array:
 						errors.append_array(_validate_text(description[key], upath + ".description." + key))
 		if use.has("consumes"):
 			var consumes = use["consumes"]
-			if typeof(consumes) != TYPE_DICTIONARY:
-				errors.append(upath + ".consumes: not an object")
+			#The other form a cost is written in: `true` for a use that is the
+			#	thing's own last, which needs no pool and no stack - the instance
+			#	is taken when the use comes off (ItemSchemas.md §8, Game._spend_use).
+			#	A `false` states no cost at all, so it is refused rather than read
+			#	as one: a use that costs nothing leaves the field out.
+			if typeof(consumes) == TYPE_BOOL:
+				if not consumes:
+					errors.append(upath + ".consumes: false is not a cost; leave it out")
+			elif typeof(consumes) != TYPE_DICTIONARY:
+				errors.append(upath + ".consumes: not an object or true")
 			else:
 				if consumes.has("charges") and not _is_int(consumes["charges"]):
 					errors.append(upath + ".consumes.charges: not an int")

@@ -21,7 +21,9 @@
 #	    wearing a thing writes nothing into the sheet
 #	  * a use heals no further than health_max(), spends a pool, is refused with
 #	    its own empty words where the pool cannot pay, and takes the thing with it
-#	    when the last charge goes
+#	    when the last charge goes - and a use that is the thing's own last takes
+#	    the thing with no pool to count at all, which is what the converter writes
+#	    for a potion it met inside a chest
 #	  * a save and a load bring back the world's instances, what is carried, the
 #	    equipped flag, the charges spent and the hit points - and a loaded save
 #	    does not lay the module's provisions out again
@@ -114,9 +116,9 @@ func _run() -> void:
 			str(lantern.get("placement", {}).get("space", "")) == "hub",
 		"each with a name of the play's own and the placement the module gave it")
 	var chest = _thing_in(laid_out, "chest")
-	_check(_inside(chest).size() == 2,
+	_check(_inside(chest).size() == 3,
 		"and what a container starts with is kept inside it, one record per thing the module put there")
-	_check(_inside(chest).size() == 2 and not _inside(chest)[0].has("placement"),
+	_check(_inside(chest).size() == 3 and not _inside(chest)[0].has("placement"),
 		"with no placement of their own, the chest being where they are")
 	_check(str(_inside(chest)[0].get("charges_current", -1)) == str(POTION_MAX),
 		"and a pool of the charges its definition states, taken when the play laid it out")
@@ -173,14 +175,14 @@ func _run() -> void:
 	yield(get_tree(), "idle_frame")
 	_check(_text_of(game).find("You open a chest.") == 0,
 		"opening it is answered in the game's words where the module wrote none")
-	_check(_text_of(game).find(SEE_LINE + "a potion and a ring.") >= 0,
+	_check(_text_of(game).find(SEE_LINE + "a potion, a ring and a flask.") >= 0,
 		"and reads out what is inside it, as the room reads out what is in it")
 	_check(_has_option(game, "Take a ring"),
 		"offering each thing the module said a player may carry off")
 	_press(game, "Take a ring")
 	yield(get_tree(), "idle_frame")
 	_check(_text_of(game) == "You take a ring.", "and taking one out of it says so")
-	_check(_inside(_thing_in(_records_in("hub"), "chest")).size() == 1,
+	_check(_inside(_thing_in(_records_in("hub"), "chest")).size() == 2,
 		"the chest the player was looking in holding one thing fewer")
 	_check(_thing_in(_inventory(), "ring").size() != 0,
 		"and the ring being what the character carries")
@@ -198,7 +200,7 @@ func _run() -> void:
 		"a thing with a use of its own is offered by name, and its page lists the module's verbs and the game's")
 	_press(game, "Take")
 	yield(get_tree(), "idle_frame")
-	_check(_text_of(game) == "You take a potion." and _inside(_thing_in(_records_in("hub"), "chest")).empty(),
+	_check(_text_of(game) == "You take a potion." and _inside(_thing_in(_records_in("hub"), "chest")).size() == 1,
 		"and the module's own potion comes out of the chest into the character's hands")
 	_press(game, "Back")
 	yield(get_tree(), "idle_frame")
@@ -291,6 +293,40 @@ func _run() -> void:
 	yield(get_tree(), "idle_frame")
 	_check(_thing_in(_inventory(), "scroll").size() != 0,
 		"and is still there after being asked twice, nothing counting it")
+	_press(game, "Back")
+	yield(get_tree(), "idle_frame")
+
+	# -- a use that is the thing's own last: the drink takes the flask with it
+	_press(game, "Back")
+	yield(get_tree(), "idle_frame")
+	_press(game, "a chest")
+	yield(get_tree(), "idle_frame")
+	_press(game, "Open")
+	yield(get_tree(), "idle_frame")
+	_press(game, "a flask")
+	yield(get_tree(), "idle_frame")
+	_check(_has_option(game, "Drink") and _has_option(game, "Take"),
+		"a thing the converter gave a verb for, and no pool and no words with it, offers that verb")
+	_press(game, "Take")
+	yield(get_tree(), "idle_frame")
+	_press(game, "Back")
+	yield(get_tree(), "idle_frame")
+	_press(game, "Back")
+	yield(get_tree(), "idle_frame")
+	_press(game, "Inventory")
+	yield(get_tree(), "idle_frame")
+	_press(game, "a flask")
+	yield(get_tree(), "idle_frame")
+	_press(game, "Drink")
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == "You drink a flask.",
+		"drinking it is answered in the game's words, the definition writing none for it")
+	_check(_thing_in(_inventory(), "flask").empty(),
+		"and the thing a use spends is spent by it, no pool having to run out first")
+	_press(game, "Back")
+	yield(get_tree(), "idle_frame")
+	_check(not _has_option(game, "a flask"),
+		"so there is nothing left to ask a second time, the page having stopped listing it")
 	_press(game, "Back")
 	yield(get_tree(), "idle_frame")
 
@@ -553,8 +589,8 @@ func _inside(record: Dictionary) -> Array:
 
 
 # A module written for the test: one room holding a thing to carry off, a thing
-#	the module left as furniture, a chest with a potion and a ring inside it, a
-#	shield, a blade and a scroll; a yard with nothing in it, which is where a
+#	the module left as furniture, a chest with a potion, a ring and a flask inside
+#	it, a shield, a blade and a scroll; a yard with nothing in it, which is where a
 #	thing put down is left; and a fight.
 func _write_module() -> String:
 	Directory.new().make_dir_recursive(DIR)
@@ -584,6 +620,7 @@ func _write_module() -> String:
 							{"id": "chest", "takeable": false, "contents": [
 								{"id": "potion", "takeable": true},
 								{"id": "ring", "takeable": true},
+								{"id": "flask", "takeable": true},
 							]},
 							{"id": "shield", "takeable": true},
 							{"id": "blade", "takeable": true},
@@ -604,7 +641,7 @@ func _write_module() -> String:
 			{"id": "door", "name": {"default": "a door"}},
 			{"id": "chest", "name": {"default": "a chest"},
 				"description": {"default": "A chest with things in it."},
-				"aspects": {"container": {"slots": 2}},
+				"aspects": {"container": {"slots": 3}},
 				"uses": [{"id": "open"}]},
 			{"id": "potion", "name": {"default": "a potion"},
 				"aspects": {"charges": {"max": POTION_MAX}},
@@ -625,6 +662,13 @@ func _write_module() -> String:
 						"consumes": {"charges": DRAIN_COST}},
 				]},
 			{"id": "ring", "name": {"default": "a ring"}},
+			#A thing whose use is the thing's own last, and which states no pool:
+			#	what the converter writes for a potion it met inside a chest, where
+			#	the source's own numbers are not carried (nwn_to_module.py,
+			#	VERBS_BY_KIND). Nothing here says what drinking it does, so the game
+			#	answers in its own words - and the drink takes the flask with it.
+			{"id": "flask", "name": {"default": "a flask"},
+				"uses": [{"id": "drink", "consumes": true}]},
 			{"id": "scroll", "name": {"default": "a scroll"},
 				"uses": [{"id": "read",
 					"description": {"success": {"default": "You read the scroll aloud."}}}]},

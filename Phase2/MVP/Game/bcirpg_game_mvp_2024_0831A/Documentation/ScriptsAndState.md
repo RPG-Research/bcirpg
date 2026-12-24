@@ -530,10 +530,7 @@ to do, so the same work says how any of the rest is offered and where each of th
   stands and offered as `Examine` (where the author wrote words), `Open` and `Bash` beside it; the
   fruit tree, `Examine` and `Bash`; and the tracks, `Examine` alone — the one thing whose words came
   from the converter rather than from the author, and the one box it read as words instead of
-  carrying it as a verb (`WORDS` and `READ_AS_WORDS`, §2). The module now offers a twelfth, which
-  the conversion is not responsible for: the shield this tool authored and placed in the Great Hall
-  (§9), described the way the author described his own, so a room offers looking at it and nothing
-  else — a thing to take and wear rather than a reply the source wrote. Three of those are scenery, in the
+  carrying it as a verb (`WORDS` and `READ_AS_WORDS`, §2). Three of those are scenery, in the
   document only because the author made something of them (§2): the door in the scrub is offered as
   `Examine a stone door` **and** as the way north, which is what it is; the six other trees of
   its resref in the module's other areas are prose, since nobody wrote about those; and the tracks
@@ -728,9 +725,7 @@ to do, so the same work says how any of the rest is offered and where each of th
   all, each with the replies the module has for it —
   the eight containers and the door opened and bashed, the tree bashed, the tracks looked at and
   nothing else, their box being the one the converter read as words rather than carried as a verb
-  (`READ_AS_WORDS`) — every use of them wordless, for `Game.NOTHING_YET` to answer; and, beside
-  those eleven, the one thing the conversion did not put there — the shield this tool authored and
-  placed in the Great Hall (§9), looked at and nothing else, which is the twelfth a room offers. And, on top of all of that, the dog: that its conversation's own
+  (`READ_AS_WORDS`) — every use of them wordless, for `Game.NOTHING_YET` to answer. And, on top of all of that, the dog: that its conversation's own
   scripts came through the converter — the two `Talk to Dog` options and the condition each asks,
   the two openings they go to, the `SetFlag` of `WeMet` standing on the space the animal whimpers
   on, three of the conversation's four endings carrying `MovePerson` of the animal and the fourth
@@ -831,13 +826,13 @@ to do, so the same work says how any of the rest is offered and where each of th
   same screen again — found two holders in from the room, and left by the same `Back`. None of those
   screens is a place either, and none writes a save.
   `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . res://test_scripts/examine_test.tscn`
-- `test_scripts/inventory_test.gd` and its scene — 76 checks on what a character carries and what
+- `test_scripts/inventory_test.gd` and its scene — 80 checks on what a character carries and what
   it does for them, played rather than read (§9): a module written for the test holds a room with a
-  lantern, a door, a chest, a shield, a blade and a scroll, the chest holding two things, and the
+  lantern, a door, a chest, a shield, a blade and a scroll, the chest holding three things, and the
   character is the test's own (BFRPG, fifty percentiles and a Health of 22). A new game is where
   the module's provisions become the play's own things — one instance per provision, what a
-  container holds placed inside the container's instance, one `takeable` thing among the four the
-  module left as furniture, and the room reading all six out — and a save written before this
+  container holds placed inside the container's instance, the four of the six the module marked a
+  player's to carry off, and the room reading all six out — and a save written before this
   feature changes nothing: a save with nothing in its `instances` opens with nothing, and no
   loaded save lays the provisions out a second time. Take is offered on the thing the module marked
   a player's to carry off and on each line of what the chest holds, never on the door; it moves the
@@ -851,9 +846,10 @@ to do, so the same work says how any of the rest is offered and where each of th
   nothing: `player_capabilities` and the `Defense` `set_defense()` derives are the same before and
   after equipping, unequipping and a save. Drinking the potion heals no further than
   `health_max()`, spends a charge, and is refused in the use's own `empty` words where there is
-  none; a `consumes` use takes the instance with the last charge. And a save and a load bring back
-  the world's instances, what is carried, the `equipped` flag, the charges spent and the hit
-  points, with the room saying exactly what was left in it.
+  none; a use written `consumes: true` — the flask, which is the shape the converter writes for a
+  potion it met inside a chest — takes the thing itself instead, charges or none. And a save and a
+  load brings back the world's instances, what is carried, the `equipped` flag, the charges spent
+  and the hit points, with the room saying exactly what was left in it.
   `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . res://test_scripts/inventory_test.tscn`
 - `test_scripts/module_document_test.gd` — the reader's own checks, which now include the
   creatures section, the items section and a space's occupants and provisions: the records are
@@ -1212,15 +1208,26 @@ and `ItemSchemas.md` §12 is the same answer from the format's side.
   into its own file is the other half of #126 and is not here: `CharacterSchema.md`'s "the file is the
   character; a play borrows it" stands, with the one-writer rule that document already states.
 
-**What Tempestia gained.** One thing and one word, both the tool's: a **shield** standing in the Great
-Hall — the source ships none, and the converter writes only the container and plot aspects it can read
-— authored through the item wizard with a small `weapon.damage_modifier`, an `equip` aspect and the
-`defense` level beside it, and recorded in the module's own `_notes` as this tool's addition; and one
-**use** on one of the bath chest's potions, the thing the room already names ("a potion"), which the
-wizard could not draw before this work and can now (`ItemSchemas.md` §11 q25's writer, `Main/
-screens/wizards/item_creation`). The rest of the request's items are the source's own: Sebastian's
-sack, the dinner chest, the barrels, the loot bags, every one of them a provision the play now stands
-up as a thing a player can take.
+**What Tempestia gained.** One word, and it is the converter's own rule rather than an author's
+addition: a **potion is drunk** (`nwn_to_module.py`, `VERBS_BY_KIND`). A thing the source put inside
+something carries no box of its own — an item in a chest is a resref and four words, and the `.uti` it
+names is in NWN's data files — so nothing in the source offers a potion a verb, and a potion a player
+could look at and not drink would be a misreading of a kind the source names plainly in its resref
+(`nw_it_mpotion*`, the same series `NAMES` reads "a potion"). The use is the thing's last
+(`consumes: true`), and what it does is not written, because how much a potion heals is in NWN's data
+files and the items subschema's units are undefined (#122). Everything else the request's items need
+is the source's own, and the form that writes a potion's use is the toolset's: `uses` were authorable
+before this work, with the charges a use spends drawn on the card beside the verb, and the card now
+draws the other form of a cost as well — the box that spends the item itself
+(`Main/screens/wizards/item_creation/use_card.gd`, `ItemSchemas.md` §8).
+
+**What the tool proves with is its own.** The shield the fight numbers are proved with is not in
+Tempestia and must not be: the source ships no shield, the converter writes only the container and
+plot aspects it can read, and a thing the tool added to a converted module would be dropped by the
+next run of the converter (`test_scripts/inventory_test.gd` writes its own module for this reason,
+the way `modules/Module_Demo_003_Loc.json` is a checked-in test module). So the shield is test data:
+`inventory_test`'s module holds one with a `weapon.damage_modifier`, an `equip` aspect and the
+`defense` level beside it, and the checks read the two tallies a fight rolls against it (§6 above).
 
 **What is not here.** Nothing *grants* or removes an item: `A_Params` still never names one, and a
 space that gives or takes a thing is §4 q7's door (the same arrival mechanism a person would use).

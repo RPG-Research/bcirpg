@@ -72,6 +72,18 @@ END_SCRIPT_PLACEHOLDER = "nw_walk_wp"          # fired when a conversation ends
 EMPTY_LINE_TEXT = "…"                     # a space may hold an empty text
 CONTINUE_LABEL = "[Continue]"                  # a label may not be empty
 
+# The source's own words about the machine it ran on. NWN's engine opens a map on
+# 'M' and an inventory on 'I', and this play has neither key nor either screen, so
+# a sentence telling the player to press one is about the original's interface
+# rather than about the adventure. The sentence is dropped and the drop reported;
+# the author's own words either side of it stand. Written out rather than matched
+# by pattern, because the module uses the word for other things - "the woods
+# continue to press around you" - and a rule reaching those would be a rule for
+# whatever happens to mention a key.
+KEYS_THE_PLAY_HAS_NOT = (
+    "To open your map, press 'M' and press 'I' to open up your inventory.",
+)
+
 # The events a script on a thing would start its conversation from: a door's
 #   failed open or its click while open, a placeable's use. Nothing else plays a
 #   Conversation field, so a thing with none of these set carries a line the
@@ -955,6 +967,20 @@ def _verbs_the_source_offers(thing, kind):
     return verbs
 
 
+def _use_from_the_kind(resref):
+    """The use a thing is given because of the kind of thing it is - a copy of
+    VERBS_BY_KIND's entry for the resref's kind, or None where no kind claims it.
+
+    A copy, so that a definition the catalogue appends it to owns its own
+    record: the table is read once per run and a document must not be able to
+    write back into it.
+    """
+    for prefix in sorted(VERBS_BY_KIND):
+        if str(resref or "").startswith(prefix):
+            return dict(VERBS_BY_KIND[prefix])
+    return None
+
+
 def _thing_id(thing, by_resref):
     """The definition a placed thing was placed from: (id, and whether the module
     holds that definition).
@@ -982,7 +1008,7 @@ def _thing_id(thing, by_resref):
     return _safe_id(resref or thing.get("Tag")), False
 
 
-def _placement(thing, by_resref, report):
+def _placement(thing, by_resref, report, carried=False):
     """A placed thing as a provision: the definition it names, and what it holds.
 
     The shape is the one ModuleSchemas.md §4 states for a provision, and it is
@@ -1106,7 +1132,7 @@ def _person(creature, name, conversation, by_resref, creature_by_resref, report)
         person["name"] = name
     if conversation:
         person["conversation"] = conversation
-    held = [_placement(thing, by_resref, report) for thing in creature.get("contents", [])]
+    held = [_placement(thing, by_resref, report, True) for thing in creature.get("contents", [])]
     if held:
         person["provisions"] = held
     return person
@@ -1252,6 +1278,38 @@ WORDS = {
 # the words about the tracks themselves, which is what the author's scene says
 # and what WORDS keeps for it.
 READ_AS_WORDS = {"tracks": "use"}
+
+
+# What a thing is asked to do because of the kind of thing it is, where the
+# source ships no blueprint to carry a box of its own - keyed by the beginning of
+# the resref, since a kind rather than one thing is what this is about.
+#
+# The boxes a placement carries are the area object's, and this tool reads them
+# wherever the area placed the thing (`_verbs_the_source_offers`). What a source
+# put *inside* something carries no box at all: an item in a chest is a
+# TemplateResRef and four words, and the .uti it names is in NWN's data files
+# rather than in the module, so a converted potion would be a name a room offers
+# to look at and nothing else. But the kind is not in doubt - the source's own
+# palette names its potions `nw_it_mpotion*`, which is exactly how NAMES reads a
+# potion out of the resref - and a potion a player cannot drink is a potion this
+# tool has misread rather than one the source withheld.
+#
+# So a kind here is given a use, and the use is the thing's last: `consumes` is
+# stated as true, because a potion is not a thing with charges to spare but the
+# thing its own use spends (ItemSchemas.md §8), and a potion that stayed in the
+# inventory after being drunk would be a thing the game got wrong. How much a
+# potion heals is a number of the source's, which this tool carries for no
+# placement (the run counts them, #122), so the verb and its spending are
+# stated and the effect waits: the drink is offered, it comes off, and the thing
+# goes.
+#
+# What a kind is given is added to a definition that does not state that verb
+# already, so a potion an area placed itself - which carries the area's own boxes
+# as its uses - is offered those and the drink beside them. The run reports every
+# definition this table gave a use to (verbs_from_the_kind).
+VERBS_BY_KIND = {
+    "nw_it_mpotion": {"id": "drink", "consumes": True},
+}
 
 
 # What the scripts on a conversation do, where this tool has to say it for the
@@ -1711,6 +1769,22 @@ def _catalogue(blueprints, contents, report):
             definitions[identifier]["uses"] = [{"id": verb} for verb in verbs]
             report["verbs_from_the_source"] += 1
 
+    # The verb the kind of thing a definition is carries, where no box does
+    # (VERBS_BY_KIND): a potion the source put in a chest is drunk, its resref
+    # naming the kind and the module shipping no blueprint to say so. Read here,
+    # where every definition and every resref are both known, and beside the
+    # boxes above so that a potion an area placed carries both.
+    for resref in sorted(by_resref):
+        use = _use_from_the_kind(resref)
+        definition = definitions.get(by_resref[resref])
+        if use is None or definition is None:
+            continue
+        stated = definition.setdefault("uses", [])
+        if any(str(existing.get("id")) == use["id"] for existing in stated):
+            continue
+        stated.append(dict(use))
+        report["verbs_from_the_kind"] += 1
+
     # The words the script behind a use would have said, where the scene says
     # them plainly enough that this tool can (WORDS). Most uses have none.
     _words_from_the_table(definitions, report)
@@ -1867,6 +1941,23 @@ def _object_label(obj, dialogue):
     return _opening_line(dialogue)
 
 
+def _without_keys_the_play_has_not(text, report):
+    """The line as this play can say it: the source's key-hints taken out.
+
+    Only the sentences written out in KEYS_THE_PLAY_HAS_NOT go, so a line of the
+    author's own that happens to use the word stands. The drop closes the gap it
+    leaves and keeps the line breaks the line had, since a line may be several.
+    """
+    out = str(text)
+    for sentence in KEYS_THE_PLAY_HAS_NOT:
+        if sentence not in out:
+            continue
+        report["key_hints_dropped"] += 1
+        out = "\n".join(
+            re.sub(r"[ \t]+", " ", line).strip()
+            for line in out.replace(sentence, "").split("\n"))
+    return out
+
 def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None,
                          conversation=""):
     """One dialogue as spaces, ids prefixed by `branch` so they stay unique
@@ -1951,7 +2042,7 @@ def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None,
     spaces = []
     reached = set()
     for i, entry in enumerate(dialogue["entries"]):
-        text = entry["text"]
+        text = _without_keys_the_play_has_not(entry["text"], report)
         if not text:
             report["empty_entry_texts"] += 1
             text = EMPTY_LINE_TEXT
@@ -1959,7 +2050,8 @@ def _conversation_spaces(dialogue, branch, back_goto, report, leaving=None,
         if entry["replies"]:
             for reply_index in entry["replies"]:
                 reply = dialogue["replies"][reply_index]
-                label = reply["text"] or CONTINUE_LABEL
+                label = (_without_keys_the_play_has_not(reply["text"], report)
+                         or CONTINUE_LABEL)
                 if not reply["text"]:
                     report["empty_reply_labels"] += 1
                 targets = [t for t in reply["targets"] if 0 <= t < len(dialogue["entries"])]
@@ -2061,6 +2153,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     report = {
         "areas": [], "dialogues": [], "creatures": [],
         "empty_entry_texts": 0, "empty_reply_labels": 0,
+        "key_hints_dropped": 0,
         "renamed_locations": [], "multi_target_replies": 0,
         "unreachable_entries": 0,
         "entry_area": "", "door_links": 0, "self_links": 0,
@@ -2103,6 +2196,10 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # (see _verbs_the_source_offers): how many definitions carry them, and the
         # things whose placements disagree about which they are.
         "verbs_from_the_source": 0, "verbs_two_ways": set(),
+        # The uses this tool gave a definition because of the kind of thing it
+        # is, no box being there to offer one (see VERBS_BY_KIND): a potion the
+        # source put inside something is drunk.
+        "verbs_from_the_kind": 0,
         # The uses this tool gave words to, the source's script not being here to
         # say them (see WORDS), listed as "definition/verb"; and the definitions
         # it gave the thing's own words to instead, whose box is then not carried
@@ -3011,6 +3108,9 @@ def main(argv=None):
         if report["unplaced_conversations"] else ""))
     print("  substituted: %d empty lines, %d empty labels"
           % (report["empty_entry_texts"], report["empty_reply_labels"]))
+    if report["key_hints_dropped"]:
+        print("  lines the source told the player to press a key in, dropped "
+              "because this play has no such key: %d" % report["key_hints_dropped"])
     if report["conversations_with_things"]:
         print("  conversations carried by a thing rather than a person: %d (%s)"
               % (len(report["conversations_with_things"]),
@@ -3126,6 +3226,13 @@ def main(argv=None):
     if report["verbs_from_the_source"]:
         print("  things the original offered a verb on besides looking at them, carried as "
               "the definition's own uses: %d definition(s)" % report["verbs_from_the_source"])
+    if report["verbs_from_the_kind"]:
+        print("  things this tool gave a verb to because of the kind of thing they are, the "
+              "source's own palette naming the kind (VERBS_BY_KIND): %d definition(s)"
+              % report["verbs_from_the_kind"])
+        print("      a potion is one of them: the source ships it inside something, where a "
+              "placement carries no box, and drinking it is its last - the thing goes, and "
+              "how much it does is the source's number, which is not carried (#122)")
     if report["words_from_the_table"]:
         print("  uses this tool gave words to, the source's script not being here to say "
               "them: %s" % ", ".join(sorted(report["words_from_the_table"])))

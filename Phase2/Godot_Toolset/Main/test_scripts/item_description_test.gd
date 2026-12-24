@@ -439,6 +439,21 @@ func _ready() -> void:
 	_check(written_uses[0]["effect"]["duration"]["raw"] == "one scene"
 		and written_uses[0]["resolution"]["kind"] == "check",
 		"while the parts of the use the card does not draw are left as they were")
+
+	# The two forms a cost has are one field, and the card draws both: the box is
+	#	the thing itself, the spinner the charges drawn off a pool
+	#	(ItemSchemas.md §8, use_card.gd).
+	var own_last = uses[0]
+	_check(not own_last.itself_check.pressed,
+		"a use that costs charges is drawn with the item-itself box unticked")
+	own_last.itself_check.pressed = true
+	_check(form.record([])["uses"][0]["consumes"] == true,
+		"ticking it writes the other form: the use that is the thing's own last")
+	_check(not own_last.charges_spent_spin.editable,
+		"and puts the charges beside it out of reach, the two being one field")
+	own_last.itself_check.pressed = false
+	_check(form.record([])["uses"][0]["consumes"]["charges"] == 1,
+		"unticking it brings the charges back, held while the box was ticked")
 	uses[0].stat_edit.text = ""
 	uses[0].amount_edit.text = ""
 	uses[0].amount_backend_spin.value = 0

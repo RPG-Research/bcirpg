@@ -3,11 +3,17 @@
 #	what it costs, plus the button that removes this use.
 #	The card authors part of a use: the verb, the default text of the success
 #	message, the capabilities the use moves with the amount it moves them by, and
-#	the charges it spends. The genre overrides that message also carries, and
-#	anything else the use already had - resolution, skill_gate, the failure and
-#	empty texts, an effect's duration, a quantity it consumes - are held and
-#	written back untouched, so editing a use never loses what the form cannot
-#	show.
+#	what it costs - the charges it spends, or the item itself, which is the other
+#	form a cost is written in (ItemSchemas.md §8). The genre overrides that
+#	message also carries, and anything else the use already had - resolution,
+#	skill_gate, the failure and empty texts, an effect's duration, a quantity it
+#	consumes - are held and written back untouched, so editing a use never loses
+#	what the form cannot show.
+#
+#	The item-itself box and the charge spinner are one field's two forms: the box
+#	ticked writes `consumes` as true and the spinner is left as it stands but
+#	unread, and unticking it writes the charges back, or the held quantity where
+#	the use had one and no charges are drawn.
 
 extends PanelContainer
 
@@ -19,6 +25,7 @@ onready var stat_edit = get_node("VBox/StatRow/StatEdit")
 onready var amount_edit = get_node("VBox/AmountRow/AmountEdit")
 onready var amount_backend_spin = get_node("VBox/AmountRow/AmountBackendSpin")
 onready var charges_spent_spin = get_node("VBox/ChargesRow/ChargesSpentSpin")
+onready var itself_check = get_node("VBox/ChargesRow/ItselfCheck")
 onready var remove_button = get_node("VBox/VerbRow/RemoveButton")
 
 var preserved = {}
@@ -26,6 +33,7 @@ var preserved = {}
 
 func _ready() -> void:
 	remove_button.connect("pressed", self, "_on_remove_pressed")
+	itself_check.connect("toggled", self, "_on_itself_toggled")
 
 
 func load_use(use: Dictionary) -> void:
@@ -46,6 +54,7 @@ func load_use(use: Dictionary) -> void:
 	amount_edit.text = ""
 	amount_backend_spin.value = 0
 	charges_spent_spin.value = 0
+	itself_check.pressed = false
 	var effect = preserved.get("effect", {})
 	if typeof(effect) == TYPE_DICTIONARY:
 		var stats = effect.get("stats", [])
@@ -59,9 +68,15 @@ func load_use(use: Dictionary) -> void:
 			amount_edit.text = str(amount.get("raw", ""))
 			if _is_number(amount.get("backend")):
 				amount_backend_spin.value = int(amount["backend"])
-	var consumes = preserved.get("consumes", {})
-	if typeof(consumes) == TYPE_DICTIONARY and _is_number(consumes.get("charges")):
-		charges_spent_spin.value = int(consumes["charges"])
+	var consumes = preserved.get("consumes")
+	if typeof(consumes) == TYPE_BOOL:
+		itself_check.pressed = consumes
+	else:
+		if typeof(consumes) == TYPE_DICTIONARY and _is_number(consumes.get("charges")):
+			charges_spent_spin.value = int(consumes["charges"])
+	#Called rather than signalled, so the spinner follows the box whether or not
+	#	the tree has run this card's _ready yet.
+	_on_itself_toggled(itself_check.pressed)
 
 
 func record() -> Dictionary:
@@ -142,10 +157,17 @@ func _write_effect(use: Dictionary) -> void:
 
 #FUNCTION: What the use costs, written back (internal)
 #Params: the use being recorded
-#Notes: Only the charges are drawn; a quantity consumed needs a stackable item,
-#	which is a field no form draws yet, so it is held as the file had it and the
-#	form refuses a use that spends charges from an item with no pool.
+#Notes: The two forms a cost has, and the card draws both: the item itself, which
+#	is `consumes` stated as true and what a potion is written with, and the charges
+#	drawn from a pool. A quantity consumed needs a stackable item, which is a field
+#	no form draws yet, so it is held as the file had it and the form refuses a use
+#	that spends charges from an item with no pool - and the box ticked over it is
+#	the card's own statement about the whole of what the use costs, so the held
+#	quantity goes with it.
 func _write_consumes(use: Dictionary) -> void:
+	if itself_check.pressed:
+		use["consumes"] = true
+		return
 	var consumes = _object(use, "consumes")
 	var charges = int(charges_spent_spin.value)
 	if charges != 0:
@@ -156,6 +178,14 @@ func _write_consumes(use: Dictionary) -> void:
 		use.erase("consumes")
 	else:
 		use["consumes"] = consumes
+
+
+#FUNCTION: The charges field, following the item-itself box (internal)
+#Notes: The two are one field's forms, so the spinner is left out of reach while
+#	the box is ticked rather than being allowed to say two things at once. Its
+#	number is kept, so unticking brings back what the author last entered.
+func _on_itself_toggled(pressed: bool) -> void:
+	charges_spent_spin.editable = not pressed
 
 
 #FUNCTION: The object under a key, made if it is missing (internal)

@@ -1579,7 +1579,9 @@ func _use_can_resolve(use: Dictionary) -> bool:
 #	use costs
 #Notes: A thing with no charges of its own - a definition with no `charges`
 #	aspect - is never spent: nothing counts it, so nothing can run out
-#	(_definition_charges).
+#	(_definition_charges). Nor is a use that is the thing's own last: there is no
+#	second use to refuse, because the first one took the thing off the character
+#	(_use_is_the_thing).
 func _use_is_spent(record: Dictionary, use: Dictionary) -> bool:
 	if not ItemInstance.is_number(record.get("charges_current")):
 		return false
@@ -1590,7 +1592,9 @@ func _use_is_spent(record: Dictionary, use: Dictionary) -> bool:
 #Params: the use
 #Returns: what its `consumes.charges` states, or one where it states no cost
 #Notes: One is the cost of a use that draws on a pool and says nothing more
-#	(ItemSchemas.md §8 states `consumes.charges` for the uses that cost more).
+#	(ItemSchemas.md §8 states `consumes.charges` for the uses that cost more). A
+#	use that is the thing's own last costs no charges and is not asked for any
+#	(_use_is_the_thing), so a thing with no pool is not refused it by arithmetic.
 func _use_costs(use: Dictionary) -> int:
 	var consumes = use.get("consumes")
 	if typeof(consumes) != TYPE_DICTIONARY:
@@ -1598,6 +1602,21 @@ func _use_costs(use: Dictionary) -> int:
 	if not ItemInstance.is_number(consumes.get("charges")):
 		return 1
 	return int(consumes["charges"])
+
+
+#FUNCTION: Whether a use is the thing's own last, rather than a draw on its pool
+#Params: the use
+#Returns: true where the use states `consumes` as true
+#Notes: ItemSchemas.md §8's other form of a cost, and the one a potion is
+#	written with: the use does not spend some of the thing, it spends the thing,
+#	and the thing is taken off the character when the use comes off whether it
+#	holds charges or none. Read as a real true rather than as whatever is
+#	truthy, so a module that wrote a string or a number here is offered the use
+#	and nothing is taken for it, which is the shape the schema refuses at all
+#	(ItemDocument's own check).
+func _use_is_the_thing(use: Dictionary) -> bool:
+	var consumes = use.get("consumes")
+	return typeof(consumes) == TYPE_BOOL and consumes
 
 
 #FUNCTION: Apply what a use does to the play
@@ -1636,15 +1655,24 @@ func _amount_of(written) -> int:
 #FUNCTION: Spend what a use costs
 #Params: the holder the page is on, the record, the id of its definition, and the
 #	use
-#Returns: Nothing; the record's pool is spent, and the thing is taken off the
-#	character when the last of it goes
+#Returns: Nothing; something is spent - the record's pool, the thing itself, or
+#	both - and the thing is taken off the character when it is gone
 #Notes: The pool is the definition's `charges.max`, held on the instance as what
 #	is left of it (charges_current), because what a play spends is the play's. A
 #	thing whose last charge has just gone is gone: it is not a thing with no
 #	charges left but a spent thing (ItemSchemas.md §8, §5's instance, which a
 #	save does not keep for nothing).
+#
+#	A use that states `consumes` as true is the thing's own last, and that is the
+#	whole of what it costs: a potion is drunk, and the potion goes. A thing the
+#	module also gave a pool is gone with it, whatever the pool still held - the
+#	use spent the thing rather than a charge of it, and what a gone thing holds
+#	is not a number a save has any use for.
 func _spend_use(holder: Dictionary, record: Dictionary, definition_id: String,
 		use: Dictionary) -> void:
+	if _use_is_the_thing(use):
+		_take_record(holder, definition_id)
+		return
 	if not ItemInstance.is_number(record.get("charges_current")):
 		return
 	var left = int(record["charges_current"]) - _use_costs(use)

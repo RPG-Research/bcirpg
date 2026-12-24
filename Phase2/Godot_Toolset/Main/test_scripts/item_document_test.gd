@@ -208,6 +208,38 @@ func _run() -> void:
 	api.definitions_of(bad_charges).append(uncharged)
 	_check(not api.validate(bad_charges, true).empty(), "charge consumption requires a charges aspect")
 
+	# The other form a cost is written in: `true` is a use that is the thing's own
+	#	last, which spends the thing and not a pool or a stack
+	#	(ItemSchemas.md §8). It is accepted where a definition states neither,
+	#	because needing neither is the whole of what the form says; and the two
+	#	shapes that are not a cost are refused rather than read as one.
+	var its_own_last = api.empty_document()
+	var flask = _wand()
+	flask["id"] = "flask"
+	flask.erase("aspects")
+	flask["uses"][0]["consumes"] = true
+	api.definitions_of(its_own_last).append(flask)
+	_check(api.validate(its_own_last, true).empty(),
+		"a use that is the thing's own last needs neither a pool nor a stack")
+
+	var free_use = api.empty_document()
+	var free_flask = _wand()
+	free_flask["id"] = "flask"
+	free_flask["uses"][0]["consumes"] = false
+	api.definitions_of(free_use).append(free_flask)
+	_check(_same(api.validate(free_use, true),
+		["items.item_definitions[0].uses[0].consumes: false is not a cost; leave it out"]),
+		"and a `false`, which states no cost at all, is refused rather than read as one")
+
+	var odd_cost = api.empty_document()
+	var odd_flask = _wand()
+	odd_flask["id"] = "flask"
+	odd_flask["uses"][0]["consumes"] = "charges"
+	api.definitions_of(odd_cost).append(odd_flask)
+	_check(_same(api.validate(odd_cost, true),
+		["items.item_definitions[0].uses[0].consumes: not an object or true"]),
+		"as is anything else, the message naming the two shapes it can be")
+
 	# The two numbers a fight reads off what a character is wearing
 	# (ItemProjection): a flat damage modifier, which is a number of the fight's
 	# own scale rather than a notation, and a defence, which is a level like any

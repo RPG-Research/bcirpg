@@ -151,6 +151,7 @@ Dependency rules:
 | `uses[].description.failure` | `resolution.kind` is `check` or `contested` |
 | `uses[].consumes.charges` | aspect `charges` |
 | `uses[].consumes.quantity` | the item is `stackable` |
+| `uses[].consumes` as `true` | nothing: the use spends the thing itself, not a pool, so it needs neither `charges` nor `stackable` |
 | `uses[].skill_gate.skill`, `required_level`, `refusal` | `uses[].skill_gate` is present |
 | `skill_gate.required_level` | `skill_gate.skill` is set |
 | `skill_gate.refusal` | `skill_gate.skill` is set |
@@ -181,7 +182,7 @@ and a record that carries one of them anyway keeps it — see §6.
 | `uses[].resolution` | how the attempt is decided: `auto` always succeeds, `check` rolls against one of the character's capabilities, `contested` rolls against a target | defaults to `auto`. `auto` uses have no reachable failure, so the wizard should hide the *Failure* field for them, the same way *Damage Dice* hides without `weapon` |
 | `uses[].description` | the use description, as three messages: `success`, `failure`, `empty` | the wireframe's *Used Desc* is the success message alone. Each message is `{default, overrides[]}` like `name` (§7): the text names the item, so it varies with the genre. `failure` is only reachable when `resolution` is not `auto` |
 | `uses[].effect.stats[]`, `uses[].effect.amount` | stat impact of this use, [Affected Stats] + [(Bonus/Penalty)] | maps to `impact_target` + `impact_amount` |
-| `uses[].consumes` | what this use costs: charges or quantity | requires `charges` or `stackable` |
+| `uses[].consumes` | what this use costs | two forms. An object draws on what the thing holds: `{ "charges": n }` requires aspect `charges`, `{ "quantity": n }` requires `stackable`. `true` is a use that is the thing's own last — it spends the thing rather than a pool, and the instance is taken when the use comes off, whatever charges it still holds — so it requires neither, and its `empty` message is unreachable. `false` is refused: a use that costs nothing leaves the field out (§8) |
 | `weapon.damage` | damage, [Damage Dice] | written in `system` notation (§6) |
 | `weapon.damage_modifier` | [Damage Modifier] | |
 | `weapon.range.type` | melee / thrown / ranged, [Is Ranged?] | folded into the weapon so a potion cannot be ranged |
@@ -565,6 +566,37 @@ What a use entry still does not say is who a `contested` use targets, what happe
 when the attempt fails, and whether recharging or unloaded states get their own message — §11
 questions 15, 16, 19 and 20.
 
+**A use that is the thing's own last.** A cost is written one of two ways. An object draws on
+what the thing holds — `{ "charges": 1 }` from a pool, `{ "quantity": 1 }` from a stack, which
+is how all three uses in the example above pay. `true` instead spends the thing itself:
+
+```json
+{
+  "id": "draught_of_iron",
+  "name": { "default": "Draught of Iron" },
+  "uses": [
+    {
+      "id": "drink",
+      "resolution": { "kind": "auto" },
+      "description": { "success": { "default": "You drink it down; your limbs go hard and certain." } },
+      "consumes": true,
+      "effect": { "stats": ["Defense"], "amount": { "raw": "+2", "backend": null } }
+    }
+  ]
+}
+```
+
+A definition written that way needs neither `stackable` nor `charges`, which is the point of
+the form: what the thing **is** runs out, not what it holds. Its `empty` message is unreachable
+for the same reason — the character is never left holding the thing at zero, they have simply
+stopped holding it, so the use is not offered rather than refused for want of the item. This is
+what the converter writes for a potion the source shipped inside something (§5;
+`nwn_to_module.py`, `VERBS_BY_KIND`): a stocked NWN potion carries no box of its own, because a
+placement's boxes belong to the area object, and no blueprint that could state a verb — the
+resref names the kind of thing it is, and drinking it is its last. `false` is not a cost; a use
+that costs nothing leaves the field out, and the validator refuses `false` rather than reading
+it as a cost.
+
 **Per-use gates.** A use may carry its own `skill_gate`, in the same shape as the item's. A
 wand could be held by anyone and cast by few:
 
@@ -735,7 +767,7 @@ module document it writes.
 | 13 | `GAMES` has no editor in the toolset and can list systems with no converter. Should the wizard validate the system, or is the toolset out of scope for systems? | #120 |
 | 14 | ~~Does the MVP need an inventory at all, or do items stay as character-sheet capabilities? Nothing in play can hold or use one today (§12).~~ Done: it needs one. A play materialises the module's provisions into instances as it begins, the character holds a list of them, and the room's Inventory page takes, wears, uses and drops what is held (§12, `gamePlay/Game.gd`). The sheet still carries capabilities of its own — an imported item is flattened into one — while what a *worn* thing is worth is derived beside the sheet and never written into it (`ItemProjection`). The character file is not written back yet. | #120, #125 |
 | 15 | Should a use entry carry its own requirements and target? A per-use `skill_gate` is now proposed for the requirement half; who a `contested` use rolls against is still unspecified. | #120 |
-| 16 | `empty` is the message for a use that cannot be attempted. Does it cover only exhaustion, or also still-recharging and unloaded states — and does each want its own message? | #128 |
+| 16 | `empty` is the message for a use that cannot be attempted. Does it cover only exhaustion, or also still-recharging and unloaded states — and does each want its own message? A use written `consumes: true` never reaches it (§8): the thing is gone rather than held at zero, so the use stops being offered instead. | #128 |
 | 17 | ~~When do provisions materialise into instances: module load, first entry to the space, or first interaction? The save has to record which have (#127).~~ Done: when a game begins. `Game._materialise_provisions()` walks every space of the loaded module once, from `begin_new_game`, and a game resumed from a save does not come here at all — the save's `instances` is the truth for it, which is #127's record being the save's own list rather than a flag per space, and is also what stops a provision materialising twice. Nothing materialises later, so a thing a space gains mid-play has no way to appear yet: that is the `GrantItem` action's door (§1). | #125, #127 |
 | 18 | A per-module items file duplicates items used by several modules (arrow, coin). Add a shared catalogue resolved local-first, or accept the duplication? Under one file per module this becomes the only remaining reference between files, so it is the question the direction does not answer. | #120 |
 | 19 | Does a failed use consume its charge or quantity — a thrown flask that misses is still gone, while a wand that fails may keep its charge — and does the effect scale with the roll margin? | #122, #128 |
@@ -776,10 +808,14 @@ From the current MVP (`Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A`):
   it per line, so a chest can be emptied a stack at a time.
 - **A use does something.** `Game._use`. A use whose `resolution` is `auto` applies
   `effect.stats[]` + `effect.amount` (Health no further than the sheet's own value,
-  `health_max()`) and pays what it costs: `uses_current` down from the definition's
+  `health_max()`) and pays what it costs: `charges_current` down from the definition's
   `charges.max`, the use's own `empty` words where the pool has not got it, and the thing gone
-  where the pool empties. A use this game cannot resolve yet — `check`, `contested`, a
-  `skill_gate` the character does not clear — is said rather than pretended (#128's tail).
+  where the pool empties. A cost written `true` is the thing's own last instead (§8), and needs
+  no pool at all: the instance comes off the character, so a definition written that way needs
+  neither `charges` nor `stackable` — which is what the converter writes for a potion it met
+  inside a chest. A use this game cannot resolve yet — `check` or `contested`, a cost in units
+  of a stack, an effect on a stat this play-through keeps nothing of — is said rather than
+  pretended (#128's tail, #126).
 - **The projection.** `gamePlay/ItemProjection.gd` is §5's fifth layer in code: the
   capabilities a *worn* thing is worth, derived on demand and written nowhere. A `weapon` aspect
   projects a capability carrying `attack` (the character supplies its `score`, from the
@@ -839,9 +875,12 @@ capability by hand.
 The item schema's own fields are read beside the sheet now, all of them through an instance
 (§12): `weapon.damage_modifier` and `equip.defense.backend` as the two projections, `charges.max`
 for the pool an instance starts with, `uses[].effect.stats` + `amount` for what a use does and
-`uses[].consumes.charges` for what it costs, `equip` for whether a thing is worn at all,
+`uses[].consumes` for what it costs — `charges` or `quantity` off what the thing holds, or
+`true` for a use that is the thing's own last, which takes the instance with it and needs no
+pool to run out first (`Game._spend_use`) — `equip` for whether a thing is worn at all,
 `skill_gate.skill` for which capability a weapon is used with, `takeable` for whether the room
-offers Take, and `name`, `description`, `uses[].description` and `uses[].empty` as the words.
+offers Take, and `name`, `description`, `uses[].description` and `uses[].description.empty` as
+the words.
 
 Nothing reads `weapon.damage`, `range`, `equip.slot`, `impact_*`, `use_range`, `duration`,
 `recharge` or `reload`, nor `attack` on a sheet row — the forms write them and the game does not
