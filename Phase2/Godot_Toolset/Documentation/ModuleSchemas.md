@@ -172,7 +172,12 @@ choice to be there at all: `occupant`, the tag of a person who must be standing 
 `flag` with `is`, the number one of the play-through's own flags must equal. Both are optional — an
 option stating neither is offered always, which is every choice of a module written before the field
 existed — and the two flag fields are asked together or not at all, since a flag with nothing to
-compare it to would be a condition the reader has to invent an answer for. Nothing in the module
+compare it to would be a condition the reader has to invent an answer for. Asking several things at
+once is `flags`, a list of those tests every one of which must hold: it is what a converted
+conversation's openings are written as — each option states the whole of the state its opening
+belongs to, so exactly one of them is offered and which one does not depend on the order the choices
+are in — and a condition states `flags` or `flag` with `is`, never both, having otherwise two
+spellings and no rule for which stands. Nothing in the module
 defines the flag: a flag is the play-through's own, set as it goes by a space's `SetFlag`, and one
 nothing has set reads as 0, so a choice asking for it appears once the play has been somewhere that
 set it. A condition on a person is asked of the space the player is in, so a person who has moved on

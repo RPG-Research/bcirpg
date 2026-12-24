@@ -1826,8 +1826,11 @@ func _disable_dead_options() -> void:
 #	conversation is something done with somebody in the room, and a person the
 #	play-through has seen leave is no longer offered. A flag has to be the number
 #	the condition names, with a flag nothing has set reading as 0 - the way the
-#	original's GetLocalInt answers for one - so the two complementary conditions a
-#	converted conversation's openings carry let exactly one of them through.
+#	original's GetLocalInt answers for one. A condition asking several things -
+#	`flags`, one test for each - asks all of them, and one that does not hold is
+#	enough to leave the option out. That is what lets a converted conversation
+#	offer its openings one at a time with nothing ordering them: each option
+#	states the whole of the state its opening belongs to, so exactly one passes.
 func _option_offered(space: Locale, index: int) -> bool:
 	if index >= space.requires_array.size():
 		return true
@@ -1838,6 +1841,14 @@ func _option_offered(space: Locale, index: int) -> bool:
 		return false
 	if requires.has("flag"):
 		return _flag_value(str(requires["flag"])) == int(requires.get("is", 0))
+	var flags = requires.get("flags")
+	if typeof(flags) != TYPE_ARRAY:
+		return true
+	for test in flags:
+		if typeof(test) != TYPE_DICTIONARY:
+			continue
+		if _flag_value(str(test.get("flag", ""))) != int(test.get("is", 0)):
+			return false
 	return true
 
 

@@ -264,6 +264,40 @@ func _run() -> void:
 	var good_wound_read = ModuleDocument.load_path(_write("damage_player_one.json", good_wound))
 	_check(good_wound_read.ok, "one point of it is a wound a space can deal")
 
+	# A condition's own shape, in the game's words (Game._option_offered): one
+	#	question is `flag` with the number to compare it to, several at once are
+	#	`flags`, and a list of tests is the several-test spelling of the pair - so
+	#	the same question is never asked both ways at once, and a list is never
+	#	empty. The Shore_001 room's own option is where each of these is hung.
+	var wordless = base.duplicate(true)
+	_space_dict(wordless, "Shore_001")["options"][0]["requires"] = {"flag": "met"}
+	var wordless_read = ModuleDocument.load_path(_write("flag_no_number.json", wordless))
+	_check(not wordless_read.ok and
+		_mentions(wordless_read, ": flag and is are asked together or not at all"),
+		"a flag is asked after with the number to compare it to, or not at all")
+
+	var both_ways = base.duplicate(true)
+	_space_dict(both_ways, "Shore_001")["options"][0]["requires"] = \
+		{"flag": "met", "is": 1, "flags": [{"flag": "met", "is": 1}]}
+	var both_ways_read = ModuleDocument.load_path(_write("flag_both_ways.json", both_ways))
+	_check(not both_ways_read.ok and
+		_mentions(both_ways_read, ": flags is the several-test spelling of flag and is"),
+		"and the same question is not asked both ways at once")
+
+	var no_tests = base.duplicate(true)
+	_space_dict(no_tests, "Shore_001")["options"][0]["requires"] = {"flags": []}
+	var no_tests_read = ModuleDocument.load_path(_write("flags_empty.json", no_tests))
+	_check(not no_tests_read.ok and
+		_mentions(no_tests_read, ".flags: not a non-empty list of flag and is"),
+		"a condition asking several things asks at least one")
+
+	var two_tests = base.duplicate(true)
+	_space_dict(two_tests, "Shore_001")["options"][0]["requires"] = \
+		{"flags": [{"flag": "met", "is": 1}, {"flag": "keys", "is": 0}]}
+	var two_tests_read = ModuleDocument.load_path(_write("flags_two.json", two_tests))
+	_check(two_tests_read.ok,
+		"and asking several things at once, each with its own number, is a condition a module can carry")
+
 	# A document that cannot be used says why.
 	var missing = ModuleDocument.load_path(DIR + "/missing.json")
 	_check(not missing.ok and str(missing.errors[0]).find("does not exist") >= 0,

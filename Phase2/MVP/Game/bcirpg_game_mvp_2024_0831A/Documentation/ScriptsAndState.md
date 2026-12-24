@@ -323,7 +323,8 @@ The rules, and where each comes from:
   is opened, which is a screen of its own (§5, #126).
 - **What the play-through has done is the document's to ask about and to change, and it is not what
   is here.** Two shapes carry §1's scripts. An option may **ask** before it is offered — `requires`,
-  a person standing in this space and a flag holding a number, each optional, a flag nothing has set
+  a person standing in this space and a flag holding a number (one question, `flag` with `is`, or
+  several at once, `flags`, where every test must hold), each optional, a flag nothing has set
   reading as 0 the way the original's `GetLocalInt` answers for one — and a space may **change** the
   play-through with one of four actions beside the seven the game already dispatches, each standing
   where `ShowText` would so that the space says its own words and the change is read off the screen
@@ -410,13 +411,12 @@ rather than guessing at it. The converter holds one table of the scripts whose m
 (`nwn_to_module.py`, `CONVERSATION_SCRIPTS`), keyed by the name a conversation's own event gives:
 `meetdog` sets `WeMet` to 1, `metdog` opens a line only while that flag is set, `rundoggy` takes
 the injured animal out of the module, and `p1f4steph_exit` takes Stephano out of it when the player
-offers to walk him back to the ship. Six more names are in the table and are §8's — a death
-(`deaddog_f7`), a wound (`p1d10seb_hit`), and the four scripts the kelp shore's conversation runs
-between its words, which staged something a player watched and a document can only say. Those ten
-are the whole of
-what 26 scripts hanging on a conversation's events add to the document — one flag and **three
-departures**, a death, a wound and four lines, from the ten the table knows and not from the 16 it
-does not. Two of the departures
+offers to walk him back to the ship. Three more names are Sebastian's and are read below; six are
+§8's — a death (`deaddog_f7`), a wound (`p1d10seb_hit`), and the four scripts the kelp shore's
+conversation runs between its words, which staged something a player watched and a document can
+only say. Those thirteen are the whole of what 26 scripts hanging on a conversation's events add to
+the document — two flags and **three departures**, a death, a wound and four lines, from the
+thirteen the table knows and not from the 13 it does not. Two of the departures
 are the conversation's own scripts, and they sit in two different places in it: `rundoggy` is the
 DLG's EndConversation, which the engine runs when the dialogue closes however it closes, so every
 ending the conversation has carries `MovePerson` of the dog — except where a death answers the same
@@ -424,16 +424,36 @@ space instead (§8); `p1f4steph_exit` is on one *line* of
 Stephano's — the player's offer, on three lines of the conversation — which the engine runs as that
 reply is taken, so the space the reply leads on to is the entry that answers it and there the
 `MovePerson` stands (`takes`, `CONVERSATION_SCRIPTS`). An entry's line can say the same thing about
-its own space; none does here. **16 scripts on a conversation** have no reading at all, and nothing
+its own space; none does here. **13 scripts on a conversation** have no reading at all, and nothing
 they did is in the document; the run lists them, and the dog's own kill script used to be one of
 them, which is why the dog could be killed and nothing in the document
 died — now that script is read as the death it is, and the dog's kill ending carries that rather
-than the escape and nothing else (§8). **Six openings**
+than the escape and nothing else (§8). **Four openings**
 are guarded by a script the tool cannot read, so the option is left opening where the original
-lists it first rather than hidden behind a condition nobody wrote: Sebastian's conversation twice
-(`p1d10seb_atboat`, `p1d10seb_talked`), `alanso1`, `sc_katana_add01`, `p1i3s_trnc2`, and `sc_001`
-on a conversation no one carries — all six of them also in the 16, so the guard is a script the
-run is already reporting, not a third kind of gap. Where a script's effect is real but a document
+lists it first rather than hidden behind a condition nobody wrote: `alanso1`, `sc_katana_add01`,
+`p1i3s_trnc2`, and `sc_001`
+on a conversation no one carries — all four of them also in the 13, so the guard is a script the
+run is already reporting, not a third kind of gap.
+
+**Where the guards are read, nothing is ranked.** Sebastian's conversation has three ways in — a
+player the figure runs up on, a player he has already spoken to, and a player he has been taken
+back to the boat by — and the original tells them apart by the order it lists them in, playing the
+first whose guard passes. A document cannot say that: an option's condition is a filter, and no
+rule gives one option priority over another. What it can say is the whole of each state. Every
+opening's option asks for its own guard *and* for the negation of each guard the original lists
+before it — `requires.flags`, the same question asked again, every test of which must hold, a
+guard asking whether a flag is 1 being unsatisfied by a flag holding anything else, a flag nothing
+has set reading as 0. The opening that greets a player at the start therefore asks that neither
+flag is set, the second asks for `iTalkedToSebastian` and not `iGoneToBoat`, and the boat one asks
+for `iGoneToBoat`: exactly one of the three passes at any moment, and which one does not depend on
+the order they are written in. The first talk is what puts the play in the second state —
+`p1d10seb_settalk` is on the entry he runs up on, so arriving there sets `iTalkedToSebastian`
+(`sets`, `CONVERSATION_SCRIPTS`). The boat opening is written as the original guards it and stays
+closed, since nothing the tool can read sets `iGoneToBoat`: the reply that takes him back to the
+ship, `p1d0seb_teleport`, ships compiled only, and the run counts it among the 13 it could not
+read.
+
+Where a script's effect is real but a document
 cannot carry it whole, the run says what it read and the shape changes to fit: `rundoggy`'s
 `EscapeArea` sends the dog to a waypoint the module ships, a document has no coordinates (§6), so
 `MovePerson` with nothing after the person's name is the reading — the dog is out of the module,
@@ -471,7 +491,7 @@ person out of the module, `calibanf6`'s reading moves one out, and these three n
 person never left. The other is `p1d10seb_onheart`, which walks Sebastian toward whichever player
 he can see and then starts a conversation with them: its target is a person rather than a place,
 and what it does is an opening, not a move — it is a heartbeat that fires again and again and the
-flags it keeps on the player to fire once are among the 16 the run cannot read.
+flags it keeps on the player to fire once are among the 13 the run cannot read.
 
 ## 4. Open decisions
 
@@ -730,11 +750,15 @@ to do, so the same work says how any of the rest is offered and where each of th
   the two openings they go to, the `SetFlag` of `WeMet` standing on the space the animal whimpers
   on, three of the conversation's four endings carrying `MovePerson` of the animal and the fourth
   carrying the `KillPerson` its own death script asks for (§8), and the kill
-  ending's text being the author's — and then the document as a whole, which is the check that
-  would catch the next script read wrongly: **14** options in it ask a condition — one of them a
+  ending's text being the author's — the shore Sebastian waits on being read the same way, its
+  one `Talk to Sebastian` now the three states the source's starting list picks between, each
+  stating the whole state it belongs to, the boat line's included (§8) — and then the document as a
+  whole, which is the check that
+  would catch the next script read wrongly: **16** options in it ask a condition — one of them a
   fight, `Attack Prospero` — none of them
-  asks after a flag nothing sets, every flag asked about is asked on both sides (set, and unset),
-  and exactly one flag is set anywhere in the document.
+  asks after a flag nothing sets (bar the boat line's, which is asked after, set by a script the
+  module ships compiled, and kept as the source lists it), every flag asked about is asked on both
+  sides (set, and unset), and exactly two flags are set anywhere in the document.
   `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . -s res://test_scripts/module_placement_test.gd`
 - `test_scripts/dog_test.gd` — 32 checks on the dog, played rather than read: it walks the shipped
   module from the ship to the scrub by label and finds the animal there, with exactly one `Talk to
@@ -768,10 +792,12 @@ to do, so the same work says how any of the rest is offered and where each of th
   with no `fight` block is fought with the demo opponent's numbers and gives up at no point; and a
   fight can still be left by fleeing, which returns the player to the room.
   `XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . res://test_scripts/conflict_test.tscn`
-- `test_scripts/state_test.gd` — 27 checks on the two shapes themselves, against a module written
+- `test_scripts/state_test.gd` — 30 checks on the two shapes themselves, against a module written
   for the test (two rooms, a flag, and both forms of a move), so that each rule is checked where
   the converted module can only show one instance of it: a flag nothing has set reads as 0 and the
-  pair of options flips once `SetFlag` has run; an option asking for somebody who is not here is
+  pair of options flips once `SetFlag` has run; a condition asking several things at once is
+  offered only with every one of its tests met, one failing test being enough to keep it away;
+  an option asking for somebody who is not here is
   not offered, and is offered once they arrive; `MovePerson` with nothing after the name removes a
   person, and with region, location and space it moves them — so the destination's gated option
   appears and the room names them — and both go into the save in the order they happened and are
@@ -915,8 +941,8 @@ to do, so the same work says how any of the rest is offered and where each of th
   each of those (one today), and the creatures two areas placed with different numbers, where the
   first placement is the one kept and both are named so the author can see the disagreement —
   nothing, today. And then the two kinds of reading it could not make, named so that nothing is
-  silently missing: the **six openings** guarded by a script it cannot read, each left opening where
-  the original lists it first and named with the conversation it belongs to, and the **16 scripts on
+  silently missing: the **four openings** guarded by a script it cannot read, each left opening where
+  the original lists it first and named with the conversation it belongs to, and the **13 scripts on
   a conversation** it had no reading for at all, so nothing they did is in the document.
   `python3 Phase2/Tools/nwn_to_module.py Phase1/P1_Ilmatar_Masterv5c_DKM_updates.mod Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A/modules/Module_Demo_004_Tempestia.json --system BFRPG --check`
 - `test_scripts/shipped_modules_test.gd` — the converted module still opens, every goto
@@ -1128,11 +1154,13 @@ either. An NPC fighting an NPC is the shape that would have to exist to carry it
 for here (§4 q7 is about a person arriving, and a fight between two people already in a room has no
 question of its own yet).
 
-**And what the table reads, as it stands.** The table §3 describes now holds ten script names: four
-that change the play-through (`meetdog`, `metdog`, `rundoggy`, `p1f4steph_exit`), one death
-(`deaddog_f7`), one wound (`p1d10seb_hit`) and four that stage something (`p1i3s_s_punch_t`,
-`p1i3s_s_pnch_wlk`, `p1i3s_s_wlk_away`, `p1i3s_t_wlk_away`). Sixteen scripts on a conversation still
-have no reading at all, and the six openings guarded by one the tool cannot read are the same six
+**And what the table reads, as it stands.** The table §3 describes now holds thirteen script names:
+four that change the play-through (`meetdog`, `metdog`, `rundoggy`, `p1f4steph_exit`), one death
+(`deaddog_f7`), one wound (`p1d10seb_hit`), four that stage something (`p1i3s_s_punch_t`,
+`p1i3s_s_pnch_wlk`, `p1i3s_s_wlk_away`, `p1i3s_t_wlk_away`), and Sebastian's three (§3) — the
+script that marks the first talk as had, and the two guards on his other openings, which is what
+let his conversation be read at all. Thirteen scripts on a conversation still
+have no reading at all, and the four openings guarded by one the tool cannot read are among them
 (§3). The run names every group — the meanings it read, the person it killed, the hit points it took
 off the player, the endings whose departure script it left unwritten because a death answers them,
 and the lines it wrote of its own — and still lists what it could not read, so a gap in the document

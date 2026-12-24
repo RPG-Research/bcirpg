@@ -1411,7 +1411,10 @@ VERBS_BY_KIND = {
 #                                           space the script runs on gains a
 #                                           SetFlag action.
 #   "starts_when" {"flag": name, "is": n}   a starting link's guard: the option
-#                                           into that opening gains `requires`.
+#                                           into that opening gains `requires` -
+#                                           this test, and what the guards before
+#                                           it come to (see
+#                                           _conversation_openings).
 #   "ends_with"   "leave"                   EscapeArea: the person carrying the
 #                                           conversation gains a MovePerson
 #                                           action on every space the
@@ -1515,6 +1518,24 @@ CONVERSATION_SCRIPTS = {
     #		(ActionForceMoveToObject) rather than of his own accord.
     "p1i3s_t_wlk_away": {"shows": "Trinculo sets off along the water's edge, making "
                                   "for the ship."},
+    # Sebastian's own three, on the conversation where he runs up on the player.
+    # p1d10seb_settalk is the first thing he does: SetLocalInt(GetPCSpeaker(),
+    # "iTalkedToSebastian", 1), on the entry where he has run up and been
+    # recognised - so the first talk is what puts the play-through in the state
+    # the next opening answers.
+    "p1d10seb_settalk": {"sets": {"flag": "iTalkedToSebastian", "is": 1}},
+    # p1d10seb_talked answers whether that flag is 1, and guards the opening he
+    # has for a player he has already spoken to ("More of you, <FullName>. I'm
+    # out of patience.").
+    "p1d10seb_talked": {"starts_when": {"flag": "iTalkedToSebastian", "is": 1}},
+    # p1d10seb_atboat answers whether iGoneToBoat is 1, and guards the opening
+    # for a Sebastian who has been taken back to the ship ("I am content back at
+    # the boat <FullName>."). Nothing this tool can read sets that flag: it is
+    # set by p1d0seb_teleport, the reply that takes him there, which the module
+    # ships compiled only - so the opening is written as the original guards it
+    # and never comes round in a converted play, and the run counts that reply
+    # among the scripts on the conversation it had no reading for.
+    "p1d10seb_atboat": {"starts_when": {"flag": "iGoneToBoat", "is": 1}},
     # p1d10seb_hit is Sebastian's punch: EffectDamage(1, DAMAGE_TYPE_BLUDGEONING)
     # on GetPCSpeaker(), one point off the player. It runs on the entry the
     # player's own line leads to when they stand still and take it ("You tense up
@@ -1566,8 +1587,8 @@ def _record_scripts(dialogue, report):
             report["scripts_not_read"].add(name)
 
 
-def _the_other_side(guard):
-    """The condition that is what a guard's own is not, where there is one.
+def _what_a_guard_is_not(guard):
+    """The test that says a guard's own is not the case, where a document can.
 
     A guard this table reads asks whether a flag is one value. A flag that is
     not that value is the flag unset - which reads as 0, the way GetLocalInt
@@ -1579,7 +1600,7 @@ def _the_other_side(guard):
 
 
 def _conversation_openings(dialogue, where, report):
-    """Where a conversation can be entered, as [(entry index, requires)].
+    """Where a conversation can be entered, as [(entry index, [flag tests])].
 
     The original lists its openings in order, each with a script that says
     whether that way in is open, and the engine plays the first whose guard
@@ -1587,15 +1608,20 @@ def _conversation_openings(dialogue, where, report):
     over another, so an opening is written as the option's own `requires` -
     a condition, and not an order:
 
-    * a guarded opening is offered where CONVERSATION_SCRIPTS reads its guard,
-      as a flag that must be what the guard asks for;
-    * an opening with no guard at all is offered where nothing before it is -
-      which a condition can say only where exactly one readable guard stands
-      ahead of it, that flag then having to be *not* what the guard asks for;
-    * a conversation this cannot be said of is left as it was, opening where
-      the original lists its first entry, and the run names the dialogue and
-      the guard (report["guards_not_read"]), which is where the author puts
-      the next script into the table.
+    * a guarded opening asks for what its guard asks for;
+    * every opening asks too that no guard before it passes, which is what the
+      original's order comes to for a listener: the engine would have taken the
+      earlier way in. A guard asking whether a flag is 1 is not answered by a
+      flag holding anything else - a flag nothing has set reads as 0 - so what
+      such a guard is not is one more test in the same condition, and an
+      opening's condition is the whole of the state it belongs to rather than
+      the openings being ranked against each other;
+    * a conversation this cannot be said of - a guard this table does not read,
+      or one asking for a number other than 1, whose "not" a document cannot
+      write - is left as it was, opening where the original lists its first
+      entry, and the run names the dialogue and the guard
+      (report["guards_not_read"]), which is where the author puts the next
+      script into the table.
 
     `where` names the conversation and the place it happens in, for the report.
     """
@@ -1604,7 +1630,7 @@ def _conversation_openings(dialogue, where, report):
     while len(guards) < len(starting):
         guards.append("")
     if not starting:
-        return [(0, None)]
+        return [(0, [])]
 
     links, unread = [], []
     for at, index in enumerate(starting):
@@ -1620,24 +1646,23 @@ def _conversation_openings(dialogue, where, report):
     if unread:
         for name in unread:
             report["guards_not_read"].append("%s guarding %s" % (name, where))
-        return [(starting[0], None)]
+        return [(starting[0], [])]
 
     openings = []
     for at, link in enumerate(links):
-        requires = link["guard"]
-        if requires is None:
-            before = [l["guard"] for l in links[:at] if l["guard"]]
-            if len(before) == 1:
-                requires = _the_other_side(before[0])
-            if before and requires is None:
-                # Several guards ahead of an unguarded opening, or a guard whose
-                # flag can hold more than the one number: what the engine would
-                # reach is then neither of the two conditions a document has.
+        tests = [link["guard"]] if link["guard"] else []
+        for ahead in links[:at]:
+            if not ahead["guard"]:
+                continue
+            not_it = _what_a_guard_is_not(ahead["guard"])
+            if not_it is None:
+                # A guard whose flag can hold more than the one number: what the
+                # engine would reach is then neither condition a document has.
                 report["guards_not_read"].append(
-                    "the opening guarded only by %s in %s" %
-                    (" and ".join(str(g["flag"]) for g in before), where))
-                return [(starting[0], None)]
-        openings.append((link["index"], requires))
+                    "the opening guarded by %s in %s" % (ahead["guard"]["flag"], where))
+                return [(starting[0], [])]
+            tests.append(not_it)
+        openings.append((link["index"], tests))
     return openings
 
 
@@ -1645,7 +1670,13 @@ def _conversation_openings(dialogue, where, report):
 # it opens on, which is where the original's StartingList put the ways in. A
 # condition on an option is a filter, not a choice the game orders: two options
 # for one conversation are written with conditions that cannot both hold, which
-# is what the original's ordered StartingList comes to for a listener.
+# is what the original's ordered StartingList comes to for a listener. Each
+# condition states the whole of the state its opening belongs to, so which of
+# the two a play-through sees does not depend on the order they are written in.
+#
+# One test is the `flag` with `is` every converted module already uses; asking
+# several is `flags`, the same test written down once per question, all of which
+# must hold.
 def _conversation_option(label, resref, index, requires, occupant=None):
     option = {"label": label, "conversation": resref, "entry": "%s_e%02d" % (resref, index)}
     condition = {}
@@ -1654,9 +1685,12 @@ def _conversation_option(label, resref, index, requires, occupant=None):
         # when they do: the module does not offer to speak to someone who is
         # not here (ScriptsAndState.md, the dog's escape).
         condition["occupant"] = occupant
-    if requires:
-        condition["flag"] = requires["flag"]
-        condition["is"] = int(requires["is"])
+    tests = [{"flag": str(test["flag"]), "is": int(test["is"])} for test in (requires or [])]
+    if len(tests) == 1:
+        condition["flag"] = tests[0]["flag"]
+        condition["is"] = tests[0]["is"]
+    elif tests:
+        condition["flags"] = tests
     if condition:
         option["requires"] = condition
     return option
@@ -3325,6 +3359,12 @@ def _check_requires(requires, path, errors):
     nothing to compare it to would be a condition the reader has to invent an
     answer for. A flag is the play-through's own, set as it goes, so nothing
     here asks the module to define one.
+
+    The same question asked several times is `flags`, a list of those tests of
+    which every one must hold - one condition, stating the whole of a state
+    rather than one opening being ranked above another. A condition written both
+    ways at once is refused: the reader would have two answers to the same
+    question, and no rule for which of them is the condition.
     """
     if not isinstance(requires, dict):
         errors.append(path + ": not an object")
@@ -3335,14 +3375,35 @@ def _check_requires(requires, path, errors):
     if ("flag" in requires) != ("is" in requires):
         errors.append(path + ": flag and is are asked together or not at all")
         return
+    if "flag" in requires and "flags" in requires:
+        errors.append(path + ": flags is the several-test spelling of flag and is")
+        return
+    if "flags" in requires:
+        if not isinstance(requires["flags"], list) or not requires["flags"]:
+            errors.append(path + ".flags: not a non-empty list of flag and is")
+            return
+        for at, test in enumerate(requires["flags"]):
+            _check_flag_test(test, "%s.flags[%d]" % (path, at), errors)
+        return
     if "flag" in requires:
-        if not isinstance(requires["flag"], str) or not requires["flag"]:
-            errors.append(path + ".flag: not a non-empty string")
-        value = requires["is"]
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            errors.append(path + ".is: not a number")
-        elif int(value) != value:                  # a flag is a whole number
-            errors.append(path + ".is: not a whole number")
+        _check_flag_test(requires, path, errors)
+
+
+def _check_flag_test(test, path, errors):
+    """One flag question: the flag's name and the number it must hold."""
+    if not isinstance(test, dict):
+        errors.append(path + ": not an object")
+        return
+    if ("flag" in test) != ("is" in test):
+        errors.append(path + ": flag and is are asked together or not at all")
+        return
+    if not isinstance(test["flag"], str) or not test["flag"]:
+        errors.append(path + ".flag: not a non-empty string")
+    value = test["is"]
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        errors.append(path + ".is: not a number")
+    elif int(value) != value:                      # a flag is a whole number
+        errors.append(path + ".is: not a whole number")
 
 
 def _check_action(action, params, options, path, errors):
@@ -3923,7 +3984,7 @@ def main(argv=None):
         print("  creatures two areas placed with different numbers, the first kept: %s"
               % "; ".join(sorted(report["creatures_placed_two_ways"])))
     if report["guards_not_read"]:
-        print("  openings guarded by a script this tool cannot read, left opening "
+        print("  openings whose state this tool cannot read or write, left opening "
               "where the original lists them first: %s" % "; ".join(report["guards_not_read"]))
     if report["scripts_not_read"]:
         print("  scripts on a conversation this tool had no reading for, so nothing "

@@ -10,6 +10,10 @@
 #	    the one offered and the option asking for 1 is not - and with the flag set,
 #	    the other way round, which is the pair a converted conversation's openings
 #	    carry and the filter that replaces the source's ordered starting list
+#	  * a condition asking several things at once - `flags` - is offered only with
+#	    every one of its tests met, one failing test being enough to keep it away,
+#	    which is how a conversation with more than two openings is offered one at
+#	    a time without depending on the order its options are in
 #	  * an option asking for somebody who is not in the room is not offered, and
 #	    one asking for somebody who is becomes offered when they arrive
 #	  * SetFlag marks the play-through where the module says it is set, and the
@@ -199,6 +203,27 @@ func _run() -> void:
 	_check(str(game.people_moved) == str([{"person": SENTRY, "to": ["Testland", "The Camp", "camp"]}]),
 		"and only the move that was made recorded, a move the module cannot make not being one")
 
+	# -- a condition asking several things at once: `flags` is the same question
+	#	asked more than once, and every test of it must hold. That is what lets a
+	#	converted conversation offer one opening at a time without depending on the
+	#	order its options are in (ScriptsAndState.md §8): the option states the whole
+	#	state it belongs to, and one test failing is enough to keep it away.
+	#	The flags are set directly, the way the conflict test sets hit points: what
+	#	is under test is the condition, not the room that sets them.
+	var box = "Open the strongbox"
+	_check(not _labels(game).has(box),
+		"the strongbox, whose lid asks for the mark and for the key, is not offered with neither had")
+	game._set_flag("met", 1)
+	game.show_space(game.current_space)
+	yield(get_tree(), "idle_frame")
+	_check(str(_labels(game)) == str(["Talk to the prisoner again", "Call out to the sentry", "Go down to the cell"]),
+		"marking the play-through offers the talk for one that has met the prisoner and still not the strongbox")
+	game._set_flag("keys", 1)
+	game.show_space(game.current_space)
+	yield(get_tree(), "idle_frame")
+	_check(_labels(game).has(box),
+		"and it is offered once the second flag holds too, both of the condition's tests being met")
+
 	session.end_session()
 	_remove(autosave)
 	_remove(slot)
@@ -241,7 +266,8 @@ func _text_of(game) -> String:
 #	the play-through and can end by taking the prisoner away, and a way to send
 #	the sentry into the other room. The camp's options ask for the flag on both
 #	sides and for the sentry, who is not in the camp until the play puts them
-#	there.
+#	there, and one of them asks two things at once - the mark and a key - which
+#	is the shape a conversation with three openings needs.
 func _write_module() -> String:
 	Directory.new().make_dir_recursive(DIR)
 	var doc = {
@@ -263,6 +289,12 @@ func _write_module() -> String:
 								"requires": {"occupant": PRISONER, "flag": "met", "is": 1}},
 							{"label": "Call out to the sentry", "goto": "camp__sentry_e00",
 								"requires": {"occupant": SENTRY}},
+							# The one condition asking two things at once: the mark
+							#	the talk sets, and a key nothing in this module sets
+							#	- the play puts it there itself.
+							{"label": "Open the strongbox", "goto": "camp__box",
+								"requires": {"flags": [{"flag": "met", "is": 1},
+									{"flag": "keys", "is": 1}]}},
 							{"label": "Go down to the cell", "goto": "cell"}],
 						"occupants": [{"id": PRISONER, "creature": "prisonerbody",
 							"name": "Prisoner", "conversation": "talk"}]},
@@ -293,6 +325,9 @@ func _write_module() -> String:
 					{"id": "camp__sentry_e00", "action": "ShowText", "action_params": [],
 						"text": "The sentry is close enough to hear you.",
 						"options": [{"label": "[Go on]", "goto": "camp"}]},
+					{"id": "camp__box", "action": "ShowText", "action_params": [],
+						"text": "The strongbox comes open at the key's turn.",
+						"options": [{"label": "[Close it]", "goto": "camp"}]},
 					{"id": "cell__send", "action": "MovePerson",
 						"action_params": [SENTRY, "Testland", "The Camp", "camp"],
 						"text": "You send the sentry back up to the camp.",

@@ -319,6 +319,15 @@ func _validator_rules() -> void:
 	_refuses("_break_requires_flag_alone",
 		"regions[0].locations[0].spaces[2].options[0].requires: flag and is are asked together or not at all",
 		"a choice asking about a flag with no number to compare it to")
+	_refuses("_break_requires_both_ways",
+		"regions[0].locations[0].spaces[2].options[0].requires: flags is the several-test spelling of flag and is",
+		"a choice asking the same question both ways at once")
+	_refuses("_break_requires_no_tests",
+		"regions[0].locations[0].spaces[2].options[0].requires.flags: not a non-empty list of flag and is",
+		"a choice asking several things and none of them")
+	_refuses("_break_requires_bad_test",
+		"regions[0].locations[0].spaces[2].options[0].requires.flags[1].flag: not a non-empty string",
+		"and one of the tests it asks with no flag to ask about")
 	_refuses("_break_set_flag_params",
 		"regions[0].locations[0].spaces[2].action_params: SetFlag requires 2 parameters",
 		"a SetFlag that does not say what to set")
@@ -1369,6 +1378,28 @@ func _break_requires_occupant(doc: Dictionary) -> void:
 func _break_requires_flag_alone(doc: Dictionary) -> void:
 	doc["regions"][0]["locations"][0]["spaces"][2]["options"] = [
 		{"label": "Onward", "goto": "Boat_000", "requires": {"flag": "took_the_seal"}}]
+
+
+# The several-test spelling of that pair: one question is `flag` with `is`, and
+#	the three ways a list of them is not one - asked beside the pair, empty, and
+#	a list whose own test says nothing about a flag.
+func _break_requires_both_ways(doc: Dictionary) -> void:
+	doc["regions"][0]["locations"][0]["spaces"][2]["options"] = [
+		{"label": "Onward", "goto": "Boat_000",
+			"requires": {"flag": "took_the_seal", "is": 1,
+				"flags": [{"flag": "took_the_seal", "is": 1}]}}]
+
+
+func _break_requires_no_tests(doc: Dictionary) -> void:
+	doc["regions"][0]["locations"][0]["spaces"][2]["options"] = [
+		{"label": "Onward", "goto": "Boat_000", "requires": {"flags": []}}]
+
+
+func _break_requires_bad_test(doc: Dictionary) -> void:
+	doc["regions"][0]["locations"][0]["spaces"][2]["options"] = [
+		{"label": "Onward", "goto": "Boat_000",
+			"requires": {"flags": [{"flag": "took_the_seal", "is": 1},
+				{"flag": "", "is": 0}]}}]
 
 
 # The four actions the play-through's own state is changed by, without the one

@@ -674,6 +674,12 @@ static func _validate_reply(option, path: String, known: Dictionary, errors: Arr
 # Nothing here asks the module to define the flag: a flag is the play-through's
 # own, set as it goes (the SetFlag action below), and a condition naming one
 # nothing has set is the flag's absence, which reads as 0.
+#
+# One question is `flag` with `is`; several are `flags`, one test for each, and
+# every one of them must hold - which is what lets a converted conversation
+# carry its several openings as conditions rather than as an order
+# (Game._option_offered). Asking the same question both ways at once is refused:
+# two spellings of one condition, with no rule for which of them stands.
 static func _validate_requires(requires, path: String, errors: Array) -> void:
 	if typeof(requires) != TYPE_DICTIONARY:
 		errors.append(path + ": not an object")
@@ -684,14 +690,37 @@ static func _validate_requires(requires, path: String, errors: Array) -> void:
 	if requires.has("flag") != requires.has("is"):
 		errors.append(path + ": flag and is are asked together or not at all")
 		return
+	if requires.has("flag") and requires.has("flags"):
+		errors.append(path + ": flags is the several-test spelling of flag and is")
+		return
+	if requires.has("flags"):
+		if typeof(requires["flags"]) != TYPE_ARRAY or requires["flags"].empty():
+			errors.append(path + ".flags: not a non-empty list of flag and is")
+			return
+		for at in range(requires["flags"].size()):
+			_validate_flag_test(requires["flags"][at],
+				"%s.flags[%d]" % [path, at], errors)
+		return
 	if requires.has("flag"):
-		if typeof(requires["flag"]) != TYPE_STRING or requires["flag"] == "":
-			errors.append(path + ".flag: not a non-empty string")
-		var value = requires["is"]
-		if typeof(value) != TYPE_INT and typeof(value) != TYPE_REAL:
-			errors.append(path + ".is: not a number")
-		elif int(value) != value:                 # a flag is a whole number
-			errors.append(path + ".is: not a whole number")
+		_validate_flag_test(requires, path, errors)
+
+
+# One flag question: the flag's name and the number it must hold, asked together
+# or not at all, and a number a flag can be.
+static func _validate_flag_test(test, path: String, errors: Array) -> void:
+	if typeof(test) != TYPE_DICTIONARY:
+		errors.append(path + ": not an object")
+		return
+	if test.has("flag") != test.has("is"):
+		errors.append(path + ": flag and is are asked together or not at all")
+		return
+	if typeof(test["flag"]) != TYPE_STRING or test["flag"] == "":
+		errors.append(path + ".flag: not a non-empty string")
+	var value = test["is"]
+	if typeof(value) != TYPE_INT and typeof(value) != TYPE_REAL:
+		errors.append(path + ".is: not a number")
+	elif int(value) != value:                 # a flag is a whole number
+		errors.append(path + ".is: not a whole number")
 
 
 # The checks the game indexes into before it knows the counts, so a module that
@@ -873,8 +902,8 @@ static func _build_space(space_dict: Dictionary, conversations: Dictionary = {})
 			if typeof(requires) != TYPE_DICTIONARY:
 				space.requires_array.append({})
 			else:
-				# Carried as the document states it: the game reads the three
-				# fields it knows (Game._option_offered) rather than this reader
+				# Carried as the document states it: the game reads the fields
+				# it knows (Game._option_offered) rather than this reader
 				# inventing a shape for them.
 				space.requires_array.append(requires.duplicate(true))
 	var start = space_dict.get("start", false)

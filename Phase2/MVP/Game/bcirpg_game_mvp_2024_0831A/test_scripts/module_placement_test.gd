@@ -106,6 +106,14 @@ const BARK = "*Bark*"
 const CALIBAN = "CALIBAN"
 const STEPHANO = "NPC_Stephano"
 
+# The flags a condition asks after and the document sets nowhere, with the
+#	reason. Sebastian's boat line is the one: its opening is guarded by a script
+#	the module ships compiled, so nothing this tool reads sets the flag and no
+#	reading of the module can. The opening is kept as the source lists it - its
+#	words in the document, its state out of reach - and the converter's own
+#	report says as much of it.
+const UNREADABLE = ["iGoneToBoat"]
+
 var failures = 0
 
 
@@ -774,12 +782,48 @@ func _run() -> void:
 	_check(_entry_text(doc, "p1_f7_fruit_tree_e00") == tree_line,
 		"and the line is kept as the module's own words in the bucket of dialogues nothing starts, rather than dropped")
 
+	# -- the shore: a starting list of three, written as three whole states
+	#
+	# Sebastian's talk is the source's one dialogue offered in three states, and
+	# it is what a condition asking several things at once is for
+	# (ScriptsAndState.md §8): each of the three options states the whole state it
+	# belongs to - the guard on its own link, and what the guards the source lists
+	# before it come to - so whichever state a play-through is in it is offered
+	# exactly one of the three, and which one does not depend on the order the
+	# options are in. The state it turns on is a flag only one of the module's
+	# scripts sets and a flag that ships compiled, which is why the boat line is
+	# the one condition here nothing can satisfy (UNREADABLE).
+	var shore = _space_of_id(doc, "Sebastian's_camp_hub")
+	var meets = _options_labelled(shore, "Talk to Sebastian")
+	_check(meets.size() == 3,
+		"the shore Sebastian waits on offers his talk as the three states the source's starting list picks between")
+	_check(meets.size() == 3 and \
+			_condition(meets[0]) == "flag=iGoneToBoat,is=1,occupant=p1D10Sebastian" and \
+			_condition(meets[1]) == "flags=iTalkedToSebastian=1;iGoneToBoat=0,occupant=p1D10Sebastian" and \
+			_condition(meets[2]) == "flags=iGoneToBoat=0;iTalkedToSebastian=0,occupant=p1D10Sebastian",
+		"each asking for the whole state it belongs to: the boat line, the talk after him, and the talk that first time")
+	_check(meets.size() == 3 and \
+			str(meets[0].get("entry", "")) == "p1d10seb_dialog1_e18" and \
+			str(meets[1].get("entry", "")) == "p1d10seb_dialog1_e17" and \
+			str(meets[2].get("entry", "")) == "p1d10seb_dialog1_e00",
+		"and each reaching the line the source's own guard chose it for, in the order it lists them")
+	# The first talk is where the state changes: the source's own set-talk script
+	#	runs on the entry he runs up on, and that is the line the third opening
+	#	reaches, so the next time he is spoken to the second opening is the one on
+	#	offer.
+	var runs_up = _entry_of(doc, "p1d10seb_dialog1_e00")
+	_check(str(runs_up.get("action", "")) == "SetFlag" and \
+			_params(runs_up) == "iTalkedToSebastian,1",
+		"and the line he first talks on being where the source's own script marks the talk as had")
+
 	# What the game reads, read here instead: a condition is about somebody the
 	#	room it stands in holds, a flag it asks after is one the document sets
-	#	somewhere, and a flag is asked after on both sides - the state the source's
-	#	guard asks for, and the state it does not - so a play-through in either
-	#	state is offered exactly one of the two, which is the ordered starting
-	#	list the source had, written as a filter.
+	#	somewhere (or one it cannot, which UNREADABLE names), and a flag is asked
+	#	after on both sides - the state the source's guard asks for, and the state
+	#	it does not - so a play-through in any one state is offered exactly one of
+	#	the options, which is the ordered starting list the source had, written as
+	#	a filter. A condition asking several things at once is read the same way
+	#	one of them is: `flags` is the several-test spelling of `flag` with `is`.
 	var gated = 0
 	var homeless = 0
 	var one_sided = 0
@@ -796,31 +840,38 @@ func _run() -> void:
 				homeless += 1
 				print("        %s: '%s' asks for %s, who is not here"
 					% [whose["space"].get("id"), option.get("label"), who])
-			var flag = str(option["requires"].get("flag", ""))
-			if flag != "" and not marks.has(flag):
-				unset[flag] = true
-				print("        %s: '%s' asks after %s, which nothing sets"
-					% [whose["space"].get("id"), option.get("label"), flag])
-			if flag != "" and not _aside_the_other(options, option):
-				one_sided += 1
-				print("        %s: '%s' asks after %s on one side only"
-					% [whose["space"].get("id"), option.get("label"), flag])
+			for test in _flags_asked(option["requires"]):
+				var flag = str(test["flag"])
+				if flag != "" and not marks.has(flag) and not UNREADABLE.has(flag):
+					unset[flag] = true
+					print("        %s: '%s' asks after %s, which nothing sets"
+						% [whose["space"].get("id"), option.get("label"), flag])
+				if flag != "" and not _aside_the_other(options, option, test):
+					one_sided += 1
+					print("        %s: '%s' asks after %s on one side only"
+						% [whose["space"].get("id"), option.get("label"), flag])
 	# One more than there are people asked after: Prospero's abode asks for him
 	#	twice over - a talk with him, and a fight with him - and both are about the
-	#	same person standing in the same room.
-	_check(gated == 14 and homeless == 0,
+	#	same person standing in the same room. Two more than the shore had while its
+	#	conversation was offered as one opening: it is offered as the three states
+	#	the source's starting list picks between, each with the whole condition it
+	#	holds in (ScriptsAndState.md §8).
+	_check(gated == 16 and homeless == 0,
 		"every option that asks for somebody asks about a room's own people (%d condition(s), none homeless)" % gated)
 	_check(unset.empty(),
-		"and every flag one asks after is one the document sets somewhere (%s)" % str(unset.keys()))
+		"and every flag one asks after is one the document sets somewhere, or one the source sets where this tool cannot read it (%s)" % str(unset.keys()))
 	_check(one_sided == 0,
 		"and every flag is asked after on both sides: the state the source's guard asks for, and the state it does not")
-	# The mark is the play-through's own: the source kept it on the player
-	#	character because the engine had nowhere else, and here it is the save's
-	#	(ScriptsAndState.md §4 q1), which is why the document names it and sets it
-	#	in one place and nowhere else.
-	_check(_flags_set_in(doc).size() == 1 and _flags_set_in(doc).has("WeMet") and \
-			marks.has("WeMet"),
-		"the one flag the module's conditions turn on being the one its own script set")
+	# The marks are the play-through's own: the source kept them on the player
+	#	character because the engine had nowhere else, and here they are the save's
+	#	(ScriptsAndState.md §4 q1), which is why the document names each and sets it
+	#	in one place and nowhere else. Two scripts set one now: the dog's space
+	#	action sets `WeMet`, and the entry Sebastian runs up on sets
+	#	`iTalkedToSebastian`, whose other two states the shore's other options ask
+	#	after.
+	_check(_flags_set_in(doc).size() == 2 and marks.has("WeMet") and \
+			marks.has("iTalkedToSebastian"),
+		"the two flags the module's conditions turn on being the two its own scripts set")
 
 	_finish()
 
@@ -1143,9 +1194,21 @@ func _condition(option) -> String:
 		return "<none>"
 	var said = []
 	for key in requires.keys():
+		if str(key) == "flags" and typeof(requires[key]) == TYPE_ARRAY:
+			said.append("flags=" + _flags_said(requires[key]))
+			continue
 		said.append("%s=%s" % [str(key), str(requires[key])])
 	said.sort()
 	return PoolStringArray(said).join(",")
+
+
+#FUNCTION: The several tests of a `flags` list, each told as one test is
+func _flags_said(tests) -> String:
+	var said = []
+	for test in tests:
+		if typeof(test) == TYPE_DICTIONARY:
+			said.append("%s=%s" % [str(test.get("flag", "")), str(test.get("is", 0))])
+	return PoolStringArray(said).join(";")
 
 
 #FUNCTION: Whether a space holds a person by that id
@@ -1156,21 +1219,35 @@ func _person_here(space, id: String) -> bool:
 	return false
 
 
-#FUNCTION: Whether another option in the same space asks after the same flag with
+#FUNCTION: Every flag a condition asks after, each with the number it asks for
+#Notes: One question is `flag` with `is`; several at once are `flags`, where every
+#	test must hold. Both spellings are read here: what is under test is the
+#	document's conditions, not which spelling one of them is written in.
+func _flags_asked(requires) -> Array:
+	var asked = []
+	if typeof(requires) != TYPE_DICTIONARY:
+		return asked
+	if requires.has("flag"):
+		asked.append({"flag": str(requires["flag"]), "is": int(requires.get("is", 0))})
+	var tests = requires.get("flags")
+	if typeof(tests) == TYPE_ARRAY:
+		for test in tests:
+			if typeof(test) == TYPE_DICTIONARY:
+				asked.append({"flag": str(test.get("flag", "")), "is": int(test.get("is", 0))})
+	return asked
+
+
+#FUNCTION: Whether another option in the same space asks after this flag with
 #	the other number
 #Notes: The two are the same record compared by identity, which is what Godot 3's
 #	Dictionary == gives: the one option is not another option.
-func _aside_the_other(options, option) -> bool:
-	var requires = option.get("requires", {})
+func _aside_the_other(options, option, test) -> bool:
 	for other in options:
 		if typeof(other) != TYPE_DICTIONARY or other == option:
 			continue
-		var theirs = other.get("requires", {})
-		if typeof(theirs) != TYPE_DICTIONARY:
-			continue
-		if str(theirs.get("flag", "")) == str(requires.get("flag", "")) and \
-				int(theirs.get("is", 0)) != int(requires.get("is", 0)):
-			return true
+		for theirs in _flags_asked(other.get("requires", {})):
+			if theirs["flag"] == str(test["flag"]) and theirs["is"] != int(test["is"]):
+				return true
 	return false
 
 

@@ -419,7 +419,10 @@ func _option_errors(option, path: String, known: Dictionary, errors: Array) -> v
 
 
 # A reply's condition, in the game's words (ModuleDocument._validate_requires),
-# the same rule RegionsDocument keeps for a space's choice.
+# the same rule RegionsDocument keeps for a space's choice: a person standing
+# here, and the flags the play-through carries. Several questions are `flags`,
+# one test for each, all of which must hold; asking the same thing both ways at
+# once is refused.
 func _requires_errors(requires, path: String) -> Array:
 	var errors = []
 	if typeof(requires) != TYPE_DICTIONARY:
@@ -431,14 +434,39 @@ func _requires_errors(requires, path: String) -> Array:
 	if requires.has("flag") != requires.has("is"):
 		errors.append(path + ": flag and is are asked together or not at all")
 		return errors
+	if requires.has("flag") and requires.has("flags"):
+		errors.append(path + ": flags is the several-test spelling of flag and is")
+		return errors
+	if requires.has("flags"):
+		if typeof(requires["flags"]) != TYPE_ARRAY or requires["flags"].empty():
+			errors.append(path + ".flags: not a non-empty list of flag and is")
+			return errors
+		for at in range(requires["flags"].size()):
+			errors.append_array(_flag_test_errors(requires["flags"][at],
+				"%s.flags[%d]" % [path, at]))
+		return errors
 	if requires.has("flag"):
-		if typeof(requires["flag"]) != TYPE_STRING or requires["flag"] == "":
-			errors.append(path + ".flag: not a non-empty string")
-		var value = requires["is"]
-		if typeof(value) != TYPE_INT and typeof(value) != TYPE_REAL:
-			errors.append(path + ".is: not a number")
-		elif int(value) != value:
-			errors.append(path + ".is: not a whole number")
+		return _flag_test_errors(requires, path)
+	return errors
+
+
+# One flag question a condition asks, in the game's words
+# (ModuleDocument._validate_flag_test).
+func _flag_test_errors(test, path: String) -> Array:
+	var errors = []
+	if typeof(test) != TYPE_DICTIONARY:
+		errors.append(path + ": not an object")
+		return errors
+	if test.has("flag") != test.has("is"):
+		errors.append(path + ": flag and is are asked together or not at all")
+		return errors
+	if typeof(test["flag"]) != TYPE_STRING or test["flag"] == "":
+		errors.append(path + ".flag: not a non-empty string")
+	var value = test["is"]
+	if typeof(value) != TYPE_INT and typeof(value) != TYPE_REAL:
+		errors.append(path + ".is: not a number")
+	elif int(value) != value:
+		errors.append(path + ".is: not a whole number")
 	return errors
 
 
