@@ -62,6 +62,10 @@
                   "goto": "Boat_002"
                 },
                 {
+                  "label": "Exit through **/hatch**",
+                  "goto": "Shore_001"
+                },
+                {
                   "label": "Play the fiddle!",
                   "goto": "Misc_001"
                 },
@@ -76,10 +80,6 @@
                 {
                   "label": "Run die roll test",
                   "goto": "Test_000"
-                },
-                {
-                  "label": "Exit through **/hatch**",
-                  "goto": "Shore_001"
                 },
                 {
                   "label": "Travel to the Forgotten Realms",
