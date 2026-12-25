@@ -16,7 +16,10 @@
     "A person the module placed in a faction that means a fight carries a `fight` block: the play's capability scores, restated from the abilities the module gave them, and the play's hit points, which are this tool's number rather than the source's - the source's are a party's fight and the play's sheet is worth about forty. The source's own numbers ride beside them in `as_written`. A fight is offered where the person stands, and is an option because a module asks before it starts one.",
     "What the source showed and never wrote down - a punch thrown, someone walking off along the shore - is said in this tool's words, in a space between the line that caused it and the line that answers it.",
     "A conversation is a record of its own rather than a run of spaces: the conversations section holds one definition per dialogue, its lines and their replies. A choice that starts one names the conversation and the entry it opens on, and the game lays the entries into the spaces of the location that offers it, so a talk plays as a run of spaces while the document holds it as a dialogue.",
-    "A reply with no follow-up line ends the talk, and the game takes the player back to the space it was entered from: the original's engine closed the dialogue and said nothing, and a reply that leads nowhere reads as the way out ('Farewell.', 'Say nothing more.')."
+    "A reply with no follow-up line ends the talk, and the game takes the player back to the space it was entered from: the original's engine closed the dialogue and said nothing, and a reply that leads nowhere reads as the way out ('Farewell.', 'Say nothing more.').",
+    "A line of the author's own words hands the play a thing, where no script does: figure2: castlekey given on entry e01. The words are all there is of it, and the thing is placed nowhere else - so that the play comes to carry it is this tool's reading of what the line says, not the source's statement.",
+    "A conversation the engine would have opened from a script, and the author wrote none, is offered where the scene's own words put it: figure2 in The woods. The place is this tool's reading of those words.",
+    "A thing the source locked keeps its lock here as a condition on the verb that opens it: dinnerchest opens with castlekey. The lock is the placement's own field and not a script, but that a lock becomes a condition on a use is this tool's reading."
   ],
   "regions": [
     {
@@ -45,7 +48,7 @@
                   "action": "StartConversation",
                   "action_params": [
                     "p1d10seb_dialog1",
-                    "p1d10seb_dialog1_e18"
+                    "e18"
                   ],
                   "requires": {
                     "occupant": "p1D10Sebastian",
@@ -58,7 +61,7 @@
                   "action": "StartConversation",
                   "action_params": [
                     "p1d10seb_dialog1",
-                    "p1d10seb_dialog1_e17"
+                    "e17"
                   ],
                   "requires": {
                     "occupant": "p1D10Sebastian",
@@ -79,7 +82,7 @@
                   "action": "StartConversation",
                   "action_params": [
                     "p1d10seb_dialog1",
-                    "p1d10seb_dialog1_e00"
+                    "e00"
                   ],
                   "requires": {
                     "occupant": "p1D10Sebastian",
@@ -102,7 +105,7 @@
                 {
                   "label": "Talk to Sebastian",
                   "conversation": "p1d10seb_dialog1",
-                  "entry": "p1d10seb_dialog1_e18",
+                  "entry": "e18",
                   "requires": {
                     "occupant": "p1D10Sebastian",
                     "flag": "iGoneToBoat",
@@ -112,7 +115,7 @@
                 {
                   "label": "Talk to Sebastian",
                   "conversation": "p1d10seb_dialog1",
-                  "entry": "p1d10seb_dialog1_e17",
+                  "entry": "e17",
                   "requires": {
                     "occupant": "p1D10Sebastian",
                     "flags": [
@@ -130,7 +133,7 @@
                 {
                   "label": "Talk to Sebastian",
                   "conversation": "p1d10seb_dialog1",
-                  "entry": "p1d10seb_dialog1_e00",
+                  "entry": "e00",
                   "requires": {
                     "occupant": "p1D10Sebastian",
                     "flags": [
@@ -202,7 +205,7 @@
                 {
                   "label": "Talk to Prospero",
                   "conversation": "p1_b12_final_ft",
-                  "entry": "p1_b12_final_ft_e00",
+                  "entry": "e00",
                   "requires": {
                     "occupant": "Prospero"
                   }
@@ -362,7 +365,7 @@
                 {
                   "label": "Talk to Sebastian",
                   "conversation": "p1d10seb_dialog1",
-                  "entry": "p1d10seb_dialog1_e18",
+                  "entry": "e18",
                   "requires": {
                     "occupant": "p1D10Sebastian",
                     "flag": "iGoneToBoat",
@@ -372,7 +375,7 @@
                 {
                   "label": "Talk to Sebastian",
                   "conversation": "p1d10seb_dialog1",
-                  "entry": "p1d10seb_dialog1_e17",
+                  "entry": "e17",
                   "requires": {
                     "occupant": "p1D10Sebastian",
                     "flags": [
@@ -390,7 +393,7 @@
                 {
                   "label": "Talk to Sebastian",
                   "conversation": "p1d10seb_dialog1",
-                  "entry": "p1d10seb_dialog1_e00",
+                  "entry": "e00",
                   "requires": {
                     "occupant": "p1D10Sebastian",
                     "flags": [
@@ -447,6 +450,13 @@
                 {
                   "action": "ShowText",
                   "action_params": []
+                },
+                {
+                  "action": "Speak",
+                  "action_params": [
+                    "Trinculo",
+                    "Come talk to me!"
+                  ]
                 }
               ],
               "text": "You are in the ship.\nBelow decks, at night. A door leads up to the deck, and past that, the beach.\nWays on: the beach.",
@@ -454,7 +464,7 @@
                 {
                   "label": "Talk to Trinculo",
                   "conversation": "p1_g1_tut2_trink",
-                  "entry": "p1_g1_tut2_trink_e00",
+                  "entry": "e00",
                   "requires": {
                     "occupant": "Trinculo"
                   }
@@ -462,7 +472,7 @@
                 {
                   "label": "Talk to Sebastian",
                   "conversation": "p1_g1_tut_sebtin",
-                  "entry": "p1_g1_tut_sebtin_e00",
+                  "entry": "e00",
                   "requires": {
                     "occupant": "Sebastian"
                   }
@@ -470,7 +480,7 @@
                 {
                   "label": "Talk to Stephano",
                   "conversation": "p1_g1_tut_steph",
-                  "entry": "p1_g1_tut_steph_e00",
+                  "entry": "e00",
                   "requires": {
                     "occupant": "Stephano"
                   }
@@ -530,7 +540,7 @@
                 {
                   "label": "Talk to King",
                   "conversation": "fixed_alanso",
-                  "entry": "fixed_alanso_e04",
+                  "entry": "e04",
                   "requires": {
                     "occupant": "KingAlanso",
                     "flag": "nFirstTimeTalked",
@@ -540,7 +550,7 @@
                 {
                   "label": "Talk to King",
                   "conversation": "fixed_alanso",
-                  "entry": "fixed_alanso_e00",
+                  "entry": "e00",
                   "requires": {
                     "occupant": "KingAlanso",
                     "flag": "nFirstTimeTalked",
@@ -550,7 +560,7 @@
                 {
                   "label": "Talk to Katana",
                   "conversation": "fixed_katana",
-                  "entry": "fixed_katana_e02",
+                  "entry": "e02",
                   "requires": {
                     "occupant": "plotMirror",
                     "flag": "nFirstTimeTalked",
@@ -560,7 +570,7 @@
                 {
                   "label": "Talk to Katana",
                   "conversation": "fixed_katana",
-                  "entry": "fixed_katana_e00",
+                  "entry": "e00",
                   "requires": {
                     "occupant": "plotMirror",
                     "flag": "nFirstTimeTalked",
@@ -715,7 +725,7 @@
                 {
                   "label": "Talk to Caliban",
                   "conversation": "calibanf6",
-                  "entry": "calibanf6_e00",
+                  "entry": "e00",
                   "requires": {
                     "occupant": "CALIBAN"
                   }
@@ -809,6 +819,13 @@
                 {
                   "action": "ShowText",
                   "action_params": []
+                },
+                {
+                  "action": "Speak",
+                  "action_params": [
+                    "SAILOR",
+                    "Choose your next words wisely, Trinculo.."
+                  ]
                 }
               ],
               "text": "You are in the kelp shore.\nIn tropical ground: palms, trees, kelp and boulders.\nWays on: the beach and the hay field.",
@@ -816,7 +833,7 @@
                 {
                   "label": "Talk to Trinculo",
                   "conversation": "p1i3conv_trnculo",
-                  "entry": "p1i3conv_trnculo_e06",
+                  "entry": "e06",
                   "requires": {
                     "occupant": "TRINCULO",
                     "flag": "trinculoQuest",
@@ -826,7 +843,7 @@
                 {
                   "label": "Talk to Trinculo",
                   "conversation": "p1i3conv_trnculo",
-                  "entry": "p1i3conv_trnculo_e00",
+                  "entry": "e00",
                   "requires": {
                     "occupant": "TRINCULO",
                     "flag": "trinculoQuest",
@@ -868,6 +885,17 @@
                 {
                   "action": "ShowText",
                   "action_params": []
+                },
+                {
+                  "action": "StartConversation",
+                  "action_params": [
+                    "figure1",
+                    "e00"
+                  ],
+                  "requires": {
+                    "occupant": "ARIEL_E9",
+                    "visited": false
+                  }
                 }
               ],
               "text": "You are in the woods.\nThe trees rise up around you, and the light goes thin between them. Whispers come from somewhere further in.\nWays on: the green shade, the southern woods and the western woods.",
@@ -875,7 +903,7 @@
                 {
                   "label": "Talk to Ariel",
                   "conversation": "figure1",
-                  "entry": "figure1_e00",
+                  "entry": "e00",
                   "requires": {
                     "occupant": "ARIEL_E9"
                   }
@@ -891,6 +919,11 @@
                 {
                   "label": "Go to the western woods",
                   "goto": "The_western_woods_hub"
+                },
+                {
+                  "label": "You approach the trees where the figure was. You decide to look...",
+                  "conversation": "figure2",
+                  "entry": "e00"
                 }
               ],
               "occupants": [
@@ -898,7 +931,8 @@
                   "id": "ARIEL_E9",
                   "creature": "nw_gypsy007",
                   "name": "Ariel",
-                  "conversation": "figure1"
+                  "conversation": "figure1",
+                  "hidden": true
                 }
               ]
             }
@@ -921,7 +955,7 @@
                 {
                   "label": "Talk to Stephano",
                   "conversation": "p1f4shipstephano",
-                  "entry": "p1f4shipstephano_e00",
+                  "entry": "e00",
                   "requires": {
                     "occupant": "NPC_Stephano"
                   }
@@ -1001,7 +1035,7 @@
                 {
                   "label": "Talk to Dog",
                   "conversation": "p1_f7_inj_dog",
-                  "entry": "p1_f7_inj_dog_e05",
+                  "entry": "e05",
                   "requires": {
                     "occupant": "p1_F7_injured_animal",
                     "flag": "WeMet",
@@ -1011,7 +1045,7 @@
                 {
                   "label": "Talk to Dog",
                   "conversation": "p1_f7_inj_dog",
-                  "entry": "p1_f7_inj_dog_e00",
+                  "entry": "e00",
                   "requires": {
                     "occupant": "p1_F7_injured_animal",
                     "flag": "WeMet",
@@ -1172,27 +1206,22 @@
                 {
                   "label": "Hello <FullName>! Prospero and I have been waiting for you.",
                   "conversation": "b11convokingal",
-                  "entry": "b11convokingal_e04"
+                  "entry": "e04"
                 },
                 {
                   "label": "Entering this door will take you back to the ship.",
                   "conversation": "door",
-                  "entry": "door_e00"
-                },
-                {
-                  "label": "You approach the trees where the figure was. You decide to look...",
-                  "conversation": "figure2",
-                  "entry": "figure2_e00"
+                  "entry": "e00"
                 },
                 {
                   "label": "There is fruit growing on the tree... Are those oranges?",
                   "conversation": "p1_f7_fruit_tree",
-                  "entry": "p1_f7_fruit_tree_e00"
+                  "entry": "e00"
                 },
                 {
                   "label": "Here is how you speak to people: you can click on them using...",
                   "conversation": "p1_g9_tut_trin",
-                  "entry": "p1_g9_tut_trin_e00"
+                  "entry": "e00"
                 },
                 {
                   "label": "Leave",
@@ -1277,7 +1306,10 @@
         },
         "uses": [
           {
-            "id": "open"
+            "id": "open",
+            "requires": {
+              "carries": "castlekey"
+            }
           },
           {
             "id": "bash"
@@ -1701,7 +1733,7 @@
         "id": "b11convokingal",
         "entries": [
           {
-            "id": "b11convokingal_e00",
+            "id": "e00",
             "actions": [
               {
                 "action": "ShowText",
@@ -1712,16 +1744,19 @@
             "options": [
               {
                 "label": "What can you tell me about Prospero?",
-                "goto": "b11convokingal_e03"
+                "goto": "e03"
               },
               {
                 "label": "What is up with this Journal?",
-                "goto": "b11convokingal_e01"
+                "goto": "e01",
+                "requires": {
+                  "carries": "b11plotjournal"
+                }
               }
             ]
           },
           {
-            "id": "b11convokingal_e01",
+            "id": "e01",
             "actions": [
               {
                 "action": "ShowText",
@@ -1732,12 +1767,12 @@
             "options": [
               {
                 "label": "Is everything ok?",
-                "goto": "b11convokingal_e02"
+                "goto": "e02"
               }
             ]
           },
           {
-            "id": "b11convokingal_e02",
+            "id": "e02",
             "actions": [
               {
                 "action": "ShowText",
@@ -1752,7 +1787,7 @@
             ]
           },
           {
-            "id": "b11convokingal_e03",
+            "id": "e03",
             "actions": [
               {
                 "action": "ShowText",
@@ -1767,7 +1802,7 @@
             ]
           },
           {
-            "id": "b11convokingal_e04",
+            "id": "e04",
             "actions": [
               {
                 "action": "ShowText",
@@ -1778,12 +1813,12 @@
             "options": [
               {
                 "label": "Good to know. Can I have some information about has happened?",
-                "goto": "b11convokingal_e05"
+                "goto": "e05"
               }
             ]
           },
           {
-            "id": "b11convokingal_e05",
+            "id": "e05",
             "actions": [
               {
                 "action": "ShowText",
@@ -1794,16 +1829,19 @@
             "options": [
               {
                 "label": "What all can you tell me about Prospero?",
-                "goto": "b11convokingal_e07"
+                "goto": "e07"
               },
               {
                 "label": "Do you know about this Journal?",
-                "goto": "b11convokingal_e06"
+                "goto": "e06",
+                "requires": {
+                  "carries": "b11plotjournal"
+                }
               }
             ]
           },
           {
-            "id": "b11convokingal_e06",
+            "id": "e06",
             "actions": [
               {
                 "action": "ShowText",
@@ -1818,7 +1856,7 @@
             ]
           },
           {
-            "id": "b11convokingal_e07",
+            "id": "e07",
             "actions": [
               {
                 "action": "ShowText",
@@ -1838,7 +1876,7 @@
         "id": "calibanf6",
         "entries": [
           {
-            "id": "calibanf6_e00",
+            "id": "e00",
             "actions": [
               {
                 "action": "ShowText",
@@ -1849,12 +1887,12 @@
             "options": [
               {
                 "label": "Hello there.",
-                "goto": "calibanf6_e01"
+                "goto": "e01"
               }
             ]
           },
           {
-            "id": "calibanf6_e01",
+            "id": "e01",
             "actions": [
               {
                 "action": "ShowText",
@@ -1865,12 +1903,12 @@
             "options": [
               {
                 "label": "Who are you?",
-                "goto": "calibanf6_e02"
+                "goto": "e02"
               }
             ]
           },
           {
-            "id": "calibanf6_e02",
+            "id": "e02",
             "actions": [
               {
                 "action": "ShowText",
@@ -1881,12 +1919,12 @@
             "options": [
               {
                 "label": "What are you doing out here Caliban?",
-                "goto": "calibanf6_e03"
+                "goto": "e03"
               }
             ]
           },
           {
-            "id": "calibanf6_e03",
+            "id": "e03",
             "actions": [
               {
                 "action": "ShowText",
@@ -1897,20 +1935,20 @@
             "options": [
               {
                 "label": "Why yes I have. I believe I passed by an orange tree along the path.",
-                "goto": "calibanf6_e06"
+                "goto": "e06"
               },
               {
                 "label": "I'm not sure, I wasn't really looking for something to eat.",
-                "goto": "calibanf6_e05"
+                "goto": "e05"
               },
               {
                 "label": "(Lie) No I haven't seen anything edible since I got here.",
-                "goto": "calibanf6_e04"
+                "goto": "e04"
               }
             ]
           },
           {
-            "id": "calibanf6_e04",
+            "id": "e04",
             "actions": [
               {
                 "action": "MovePerson",
@@ -1927,7 +1965,7 @@
             ]
           },
           {
-            "id": "calibanf6_e05",
+            "id": "e05",
             "actions": [
               {
                 "action": "MovePerson",
@@ -1944,7 +1982,7 @@
             ]
           },
           {
-            "id": "calibanf6_e06",
+            "id": "e06",
             "actions": [
               {
                 "action": "MovePerson",
@@ -1966,7 +2004,7 @@
         "id": "door",
         "entries": [
           {
-            "id": "door_e00",
+            "id": "e00",
             "actions": [
               {
                 "action": "ShowText",
@@ -1986,7 +2024,7 @@
         "id": "figure1",
         "entries": [
           {
-            "id": "figure1_e00",
+            "id": "e00",
             "actions": [
               {
                 "action": "ShowText",
@@ -1997,12 +2035,12 @@
             "options": [
               {
                 "label": "Huh...?",
-                "goto": "figure1_e01"
+                "goto": "e01"
               }
             ]
           },
           {
-            "id": "figure1_e01",
+            "id": "e01",
             "actions": [
               {
                 "action": "ShowText",
@@ -2022,7 +2060,7 @@
         "id": "figure2",
         "entries": [
           {
-            "id": "figure2_e00",
+            "id": "e00",
             "actions": [
               {
                 "action": "ShowText",
@@ -2033,28 +2071,30 @@
             "options": [
               {
                 "label": "Oh, what is this?",
-                "goto": "figure2_e01"
+                "goto": "e01"
               }
             ]
           },
           {
-            "id": "figure2_e01",
+            "id": "e01",
             "actions": [
               {
-                "action": "ShowText",
-                "action_params": []
+                "action": "GiveThing",
+                "action_params": [
+                  "castlekey"
+                ]
               }
             ],
             "text": "You dig around in the mud and pull out a key. You don't know what it is for.",
             "options": [
               {
                 "label": "I wonder what this is for?",
-                "goto": "figure2_e02"
+                "goto": "e02"
               }
             ]
           },
           {
-            "id": "figure2_e02",
+            "id": "e02",
             "actions": [
               {
                 "action": "ShowText",
@@ -2065,12 +2105,12 @@
             "options": [
               {
                 "label": "This key doesn't look very special...",
-                "goto": "figure2_e03"
+                "goto": "e03"
               }
             ]
           },
           {
-            "id": "figure2_e03",
+            "id": "e03",
             "actions": [
               {
                 "action": "ShowText",
@@ -2090,7 +2130,7 @@
         "id": "fixed_alanso",
         "entries": [
           {
-            "id": "fixed_alanso_e00",
+            "id": "e00",
             "actions": [
               {
                 "action": "SetFlag",
@@ -2104,12 +2144,12 @@
             "options": [
               {
                 "label": "Good to know. Greetings as well. Can I have some information about has happened?",
-                "goto": "fixed_alanso_e01"
+                "goto": "e01"
               }
             ]
           },
           {
-            "id": "fixed_alanso_e01",
+            "id": "e01",
             "actions": [
               {
                 "action": "ShowText",
@@ -2120,16 +2160,19 @@
             "options": [
               {
                 "label": "What all can you tell me about this journal?",
-                "goto": "fixed_alanso_e03"
+                "goto": "e03",
+                "requires": {
+                  "carries": "b11plotjournal"
+                }
               },
               {
                 "label": "What all can you tell me about Prospero?",
-                "goto": "fixed_alanso_e02"
+                "goto": "e02"
               }
             ]
           },
           {
-            "id": "fixed_alanso_e02",
+            "id": "e02",
             "actions": [
               {
                 "action": "ShowText",
@@ -2144,7 +2187,7 @@
             ]
           },
           {
-            "id": "fixed_alanso_e03",
+            "id": "e03",
             "actions": [
               {
                 "action": "ShowText",
@@ -2159,7 +2202,7 @@
             ]
           },
           {
-            "id": "fixed_alanso_e04",
+            "id": "e04",
             "actions": [
               {
                 "action": "ShowText",
@@ -2170,12 +2213,12 @@
             "options": [
               {
                 "label": "Can I ask you some more questions?",
-                "goto": "fixed_alanso_e05"
+                "goto": "e05"
               }
             ]
           },
           {
-            "id": "fixed_alanso_e05",
+            "id": "e05",
             "actions": [
               {
                 "action": "ShowText",
@@ -2186,16 +2229,19 @@
             "options": [
               {
                 "label": "What all can you tell me about this journal?",
-                "goto": "fixed_alanso_e07"
+                "goto": "e07",
+                "requires": {
+                  "carries": "b11plotjournal"
+                }
               },
               {
                 "label": "What else can you tell me about Prospero?",
-                "goto": "fixed_alanso_e06"
+                "goto": "e06"
               }
             ]
           },
           {
-            "id": "fixed_alanso_e06",
+            "id": "e06",
             "actions": [
               {
                 "action": "ShowText",
@@ -2210,7 +2256,7 @@
             ]
           },
           {
-            "id": "fixed_alanso_e07",
+            "id": "e07",
             "actions": [
               {
                 "action": "ShowText",
@@ -2230,7 +2276,7 @@
         "id": "fixed_katana",
         "entries": [
           {
-            "id": "fixed_katana_e00",
+            "id": "e00",
             "actions": [
               {
                 "action": "SetFlag",
@@ -2244,12 +2290,12 @@
             "options": [
               {
                 "label": "I seek to know something about what has happened on this isle. The truth....",
-                "goto": "fixed_katana_e01"
+                "goto": "e01"
               }
             ]
           },
           {
-            "id": "fixed_katana_e01",
+            "id": "e01",
             "actions": [
               {
                 "action": "ShowText",
@@ -2264,7 +2310,7 @@
             ]
           },
           {
-            "id": "fixed_katana_e02",
+            "id": "e02",
             "actions": [
               {
                 "action": "ShowText",
@@ -2275,20 +2321,20 @@
             "options": [
               {
                 "label": "What can you tell me about Prospero?",
-                "goto": "fixed_katana_e05"
+                "goto": "e05"
               },
               {
                 "label": "What can you tell me about Alanso?",
-                "goto": "fixed_katana_e04"
+                "goto": "e04"
               },
               {
                 "label": "What can you tell me about this castle?",
-                "goto": "fixed_katana_e03"
+                "goto": "e03"
               }
             ]
           },
           {
-            "id": "fixed_katana_e03",
+            "id": "e03",
             "actions": [
               {
                 "action": "ShowText",
@@ -2303,7 +2349,7 @@
             ]
           },
           {
-            "id": "fixed_katana_e04",
+            "id": "e04",
             "actions": [
               {
                 "action": "ShowText",
@@ -2318,7 +2364,7 @@
             ]
           },
           {
-            "id": "fixed_katana_e05",
+            "id": "e05",
             "actions": [
               {
                 "action": "ShowText",
@@ -2338,7 +2384,7 @@
         "id": "p1_b12_final_ft",
         "entries": [
           {
-            "id": "p1_b12_final_ft_e00",
+            "id": "e00",
             "actions": [
               {
                 "action": "ShowText",
@@ -2349,12 +2395,12 @@
             "options": [
               {
                 "label": "Why would you be glad to see us?",
-                "goto": "p1_b12_final_ft_e01"
+                "goto": "e01"
               }
             ]
           },
           {
-            "id": "p1_b12_final_ft_e01",
+            "id": "e01",
             "actions": [
               {
                 "action": "ShowText",
@@ -2365,12 +2411,12 @@
             "options": [
               {
                 "label": "So you were the one who trapped us here on this island?!",
-                "goto": "p1_b12_final_ft_e02"
+                "goto": "e02"
               }
             ]
           },
           {
-            "id": "p1_b12_final_ft_e02",
+            "id": "e02",
             "actions": [
               {
                 "action": "ShowText",
@@ -2390,7 +2436,7 @@
         "id": "p1_f7_fruit_tree",
         "entries": [
           {
-            "id": "p1_f7_fruit_tree_e00",
+            "id": "e00",
             "actions": [
               {
                 "action": "ShowText",
@@ -2410,7 +2456,7 @@
         "id": "p1_f7_inj_dog",
         "entries": [
           {
-            "id": "p1_f7_inj_dog_e00",
+            "id": "e00",
             "actions": [
               {
                 "action": "SetFlag",
@@ -2424,12 +2470,12 @@
             "options": [
               {
                 "label": "This canine seems to be caught in some rope hindering its movement.",
-                "goto": "p1_f7_inj_dog_e01"
+                "goto": "e01"
               }
             ]
           },
           {
-            "id": "p1_f7_inj_dog_e01",
+            "id": "e01",
             "actions": [
               {
                 "action": "ShowText",
@@ -2440,20 +2486,20 @@
             "options": [
               {
                 "label": "[[Help the animal !!]]",
-                "goto": "p1_f7_inj_dog_e04"
+                "goto": "e04"
               },
               {
                 "label": "[[Leave the animal alone]]",
-                "goto": "p1_f7_inj_dog_e03"
+                "goto": "e03"
               },
               {
                 "label": "[[Kill the animal]]",
-                "goto": "p1_f7_inj_dog_e02"
+                "goto": "e02"
               }
             ]
           },
           {
-            "id": "p1_f7_inj_dog_e02",
+            "id": "e02",
             "actions": [
               {
                 "action": "KillPerson",
@@ -2470,7 +2516,7 @@
             ]
           },
           {
-            "id": "p1_f7_inj_dog_e03",
+            "id": "e03",
             "actions": [
               {
                 "action": "MovePerson",
@@ -2487,7 +2533,7 @@
             ]
           },
           {
-            "id": "p1_f7_inj_dog_e04",
+            "id": "e04",
             "actions": [
               {
                 "action": "MovePerson",
@@ -2504,7 +2550,7 @@
             ]
           },
           {
-            "id": "p1_f7_inj_dog_e05",
+            "id": "e05",
             "actions": [
               {
                 "action": "MovePerson",
@@ -2526,7 +2572,7 @@
         "id": "p1_g1_tut2_trink",
         "entries": [
           {
-            "id": "p1_g1_tut2_trink_e00",
+            "id": "e00",
             "actions": [
               {
                 "action": "ShowText",
@@ -2537,12 +2583,12 @@
             "options": [
               {
                 "label": "Can you tell me anything important?",
-                "goto": "p1_g1_tut2_trink_e01"
+                "goto": "e01"
               }
             ]
           },
           {
-            "id": "p1_g1_tut2_trink_e01",
+            "id": "e01",
             "actions": [
               {
                 "action": "ShowText",
@@ -2553,12 +2599,12 @@
             "options": [
               {
                 "label": "Thank you. Anything else?",
-                "goto": "p1_g1_tut2_trink_e02"
+                "goto": "e02"
               }
             ]
           },
           {
-            "id": "p1_g1_tut2_trink_e02",
+            "id": "e02",
             "actions": [
               {
                 "action": "ShowText",
@@ -2578,7 +2624,7 @@
         "id": "p1_g1_tut_sebtin",
         "entries": [
           {
-            "id": "p1_g1_tut_sebtin_e00",
+            "id": "e00",
             "actions": [
               {
                 "action": "ShowText",
@@ -2589,12 +2635,12 @@
             "options": [
               {
                 "label": "I was told you could teach me something?",
-                "goto": "p1_g1_tut_sebtin_e01"
+                "goto": "e01"
               }
             ]
           },
           {
-            "id": "p1_g1_tut_sebtin_e01",
+            "id": "e01",
             "actions": [
               {
                 "action": "ShowText",
@@ -2605,12 +2651,12 @@
             "options": [
               {
                 "label": "Why would I need to know how to fight?",
-                "goto": "p1_g1_tut_sebtin_e02"
+                "goto": "e02"
               }
             ]
           },
           {
-            "id": "p1_g1_tut_sebtin_e02",
+            "id": "e02",
             "actions": [
               {
                 "action": "ShowText",
@@ -2621,12 +2667,12 @@
             "options": [
               {
                 "label": "What do I do then?",
-                "goto": "p1_g1_tut_sebtin_e03"
+                "goto": "e03"
               }
             ]
           },
           {
-            "id": "p1_g1_tut_sebtin_e03",
+            "id": "e03",
             "actions": [
               {
                 "action": "ShowText",
@@ -2637,12 +2683,12 @@
             "options": [
               {
                 "label": "[NEXT]",
-                "goto": "p1_g1_tut_sebtin_e04"
+                "goto": "e04"
               }
             ]
           },
           {
-            "id": "p1_g1_tut_sebtin_e04",
+            "id": "e04",
             "actions": [
               {
                 "action": "ShowText",
@@ -2653,12 +2699,12 @@
             "options": [
               {
                 "label": "[NEXT]",
-                "goto": "p1_g1_tut_sebtin_e05"
+                "goto": "e05"
               }
             ]
           },
           {
-            "id": "p1_g1_tut_sebtin_e05",
+            "id": "e05",
             "actions": [
               {
                 "action": "ShowText",
@@ -2678,7 +2724,7 @@
         "id": "p1_g1_tut_steph",
         "entries": [
           {
-            "id": "p1_g1_tut_steph_e00",
+            "id": "e00",
             "actions": [
               {
                 "action": "ShowText",
@@ -2689,12 +2735,12 @@
             "options": [
               {
                 "label": "What can you teach me?",
-                "goto": "p1_g1_tut_steph_e01"
+                "goto": "e01"
               }
             ]
           },
           {
-            "id": "p1_g1_tut_steph_e01",
+            "id": "e01",
             "actions": [
               {
                 "action": "ShowText",
@@ -2705,16 +2751,16 @@
             "options": [
               {
                 "label": "Yes",
-                "goto": "p1_g1_tut_steph_e03"
+                "goto": "e03"
               },
               {
                 "label": "No",
-                "goto": "p1_g1_tut_steph_e02"
+                "goto": "e02"
               }
             ]
           },
           {
-            "id": "p1_g1_tut_steph_e02",
+            "id": "e02",
             "actions": [
               {
                 "action": "ShowText",
@@ -2729,7 +2775,7 @@
             ]
           },
           {
-            "id": "p1_g1_tut_steph_e03",
+            "id": "e03",
             "actions": [
               {
                 "action": "ShowText",
@@ -2749,7 +2795,7 @@
         "id": "p1_g9_tut_trin",
         "entries": [
           {
-            "id": "p1_g9_tut_trin_e00",
+            "id": "e00",
             "actions": [
               {
                 "action": "ShowText",
@@ -2769,7 +2815,7 @@
         "id": "p1d10seb_dialog1",
         "entries": [
           {
-            "id": "p1d10seb_dialog1_e00",
+            "id": "e00",
             "actions": [
               {
                 "action": "SetFlag",
@@ -2783,16 +2829,16 @@
             "options": [
               {
                 "label": "[Brace for impact]",
-                "goto": "p1d10seb_dialog1_e02"
+                "goto": "e02"
               },
               {
                 "label": "[Step to the side]",
-                "goto": "p1d10seb_dialog1_e01"
+                "goto": "e01"
               }
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e01",
+            "id": "e01",
             "actions": [
               {
                 "action": "ShowText",
@@ -2803,12 +2849,12 @@
             "options": [
               {
                 "label": "He spins around with a crazed look in his eyes.",
-                "goto": "p1d10seb_dialog1_e03"
+                "goto": "e03"
               }
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e02",
+            "id": "e02",
             "actions": [
               {
                 "action": "DamagePlayer",
@@ -2821,12 +2867,12 @@
             "options": [
               {
                 "label": "He spins around with a crazed look in his eyes.",
-                "goto": "p1d10seb_dialog1_e03"
+                "goto": "e03"
               }
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e03",
+            "id": "e03",
             "actions": [
               {
                 "action": "ShowText",
@@ -2837,20 +2883,20 @@
             "options": [
               {
                 "label": "\"Hello Sebastian! You must have made a mistake -- did you not recognize me? It is me, <FullName>!\"",
-                "goto": "p1d10seb_dialog1_e08"
+                "goto": "e08"
               },
               {
                 "label": "\"Sebastian, what were you doing? Why would you attack a colleague from the boat? Are you asking for trouble?\"",
-                "goto": "p1d10seb_dialog1_e06"
+                "goto": "e06"
               },
               {
                 "label": "[Attempt to use your combat skills to trip Sebastian]",
-                "goto": "p1d10seb_dialog1_e04"
+                "goto": "e04"
               }
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e04",
+            "id": "e04",
             "actions": [
               {
                 "action": "ShowText",
@@ -2861,20 +2907,20 @@
             "options": [
               {
                 "label": "[Strike out -- across Sebastian's face]",
-                "goto": "p1d10seb_dialog1_e15"
+                "goto": "e15"
               },
               {
                 "label": "[Help him up.]",
-                "goto": "p1d10seb_dialog1_e05"
+                "goto": "e05"
               },
               {
                 "label": "[Wait for him to get up.]",
-                "goto": "p1d10seb_dialog1_e05"
+                "goto": "e05"
               }
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e05",
+            "id": "e05",
             "actions": [
               {
                 "action": "ShowText",
@@ -2889,7 +2935,7 @@
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e06",
+            "id": "e06",
             "actions": [
               {
                 "action": "ShowText",
@@ -2900,16 +2946,16 @@
             "options": [
               {
                 "label": "\"Sebastian, it is not acceptable to strike out at a stranger. You are fortunate I did not attack you, and I am armed.\"",
-                "goto": "p1d10seb_dialog1_e07"
+                "goto": "e07"
               },
               {
                 "label": "Farewell.",
-                "goto": "p1d10seb_dialog1_e12"
+                "goto": "e12"
               }
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e07",
+            "id": "e07",
             "actions": [
               {
                 "action": "ShowText",
@@ -2920,16 +2966,16 @@
             "options": [
               {
                 "label": "[Strike out -- across Sebastian's face]",
-                "goto": "p1d10seb_dialog1_e15"
+                "goto": "e15"
               },
               {
                 "label": "Farewell.",
-                "goto": "p1d10seb_dialog1_e12"
+                "goto": "e12"
               }
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e08",
+            "id": "e08",
             "actions": [
               {
                 "action": "ShowText",
@@ -2940,7 +2986,7 @@
             "options": [
               {
                 "label": "\"Sebastian, how did you get here?\"",
-                "goto": "p1d10seb_dialog1_e09"
+                "goto": "e09"
               },
               {
                 "label": "\"Hm. We should return to the ship at once.\" [You had enough of him and wish to take him back to the ship in silence.]"
@@ -2948,7 +2994,7 @@
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e09",
+            "id": "e09",
             "actions": [
               {
                 "action": "ShowText",
@@ -2959,12 +3005,12 @@
             "options": [
               {
                 "label": "[Continue]",
-                "goto": "p1d10seb_dialog1_e10"
+                "goto": "e10"
               }
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e10",
+            "id": "e10",
             "actions": [
               {
                 "action": "ShowText",
@@ -2975,12 +3021,12 @@
             "options": [
               {
                 "label": "[Continue]",
-                "goto": "p1d10seb_dialog1_e11"
+                "goto": "e11"
               }
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e11",
+            "id": "e11",
             "actions": [
               {
                 "action": "ShowText",
@@ -2991,20 +3037,20 @@
             "options": [
               {
                 "label": "\"Can you describe the figure?  What did it look like?\"",
-                "goto": "p1d10seb_dialog1_e16"
+                "goto": "e16"
               },
               {
                 "label": "\"Why attack first? Did you try to call out?\"",
-                "goto": "p1d10seb_dialog1_e14"
+                "goto": "e14"
               },
               {
                 "label": "Farewell.",
-                "goto": "p1d10seb_dialog1_e12"
+                "goto": "e12"
               }
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e12",
+            "id": "e12",
             "actions": [
               {
                 "action": "ShowText",
@@ -3015,7 +3061,7 @@
             "options": [
               {
                 "label": "Yes, I think so. [You tell him the way.]",
-                "goto": "p1d10seb_dialog1_e13"
+                "goto": "e13"
               },
               {
                 "label": "No. Explore around, the island isn't that large."
@@ -3023,7 +3069,7 @@
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e13",
+            "id": "e13",
             "actions": [
               {
                 "action": "SetFlag",
@@ -3050,7 +3096,7 @@
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e14",
+            "id": "e14",
             "actions": [
               {
                 "action": "ShowText",
@@ -3061,16 +3107,16 @@
             "options": [
               {
                 "label": "[Strike out -- across Sebastian's face]",
-                "goto": "p1d10seb_dialog1_e15"
+                "goto": "e15"
               },
               {
                 "label": "[Ask him more questions.]",
-                "goto": "p1d10seb_dialog1_e11"
+                "goto": "e11"
               }
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e15",
+            "id": "e15",
             "actions": [
               {
                 "action": "ShowText",
@@ -3085,7 +3131,7 @@
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e16",
+            "id": "e16",
             "actions": [
               {
                 "action": "ShowText",
@@ -3096,12 +3142,12 @@
             "options": [
               {
                 "label": "[Ask him more questions.]",
-                "goto": "p1d10seb_dialog1_e11"
+                "goto": "e11"
               }
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e17",
+            "id": "e17",
             "actions": [
               {
                 "action": "ShowText",
@@ -3112,16 +3158,16 @@
             "options": [
               {
                 "label": "\"Hello Sebastian! You must have made a mistake -- did you not recognize me? It is me, <FullName>!\"",
-                "goto": "p1d10seb_dialog1_e08"
+                "goto": "e08"
               },
               {
                 "label": "\"Sebastian, what were you doing? Why would you attack a colleague from the boat? Are you asking for trouble?\"",
-                "goto": "p1d10seb_dialog1_e06"
+                "goto": "e06"
               }
             ]
           },
           {
-            "id": "p1d10seb_dialog1_e18",
+            "id": "e18",
             "actions": [
               {
                 "action": "ShowText",
@@ -3141,7 +3187,7 @@
         "id": "p1f4shipstephano",
         "entries": [
           {
-            "id": "p1f4shipstephano_e00",
+            "id": "e00",
             "actions": [
               {
                 "action": "ShowText",
@@ -3152,12 +3198,12 @@
             "options": [
               {
                 "label": "I've been adventuring this island. There seem to be many mysterys.",
-                "goto": "p1f4shipstephano_e01"
+                "goto": "e01"
               }
             ]
           },
           {
-            "id": "p1f4shipstephano_e01",
+            "id": "e01",
             "actions": [
               {
                 "action": "ShowText",
@@ -3168,11 +3214,11 @@
             "options": [
               {
                 "label": "You should come back to the ship with me, Stephano. (You will return to the ship in silence.)",
-                "goto": "p1f4shipstephano_e05"
+                "goto": "e05"
               },
               {
                 "label": "What happened?",
-                "goto": "p1f4shipstephano_e02"
+                "goto": "e02"
               },
               {
                 "label": "Say nothing."
@@ -3180,7 +3226,7 @@
             ]
           },
           {
-            "id": "p1f4shipstephano_e02",
+            "id": "e02",
             "actions": [
               {
                 "action": "ShowText",
@@ -3191,15 +3237,15 @@
             "options": [
               {
                 "label": "Have you seen anyone else?",
-                "goto": "p1f4shipstephano_e04"
+                "goto": "e04"
               },
               {
                 "label": "Have you seen any points of interest?",
-                "goto": "p1f4shipstephano_e03"
+                "goto": "e03"
               },
               {
                 "label": "You should come back to the ship with me, Stephano. (You will return to the ship in silence.)",
-                "goto": "p1f4shipstephano_e05"
+                "goto": "e05"
               },
               {
                 "label": "Say nothing."
@@ -3207,7 +3253,7 @@
             ]
           },
           {
-            "id": "p1f4shipstephano_e03",
+            "id": "e03",
             "actions": [
               {
                 "action": "ShowText",
@@ -3218,19 +3264,19 @@
             "options": [
               {
                 "label": "Have you seen anyone else?",
-                "goto": "p1f4shipstephano_e04"
+                "goto": "e04"
               },
               {
                 "label": "Say nothing."
               },
               {
                 "label": "You should come back to the ship with me, Stephano. (You will return to the ship in silence.)",
-                "goto": "p1f4shipstephano_e05"
+                "goto": "e05"
               }
             ]
           },
           {
-            "id": "p1f4shipstephano_e04",
+            "id": "e04",
             "actions": [
               {
                 "action": "ShowText",
@@ -3241,19 +3287,19 @@
             "options": [
               {
                 "label": "Have you seen any points of interest?",
-                "goto": "p1f4shipstephano_e03"
+                "goto": "e03"
               },
               {
                 "label": "Say nothing."
               },
               {
                 "label": "You should come back to the ship with me, Stephano. (You will return to the ship in silence.)",
-                "goto": "p1f4shipstephano_e05"
+                "goto": "e05"
               }
             ]
           },
           {
-            "id": "p1f4shipstephano_e05",
+            "id": "e05",
             "actions": [
               {
                 "action": "ShowText",
@@ -3279,7 +3325,7 @@
         "id": "p1i3conv_trnculo",
         "entries": [
           {
-            "id": "p1i3conv_trnculo_e00",
+            "id": "e00",
             "actions": [
               {
                 "action": "SetFlag",
@@ -3293,20 +3339,20 @@
             "options": [
               {
                 "label": "Hey hey hey. What's going on here?",
-                "goto": "p1i3conv_trnculo_e02"
+                "goto": "e02"
               },
               {
                 "label": "(Stand by and do nothing)",
-                "goto": "p1i3conv_trnculo_shows_p1i3s_s_pnch_wlk"
+                "goto": "shows_p1i3s_s_pnch_wlk"
               },
               {
                 "label": "[To sailor] Sailor! I'm sure Trinculo's face could use a punch or two.",
-                "goto": "p1i3conv_trnculo_shows_p1i3s_s_punch_t"
+                "goto": "shows_p1i3s_s_punch_t"
               }
             ]
           },
           {
-            "id": "p1i3conv_trnculo_e01",
+            "id": "e01",
             "actions": [
               {
                 "action": "ShowText",
@@ -3317,20 +3363,20 @@
             "options": [
               {
                 "label": "[To sailor] Actually, maybe violence was uncalled for. I'm sorry. I feel partly responsible.",
-                "goto": "p1i3conv_trnculo_shows_p1i3s_s_wlk_away"
+                "goto": "shows_p1i3s_s_wlk_away"
               },
               {
                 "label": "(Sit back...)",
-                "goto": "p1i3conv_trnculo_shows_p1i3s_s_pnch_wlk"
+                "goto": "shows_p1i3s_s_pnch_wlk"
               },
               {
                 "label": "[To sailor] Looks like one punch wasn't enough. Feel free to get in another one.",
-                "goto": "p1i3conv_trnculo_shows_p1i3s_s_pnch_wlk"
+                "goto": "shows_p1i3s_s_pnch_wlk"
               }
             ]
           },
           {
-            "id": "p1i3conv_trnculo_e02",
+            "id": "e02",
             "actions": [
               {
                 "action": "ShowText",
@@ -3341,12 +3387,12 @@
             "options": [
               {
                 "label": "Trinculo, is this correct?",
-                "goto": "p1i3conv_trnculo_e03"
+                "goto": "e03"
               }
             ]
           },
           {
-            "id": "p1i3conv_trnculo_e03",
+            "id": "e03",
             "actions": [
               {
                 "action": "ShowText",
@@ -3357,20 +3403,20 @@
             "options": [
               {
                 "label": "Surely there must be room for diplomacy. Trinculo, can we stop with the puns - at least around the sailor?",
-                "goto": "p1i3conv_trnculo_e05"
+                "goto": "e05"
               },
               {
                 "label": "Are there more, or shell we stop?",
-                "goto": "p1i3conv_trnculo_e04"
+                "goto": "e04"
               },
               {
                 "label": "[To sailor] Ah, now everything makes sense. One punch should solve all this.",
-                "goto": "p1i3conv_trnculo_shows_p1i3s_s_pnch_wlk"
+                "goto": "shows_p1i3s_s_pnch_wlk"
               }
             ]
           },
           {
-            "id": "p1i3conv_trnculo_e04",
+            "id": "e04",
             "actions": [
               {
                 "action": "ShowText",
@@ -3381,12 +3427,12 @@
             "options": [
               {
                 "label": "Oh buoy..",
-                "goto": "p1i3conv_trnculo_shows_p1i3s_s_wlk_away"
+                "goto": "shows_p1i3s_s_wlk_away"
               }
             ]
           },
           {
-            "id": "p1i3conv_trnculo_e05",
+            "id": "e05",
             "actions": [
               {
                 "action": "ShowText",
@@ -3397,12 +3443,12 @@
             "options": [
               {
                 "label": "Thank you, TRINCULO.",
-                "goto": "p1i3conv_trnculo_shows_p1i3s_s_wlk_away"
+                "goto": "shows_p1i3s_s_wlk_away"
               }
             ]
           },
           {
-            "id": "p1i3conv_trnculo_e06",
+            "id": "e06",
             "actions": [
               {
                 "action": "ShowText",
@@ -3413,16 +3459,16 @@
             "options": [
               {
                 "label": "(Go back to the boat with Trinculo)",
-                "goto": "p1i3conv_trnculo_shows_p1i3s_t_wlk_away"
+                "goto": "shows_p1i3s_t_wlk_away"
               },
               {
                 "label": "Why did you leave after the shipwreck?",
-                "goto": "p1i3conv_trnculo_e07"
+                "goto": "e07"
               }
             ]
           },
           {
-            "id": "p1i3conv_trnculo_e07",
+            "id": "e07",
             "actions": [
               {
                 "action": "ShowText",
@@ -3433,16 +3479,16 @@
             "options": [
               {
                 "label": "Did you happen to see anyone else?",
-                "goto": "p1i3conv_trnculo_e08"
+                "goto": "e08"
               },
               {
                 "label": "Let's return to the ship.",
-                "goto": "p1i3conv_trnculo_shows_p1i3s_t_wlk_away"
+                "goto": "shows_p1i3s_t_wlk_away"
               }
             ]
           },
           {
-            "id": "p1i3conv_trnculo_e08",
+            "id": "e08",
             "actions": [
               {
                 "action": "ShowText",
@@ -3453,12 +3499,12 @@
             "options": [
               {
                 "label": "(Go back to the boat with Trinculo)",
-                "goto": "p1i3conv_trnculo_shows_p1i3s_t_wlk_away"
+                "goto": "shows_p1i3s_t_wlk_away"
               }
             ]
           },
           {
-            "id": "p1i3conv_trnculo_shows_p1i3s_s_pnch_wlk",
+            "id": "shows_p1i3s_s_pnch_wlk",
             "actions": [
               {
                 "action": "ShowText",
@@ -3473,7 +3519,7 @@
             ]
           },
           {
-            "id": "p1i3conv_trnculo_shows_p1i3s_s_punch_t",
+            "id": "shows_p1i3s_s_punch_t",
             "actions": [
               {
                 "action": "ShowText",
@@ -3484,12 +3530,12 @@
             "options": [
               {
                 "label": "[Continue]",
-                "goto": "p1i3conv_trnculo_e01"
+                "goto": "e01"
               }
             ]
           },
           {
-            "id": "p1i3conv_trnculo_shows_p1i3s_s_wlk_away",
+            "id": "shows_p1i3s_s_wlk_away",
             "actions": [
               {
                 "action": "ShowText",
@@ -3504,7 +3550,7 @@
             ]
           },
           {
-            "id": "p1i3conv_trnculo_shows_p1i3s_t_wlk_away",
+            "id": "shows_p1i3s_t_wlk_away",
             "actions": [
               {
                 "action": "ShowText",

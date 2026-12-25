@@ -448,7 +448,7 @@ func _validator_accepts() -> void:
 	var on_entry = _module()
 	_add_boat_talk(on_entry)
 	on_entry["regions"][0]["locations"][0]["spaces"][2]["options"] = [
-		{"label": "Ask", "conversation": "boat_talk", "entry": "boat_talk_e00"}]
+		{"label": "Ask", "conversation": "boat_talk", "entry": "e00"}]
 	_check(rd.report(on_entry)["errors"].empty(), "and one that opens a named entry")
 	var twice_here = _module()
 	_add_boat_talk(twice_here)
@@ -492,7 +492,7 @@ func _warnings() -> void:
 		{"id": "guard_1", "creature": "guard", "conversation": "guard_talk"}]
 	carried["conversations"] = {"conversation_definitions": [
 		{"id": "guard_talk", "entries": [
-			{"id": "guard_talk_e00", "text": "", "options": [{"label": "Farewell."}]}]}]}
+			{"id": "e00", "text": "", "options": [{"label": "Farewell."}]}]}]}
 	_check(not _contains(rd.report(carried)["warnings"], "names no conversation"),
 		"one the document holds is not warned about")
 
@@ -763,6 +763,28 @@ func _places() -> void:
 	_check(_contains(rd.move_space(_module(), "Ghost_000", {"region": 0, "location": 0})["errors"],
 		"no space 'Ghost_000'"), "moving a space that is not there is refused")
 
+	# A landing comes with the space it lands on: a ChangeLocation names a place at
+	# a time, and the game looks for the space inside the location it was given, so
+	# two of its three names are wrong the moment the space stands elsewhere.
+	doc = _module()
+	rd.set_space(doc, "Sea_000", {"actions": [{"action": "ChangeLocation",
+		"action_params": ["Tempest", "Boat", "Boat_orphan"]}]})
+	_check(rd.move_space(doc, "Boat_orphan", {"region": 0, "location": 1}).ok,
+		"a space a ChangeLocation lands on is moved")
+	_check(_same(rd.find_space(doc, "Sea_000")["space"]["actions"][0]["action_params"],
+		["Tempest", "Sea", "Boat_orphan"]), "and the landing follows it to where it stands now")
+	_check(rd.report(doc)["errors"].empty(), "the module still loads")
+	_check(not _contains(rd.report(doc)["warnings"], "ChangeLocation names no"),
+		"and nothing is left saying a landing names no place")
+	# A landing that named the space somewhere else was a journey the module could
+	# not make already, and is left as the file wrote it.
+	doc = _module()
+	rd.set_space(doc, "Sea_000", {"actions": [{"action": "ChangeLocation",
+		"action_params": ["Harbour", "Dock", "Boat_orphan"]}]})
+	rd.move_space(doc, "Boat_orphan", {"region": 0, "location": 1})
+	_check(_same(rd.find_space(doc, "Sea_000")["space"]["actions"][0]["action_params"],
+		["Harbour", "Dock", "Boat_orphan"]), "a landing that named another place is left alone")
+
 	# A space nothing points at goes without a word.
 	doc = _module()
 	out = rd.remove_place(doc, {"region": 0, "location": 0, "space": 2})
@@ -1013,7 +1035,7 @@ func _places() -> void:
 	_check(rd.set_options(_module(), "Boat_orphan", [talk_row]).ok,
 		"a choice may lead into a conversation")
 	_check(rd.set_options(_module(), "Boat_orphan",
-		[{"label": "Ask", "conversation": "boat_talk", "entry": "boat_talk_e00"}]).ok,
+		[{"label": "Ask", "conversation": "boat_talk", "entry": "e00"}]).ok,
 		"and name the entry it opens on")
 	_check(_contains(rd.set_options(_module(), "Boat_000",
 		[{"label": "Speak", "conversation": "boat_talk", "goto": "Boat_001"}])["errors"],
@@ -1382,7 +1404,7 @@ func _break_goto(doc: Dictionary) -> void:
 func _add_boat_talk(doc: Dictionary) -> void:
 	doc["conversations"] = {"conversation_definitions": [
 		{"id": "boat_talk", "entries": [
-			{"id": "boat_talk_e00", "text": "The boat speaks.",
+			{"id": "e00", "text": "The boat speaks.",
 				"options": [{"label": "Goodbye."}]}]}]}
 
 
@@ -1410,7 +1432,7 @@ func _break_option_conversation_silent(doc: Dictionary) -> void:
 
 func _break_option_entry_alone(doc: Dictionary) -> void:
 	doc["regions"][0]["locations"][0]["spaces"][2]["options"] = [
-		{"label": "Speak", "goto": "Boat_000", "entry": "boat_talk_e00"}]
+		{"label": "Speak", "goto": "Boat_000", "entry": "e00"}]
 
 
 func _break_option_entry_empty(doc: Dictionary) -> void:
@@ -1422,7 +1444,7 @@ func _break_option_entry_empty(doc: Dictionary) -> void:
 func _break_option_entry_unknown(doc: Dictionary) -> void:
 	_add_boat_talk(doc)
 	doc["regions"][0]["locations"][0]["spaces"][2]["options"] = [
-		{"label": "Speak", "conversation": "boat_talk", "entry": "boat_talk_e99"}]
+		{"label": "Speak", "conversation": "boat_talk", "entry": "e99"}]
 
 
 func _break_offered_twice(doc: Dictionary) -> void:

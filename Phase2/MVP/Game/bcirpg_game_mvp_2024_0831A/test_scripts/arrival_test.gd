@@ -6,6 +6,8 @@
 #	is every arrival, `{visited: false}` the first, `{visited: true}` every one
 #	after it. Driven by playing the game, because arriving at a space is what
 #	runs the list.
+#	* the space the play opens in is arrived at like any other, so a module whose
+#	  opening room greets the player is heard
 #	* a room that brings somebody in and opens a talk on the first arrival only
 #	  is read as that: walking in lands on the talk, and the room's own words are
 #	  in History before it
@@ -91,16 +93,18 @@ func _run() -> void:
 	# -- the first arrival: he comes in, and the talk opens on him
 	#
 	# The walk into the camp is what runs its list, so the game is started in a
-	#	room next to it: a game opens by rendering the space the module starts in
-	#	and not by arriving at it (Game._open_module), so the start space's own
-	#	arrivals do not run - which is why the converter's start space states
-	#	ShowText alone.
+	#	room next to it. The room the play opens in is arrived at like any other
+	#	- Game.runJSON_NodeBuilder comes in through change_node - so the dock's
+	#	own list runs as the game begins, which is what lets a module's opening
+	#	room greet the player (the ship's Trinculo, in the converted module).
 	var character_path = _write_character("Arrival Probe")
 	session.begin_new_game(module_path, character_path)
 	var game = yield(_start_game(session), "completed")
 	_check(str(game.current_space.locale_name) == "dock" and
 		_text_of(game) == DOCK_TEXT,
 		"a game opens on the space the module starts in")
+	_check(int(game.flags.get("opened", 0)) == 1,
+		"and the space the play opens in runs its own arrival actions, as any other room does")
 	_press(game, "Walk to the camp")
 	yield(get_tree(), "idle_frame")
 	_check(str(game.current_space.locale_name) == "seb_talk_e00" and
@@ -185,8 +189,10 @@ func _base_doc() -> Dictionary:
 			"locations": [{
 				"name": "The Camp",
 				"spaces": [
-					{"id": "dock", "start": true, "action": "ShowText",
-						"action_params": [], "text": DOCK_TEXT,
+					{"id": "dock", "start": true, "actions": [
+							{"action": "SetFlag", "action_params": ["opened", "1"]},
+							{"action": "ShowText", "action_params": []}],
+						"text": DOCK_TEXT,
 						"options": [
 							{"label": "Walk to the camp", "goto": "camp"},
 							{"label": "Walk to the gate", "goto": "gate"}]},
@@ -196,7 +202,7 @@ func _base_doc() -> Dictionary:
 							{"action": "SpawnPerson", "action_params": [SEB, SEB]},
 							{"action": "SpawnPerson", "action_params": [DOG, DOG]},
 							{"action": "StartConversation",
-								"action_params": ["seb_talk", "seb_talk_e00"],
+								"action_params": ["seb_talk", "e00"],
 								"requires": {"occupant": SEB, "visited": false}}],
 						"text": CAMP_TEXT,
 						"occupants": [{"id": DOG, "creature": DOG}],
@@ -225,7 +231,7 @@ func _base_doc() -> Dictionary:
 		"conversations": {"conversation_definitions": [{
 			"id": "seb_talk",
 			"entries": [
-				{"id": "seb_talk_e00", "text": AMBUSH,
+				{"id": "e00", "text": AMBUSH,
 					"options": [{"label": "Farewell."}]}],
 		}]},
 	}

@@ -94,25 +94,39 @@ A space is what the player is in: a node with prose and choices.
 | `text` | the prose shown, carrying `**/word**` genre flags — opaque to the schema |
 | `options` | `[ { label, goto?, conversation?, entry?, requires? } ]`: the choices, in order; a choice states `goto` (a space) or `conversation` (a dialogue to start), never both |
 | `provisions` | what may start here (§4); absent when nothing does |
-| `occupants` | who is standing here (§4): `[ { id, creature, name?, conversation?, provisions? } ]`, where `id` is the tag the module placed them under; absent when nobody is |
+| `occupants` | who is standing here (§4): `[ { id, creature, name?, conversation?, hidden?, provisions? } ]`, where `id` is the tag the module placed them under; absent when nobody is |
 
 **What an action is.** A verb and its parameters, in order, as strings: `ShowText`, `ChangeLocation`,
 `AbilityCheck_Conditional`, `TestAbilityCheck`, `TestDieRollAction`, `StartSimpleConflict`,
 `StartExtendedConflict`, `SetFlag`, `MovePerson`, `KillPerson`, `DamagePlayer`, `SpawnPerson`,
-`StartConversation` (later `GrantItem`, `RemoveItem`). The last two bring something about rather than
-state something: `SpawnPerson` `["<tag>", "<blueprint>"]` stands a person the module holds a blueprint
-for and has placed nowhere in this space — and does nothing where they already stand somewhere, so a
-second walk-in does not duplicate them — and `StartConversation` `["<conversation>", "<entry>"]` says
-the room's own words and then begins the talk at that entry, taking the screen.
+`StartConversation`, `Speak`, `GiveThing` (later `GrantItem`, `RemoveItem`). The last four bring
+something about rather than state something: `SpawnPerson` `["<tag>", "<blueprint>"]` stands a person
+the module holds a blueprint for and has placed nowhere in this space — and does nothing where they
+already stand somewhere, so a second walk-in does not duplicate them — and `StartConversation`
+`["<conversation>", "<entry>"]` says the room's own words and then begins the talk at that entry,
+taking the screen. `Speak` `["<tag>", "<line>"]` is somebody saying the line as the player arrives,
+composed into the room's words under the speaker's name — `Trinculo says, "Come talk to me!"` — which
+is what the source's `ScriptOnNotice` did, and it is an action rather than a field on the occupant
+because the source's own mechanism is an event and not a state: it can be guarded, ordered among the
+other arrival actions, and spoken by someone who is not standing here. The line is said once per
+arrival: the record is cleared by the next one, so re-rendering a room — a talk ending, a save
+restored — does not say it again. `GiveThing` `["<item id>"]` is the play coming to carry a thing the
+module defines, put into the inventory the way taking one up is.
 
 **An action may ask before it runs.** `requires` on an action is the same record a choice's is, read
 by the same reader, so the two cannot come to disagree about what the document means: `occupant`,
-`flag` with `is`, `flags`, and `visited`. `visited` is whether this space had already been shown
+`carries`, `flag` with `is`, `flags`, and `visited`. `visited` is whether this space had already been shown
 before this arrival — `false` is the first time, `true` every time after — which is how a one-time
 arrival is written. The three triggers an author means are therefore conditions rather than names:
 nothing asked is every arrival, `{"visited": false}` the first, `{"visited": true}` every one after
 it. It is read before the arrival runs and marked after it. A game opens by *rendering* the start
 space rather than arriving in it, so the start space's guarded actions never run.
+
+A choice's `requires` is read by the same reader, and `visited` is the one test of it that a choice
+cannot ask: a choice is only ever offered on a screen, and a screen is a space that has been shown, so
+the answer is always `true` — `{"visited": true}` is offered and asks nothing, and
+`{"visited": false}` is never offered at all. A choice has one answer only, so no document needs it
+there; an arrival is where the question means something.
 
 **Identity rules.** The engine resolves names by walking the tree, case-insensitively and
 first-match-wins (`Game.gd`'s `findRelocationLocation`), so:
@@ -140,6 +154,19 @@ so renaming one renames every entry and every reference with it: a choice's `con
 `entry`, and a person's `conversation` — on an occupant and on the creature definition behind
 them. A rename that would collide is refused whole rather than half written.
 
+**A space's place is the document's, so a move is the document's business too.** A space stands in
+exactly one location and no key of the record says which: the tree fixes it, so a move is two arrays
+changed and the record untouched. What a move has to follow is a `ChangeLocation` and not a choice:
+it names its destination a place at a time — region, then location, then space — and the game finds
+the region, then the location under it, then the space *inside that location*
+(`Game.findRelocationLocation`), so a space that stands elsewhere makes two of the three parameters
+name a place the space is no longer in, and nothing says so: each of the three names still resolves,
+because the validator asks them one at a time (so does the toolset's, `_destination_warnings`). A
+move therefore re-points the landings that named the space where it stood, and leaves a landing that
+named it somewhere else as the file wrote it — that one was a journey the module could not make
+already. A `goto` names a space by id anywhere in the module, so the choices that lead to a moved
+space need nothing (`ModuleEditor.md` §6, §8 q11).
+
 **A choice may start a conversation instead.** An option states `conversation` (a definition in
 the conversations subschema, §3) and optionally `entry` (one of that conversation's entries),
 and then no `goto`: the two are alternatives, and a choice stating both is refused. A choice with
@@ -147,9 +174,9 @@ no `entry` opens the conversation's first entry. The loader expands the conversa
 into the spaces of the location that offers it, so a talk is played as a stretch of spaces while
 the document keeps it as one record; a reply inside the talk that leads nowhere has no `goto` and
 is the way out, and the game returns the player to the space the talk began in. A conversation
-may therefore be offered from spaces in one location only — its entries live there, and the
-engine addresses a location's spaces by id — and both validators refuse a document that offers
-one in two.
+may therefore be offered from spaces in more than one location: each room that offers it gets its
+own copy of the entries, named for the room (`<offering space id>@<resref>_<id>`), so no two
+copies share a name and a talk is played where it is offered (§3).
 
 **What a die roll's params are.** `TestDieRollAction`'s params are the dice to roll, one param
 per die, each naming a die by its faces (`["4", "6"]` rolls a d4 and a d6; `["10", "10"]` is a
@@ -185,10 +212,11 @@ pairs here; the index pairing the XML relied on cannot shift a label onto anothe
 destination.
 
 **A choice may ask before it is offered.** `requires` is what the play-through must have for the
-choice to be there at all: `occupant`, the tag of a person who must be standing in the space, and
-`flag` with `is`, the number one of the play-through's own flags must equal. Both are optional — an
-option stating neither is offered always, which is every choice of a module written before the field
-existed — and the two flag fields are asked together or not at all, since a flag with nothing to
+choice to be there at all: `occupant`, the tag of a person who must be standing in the space;
+`carries`, the id of a thing definition the module holds which the play must be carrying; and
+`flag` with `is`, the number one of the play-through's own flags must equal. All are optional — an
+option stating none of them is offered always, which is every choice of a module written before the
+field existed — and the two flag fields are asked together or not at all, since a flag with nothing to
 compare it to would be a condition the reader has to invent an answer for. Asking several things at
 once is `flags`, a list of those tests every one of which must hold: it is what a converted
 conversation's openings are written as — each option states the whole of the state its opening
@@ -271,8 +299,14 @@ worth (`ScriptsAndState.md` §8; `Game._opponent_for`).
 
 It is edited the items section's way too: the creatures editor (`screens/creatures_editor`) is
 the section's list and its one Save, and a person's own fields — the tag, the default name, the
-genre overrides, the conversation — are set only in the window opened on that person
-(`screens/creature_editor`). That window is the one window that can also write: opened from the
+description, the conversation, the genre overrides and what the person is worth in a fight — are
+set only in the window opened on that person (`screens/creature_editor`). The window draws the
+fight exactly as far as the record states one: `Add fight` presses a block into being where the
+module says nothing about a person, `Remove` takes it out, a capability the file does not name is
+not invented — a score of 0 and a score never written are two different things — and a `Gives up
+at` left empty writes no `yields_at` at all rather than a 0, which is the same thing to the game
+and a different thing in the file. `as_written` is not drawn: it is the source's own numbers, kept
+for a reader comparing the two files. That window is the one window that can also write: opened from the
 module tree with no section window beside it, it reads the file itself, holds the session, and its
 Save writes the creatures section — the section save the list uses, faults elsewhere reported
 rather than refusing (`ModuleEditor.md` §8 q12). Opened from the list, it joins the list's session
@@ -301,18 +335,24 @@ location. A record is its resref and its entries:
 "conversations": { "conversation_definitions": [
   { "id": "p1_f7_inj_dog",
     "entries": [
-      { "id": "p1_f7_inj_dog_e00", "text": "…",
+      { "id": "e00", "text": "…",
         "actions": [ { "action": "SetFlag", "action_params": ["WeMet", "1"] } ],
         "options": [ { "label": "Farewell." },
-                     { "label": "Who are you?", "goto": "p1_f7_inj_dog_e01" } ] }
+                     { "label": "Who are you?", "goto": "e01" } ] }
     ] } ] }
 ```
 
-- `id` is the dialogue's resref — what a space's `conversation` choice, a person's own
-  `conversation` and every entry id are spelled from — and is unique in the document.
-- An entry's `id` is `<resref>_eNN` as the converter writes it, and is unique across the whole
-  document, the spaces included: the loader plays each entry as a space and resolves a reply by
-  id, so an entry may not take a room's.
+- `id` is the dialogue's resref — what a space's `conversation` choice and a person's own
+  `conversation` name, and half of every entry's played name — and is unique in the document.
+- An entry's `id` is the conversation's own: `e00`, `e01`, as the converter writes them, unique
+  among that conversation's entries and carrying no part of the resref. Every reference a
+  document makes to an entry is already scoped to its conversation — a reply's `goto` and a
+  choice's `entry` — so a rename moves none of them. What may not be shared is the name the
+  loader builds from the two: it plays each entry as a space of the room that offers the talk,
+  called `<resref>_<id>` at the conversation's home room and `<offering space id>@<resref>_<id>`
+  in a second, so an entry may take neither a room's id nor another conversation's played name.
+  A document keeping the older spelling (`<resref>_eNN` as the entry's own id) still plays
+  correctly; its entry spaces are simply named with the conversation twice.
 - An entry's `text` is the line the talk shows, with the same genre flags a space's text carries.
   Its `actions` are a space's list, in the same shape and for the same reason (§2): one script's
   work may be two things — a flag set and somebody sent away — and absent means `ShowText`. The
@@ -328,17 +368,21 @@ location. A record is its resref and its entries:
 **The entries exist as spaces only while a talk is played.** `ModuleDocument.build_regions`
 expands a conversation's entries into the spaces of the location that offers it, tagged with the
 conversation's resref, so the engine plays the talk as spaces while the document keeps the
-record. That expansion is why a conversation may be offered from one location only (§2): two
-locations' spaces would share entry ids the engine resolves within a location. A file offering
-one twice is refused by the game's validator and by the toolset's.
+record. Every room that offers the talk gets its own copy, named for the room
+(`ModuleDocument.ENTRY_OF_A_TALK`), so the copies never share a name and a talk is played where
+it was entered. A room's own copy is the one that keeps the plain `<resref>_<id>`, so a module
+offering a talk from one room — every module the toolset has written — has the names it always
+had.
 
 It is edited as the creatures section is: the conversations editor
 (`screens/conversations_editor`) is the list and its one Save — Add makes a record with one
-entry and one way out, Rename rewrites the record's id, its entries' ids and every reference to
-them, and Remove is refused while a choice, a person or another conversation's reply still names
-it — and a conversation's own window (`screens/conversations_editor/conversation_editor.gd`)
-types its entries and replies. Both join the session the frame holds, and every Save merges the
-typing still held in every open window first (`ItemSession.merge_open_windows`).
+entry and one way out, Rename follows the resref through every reference to the conversation (a
+choice's `conversation` and a person's) and leaves the entries' ids and the replies that name
+them exactly as they were, and Remove is refused while a choice, a person or another
+conversation's reply still names it — and a conversation's own window
+(`screens/conversations_editor/conversation_editor.gd`) types its entries and replies. Both join
+the session the frame holds, and every Save merges the typing still held in every open window
+first (`ItemSession.merge_open_windows`).
 
 ## 4. Provisions: held by the holder
 
@@ -426,6 +470,17 @@ What else travels with the occupant, each present only when the module supplied 
   space's: held by the holder, so a person's kit is written on the person. The opening
   paragraph's "in time, a character's starting kit" is this holder; a placed person's holdings
   are the same relation, and only the holder differs.
+- `hidden` — the room does not name them. They are standing here all the same, so everything else
+  about them stands: their talk is still offered, a `StartConversation` on them still begins, and a
+  condition asking for them by `occupant` still holds. It is the one place their being unseen is
+  read, in `ModuleText.here_lines`, which skips them in both of its lines — the "Here: …" line and
+  the "… is here, and has nothing to say." line. The converter writes it for a creature whose spawn
+  script makes it invisible, which in the converted module is Ariel: she is `ariel_e9stealth`'s
+  permanent `EffectInvisibility`, and the source's own `ariel_e9` makes her speak first, so The
+  woods gains the same guarded arrival the camp has for Sebastian — a `StartConversation` asking for
+  her by `occupant` on a first arrival — and she is heard before she is seen. A `Speak` line of hers
+  is still attributed to her: what was said was said, and a room that kept quiet about it because
+  nobody could see the speaker would be the worse lie.
 
 The space's prose and its occupants are written from one pass over the module's placement, so
 the text that says who is here and the record that says who is here cannot disagree. See

@@ -356,9 +356,13 @@ func add_space(doc: Dictionary, at: Dictionary, id: String) -> Dictionary:
 #FUNCTION: Move a space to another location
 #Params: the document, a space id, and an `at` naming where it goes
 #Returns: {ok, errors}; the space is moved, with everything it holds
-#Notes: Nothing else has to follow it: an option names a space by id and a goto
-#	resolves across the document, so a move is a move. This is what the canvas
-#	could not do - it moved a card's pixels, not the space.
+#Notes: An option names a space by id and a goto resolves across the document, so
+#	the choices pointing at it follow of their own accord. A ChangeLocation does
+#	not: it names its destination a place at a time - region, then location, then
+#	space, and the game looks for the space inside the location it was given - so
+#	the landings that meant this space have two of their three names rewritten
+#	here. The canvas could not do this at all: it moved a card's pixels, not the
+#	space.
 func move_space(doc: Dictionary, id: String, at: Dictionary) -> Dictionary:
 	var found = find_space(doc, id)
 	if found.empty():
@@ -372,12 +376,15 @@ func move_space(doc: Dictionary, id: String, at: Dictionary) -> Dictionary:
 	if found["at"]["region"] == target["at"]["region"] \
 			and found["at"]["location"] == target["at"]["location"]:
 		return {"ok": true, "errors": []}
+	var stood = [str(found["region"].get("name", "")), str(found["location"].get("name", ""))]
+	var stands = [str(target["region"].get("name", "")), str(target["location"].get("name", ""))]
 	var from = found["location"].get("spaces")
 	if typeof(from) == TYPE_ARRAY:
 		from.remove(found["at"]["space"])
 	if not location.has("spaces"):
 		location["spaces"] = []
 	location["spaces"].append(found["space"])
+	_repoint_landings(doc, id, stood, stands)
 	return {"ok": true, "errors": []}
 
 
@@ -598,7 +605,9 @@ func _provision_errors(items, path: String) -> Array:
 
 # One list of people standing somewhere: the tag the module placed them under, the
 # creature definition they were placed from, and the words and kit their placement
-# carries over it.
+# carries over it. `hidden` is whether the room names them among the people here;
+# they are standing here all the same, so it is a fact about the room's words and
+# not about who is present (ModuleSchemas.md §4).
 func _occupant_errors(people, path: String) -> Array:
 	var errors = []
 	if typeof(people) != TYPE_ARRAY:
@@ -619,6 +628,8 @@ func _occupant_errors(people, path: String) -> Array:
 			errors.append(ipath + ".name: not a string")
 		if person.has("conversation") and typeof(person["conversation"]) != TYPE_STRING:
 			errors.append(ipath + ".conversation: not a string")
+		if person.has("hidden") and typeof(person["hidden"]) != TYPE_BOOL:
+			errors.append(ipath + ".hidden: not a bool")
 		if person.has("provisions"):
 			errors.append_array(_provision_errors(person["provisions"], ipath + ".provisions"))
 	return errors
@@ -924,6 +935,12 @@ func _requires_errors(requires, path: String) -> Array:
 	if requires.has("occupant"):
 		if typeof(requires["occupant"]) != TYPE_STRING or requires["occupant"] == "":
 			errors.append(path + ".occupant: not a non-empty string")
+	# What the play-through has to be carrying: the id of a thing definition the
+	#	module holds. It is what a lock is written with - a chest's open use asks for
+	#	the key's own id - and the same reader answers it wherever it is asked.
+	if requires.has("carries"):
+		if typeof(requires["carries"]) != TYPE_STRING or requires["carries"] == "":
+			errors.append(path + ".carries: not a non-empty string")
 	# Whether the place has been shown before this arrival: what an action asks about
 	# to happen once rather than every time the player walks in (Game._requires_holds).
 	# A choice may ask it too - it is the same reader - though a choice is only ever
@@ -1171,9 +1188,9 @@ func _unreachable(doc: Dictionary) -> Array:
 
 # Where a space leads: the space of every choice it offers, and where each of its
 # ChangeLocations lands, if any of its actions is one. A conversation choice is not a step to
-# another space of this walk: its entries are expanded beside the space that
-# offers them (one location only), and the talk is left where it was entered, so
-# it neither hides a space from the walk nor reaches one.
+# another space of this walk: each room that offers the talk gets its entries played as
+# spaces of their own beside it, and the talk is left where it was entered, so it neither
+# hides a space from the walk nor reaches one.
 func _neighbours(space: Dictionary) -> Array:
 	var next = []
 	var options = space.get("options")
@@ -1300,6 +1317,37 @@ func _rewrite_destinations(doc: Dictionary, index: int, old: String, new: String
 				continue
 			if str(params[index]) == old:
 				params[index] = new
+
+
+# Every ChangeLocation that landed on a space where it stood, re-pointed at the
+# place it stands in now.
+#Params: the document, the space's id, the region and location names it stood in
+#	as [region, location], and the pair it stands in now
+#Returns: nothing
+#Notes: A landing is a reference of the same kind a rename sweeps, with two more
+#	names in it: the game finds the region, then the location under it, then the
+#	space inside that location, so a space that changes location makes two of the
+#	three parameters wrong and nothing says so - the names all still resolve. Only
+#	a landing that named the space where it stood is re-pointed: one that named it
+#	somewhere else was a journey the module could not make already, and a move is
+#	not the place to quietly repair it.
+func _repoint_landings(doc: Dictionary, id: String, stood: Array, stands: Array) -> void:
+	for placed in _placed(doc):
+		for element in Actions.list_of(placed["space"]):
+			if typeof(element) != TYPE_DICTIONARY:
+				continue
+			if str(element.get("action", "")) != "ChangeLocation":
+				continue
+			var params = element.get("action_params")
+			if typeof(params) != TYPE_ARRAY or params.size() <= DESTINATION_SPACE:
+				continue
+			if str(params[DESTINATION_SPACE]) != id:
+				continue
+			if str(params[DESTINATION_REGION]) != stood[0] \
+					or str(params[DESTINATION_LOCATION]) != stood[1]:
+				continue
+			params[DESTINATION_REGION] = stands[0]
+			params[DESTINATION_LOCATION] = stands[1]
 
 
 # Whether another place at the same level already holds this name: regions in the

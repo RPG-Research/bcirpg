@@ -325,6 +325,9 @@ func _add_use_card(use: Dictionary) -> void:
 	card.amount_edit.connect("text_changed", self, "_on_changed")
 	card.amount_backend_spin.connect("value_changed", self, "_on_changed")
 	card.charges_spent_spin.connect("value_changed", self, "_on_changed")
+	#The card's condition is made in its own _ready, which runs as the group adds
+	#	it, so it is here by the time the card is wired.
+	card.condition.connect("changed", self, "_on_changed")
 	card.load_use(use)
 
 

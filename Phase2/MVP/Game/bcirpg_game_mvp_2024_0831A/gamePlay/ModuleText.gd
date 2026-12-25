@@ -97,6 +97,8 @@ static func fill(text: String, character) -> String:
 #	provisions - the things it states, in the same way
 #	creatures - {creature id: definition}, as ModuleDocument gives them
 #	items - {item id: definition}, the same way
+#	said - [{who, line}] for what somebody said as the play arrived, or [] where
+#	nobody did (Game.said_lines)
 #Returns: the prose, with the lines about the people and the things in it put
 #	where the module that wrote the prose put them: before the line saying where
 #	the ways on lead, or at the end where there is no such line
@@ -105,16 +107,21 @@ static func fill(text: String, character) -> String:
 #	stays true after something has moved (ScriptsAndState.md, pieces 2 and 5). A
 #	space that states neither says exactly what its own text says: a hand-written
 #	module's prose is left alone.
-static func space_text(text: String, occupants, provisions, creatures, items) -> String:
+#	What was said comes last, after what is here and what can be seen: a line
+#	somebody speaks as the play walks in is the last thing to have happened, and
+#	the room reads in the order it happened.
+static func space_text(text: String, occupants, provisions, creatures, items,
+		said = []) -> String:
 	var lines = here_lines(occupants, creatures)
 	lines += what_lines(provisions, items)
+	lines += said_lines(said)
 	if lines.empty():
 		return text
-	var said = PoolStringArray(lines).join("\n")
+	var spoken = PoolStringArray(lines).join("\n")
 	var last = text.rfind("\n")
 	if last >= 0 and text.substr(last + 1).begins_with(WAYS_ON):
-		return text.substr(0, last + 1) + said + "\n" + text.substr(last + 1)
-	return text + "\n" + said
+		return text.substr(0, last + 1) + spoken + "\n" + text.substr(last + 1)
+	return text + "\n" + spoken
 
 
 #FUNCTION: What is here, as a space's own records say
@@ -439,6 +446,13 @@ static func here_lines(occupants, definitions) -> Array:
 	for person in occupants:
 		if typeof(person) != TYPE_DICTIONARY:
 			continue
+		#A person the module keeps unseen is named in neither line: they are
+		#	standing here and the room does not say so. Everything else about them
+		#	stands - their talk is still offered, and a condition asking for them
+		#	still holds (Game._person_is_here) - so this is the one place their
+		#	being unseen is read.
+		if bool(person.get("hidden", false)):
+			continue
 		var shown = person_name(person, definitions)
 		if shown == "":
 			unnamed += 1
@@ -455,6 +469,34 @@ static func here_lines(occupants, definitions) -> Array:
 		lines.append(_sentence("%s %s here, and %s nothing to say."
 			% [_and_list(silent), "are" if silent.size() > 1 else "is",
 				"have" if silent.size() > 1 else "has"]))
+	return lines
+
+
+#FUNCTION: What somebody said as the play arrived, as lines
+#Params: said - [{name, line}] for each line spoken, in the order they were said,
+#	or anything where nobody said anything
+#Returns: one line per thing said, or [] where nobody said anything
+#Notes: The words are the module's own - a line the author wrote, carried as a
+#	Speak action - and the only thing composed around them is who said them, which
+#	is the name the room would have used for them had it named them
+#	(person_name). The name is put on the record when the line is spoken rather
+#	than looked up here, so a line stays attributed to whoever said it after they
+#	have gone (Game._say_line). A person the room keeps unseen is named here all
+#	the same: what was said was said, and a room that kept quiet about it because
+#	the speaker could not be seen would be dropping the author's words
+#	(ScriptsAndState.md §11).
+static func said_lines(said) -> Array:
+	if typeof(said) != TYPE_ARRAY:
+		return []
+	var lines = []
+	for one in said:
+		if typeof(one) != TYPE_DICTIONARY:
+			continue
+		var line = str(one.get("line", "")).strip_edges()
+		if line == "":
+			continue
+		var who = str(one.get("name", "")).strip_edges()
+		lines.append('"%s"' % line if who == "" else '%s says, "%s"' % [who, line])
 	return lines
 
 

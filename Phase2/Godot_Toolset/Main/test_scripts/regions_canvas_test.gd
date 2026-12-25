@@ -1,9 +1,10 @@
 #REGIONS CANVAS TEST:
 #	Checks the Space Map View > Space Map opens: the card per space with its
 #	badges, names, action, prose and choice rows, the prose cut at a word with an
-#	ellipsis when the card's lines cannot hold it and kept whole for a tooltip the
-#	card and its prose hand back drawn at the app's scale rather than the canvas's
-#	zoom; the walk from the start laying out the columns
+#	ellipsis when the card's lines cannot hold it and the whole of it in the card's
+#	one hovertext, which the card and its choice list hand back drawn at the app's
+#	scale rather than the canvas's zoom; the walk from the start laying out the
+#	columns
 #	and a cycle ending; the spaces nothing reaches in a row below the walk, saying
 #	so on their cards; a module with no start drawing every space there; the
 #	lines - one a choice, one a
@@ -11,16 +12,14 @@
 #	drawn as a loop out of it and back into it, each leaving the side of its
 #	card at the choice's height and carrying a caret that points the way it runs
 #	and keeps its size when the canvas is zoomed out -
-#	and the brightening a picked card gives them; the card's three gestures (a
-#	click picks, a press on a choice row picks the card while the row and not the
-#	box is what moves, a drag moves it and it stays where it was put, a doubled
-#	click opens the space's one window); the
-#	session the window joins; the redraw an edit in another window causes; the two
-#	writes a gesture makes - a row let go reorders the space's choices, a row let
-#	go on another card points the choice there - and the refusal a space the
-#	document will not take is given, rows back where the document has them; the
-#	zoom and pan, with a line keeping to its card and a row picked over all the
-#	space it is drawn in while the canvas is zoomed; the view the settings keep -
+#	and the brightening a picked card gives them; the card's gestures (a
+#	click picks, a press anywhere on the card - a choice row's included - grabs it
+#	and a drag moves it, and it stays where it was put, a doubled click opens the
+#	space's one window); the session the window joins; the redraw an edit in
+#	another window causes; the card and its rows taking no press or hover of their
+#	own, so the card is what is grabbed and what answers with its one hovertext;
+#	the zoom and pan, with a line keeping to its card and a row's place read from
+#	the card as drawn while the canvas is zoomed; the view the settings keep -
 #	a dragged card's place, the scale and the pan written as a gesture ends, a
 #	window opened afterwards standing where the last one was left, auto-arrange
 #	laying the map out from the walk again, the by-place button grouping the
@@ -61,12 +60,9 @@ var api = Regions.new()
 var host = null
 var panel = null
 var canvas = null
-# The addresses a card's `selected` signal carried, for the checks that listen.
-var _picked_at = []
 var module_a = ""
 var module_b = ""
 var module_c = ""
-var module_d = ""
 var module_e = ""
 var module_f = ""
 var module_g = ""
@@ -90,7 +86,6 @@ func _ready() -> void:
 	module_a = home + "/Module_A.json"
 	module_b = home + "/Module_B.json"
 	module_c = home + "/Module_C.json"
-	module_d = home + "/Module_D.json"
 	module_e = home + "/Module_E.json"
 	module_f = home + "/Module_F.json"
 	module_g = home + "/Module_G.json"
@@ -98,7 +93,6 @@ func _ready() -> void:
 	_write_json(module_a, _module())
 	_write_json(module_b, _no_start())
 	_write_json(module_c, _fan_module())
-	_write_json(module_d, _blank_goto())
 	_write_json(module_e, _loop_module())
 	_write_json(module_f, _walk_places())
 	_write_json(module_g, _talk_module())
@@ -123,7 +117,6 @@ func _ready() -> void:
 	yield(_gestures(), "completed")
 	_session()
 	yield(_redraws(), "completed")
-	yield(_writes(), "completed")
 	yield(_talks(), "completed")
 	yield(_fan(), "completed")
 	yield(_loop(), "completed")
@@ -154,8 +147,11 @@ func _cards() -> void:
 	_check(cards["Dock_000"].where_label.text == "Harbour / Dock", "wherever in the module it is")
 	_check(cards["Boat_000"].action_label.text == "ShowText", "and the action it runs")
 	_check(cards["Boat_000"].text_label.text == "The game has begun.", "and its prose")
-	_check(cards["Boat_000"].text_label.hint_tooltip == cards["Boat_000"].hint_tooltip,
-		"prose the card holds whole answers with the card's hint where it stands")
+	_check(cards["Boat_000"].hint_tooltip.find("Boat_000") >= 0 \
+		and cards["Boat_000"].hint_tooltip.find("press Enter") >= 0,
+		"the card's one hovertext says what space it is and how to open it")
+	_check(cards["Boat_000"].hint_tooltip.find("The game has begun.") < 0,
+		"and does not repeat the prose the card holds whole")
 	_check(cards["Boat_000"].choice_list.get_child_count() == 1,
 		"one row per choice")
 	_check(cards["Boat_001"].choice_list.get_child_count() == 2, "however many a space offers")
@@ -171,8 +167,8 @@ func _cards() -> void:
 		"and stops at a word with an ellipsis saying it goes on")
 	_check(cards["Boat_orphan"].text_label.text.length() < LONG_PROSE.length(),
 		"shorter than the whole of it")
-	_check(cards["Boat_orphan"].text_label.hint_tooltip == LONG_PROSE,
-		"the whole of it kept as the tooltip")
+	_check(cards["Boat_orphan"].hint_tooltip.find(LONG_PROSE) >= 0,
+		"the whole of it kept in the card's one hovertext")
 	_check(cards["Dock_000"].text_label.text.ends_with("…"),
 		"prose wrapping to one line more than the card draws is cut as well")
 	_check(cards["Dock_000"].text_label.text.length() < THREE_LINE_PROSE.length(),
@@ -184,21 +180,37 @@ func _cards() -> void:
 # ============================================================
 
 # The engine draws a tooltip at the scale of the control under the pointer, which
-# inside the map is the canvas's zoom: zoomed out, the prose a card cuts short
-# cannot be read at all. The card and its prose answer with a tooltip scaled the
-# other way, so the engine's scale and the tooltip's cancel and the type is drawn
-# at the app's size whatever the map is zoomed to.
+# inside the map is the canvas's zoom: zoomed out, the words a card carries cannot
+# be read at all. The card has one hovertext, and the two controls a hover can
+# stop on - the card and its choice list - hand back a tooltip scaled the other
+# way, so the engine's scale and the tooltip's cancel and the type is drawn at
+# the app's size whatever the map is zoomed to. The prose and the rows take
+# neither a hover nor a press of their own, so the card answers for them.
 func _tooltips() -> void:
 	var card = _by_id()["Boat_orphan"]
-	# The prose is the tooltip's owner only if the pointer stops on it, and a stop
-	# would keep the card from hearing the press: a pass goes on to the card, so the
-	# prose answers a hover and a press is still the card's.
-	_check(card.text_label.mouse_filter == Control.MOUSE_FILTER_PASS,
-		"the prose takes the hover's tooltip without keeping the card's presses")
+	var scroll = card.get_node("Margin/Body/Scroll")
+	_check(card.text_label.mouse_filter == Control.MOUSE_FILTER_IGNORE \
+		and card.text_label.get_script() == null,
+		"the prose answers no hover and takes no press of its own")
+	var stopping = 0
+	for child in card.get_node("Margin/Body").get_children():
+		if child is Control and child != scroll \
+				and child.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			stopping += 1
+	_check(stopping == 0, "and no field on the card stops the pointer but its choice list")
+	_check(card.choice_list.mouse_filter == Control.MOUSE_FILTER_IGNORE,
+		"and so does the choice list")
+	var offered = _by_id()["Boat_001"]
+	var offered_scroll = offered.get_node("Margin/Body/Scroll")
+	var row = offered.choice_list.get_child(0)
+	_check(row.mouse_filter == Control.MOUSE_FILTER_IGNORE and row.hint_tooltip == "",
+		"and a row, which says nothing of its own over where it leads")
+	_check(offered_scroll.hint_tooltip == offered.hint_tooltip,
+		"the list a hover over the rows finds answers with the card's hovertext")
 	_check(card._make_custom_tooltip("read me") == null,
 		"at zoom one the card leaves its tooltip to the engine")
-	_check(card.text_label._make_custom_tooltip(LONG_PROSE) == null,
-		"and so does its prose")
+	_check(scroll._make_custom_tooltip(card.hint_tooltip) == null,
+		"and so does its choice list")
 
 	canvas.zoom.rect_scale = Vector2(0.5, 0.5)
 	yield(get_tree(), "idle_frame")
@@ -212,10 +224,11 @@ func _tooltips() -> void:
 	_check(popup != null and read != null \
 		and popup.rect_min_size == read.rect_size * read.rect_scale,
 		"its box is the label as drawn, not as the zoom would leave it")
-	var prose = card.text_label._make_custom_tooltip(LONG_PROSE)
-	var prose_read = _tooltip_read(prose)
-	_check(prose_read != null and prose_read.text == LONG_PROSE,
-		"the prose's tooltip is the whole of the prose")
+	var listed = offered_scroll._make_custom_tooltip(offered.hint_tooltip)
+	var listed_read = _tooltip_read(listed)
+	_check(listed_read != null and listed_read.rect_scale == Vector2(2, 2) \
+		and listed_read.text == offered.hint_tooltip,
+		"the list's tooltip is the card's one hovertext, whole and at the app's scale")
 
 	# What the engine does with the popup, without waiting for a hover: a tooltip
 	# that replaces one already up is left at scale one (deleting the old tooltip
@@ -393,21 +406,14 @@ func _gestures() -> void:
 	_check(hot == 2, "and the lines at its ends brighten - one in, one out")
 	_release(start)
 
-	# A press on a choice row is the author working on that card, so the card is
-	# picked by it as a press anywhere else on the card picks it - and the row, not
-	# the box, is what the press starts moving.
-	var list = start.choice_list
-	var row = list.get_child(0)
-	var row_rect = ZoomAndDrag.drawn_rect(row)
-	_picked_at = []
-	start.connect("selected", self, "_on_card_picked")
-	_check(list._press_at(row_rect.position + row_rect.size / 2.0) == row,
-		"a press on a row starts that row's move")
-	_check(_picked_at.size() == 1 and _picked_at[0] == start.at,
-		"and picks the card the row belongs to")
-	_check(not start._dragging, "while the box is not what the press grabbed")
-	start.disconnect("selected", self, "_on_card_picked")
-	list._row = null
+	# The card is what a press grabs, a press on its choices included: the list
+	# and its rows take no press of their own, so the card is picked and started
+	# moving by a press anywhere on it.
+	_check(start.choice_list.mouse_filter == Control.MOUSE_FILTER_IGNORE,
+		"the choice list takes no press away from the card")
+	start._gui_input(press)
+	_check(start._dragging, "a press grabs the card itself")
+	_release(start)
 
 	# A card dragged on the canvas moves with the pointer and keeps the place the
 	# author put it in when the map is drawn again.
@@ -526,10 +532,9 @@ func _session() -> void:
 			off += 1
 	_check(off == 0, "a line keeps to its card at the zoom, too")
 	var first_row = _by_id()["Boat_000"].choice_list.get_child(0)
-	var far_corner = ZoomAndDrag.drawn_rect(first_row)
-	far_corner = far_corner.position + far_corner.size - Vector2(2, 2)
-	_check(_by_id()["Boat_000"].choice_list._row_at(far_corner) == first_row,
-		"and a row is picked over all the space it is drawn in")
+	var row_place = _by_id()["Boat_000"].row_rect(int(first_row.get_meta("option")))
+	_check(ZoomAndDrag.drawn_rect(_by_id()["Boat_000"]).encloses(row_place),
+		"and a row's place is read from the card as drawn")
 
 	var held = zoom.rect_position
 	var press = InputEventMouseButton.new()
@@ -573,95 +578,6 @@ func _redraws() -> void:
 
 
 # ============================================================
-# Reordering and pointing, through the card's own drop handler
-# ============================================================
-
-# The two writes a gesture makes. A row dragged up or down is the space's new
-# order; a row dragged onto another card points that choice there. Both are what
-# the document holds afterwards, written through the rule a place window writes
-# by. A space the rule will not take is refused here as well: the rows go back
-# where the document has them, and the bar carries the document's words.
-func _writes() -> void:
-	# A reorder: the rows are moved in the list, then let go over the room around
-	# the cards, which is what a drop that is not on a card means.
-	var one = _by_id()["Boat_001"]
-	var list = one.choice_list
-	_check(list.get_child(0).text == "Back  ->  Boat_000",
-		"the space's choices begin in the document's order")
-	canvas.session.set_modified(false)
-	yield(get_tree(), "idle_frame")
-	var moved = list.get_child(0)
-	list.move_child(moved, 1)
-	one._on_row_dropped(moved, Vector2(-1000, -1000))
-	yield(get_tree(), "idle_frame")
-	var reordered = _options_of("Boat_001")
-	_check(reordered.size() == 2 and str(reordered[0]["label"]) == "Cross the sea" \
-		and str(reordered[1]["label"]) == "Back",
-		"a row let go on the canvas is the space's new order, in the document")
-	_check(_by_id()["Boat_001"].choice_list.get_child(0).text == "Cross the sea  ->  Sea_000",
-		"and the card is drawn again in that order")
-	_check(canvas.get_node("StatusBar/CommitRow/ModifiedLabel").visible,
-		"the drop marks the session modified")
-
-	# Pointing one: the choice is let go on the card it should lead to, and the
-	# line follows it there.
-	var zero = _by_id()["Boat_000"]
-	var dock = _by_id()["Dock_000"]
-	var dock_key = canvas._key(dock.at)
-	var dock_point = dock.get_global_rect().position + dock.rect_size / 2.0
-	zero._on_row_dropped(zero.choice_list.get_child(0), dock_point)
-	yield(get_tree(), "idle_frame")
-	var pointed = _options_of("Boat_000")
-	_check(pointed.size() == 1 and str(pointed[0]["goto"]) == "Dock_000",
-		"a row let go on another card points the choice at that space")
-	_check(_by_id()["Boat_000"].choice_list.get_child(0).text == "Look around  ->  Dock_000",
-		"and the row says where it goes now")
-	_check(canvas.get_node("StatusBar/CommitRow/StatusLabel").text.find("now goes to Dock_000") >= 0,
-		"the bar says what the drop did")
-	var lines_to_dock = 0
-	for line in canvas._lines:
-		if str(line.get_meta("to")) == dock_key:
-			lines_to_dock += 1
-	_check(lines_to_dock == 2, "a line follows the choice to the card it now names")
-
-	# A refusal: this space's choice has nothing written as its goto, which the
-	# document will not take however the rows are ordered.
-	CurrentModule.open(module_d)
-	canvas.refresh()
-	yield(get_tree(), "idle_frame")
-	var next = _by_id()["Next"]
-	var unfinished = next.choice_list.get_child(0)
-	_check(unfinished.text == "Unfinished  ->  (nowhere yet)",
-		"the half-made choice draws as one")
-	next.choice_list.move_child(unfinished, 1)
-	next._on_row_dropped(unfinished, Vector2(-1000, -1000))
-	yield(get_tree(), "idle_frame")
-	var kept = _options_of("Next")
-	_check(kept.size() == 2 and str(kept[0]["label"]) == "Unfinished",
-		"a refused reorder leaves the document's order alone")
-	_check(_by_id()["Next"].choice_list.get_child(0).text == "Unfinished  ->  (nowhere yet)",
-		"and the rows are drawn back where the document has them")
-	var status = canvas.get_node("StatusBar/CommitRow/StatusLabel")
-	_check(status.text.find("Not kept:") >= 0, "the bar carries the refusal")
-	_check(status.hint_tooltip.find("goto") >= 0, "in the document's own words")
-
-	# The same row let go on another card is written, since naming a space is what
-	# makes the choice whole.
-	var start_card = _by_id()["Start"]
-	var start_point = start_card.get_global_rect().position + start_card.rect_size / 2.0
-	_by_id()["Next"]._on_row_dropped(_by_id()["Next"].choice_list.get_child(0), start_point)
-	yield(get_tree(), "idle_frame")
-	var whole = _options_of("Next")
-	_check(whole.size() == 2 and str(whole[0]["goto"]) == "Start",
-		"a drop on a card finishes a choice that named nowhere")
-
-	# Back to the module the rest of the suite reads.
-	CurrentModule.open(module_a)
-	canvas.refresh()
-	yield(get_tree(), "idle_frame")
-
-
-# ============================================================
 # No start, and a fan
 # ============================================================
 
@@ -694,9 +610,8 @@ func _fan() -> void:
 # ============================================================
 
 # A talk has no card to point at: its entries are played beside the offering
-# space, in that space's own location. The row says which conversation it starts,
-# no line is drawn for it, and a row let go on another card is pointed there
-# instead - the talk it named dropped, since a row leads one way or the other.
+# space, in that space's own location. The row says which conversation it starts
+# and no line is drawn for it.
 func _talks() -> void:
 	CurrentModule.open(module_g)
 	canvas.refresh()
@@ -709,16 +624,6 @@ func _talks() -> void:
 	for line in canvas._lines:
 		_check(str(line.get_meta("from")) != canvas._key(boat.at),
 			"and no line leaves the offering card for it")
-	var dock = _by_id()["Dock_000"]
-	var dock_point = dock.get_global_rect().position + dock.rect_size / 2.0
-	boat._on_row_dropped(boat.choice_list.get_child(0), dock_point)
-	yield(get_tree(), "idle_frame")
-	var pointed = _options_of("Boat_000")
-	_check(pointed.size() == 1 and str(pointed[0]["goto"]) == "Dock_000" \
-		and not pointed[0].has("conversation") and not pointed[0].has("entry"),
-		"a talk row let go on another card points there, with the talk it named dropped")
-	_check(_by_id()["Boat_000"].choice_list.get_child(0).text == "Speak  ->  Dock_000",
-		"and the row says where it goes now")
 
 	# Back to the module the rest of the suite reads.
 	CurrentModule.open(module_a)
@@ -1057,7 +962,7 @@ func _talk_module() -> Dictionary:
 		{"label": "Speak", "conversation": "boat_talk"}]
 	doc["conversations"] = {"conversation_definitions": [
 		{"id": "boat_talk", "entries": [
-			{"id": "boat_talk_e00", "text": "The boat speaks.",
+			{"id": "e00", "text": "The boat speaks.",
 				"options": [{"label": "Goodbye."}]}]}]}
 	return doc
 
@@ -1082,29 +987,6 @@ func _fan_module() -> Dictionary:
 					_space("Leaf_a", "", []),
 					_space("Leaf_b", "", []),
 					_space("Leaf_c", "", []),
-				]}]},
-		],
-		"items": {"item_definitions": []},
-		"creatures": {"creature_definitions": []},
-	}
-
-
-# A space whose choice names nowhere: the document refuses a space whose choices
-# are not whole, which is the refusal a reorder on the canvas must not smuggle
-# past it - and naming a space is what a drop on a card can finish.
-func _blank_goto() -> Dictionary:
-	return {
-		"version": "module-schema-draft-1",
-		"module": "Module_D",
-		"system": "OPEND6",
-		"regions": [
-			{"name": "Realm", "description": "", "locations": [
-				{"name": "Island", "description": "", "spaces": [
-					_space("Start", "Begin.", [{"label": "Go", "goto": "Next"}], true),
-					_space("Next", "The end.", [
-						{"label": "Unfinished", "goto": ""},
-						{"label": "Back", "goto": "Start"},
-					]),
 				]}]},
 		],
 		"items": {"item_definitions": []},
@@ -1183,16 +1065,6 @@ func _by_id() -> Dictionary:
 	return found
 
 
-# What the document holds as one space's choices, read the way a window reads it
-# rather than off a card: the check is what was written, not what was drawn.
-func _options_of(id: String) -> Array:
-	var found = api.find_space(canvas.doc, id)
-	if found.empty():
-		return []
-	var options = found["space"].get("options", [])
-	return options if typeof(options) == TYPE_ARRAY else []
-
-
 func _ids_in_order() -> Array:
 	var ids = []
 	for card in canvas._cards:
@@ -1221,11 +1093,6 @@ func _write_text(path: String, text: String) -> void:
 	file.open(path, File.WRITE)
 	file.store_string(text)
 	file.close()
-
-
-# What a card's `selected` signal carried, for the checks that listen to it.
-func _on_card_picked(at: Dictionary) -> void:
-	_picked_at.append(at)
 
 
 func _check(condition: bool, label: String) -> void:

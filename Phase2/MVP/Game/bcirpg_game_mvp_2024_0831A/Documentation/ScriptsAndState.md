@@ -20,17 +20,21 @@ here is read the same way and at the same moment: a room's things are named from
 (`ModuleText.what_lines`), and the converter names the things and the people the source could not,
 so a room says "a chest and a heap of gold" rather than a resref and a grove with a bird in it says
 "A seagull is here" rather than that something is. The records now carry state of their own: piece 3
-is an option that asks before it is offered — for a person standing in the room, and for a flag
-(`options[].requires`) — and a space that sets one (`SetFlag`), and piece 4 is a person moved, out of
+is a row that asks before it happens — for a person standing in the room, for a flag, and for a thing
+the play is carrying (`requires`, on a space's choices and its actions, on a conversation entry's
+replies, and on a use) — and a space that sets one (`SetFlag`), and piece 4 is a person moved, out of
 the module or into another space (`MovePerson`), which is the source's `EscapeArea` and
 `ActionForceMoveToObject` read as far as a document can carry them. Both are the play-through's
 rather than the module's: they ride in a save beside `place`, and opening one replays them onto the
 document, which is initial state (§4 q1, answered there, and `SaveSchema.md`). A thing that moves
 is done (§9): a provision becomes an instance when a game begins, and a thing can be taken out of a
 room or a chest, carried, put down, worn and used, with what is carried kept as the character
-document's `inventory`. What is left of piece 5 is a use that changes the world rather than the
-character — a key opening the chest it fits, `GrantItem` and `RemoveItem` — which is plan, and
-§4's open decisions are the shapes it needs. The engine's four other
+document's `inventory`. A use now reaches past the character too, as far as a lock: a use may ask
+what the play carries before it happens (§11), which is the key opening the chest it fits, and a room
+whose own words hand the play a thing makes the chain reachable where the source never wired it
+(`GiveThing`, §11). What is left of piece 5 is the other direction — `RemoveItem`, and a use whose
+effect lands on the world rather than on the character — which is plan, and §4's open decisions are
+the shapes it needs. The engine's four other
 ways to reach a thing are carried beside them — looking at one, §5, and the verbs the original
 itself offered on it, use,
 open and bash — though only looking at one has the module's own words behind it: the rest are the
@@ -178,9 +182,18 @@ The rules, and where each comes from:
   the character schema gives a character's starting kit: a holder, and what is held.
 - **Who is here is its own list**, because a person is a placement and not a definition:
   `occupants` says where someone stands, and what they *are* is in `creatures` beside `items`.
-  An occupant is `{id, creature, name?, conversation?, provisions?}` — the tag the module placed
-  them under, the blueprint they were placed from, what a player is shown, the dialogue they
-  carry, and what they hold.
+  An occupant is `{id, creature, name?, conversation?, hidden?, provisions?}` — the tag the module
+  placed them under, the blueprint they were placed from, what a player is shown, the dialogue they
+  carry, whether the room says they are here, and what they hold.
+- **A person may stand somewhere and not be named there.** `hidden` is a fact about the room's words
+  and not about who is present: a room does not name a hidden person in either of its lines about the
+  people in it — not the "Here: …" line and not the "… is here, and has nothing to say." line — and
+  everything else about them stands, so their talk is still offered and a condition asking for them by
+  `occupant` still holds. It is `ariel_e9stealth` that put it there: ARIEL_E9's spawn script applies a
+  permanent `EffectInvisibility(INVISIBILITY_TYPE_NORMAL)`, so she stands in The woods and the room
+  says nothing about her, and the source's own `ariel_e9` makes her speak first — the woods gains the
+  same guarded `StartConversation` the camp has for Sebastian, and she is heard before she is seen. The
+  one line that does name her is a `Speak` of her own, because what was said was said (§11).
 - **A person is defined as well as placed, and that section is new.** `items` can hold a
   definition nothing places — the castle key — and before the creatures section a person's could
   not, so the module's six own creature blueprints had nowhere to go. They have one now, and the
@@ -388,22 +401,50 @@ whose only company an area never named used to be told that something was there 
 says "a chest and a heap of gold" and the grove "A seagull is here, and has nothing to say.",
 which is what the `NAMES` table is for.
 
+**The run says what it could not read, and where the tool read instead.** A conversion is only as
+honest as its silences, so the report has a line for each. A **link guard** the table has no reading
+for — `Active` on a conversation link, now read on every link and not only on the starting list —
+leaves its option **unguarded** and is named in `guards_not_read`, "openings whose state this tool
+cannot read or write, left opening where the original lists them first", because an option that cannot
+ask is better than a player line that has gone missing; the author's `calibanf6pathing` is the one, a
+script that does not compile. A **lock** is written from the placement's own fields (`Locked`,
+`KeyName`) rather than from a script, and every one it guards is named in `locks_from_the_source`,
+with the two it could not write kept apart: `locks_without_a_key` (a key the module does not ship) and
+`locks_two_ways` (two placements of one thing locked differently). A **line a person says as a player
+arrives** is `lines_said_on_arrival`. And every **creature script** the table has no reading for, that
+is not one of NWN's own handlers, is named in `creature_scripts_not_read` — which is what makes the
+next one visible instead of silent.
+
+**Where the reading is the tool's, it says so.** `given_by_the_words` names a `GiveThing` the author's
+prose asks for and no script performs; `conversations_placed_by_the_words` names a conversation the
+module's own words put somewhere no resource carries it, and `placed_by_the_words_nowhere` the ones
+whose area the module does not hold. Those tables (`GIVEN_BY_THE_WORDS`,
+`CONVERSATIONS_THE_WORDS_PLACE`), and a lock's becoming a condition on the verb that opens it, are the
+tool's reading and are reported apart from anything the engine asked for — and the module's own
+`_notes` name all three, so the file says it about itself to a reader who has only the file
+(`build_module`'s `notes_of_the_tool`). That is the rule
+the whole note keeps: what is added rather than recovered is labelled as the tool's, in the run that
+writes it and in the tables it comes from, and never put in the source's mouth.
+
 ## 3. The five pieces
 
 | # | piece | what it changes | status |
 | --- | --- | --- | --- |
 | 1 | What is here | the module document: who and what the original placed (§2) | implemented |
 | 2 | The words come from the records | `ModuleDocument.gd` carries occupants onto the `Locale`, and `ModuleText.space_text` builds the hub's "Here: …" and the line about people with nothing to say from what the space holds — on every screen that shows a space, through `Game.space_text` — so the module stops writing the sentence and a name stays true after someone has moved. The prose a module writes for a place is what the place looks like and not who is in it, and the converter's hand-written area text keeps to it: the scrub's description used to name the animal caught in it, so the words were still there after the dog had gone — what it says now is the tracks crossing it, and the animal is left to the records that place it (`nwn_to_module.py`'s `nwn_area_text.json` notes). The composer builds no line at all for a space that holds nobody: "Nobody is here." was written for an empty list and has been dropped, since it presumes a player who expected somebody — a room that never held anyone was telling them nothing, and a room somebody has just left has already said so, in the words that sent them off and in the options that went with them. The empty list is still a record, and the converter still writes one for an area that recorded nobody; what it is no longer is a sentence | implemented |
-| 3 | A line changes something, and an option can require it | an option gains a condition — a flag set, a thing carried — and a space gains a `SetFlag` action beside the seven the game already dispatches; the flags themselves are the save's (or the character's: §4 q1) | implemented for a flag and for a person standing here; a thing carried is not |
+| 3 | A line changes something, and an option can require it | a row gains a condition — a flag set, a thing carried, a person standing here — and a space gains a `SetFlag` action beside the seven the game already dispatches; the flags themselves are the save's (or the character's: §4 q1) | implemented for a flag, a person standing here and a thing carried, on a choice, on an action and on a use |
 | 4 | People move, and leave | a `MovePerson` action: the source's `ActionForceMoveToObject`, Trinculo off the shore, the sailor behind him. Needs 2 (the text follows) and 3 (a line does it) | implemented, in both forms: out of the module, and into a named space |
-| 5 | Things move, and a use changes the world | taking the key, opening the chest with it; `GrantItem` / `RemoveItem` are already named in `ModuleSchemas.md` §2's action row, and what a provision materialises into is #125/#127 | reading implemented; taking, carrying and using implemented (§9); a use that changes the world is plan |
+| 5 | Things move, and a use changes the world | taking the key, opening the chest with it; `GrantItem` / `RemoveItem` are already named in `ModuleSchemas.md` §2's action row, and what a provision materialises into is #125/#127 | reading implemented; taking, carrying and using implemented (§9); a use may ask what the play carries (§11) and `GiveThing` hands it a thing; `RemoveItem` is plan |
 
 The order matters: 2 is what made 1 worth having (the records stopped being a second copy of
 the text), and 3 and 4 are what a line can *do*. 5 is the largest, because it needs an inventory
 and an instance: it is the piece the schema's `provisions` was designed for. Its reading half
 came with 2, since "what is here" and "who is here" are the same kind of record read the same
 way, and the half where a thing leaves the room and becomes what it is when it does is §9 — what is
-left of 5 is a use reaching past the character to the world.
+left of 5 is a use whose effect reaches the world rather than the character, and taking a thing away
+again. A use asking a condition is not that: it is the same condition every other row asks, read by
+the same reader, so the key a lock wants is asked for where the lock is and not in a second
+vocabulary (§11).
 
 **How 3 and 4 were read.** The document runs no script, so what a script did has to be read at
 conversion time and written as a fact — and where the reading cannot be made, the run says so
@@ -1272,8 +1313,10 @@ it. And `test_scripts/inventory_test.gd`, which writes its own module rather tha
 holds a second, with the same three numbers: that one is what the checks read the two tallies of
 (§6 above).
 
-**What is not here.** Nothing *grants* or removes an item: `A_Params` still never names one, and a
-space that gives or takes a thing is §4 q7's door (the same arrival mechanism a person would use).
+**What is not here.** Nothing *removes* an item: the verb that takes one away is unwritten, and a space
+that does is §4 q7's door (the same arrival mechanism a person would use). `GiveThing` is the other
+direction and is implemented (§11): a room's words hand the play a thing, which is how the key the
+source's `figure2` describes but never gives became reachable.
 Splitting a stack, containers inside a carried container, weight and capacity are all unread, and one
 thing to a slot is undecided (`ItemSchemas.md` §11 q24), so two rings are both worn on the fingers.
 The damage and defence scales are #122, which is why `weapon.damage` is not read at all and the two
@@ -1319,12 +1362,27 @@ piece of state a space graph did not need.
   A room the module has dropped since the save was written leaves no origin, and the play falls back to
   `talk_home` as it does for an old save.
 
+- **A reply may carry a guard of its own, and a link's guard is read on every link.** The original
+  hangs an `Active` script on a *link* — which reply an entry offers, and which entry a reply leads to
+  — and the converter reads it on all of them, not only on the starting list, through the same
+  `CONVERSATION_SCRIPTS` table the openings are read with. An entry's link guards the reply from that
+  entry; a reply's link guards that particular way out. A guard the table has no reading for leaves the
+  reply **unguarded** and is named in the run (`guards_not_read`), because an option that cannot ask is
+  better than a player line that has gone missing — which is what `calibanf6pathing` is, a script the
+  author never finished. What the guard comes to in the document is an option's `requires`, so the
+  reply is offered only where its own state holds. The author guarded five links this way —
+  `b11convokingal` and `fixed_alanso`, each with `if(!HasItem(GetPCSpeaker(), "b11PlotJournal"))
+  return FALSE;` — and they come to four options, because one of the five guards the way out of a reply
+  the entry's own link already guards. Each of the four is offered only while the play is carrying the
+  Odd Journal (`carries`, §11).
+
 **What is not here.** The origin is one room, not a stack: a conversation cannot open another one
-mid-talk, and the one-location rule keeps it that way (a conversation's entries live in the room that
-offers it). Where a conversation is offered from a person, the condition on the option is the person
-(§4 q1), which is unchanged: the talk is still guarded by who is in the room and what the play-through
-has marked. A conversation card on the Space Map, and the toolset's editing of a reply's `requires`,
-are the toolset's side of this and are described in its own documentation.
+mid-talk, and one room of origin is what keeps it that way (`talk_origin` is a single room, set when
+a talk is entered from a space that is not of it). Where a conversation is offered from a person,
+the condition on the option is the person
+(§4 q1), which is unchanged: the talk is still guarded by who is in the room, what the play-through
+has marked, and what it carries. A conversation card on the Space Map, and the toolset's editing of a
+reply's `requires`, are the toolset's side of this and are described in its own documentation.
 
 ## 11. What a room does as you arrive
 
@@ -1352,7 +1410,9 @@ ending — and `show_space` is the render-only path (a talk ending, a save being
    what the arrival is, and one after it would be said over the top of it. A fight goes further and
    owns the play outright;
 6. `show_space` renders the room where the actions left the screen to it: the mark set, the words
-   composed (the room's text, then who is here, then what is here, then the ways on), the choices
+   composed (the room's text, then who is here, then what is here, then what was said as the play
+   walked in — and where the room's own text ends with its "Ways on: …" line, the built lines go
+   **before** it, so the ways on stay the last thing the room says), the choices
    each offered only where its own `requires` holds, the Inventory page where anything is carried,
    and an autosave.
 
@@ -1361,16 +1421,32 @@ is the first; `{visited: true}` is every one after it. `visited` is a test a con
 by the same `_requires_holds` a choice's `requires` is read by, so a choice and an action cannot come
 to disagree about what the document means (§4 q8). It is deliberately not a flag: the ambush happens
 once because it happened once, not because the ambush's own entry set something. An author who wants
-more than that has the same tests a choice has — `occupant`, `flag` with `is`, `flags` — so "on enter
-once he is here" and "on enter in a play-through's state" are written, not named.
+more than that has the same tests a choice has — `occupant`, `carries`, `flag` with `is`, `flags` — so
+"on enter once he is here" and "on enter in a play-through's state" are written, not named.
 
-**A game opens by rendering the start space, not by arriving in it** (`show_space`, not
-`change_node`), so the start space's guarded actions never run. That is worth knowing before writing
-one there; a load ends the same way.
+**`carries`, which is the other way about.** Every other test asks about the room; this one asks what
+the **play** has in hand, which is what a converted script asking `HasItem` comes to
+(`b11journalscript`'s `if(!HasItem(GetPCSpeaker(), "b11PlotJournal")) return FALSE;`). It names an item
+definition the module holds and is answered out of the character's own inventory by the same two
+readers everything else finds a carried thing by, so a thing the play is carrying is one wherever it is
+looked for — taken off a floor, taken out of a chest, or handed over by `GiveThing` — and a condition
+is answered the same way whether the thing was come by or given. The document checks that the id names
+a definition the module holds, so a typo is refused where the module is read rather than at play. It is
+one test and not two: a thing a player carries is not also a thing in the room, and a module that wants
+both asks both.
 
-**Two verbs bring something about rather than state something.** The rest of the vocabulary says what
+**A game opens by arriving in the start space** — the same `change_node` every later arrival is — so
+the space a module marks `start` runs its own list as the play begins, which is how the converted
+module's ship greets the player with Trinculo's line. The arrival is the ordinary one in every respect:
+the list runs in order, each action under its own condition, and the room is shown where the actions
+leave the screen to it. **A load is the one that does not arrive**: `load_game_save` renders the space
+the save was taken in (`show_space`, not `change_node`), because the play-through's state is the
+save's and re-running the room's list would set a flag a second time or bring somebody in twice.
+
+**Four verbs bring something about rather than state something.** The rest of the vocabulary says what
 is true (`ShowText`, `SetFlag`, `MovePerson`, `KillPerson`, `DamagePlayer`, the checks and the
-fights); these two make something happen:
+fights); these four make something happen. The first two act on the room — somebody is standing in it,
+a talk has begun — and the last two act on the play: it hears a line, and it comes to carry a thing.
 
 - **`SpawnPerson ["<tag>", "<blueprint>"]`** — a person the module holds a blueprint for and has
   placed nowhere stands in this space, with the name and the conversation
@@ -1384,6 +1460,39 @@ fights); these two make something happen:
   choice does: `talk_origin` is the room, so leaving the talk returns there, and History reads in the
   right order — you walked in, then he came at you. It takes the screen, so the room is not rendered
   a second time.
+- **`Speak ["<tag>", "<line>"]`** — somebody in the room says the line, and the room's own words end
+  with it. It is an **event and not a state**, which is why it is an action rather than a field on the
+  occupant: the source's mechanism is `ActionSpeakString` on a creature's `OnNotice`, which fires every
+  time they notice the player, so it can be guarded, ordered among the other arrival actions, and said
+  by somebody who is not an occupant at all. The line is recorded on the arrival and read out by
+  `ModuleText.said_lines` after what is here and what can be seen — a line somebody speaks as the play
+  walks in is the last thing to have happened, and the room reads in the order it happened. It is said
+  **once per arrival**: the record is emptied as the arrival is drawn, so a room rendered again without
+  being walked into — a talk ending, a save restored, a thing's page closing — does not say it a
+  second time. The name is resolved when the line is spoken rather than when the room is drawn, so a
+  line stays attributed to whoever said it even after a later action moves them out; and a person the
+  room keeps unseen is named here all the same (§2's `hidden`), because what was said was said.
+- **`GiveThing ["<item id>"]`** — the play comes to carry a thing definition the module holds. It is
+  the one action whose effect is on the character rather than on the room, and the record is made the
+  same way a thing taken off a floor is made (`Game._carried_record`), so what a save writes and what a
+  `carries` condition asks after do not depend on how the thing was come by. A thing the character
+  already has is given again, because two of a thing is two records — which is what two of a thing
+  taken off a floor is too. What it is *for* is the joint the source never closed: the author's
+  `figure2` says "you dig around in the mud and pull out a key" and ships no script behind it, so the
+  key that opens `dinnerChest` is given by the words and by nothing else (§2, and the run says so).
+
+**A use may ask before it happens.** `uses[].requires` is the same condition, read by the same
+`_requires_holds`, checked at the top of `Game.show_verb` before the verb is answered at all — so a
+chest the module gated says so whichever verb is pressed on it and a container it cannot be opened is
+not opened into either. The verb is still **offered** where the condition fails: a locked chest a
+player is told about is better play than a chest with no way to touch it, and it is what the original's
+engine said. What the game answers with is its own line, built the way every other refusal is
+(`"You cannot %s %s."`), and not the module's — a module's own words for the refusal would be a new
+field on a use, and is not here. The converter writes one where the source states a lock as **data**
+rather than as bytecode: a placeable with `Locked = 1` and a `KeyName` gets
+`{"id": "open", "requires": {"carries": "<the key's own id>"}}`, which is `dinnerChest` and its
+`castleKey` — the author's `b11chestscript` is on `OnUserDefined`, which never fires, and the lock is
+stated on the placement.
 
 **The camp, which is what the work was for.** Sebastian's ambush was an area `OnEnter` script in the
 source: he arrives and comes at the player. One action could not say it — a spawn *and* an opening —
@@ -1394,7 +1503,7 @@ Sebastian" before he had ever spoken. The converter now writes no occupant for h
 "actions": [
   { "action": "SpawnPerson", "action_params": ["p1D10Sebastian", "p1d10sebastian"] },
   { "action": "StartConversation",
-    "action_params": ["p1d10seb_dialog1", "p1d10seb_dialog1_e00"],
+    "action_params": ["p1d10seb_dialog1", "e00"],
     "requires": { "visited": false } } ]
 ```
 
@@ -1431,5 +1540,8 @@ words open a line the author got right.
 **What is not here.** A space's list is the only list an event reads. Triggers that fire on anything
 but arrival — on leaving, on a turn passing — have the shape's place and nothing that reads them.
 `StartConversation` names the entry it opens on, as a choice does; a verb that picks the opening
-itself needs the starting list in the document. And nothing grants or removes an item, so a *thing*
-that arrives is this same list with a verb nobody has written (§4 q7, §9).
+itself needs the starting list in the document. `GiveThing` hands a thing over and nothing takes one
+away, so `RemoveItem` is still plan and a *thing* that arrives other than by being given is this same
+list with a verb nobody has written (§4 q7, §9). And a use's condition is read where a choice's is,
+but a use's *effect* is still the character's: a key opens a chest in the document by being asked for,
+not by doing anything to the lock.

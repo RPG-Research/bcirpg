@@ -45,15 +45,14 @@ func _read() -> void:
 	Conversations.definitions_of(by_ref).append({"id": "later", "entries": []})
 	_check(Conversations.holds(by_ref, "later"),
 		"definitions_of hands the array over by reference")
-	_check(_same(Conversations.entry_ids(doc, "dog_talk"),
-		["dog_talk_e00", "dog_talk_e01", "dog_talk_e02"]),
+	_check(_same(Conversations.entry_ids(doc, "dog_talk"), ["e00", "e01", "e02"]),
 		"a conversation's entries are read in document order")
-	_check(str(Conversations.entry(doc, "dog_talk", "dog_talk_e01").get("text", ""))
+	_check(str(Conversations.entry(doc, "dog_talk", "e01").get("text", ""))
 		== "The dog is not saying.", "one entry is read by its id")
 	_check(Conversations.entry(doc, "dog_talk", "nothing").empty()
-		and Conversations.entry(doc, "nobody", "dog_talk_e00").empty(),
+		and Conversations.entry(doc, "nobody", "e00").empty(),
 		"an entry the conversation does not hold is nothing")
-	_check(str(Conversations.first_entry(doc, "dog_talk").get("id", "")) == "dog_talk_e00",
+	_check(str(Conversations.first_entry(doc, "dog_talk").get("id", "")) == "e00",
 		"a conversation opens on its first entry")
 	_check(Conversations.first_entry(doc, "nobody").empty(),
 		"and one the document does not hold opens nowhere")
@@ -64,6 +63,8 @@ func _read() -> void:
 			5, {"entries": []}]}}).empty(),
 		"a section or record that is not what it should be is passed over, not read")
 
+	_check(Conversations.entry_space_name("dog_talk", "e00") == "dog_talk_e00",
+		"the name the game plays an entry under is the resref and the entry's own id")
 	_check(Conversations.opening_line({"id": "e1", "text": "Woof.\nAnd a growl."}) == "Woof.",
 		"an entry is called by its first line")
 	_check(Conversations.opening_line({"id": "e1", "text": "  "}) == "e1",
@@ -85,20 +86,23 @@ func _write() -> void:
 	var document = ConversationsDocument.new()
 	var doc = _doc()
 
-	_check(document.next_entry_id(doc, "dog_talk") == "dog_talk_e03",
+	_check(document.next_entry_id(doc, "dog_talk") == "e03",
 		"the next entry id is one past the highest the conversation uses")
-	_check(document.next_entry_id(doc, "untold") == "untold_e00",
-		"and starts at nothing for a conversation with no entries yet")
+	_check(document.next_entry_id(doc, "untold") == "e00",
+		"and starts at nothing for a conversation with no entries yet, an id "
+		+ "another conversation holds being that conversation's own business")
+	_check(document.next_entry_id(doc, "untold", ["e00", "e02"]) == "e01",
+		"an id the window is still holding as a draft is passed over too")
 	var taken = _doc()
 	taken["regions"][0]["locations"][0]["spaces"].append({"id": "untold_e00"})
-	_check(document.next_entry_id(taken, "untold") == "untold_e01",
-		"skipping an id a space already uses, which an entry may not take")
+	_check(document.next_entry_id(taken, "untold") == "e01",
+		"skipping one the game would play as a space's name, which an entry may not take")
 
 	var fresh = {}
 	_check(document.add_conversation(fresh, "brand_new")["ok"],
 		"a conversation is added to a document that has none")
 	_check(Conversations.holds(fresh, "brand_new")
-		and _same(Conversations.entry_ids(fresh, "brand_new"), ["brand_new_e00"]),
+		and _same(Conversations.entry_ids(fresh, "brand_new"), ["e00"]),
 		"with one entry the moment it exists")
 	var replies = Conversations.entries(fresh, "brand_new")[0].get("options")
 	_check(typeof(replies) == TYPE_ARRAY and replies.size() == 1
@@ -111,30 +115,40 @@ func _write() -> void:
 	var written = _doc()
 	_check(document.set_entries(written, "dog_talk", _entries())["ok"],
 		"a conversation's entries are written whole")
-	_check(str(Conversations.entry(written, "dog_talk", "dog_talk_e01").get("text", ""))
+	_check(str(Conversations.entry(written, "dog_talk", "e01").get("text", ""))
 		== "The dog is still not saying." and Conversations.entry(written, "dog_talk",
-		"dog_talk_e02").empty(),
+		"e02").empty(),
 		"the document holds what was written, an entry nothing leads to taken out with it")
 
 	var wrong = _entries()
-	wrong[0]["options"].append({"label": "Into the guard's talk.", "goto": "guard_talk_e00"})
+	wrong[0]["options"].append({"label": "Into the guard's talk.",
+		"goto": "guard_talk_e00"})
 	_check(not document.set_entries(_doc(), "dog_talk", wrong)["ok"],
-		"a reply leading into another conversation is refused")
+		"a reply leading into another conversation is refused: a reply names an id "
+		+ "of its own talk, and the resref another talk would need is not one of them")
 
 	var opened = _doc()
-	opened["regions"][0]["locations"][0]["spaces"][0]["options"][0]["entry"] = "dog_talk_e02"
+	opened["regions"][0]["locations"][0]["spaces"][0]["options"][0]["entry"] = "e02"
 	_check(not document.set_entries(opened, "dog_talk", _entries())["ok"],
 		"an entry a talk option opens on cannot be taken out")
 
 	var doubled = _entries()
-	doubled.append({"id": "dog_talk_e00", "text": "", "options": [{"label": "Farewell."}]})
+	doubled.append({"id": "e00", "text": "", "options": [{"label": "Farewell."}]})
 	_check(not document.set_entries(_doc(), "dog_talk", doubled)["ok"],
 		"two entries may not share an id")
 
-	var on_space = _entries()
-	on_space.append({"id": "Scrub_001", "text": "", "options": [{"label": "Farewell."}]})
-	_check(not document.set_entries(_doc(), "dog_talk", on_space)["ok"],
-		"nor may an entry take a space's id")
+	var on_space = _doc()
+	on_space["regions"][0]["locations"][0]["spaces"].append({"id": "dog_talk_e03"})
+	var played_there = _entries()
+	played_there.append({"id": "e03", "text": "", "options": [{"label": "Farewell."}]})
+	_check(not document.set_entries(on_space, "dog_talk", played_there)["ok"],
+		"nor may an entry be played under a name one of the module's spaces has")
+
+	var looks_like_one = _entries()
+	looks_like_one.append({"id": "Scrub_001", "text": "", "options": [{"label": "Farewell."}]})
+	_check(document.set_entries(_doc(), "dog_talk", looks_like_one)["ok"],
+		"while an id that is a space's own is nothing to a conversation, the game "
+		+ "playing it as dog_talk_Scrub_001")
 
 	var removals = _doc()
 	_check(not document.remove_conversation(removals, "dog_talk")["ok"],
@@ -155,15 +169,16 @@ func _write() -> void:
 		"a conversation is renamed")
 	_check(Conversations.holds(renamed, "bark_talk")
 		and not Conversations.holds(renamed, "dog_talk"), "under the new name")
-	_check(_same(Conversations.entry_ids(renamed, "bark_talk"),
-		["bark_talk_e00", "bark_talk_e01", "bark_talk_e02"]),
-		"with every entry id rebuilt from the resref")
-	var reply = Conversations.entry(renamed, "bark_talk", "bark_talk_e00")["options"][0]
-	_check(str(reply.get("goto", "")) == "bark_talk_e01", "a reply inside it follows")
+	_check(_same(Conversations.entry_ids(renamed, "bark_talk"), ["e00", "e01", "e02"]),
+		"with every entry id left exactly as it was, the ids being the "
+		+ "conversation's own")
+	var reply = Conversations.entry(renamed, "bark_talk", "e00")["options"][0]
+	_check(str(reply.get("goto", "")) == "e01",
+		"and a reply inside it untouched, its goto naming an id nothing moved")
 	var talk = renamed["regions"][0]["locations"][0]["spaces"][0]["options"][0]
 	_check(str(talk.get("conversation", "")) == "bark_talk"
-		and str(talk.get("entry", "")) == "bark_talk_e01",
-		"a talk option offering it follows, entry and all")
+		and str(talk.get("entry", "")) == "e01",
+		"a talk option follows the resref it offers while the entry it opens on stays")
 	var person = renamed["regions"][0]["locations"][0]["spaces"][2]["occupants"][0]
 	_check(str(person.get("conversation", "")) == "bark_talk",
 		"and so does the person who carries it")
@@ -174,7 +189,14 @@ func _write() -> void:
 	var clash = _doc()
 	clash["regions"][0]["locations"][0]["spaces"].append({"id": "clash_e00"})
 	_check(not document.rename_conversation(clash, "dog_talk", "clash")["ok"],
-		"and so is one whose entry id a space already has")
+		"and so is one that would play an entry under a name a space already has")
+	_check(Conversations.holds(clash, "dog_talk") and not Conversations.holds(clash, "clash"),
+		"the document left as it was rather than half renamed")
+	var twinned = _doc()
+	twinned["conversations"]["conversation_definitions"].append(
+		{"id": "bark", "entries": [{"id": "talk_e00", "text": "", "options": []}]})
+	_check(not document.rename_conversation(twinned, "dog_talk", "bark_talk")["ok"],
+		"nor one that would play an entry under another conversation's entry's name")
 	_check(document.rename_conversation(_doc(), "dog_talk", "dog_talk")["ok"],
 		"renaming to the name it has is no change")
 
@@ -184,7 +206,19 @@ func _rules() -> void:
 	var document = ConversationsDocument.new()
 	var doc = _doc()
 	_check(document.errors(doc).empty(),
-		"a document whose conversations are sound has nothing to refuse")
+		"a document whose conversations are sound has nothing to refuse, two "
+		+ "conversations holding an entry id of the same name and all")
+
+	var named = _doc()
+	named["regions"][0]["locations"][0]["spaces"].append({"id": "dog_talk_e00"})
+	_check(_has(document.errors(named), "'dog_talk_e00' is already a space id"),
+		"an entry the game would play under a space's name is refused, and told "
+		+ "the name it would have taken")
+	var twinned = _doc()
+	twinned["conversations"]["conversation_definitions"].append(
+		{"id": "dog", "entries": [{"id": "talk_e00", "text": "", "options": []}]})
+	_check(_has(document.errors(twinned), "already another conversation's entry"),
+		"and so is one whose played name is another conversation's entry's")
 
 	var doubled = _doc()
 	doubled["conversations"]["conversation_definitions"].append({"id": "dog_talk", "entries": []})
@@ -206,7 +240,8 @@ func _rules() -> void:
 	var missed_entry = missed["conversations"]["conversation_definitions"][0]["entries"][0]
 	missed_entry["options"][0]["goto"] = "guard_talk_e00"
 	_check(_has(document.errors(missed), "names no entry of this conversation"),
-		"a reply leads only within its own conversation")
+		"a reply leads only within its own conversation, the spelling another "
+		+ "talk's entry has in an older document naming nothing here")
 
 	# A conversation may be offered from more than one location: the game gives
 	# each room offering it its own copy of the entries, named so that no two
@@ -278,7 +313,9 @@ func _rules() -> void:
 
 # One location holding a talk option, an ordinary space, and a person who carries
 # the conversation; a creature definition behind the person; two dialogues, one of
-# them offered, one nothing offers and whose one entry has no reply.
+# them offered, one nothing offers and whose one entry has no reply. The two
+# conversations' entries share the id `e00`: an entry's id is its conversation's
+# own, and what may not be shared is the name the game builds from it.
 func _doc() -> Dictionary:
 	return {
 		"items": {"item_definitions": []},
@@ -288,17 +325,17 @@ func _doc() -> Dictionary:
 		]},
 		"conversations": {"conversation_definitions": [
 			{"id": "dog_talk", "entries": [
-				{"id": "dog_talk_e00", "text": "Woof.\nAnd a growl.", "action": "SetFlag",
+				{"id": "e00", "text": "Woof.\nAnd a growl.", "action": "SetFlag",
 					"action_params": ["MetDog", "1"], "options": [
-						{"label": "Who are you?", "goto": "dog_talk_e01"},
+						{"label": "Who are you?", "goto": "e01"},
 						{"label": "Farewell."}]},
-				{"id": "dog_talk_e01", "text": "The dog is not saying.",
+				{"id": "e01", "text": "The dog is not saying.",
 					"options": [{"label": "Farewell."}]},
-				{"id": "dog_talk_e02", "text": "An orphan entry.",
+				{"id": "e02", "text": "An orphan entry.",
 					"options": [{"label": "Farewell."}]},
 			]},
 			{"id": "guard_talk", "entries": [
-				{"id": "guard_talk_e00", "text": "", "options": []},
+				{"id": "e00", "text": "", "options": []},
 			]},
 		]},
 		"regions": [
@@ -306,7 +343,7 @@ func _doc() -> Dictionary:
 				{"name": "Scrub", "spaces": [
 					{"id": "Scrub_000", "options": [
 						{"label": "Talk to the dog.", "conversation": "dog_talk",
-							"entry": "dog_talk_e01"},
+							"entry": "e01"},
 						{"label": "Walk on.", "goto": "Scrub_001"},
 					]},
 					{"id": "Scrub_001", "options": [{"label": "Back.", "goto": "Scrub_000"}]},
@@ -322,11 +359,11 @@ func _doc() -> Dictionary:
 # hands set_entries.
 func _entries() -> Array:
 	return [
-		{"id": "dog_talk_e00", "text": "Woof.", "action": "SetFlag",
+		{"id": "e00", "text": "Woof.", "action": "SetFlag",
 			"action_params": ["MetDog", "1"], "options": [
-				{"label": "Who are you?", "goto": "dog_talk_e01"},
+				{"label": "Who are you?", "goto": "e01"},
 				{"label": "Farewell."}]},
-		{"id": "dog_talk_e01", "text": "The dog is still not saying.",
+		{"id": "e01", "text": "The dog is still not saying.",
 			"options": [{"label": "Farewell."}]},
 	]
 

@@ -117,7 +117,8 @@ module document
             ├── name / description   default + per-genre overrides
             ├── economy              cost, weight, resale_value
             ├── skill_gate           skill, required_level, refusal
-            ├── uses                 [ { id, skill_gate, resolution, description, effect, consumes } ]
+            ├── uses                 [ { id, requires, skill_gate, resolution, description, effect, consumes } ]
+            │   ├── requires         optional, same shape as a space choice's (ModuleSchemas.md §2)
             │   ├── skill_gate       optional, same shape as the item's
             │   ├── resolution       auto | check | contested
             │   └── description      { success, failure, empty }, each genre-mapped
@@ -178,6 +179,7 @@ and a record that carries one of them anyway keeps it — see §6.
 | `skill_gate.required_level` | minimum to use, [Required Skill Level] | a pre-check, not a roll: the capability's score is compared before the attempt. Whether falling short hides the use or only refuses it is open (§11 q4) |
 | `skill_gate.refusal` | text shown when the pre-check fails | has no wireframe field; the wireframe's *Used Desc* is the success message. Neither `failure` nor `empty` — the attempt never happened, and it is the character that falls short |
 | `uses[]` | what the item can be used for. The wireframe's *Used Desc* and *Use(s)* are the one-entry case | §8; each entry is a use of the item, with its own verb, resolution, text and effect, not a field of the item |
+| `uses[].requires` | what the play-through has to be before this use happens at all | the same shape and the same tests a space's choice and an action state (ModuleSchemas.md §2), read by the same reader in the game, so a use and a choice cannot come to disagree about what a condition means. A lock is written this way: the converter reads a placement's own `Locked` and `KeyName` and puts the key's id on the use that opens it — `{"id": "open", "requires": {"carries": "castlekey"}}`. A use whose condition does not hold is still **offered** and refused when it is chosen, rather than hidden: a chest a player is told about is better play than a chest with no way to touch it, which is also what the original's engine did |
 | `uses[].skill_gate` | a second, per-use gate, same shape as the item's | makes one use refused while another is offered — `zap` needs `Arcana`, `throw` needs nothing. Both gates apply, the item's first |
 | `uses[].resolution` | how the attempt is decided: `auto` always succeeds, `check` rolls against one of the character's capabilities, `contested` rolls against a target | defaults to `auto`. `auto` uses have no reachable failure, so the wizard should hide the *Failure* field for them, the same way *Damage Dice* hides without `weapon` |
 | `uses[].description` | the use description, as three messages: `success`, `failure`, `empty` | the wireframe's *Used Desc* is the success message alone. Each message is `{default, overrides[]}` like `name` (§7): the text names the item, so it varies with the genre. `failure` is only reachable when `resolution` is not `auto` |
@@ -669,9 +671,11 @@ What the module side still needs:
 - **Nothing new to load the module** if provisions are applied from the spaces at module load.
 - **A trigger to grant or remove at run time.** No schema change: `<Action>` and `A_Params`
   are free-form strings, and the loader already accumulates repeated `A_Params` into
-  `locale_action_params`. So `<Action>GrantItem</Action><A_Params>one_ring</A_Params>` is
-  valid against the existing format and needs a branch in the game's action dispatch, not a
-  new tag. The same for `RemoveItem`.
+  `locale_action_params`. So `<Action>GiveThing</Action><A_Params>one_ring</A_Params>` is
+  valid against the existing format — and is implemented: the game dispatches `GiveThing` to put
+  a thing definition in the character's hands, the document checks its one parameter, and the
+  toolset's action row offers it (`ModuleSchemas.md` §2, `ScriptsAndState.md` §11). `RemoveItem`
+  needs the same branch and has none.
 - **A pairing check.** The items file declares `module`, and since `ccady/120-item-creation-wizard`
   the wizard derives it from the file's name — `Module_Demo_003_Loc_items.json` belongs to
   `Module_Demo_003_Loc` — so the two cannot drift apart in the toolset. The loader can then
@@ -834,8 +838,10 @@ From the current MVP (`Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A`):
 
 What is still missing:
 
-- **No module action grants or removes one.** `A_Params` still never names an item; §1's
-  materialisation door is where a `GrantItem`/`RemoveItem` lands.
+- **No module action removes one.** `GiveThing` grants one — a space's arrival hands the play a
+  thing definition the module holds (`ScriptsAndState.md` §11), which is how a converted module
+  closes a chain the source's own words describe and its scripts never wired — and `RemoveItem`
+  is unwritten; §1's materialisation door is where it lands.
 - **The damage and defence scales** (#122). A fight's damage is `2 + margin/5`
   (`ExtendedConflict`) whatever is carried: an item changes whether you are hit, not how hard,
   and `weapon.damage` is not read at all. The two numbers that *are* read are levels whose

@@ -139,6 +139,22 @@ STARTER_EVENTS = ("OnUsed", "OnClick", "OnFailToOpen", "OnAreaTransitionClick")
 CREATURE_NUMBERS = ("FactionID", "Str", "Dex", "Con", "Int", "Wis", "Cha",
                     "HitPoints", "CurrentHitPoints", "ChallengeRating")
 
+# The events a script can be attached to on a creature: the source's own field
+#   names, on a placement and on the blueprint it was placed from alike. Every
+#   one of them is read, and read for one reason only - so that the run can say
+#   which of them nothing reads (report["creature_scripts_not_read"], see
+#   CREATURE_SCRIPTS). A script this tool has no reading for is a thing the
+#   source did that the document does not, and the whole point of reading the
+#   field is that it is named rather than passed over in silence.
+#
+#   A field the struct does not carry reads as "" and is dropped (pick), which is
+#   the usual case: a creature is placed with a handful of its events set and
+#   NWN's own defaults on the rest.
+CREATURE_EVENTS = ("ScriptSpawn", "ScriptHeartbeat", "ScriptOnNotice",
+                   "ScriptSpellAt", "ScriptAttacked", "ScriptDamaged",
+                   "ScriptDeath", "ScriptUserDefine", "ScriptRested",
+                   "ScriptOnBlocked", "ScriptDialogue", "ScriptEndDialogue")
+
 
 class Gff:
     """A BioWare GFF file (the format behind .dlg, .are, .utc, .uti)."""
@@ -264,10 +280,14 @@ def read_dialogue(data):
     Entries are the NPC lines; replies the player's choices. A reply's target is
     an entry index, or None where the conversation ends.
 
-    Each starting link is read with the script that guards it: the original
-    offers a conversation's openings in order and the engine plays the first
-    whose guard passes, so the name of the guard is part of where a
-    conversation opens (see _conversation_openings).
+    Every link is read with the script that guards it, because every link may
+    carry one. The original offers a conversation's openings in order and the
+    engine plays the first whose guard passes, so the name of the guard is part
+    of where a conversation opens (see _conversation_openings); and a way on
+    inside the conversation - a line offering a reply, a reply leading to an
+    entry - may be guarded the same way, so `entries[i]["reply_guards"]` stands
+    beside `entries[i]["replies"]` and `replies[i]["target_guards"]` beside
+    `replies[i]["targets"]` (see _the_condition_of_links).
     """
     g = Gff(data)
     root = g.struct(0)
@@ -276,25 +296,35 @@ def read_dialogue(data):
 
     replies = []
     for r in raw_replies:
+        targets, target_guards = [], []
+        for lk in r.items("EntriesList"):
+            idx = lk.get("Index")
+            if isinstance(idx, int):
+                targets.append(idx)
+                #The guard is the link's Active script, which the engine runs to ask
+                #whether this way out of the reply is open.
+                target_guards.append(str(lk.get("Active") or "").strip())
         replies.append({
             "text": str(r.get("Text") or "").strip(),
             "script": str(r.get("Script") or "").strip(),
-            "targets": [lk.get("Index", -1) for lk in r.items("EntriesList")
-                        if isinstance(lk.get("Index"), int)],
+            "targets": targets,
+            "target_guards": target_guards,
         })
 
     entries = []
     for e in raw_entries:
-        targets = []
+        targets, target_guards = [], []
         for lk in e.items("RepliesList"):
             idx = lk.get("Index")
             if isinstance(idx, int) and 0 <= idx < len(raw_replies):
                 targets.append(idx)
+                target_guards.append(str(lk.get("Active") or "").strip())
         entries.append({
             "text": str(e.get("Text") or "").strip(),
             "script": str(e.get("Script") or "").strip(),
             "speaker": str(e.get("Speaker") or "").strip(),
             "replies": targets,
+            "reply_guards": target_guards,
         })
 
     starting, starting_scripts = [], []
@@ -302,8 +332,6 @@ def read_dialogue(data):
         idx = lk.get("Index")
         if isinstance(idx, int) and 0 <= idx < len(entries):
             starting.append(idx)
-            #The guard is the link's Active script, which the engine runs to ask
-            #whether this way into the conversation is open.
             starting_scripts.append(str(lk.get("Active") or "").strip())
     end_scripts = [s for s in (str(root.get("EndConversation") or "").strip(),
                                str(root.get("EndConverAbort") or "").strip())
@@ -329,6 +357,18 @@ def read_area(data):
             "wind_power": int(root.get("WindPower") or 0)}
 
 
+def _creature_events(struct):
+    """The scripts a creature carries, by the source's own field name.
+
+    Read off a blueprint and off the placement alike, and read for the one thing
+    CREATURE_EVENTS is read for: naming what nothing reads. A field the struct
+    does not carry is left out rather than written as an empty string, so what
+    comes back is what the module actually set.
+    """
+    return {key: struct.get(key).strip() for key in CREATURE_EVENTS
+            if isinstance(struct.get(key), str) and struct.get(key).strip()}
+
+
 def read_creature(data):
     """A creature blueprint (.utc): what the module itself says a person is.
 
@@ -346,7 +386,8 @@ def read_creature(data):
         value = root.get(key)
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             numbers[key] = value
-    return {"first_name": str(root.get("FirstName") or "").strip(),
+    return _creature_events(root) | {
+            "first_name": str(root.get("FirstName") or "").strip(),
             "tag": str(root.get("Tag") or "").strip(),
             "description": str(root.get("Description") or "").strip(),
             #A blueprint carries the conversation its creature is placed with: the
@@ -514,7 +555,13 @@ def read_area_contents(data):
         # names a dialogue this module holds, and _starts_its_conversation asks
         # whether anything on the thing speaks it.
         entry = pick(p, ("Tag", "LocName", "TemplateResRef", "Description",
-                         "Conversation") + STARTER_EVENTS)
+                         "Conversation", "KeyName") + STARTER_EVENTS)
+        #Locked is read beside KeyName because the two are one fact: a thing
+        #states that it starts locked, and names the key that opens it. They are
+        #data rather than bytecode, which is what makes a lock the one thing on a
+        #placed object this tool can read straight off it
+        #(_the_key_a_lock_asks_for).
+        entry.update(numbers(p, ("Locked",)))
         entry["contents"] = contents(p)
         #HasInventory is the source's own word for a container, kept whether or
         #not the module put anything in it: an empty chest is still a chest. The
@@ -528,8 +575,10 @@ def read_area_contents(data):
         #read beside it for the same reason: what the author changed in the area
         #is the placement's, and a creature he placed as the palette ships it
         #carries its numbers on the blueprint instead (CREATURE_NUMBERS).
-        "creatures": [pick(c, ("Tag", "FirstName", "Conversation", "ScriptDialogue",
-                               "TemplateResRef")) | numbers(c, CREATURE_NUMBERS)
+        "creatures": [pick(c, ("Tag", "FirstName", "Conversation",
+                               "TemplateResRef"))
+                      | numbers(c, CREATURE_NUMBERS)
+                      | _creature_events(c)
                       | {"contents": contents(c)}
                       for c in items("Creature List")],
         # A door is read with its model as well as its link: the model is what
@@ -540,8 +589,10 @@ def read_area_contents(data):
         # the area, not a way on, and only where a script on the door starts it:
         # hence the events, read alongside the dialogue.
         "doors": [pick(d, ("Tag", "LinkedTo", "LinkedToModule", "TemplateResRef",
-                           "Description", "LocName", "GenericType_New", "Conversation")
+                           "Description", "LocName", "GenericType_New", "Conversation",
+                           "KeyName")
                           + STARTER_EVENTS) | {"contents": contents(d)}
+                  | numbers(d, ("Locked",))
                   | _toolset_boxes(d)
                   for d in items("Door List")],
         "triggers": [pick(t, ("Tag", "LinkedTo", "LinkedToModule", "TransitionDestin"))
@@ -1079,6 +1130,35 @@ def _verbs_the_source_offers(thing, kind):
     return verbs
 
 
+def _the_key_a_lock_asks_for(names, by_tag, identifier, report):
+    """The definition a placed thing's lock names as its key, or "".
+
+    `names` is the `KeyName` of every placement of the thing that is locked,
+    which is the *tag* of the key object rather than its resref, so `by_tag`
+    resolves it to the definition the key's blueprint is. A lock naming a key the
+    module does not ship has no definition to ask for, and the run says so
+    (report["locks_without_a_key"]) rather than writing a condition on a thing
+    that is nowhere in the document.
+
+    Two placements of one thing locked with two different keys is no one answer
+    to put in a definition, which describes a kind - the same rule the verbs
+    above follow - so it is left unlocked and reported
+    (report["locks_two_ways"]).
+    """
+    if not names:
+        return ""
+    if len(names) > 1:
+        report["locks_two_ways"].add(identifier)
+        return ""
+    tag = next(iter(names))
+    key = by_tag.get(tag, "")
+    if not key:
+        report["locks_without_a_key"].add("%s (locked with %s)" % (identifier, tag))
+        return ""
+    report["locks_from_the_source"].add("%s opens with %s" % (identifier, key))
+    return key
+
+
 def _use_from_the_kind(resref):
     """The use a thing is given because of the kind of thing it is - a copy of
     VERBS_BY_KIND's entry for the resref's kind, or None where no kind claims it.
@@ -1229,6 +1309,10 @@ def _person(creature, name, conversation, by_resref, creature_by_resref, report)
     definition carries the blueprint's name and dialogue, and the occupant is a
     reference and nothing more. What they carry is held the way a container holds
     things: a placement inside a placement, on the person rather than on the space.
+
+    A person the author's own OnSpawn makes invisible is written as one who is not
+    named among the people of the room they stand in (`hidden`), which is the
+    whole of what the invisibility comes to in a document: see CREATURE_SCRIPTS.
     """
     person = {"id": str(creature.get("Tag") or "").strip()}
     resref = str(creature.get("TemplateResRef") or "").strip().lower()
@@ -1244,6 +1328,12 @@ def _person(creature, name, conversation, by_resref, creature_by_resref, report)
         person["name"] = name
     if conversation:
         person["conversation"] = conversation
+    # What the author said through the creature's own events, where the table has
+    # a reading for it (CREATURE_SCRIPTS). Only `unseen` is written here: a line
+    # a person says is an action of the space they stand in and not a fact about
+    # them, so it is written by the area loop that builds the space's arrivals.
+    if _script_on_a_creature(creature.get("ScriptSpawn")).get("unseen"):
+        person["hidden"] = True
     held = [_placement(thing, by_resref, report, True) for thing in creature.get("contents", [])]
     if held:
         person["provisions"] = held
@@ -1450,6 +1540,13 @@ VERBS_BY_KIND = {
 #                                           this test, and what the guards before
 #                                           it come to (see
 #                                           _conversation_openings).
+#   "starts_when" {"carries": id}            the same, for a guard that asks
+#                                            HasItem: the option gains a
+#                                            `carries` test naming the thing's
+#                                            definition. A link's guard is read
+#                                            here too, on the two links a way on
+#                                            inside the conversation is made of
+#                                            (see _the_condition_of_links).
 #   "ends_with"   "leave"                   EscapeArea: the person carrying the
 #                                           conversation gains a MovePerson
 #                                           action on every space the
@@ -1617,6 +1714,20 @@ CONVERSATION_SCRIPTS = {
     # _what_a_guard_is_not.
     "p1i3s_trnc1": {"sets": {"flag": "trinculoQuest", "is": 100}},
     "p1i3s_trnc2": {"starts_when": {"flag": "trinculoQuest", "is": 100}},
+    # b11journalscript is the one guard in the module that asks about a thing
+    # rather than a flag: HasItem(GetPCSpeaker(), "b11PlotJournal"), which is the
+    # author's test for whether the play has found Odd Journal. It guards six
+    # links, none of them a starting one - three of b11convokingal's lines
+    # (entry 0 to reply 0, entry 5 to reply 5, reply 5 to entry 6) and two of
+    # fixed_alanso's (entry 1 to reply 3, entry 5 to reply 8) - so before the
+    # links were read at all it was dropped without a word. The journal it names
+    # is a thing definition in the module (b11plotjournal, which the source's
+    # b11PlotJournal.uti is named for), and the condition is written on the
+    # option the guarded link offers. The id written here is the document's own -
+    # what the definition is called, not the tag the source files it under - so a
+    # run whose items are named otherwise is refused by --check rather than
+    # carrying a condition that names nothing.
+    "b11journalscript": {"starts_when": {"carries": "b11plotjournal"}},
 }
 
 
@@ -1641,6 +1752,134 @@ CONVERSATION_SCRIPTS = {
 LEAVING_CONVERSATIONS = {
     "calibanf6": "CALIBAN",
 }
+
+
+# What the author's own words do, where no script does it - keyed by the
+# conversation and the position of the entry in it, saying what the play comes to
+# carry. Everything else the table above reads is a script the engine would have
+# run; this is the other case, and the rarer one: a line that says a thing
+# changed hands and no script behind it at all.
+#
+# It is the tool's reading of the words and not the source's statement, so the
+# module's own notes say that it is (build_module, _notes), and the run names
+# every one it wrote (report["given_by_the_words"]).
+GIVEN_BY_THE_WORDS = {
+    # "You dig around in the mud and pull out a key. You don't know what it is
+    # for." - figure2's second entry, and the module's only word on where the
+    # castle key is. The chest in the great hall is locked and names that key
+    # (castlekey), and the key is placed nowhere and given by no script: the
+    # author wrote the discovery and never wired it. So this is where the play
+    # comes to carry it, and the chain the author meant closes - the scene, the
+    # key, the chest, Odd Journal inside it, and the five lines of
+    # b11convokingal and fixed_alanso that b11journalscript guards.
+    "figure2": {1: "castlekey"},
+}
+
+
+# A conversation nothing carries, which the module's own words put somewhere -
+# keyed by the .dlg, saying the area it happens in. The engine opens such a
+# conversation from a script, and the author never wrote one; what is left is
+# where the scene's own words say it is. A conversation named here is offered in
+# that area by its opening line, unguarded, and the run says it was placed by the
+# words rather than by a carrier (report["conversations_placed_by_the_words"]).
+CONVERSATIONS_THE_WORDS_PLACE = {
+    # "You approach the trees where the figure was" - and the figure is Ariel,
+    # whose own conversation (figure1) is carried by ARIEL_E9 in p1e9v2, The
+    # woods. So the scene follows that one and happens in the same area. Nothing
+    # in the module names figure2 at all: no area field, no blueprint, no script,
+    # and no entry or reply of it carries one either.
+    "figure2": "p1e9v2",
+}
+
+
+# What a script on a creature does, where this tool has to say it for the author
+# - keyed by the script's own name, the way CONVERSATION_SCRIPTS is.
+#
+# The table above reads the scripts a *conversation* names; this one reads the
+# scripts a creature carries, on its placement or on the blueprint it was placed
+# from, and it exists because the source says something through a creature's
+# events that a document has no other way to carry. A creature's events are the
+# engine's own hooks - OnSpawn, OnPerception, OnHeartbeat and the rest
+# (CREATURE_EVENTS) - and every one of them is bytecode, so what a document can
+# say is only what the author meant by it.
+#
+# What may be said of a script here, and what it comes to in the document:
+#
+#   "says"     "<line>"   ActionSpeakString: the person says the line as the
+#                         player arrives. A document has no event to hang a line
+#                         on, and the source's own mechanism is OnPerception -
+#                         which fires every time they notice the player, which is
+#                         every arrival - so it is written as an unguarded
+#                         `Speak` among the space's arrival actions (see the
+#                         arrival sequence in Documentation/ScriptsAndState.md).
+#   "unseen"   True       a permanent invisibility: the person is not named among
+#                         the people of the room they stand in, and everything
+#                         else about them stands - their talk is still offered,
+#                         and a condition asking for them still holds. Written as
+#                         `hidden` on the occupant (ModuleText.here_lines).
+#   "speaks_first"  True  ActionStartConversation: the person begins the
+#                         conversation they carry as the player arrives, once -
+#                         the same guarded arrival a script that spawns somebody
+#                         into a room gets (the `spawned` loop in build_module).
+#                         Only a person who carries a conversation can be given
+#                         it, since the conversation is the one they carry.
+#
+# Everything the table does not read, that is not one of NWN's own handlers, is
+# named in the run (report["creature_scripts_not_read"]) - which is what makes
+# the next one visible rather than silent, the same reason CONVERSATION_SCRIPTS
+# has its two report lines. NWN's own are the stock event handlers a palette
+# creature carries: `nw_c2_*` on the older blueprints, `x2_def_*` on the
+# expansion ones, `x0_*` on the toolset's own.
+CREATURE_SCRIPTS = {
+    # ariel_e9stealth is ARIEL_E9's OnSpawn: EffectInvisibility of the permanent
+    # kind, applied to herself. She stands in The woods, and the room named her
+    # among the people there as though a player could see her.
+    "ariel_e9stealth": {"unseen": True},
+    # ariel_e9 is her OnPerception: ActionStartConversation on herself, which
+    # begins figure1 - the conversation she carries. So she speaks before she is
+    # spoken to, and the room she stands in is entered by her voice. She is
+    # invisible besides (above), and the two together are the whole of her part:
+    # a player is addressed by somebody the room does not name.
+    "ariel_e9": {"speaks_first": True},
+    # p1_g1_tut_trintk is the ship's Trinculo's OnPerception, and its whole
+    # effect is one line: "Come talk to me!".
+    "p1_g1_tut_trintk": {"says": "Come talk to me!"},
+    # p1i3scrpt_sailor is the kelp shore's Sailor's, on the same terms:
+    # "Choose your next words wisely, Trinculo.." - the author's own spelling,
+    # two stops and all.
+    "p1i3scrpt_sailor": {"says": "Choose your next words wisely, Trinculo.."},
+}
+
+# What NWN's own creature scripts are called: the prefixes a stock handler begins
+# with, on the three palettes the module draws from. A script beginning with one
+# of these is the engine's own default for an event and says nothing about this
+# module, so the run does not name it (report["creature_scripts_not_read"]).
+STOCK_SCRIPT_PREFIXES = ("nw_c2_", "x2_def_", "x0_")
+
+
+def _script_on_a_creature(name):
+    """What CREATURE_SCRIPTS says a creature's script does, or {} for one it cannot."""
+    return CREATURE_SCRIPTS.get(str(name or "").strip(), {})
+
+
+def _the_creature_scripts_not_read(events, dialogues, report):
+    """Name every script on a creature that nothing in this tool reads.
+
+    A creature's `ScriptDialogue` is not a script at all when it names a dialogue
+    the module holds - the tutorial areas put their conversation there and leave
+    `Conversation` empty (_conversation_of) - so those are passed over: they are
+    read, as conversations. Everything else that the table above has no reading
+    for, and that is not one of NWN's own handlers, is named once.
+    """
+    for field, name in sorted(events.items()):
+        name = str(name or "").strip()
+        if not name or name.startswith(STOCK_SCRIPT_PREFIXES):
+            continue
+        if field == "ScriptDialogue" and name in dialogues:
+            continue
+        if _script_on_a_creature(name):
+            continue
+        report["creature_scripts_not_read"].add(name)
 
 
 def _script_of_the_table(name):
@@ -1819,7 +2058,9 @@ def _conversation_openings(dialogue, where, report):
 #
 # One test is the `flag` with `is` every converted module already uses; asking
 # several is `flags`, the same test written down once per question, all of which
-# must hold.
+# must hold. The other test is `carries`, the id of a thing definition the module
+# holds - a test about the play-through rather than about the world, which is
+# what a script asking HasItem asks.
 def _a_condition(requires, occupant=None, first_arrival=False):
     """The condition a choice and an action both carry, written once.
 
@@ -1829,6 +2070,8 @@ def _a_condition(requires, occupant=None, first_arrival=False):
     play-through could be shown a way to talk that the arrival does not take, or
     have a talk begin that its own choices do not offer.
 
+    `requires` is the tests the guard came to, each a `{"flag", "is"}` or a
+    `{"carries"}` (see _the_condition_of_links and CONVERSATION_SCRIPTS).
     `occupant` asks that the person be here - the module does not offer to speak
     to someone who is not, nor begin a talk with them. `first_arrival` adds the
     test that this room has not been shown before, which is what makes an
@@ -1839,7 +2082,14 @@ def _a_condition(requires, occupant=None, first_arrival=False):
     condition = {}
     if occupant:
         condition["occupant"] = occupant
-    tests = [{"flag": str(test["flag"]), "is": int(test["is"])} for test in (requires or [])]
+    carried = [test for test in (requires or []) if "carries" in test]
+    tests = [{"flag": str(test["flag"]), "is": int(test["is"])}
+             for test in (requires or []) if "flag" in test]
+    if carried:
+        # One carried thing is what a document states: two of them would be a
+        # test no source script here writes, and a condition is not the place to
+        # invent one.
+        condition["carries"] = str(carried[0]["carries"])
     if len(tests) == 1:
         condition["flag"] = tests[0]["flag"]
         condition["is"] = tests[0]["is"]
@@ -1851,11 +2101,53 @@ def _a_condition(requires, occupant=None, first_arrival=False):
 
 
 def _conversation_option(label, resref, index, requires, occupant=None):
-    option = {"label": label, "conversation": resref, "entry": "%s_e%02d" % (resref, index)}
+    # The entry is named by its own id, which is what the conversation states; the
+    # resref beside it scopes the reference to this talk.
+    option = {"label": label, "conversation": resref, "entry": "e%02d" % index}
     condition = _a_condition(requires, occupant)
     if condition:
         option["requires"] = condition
     return option
+
+
+def _the_condition_of_links(guards, where, report):
+    """What the guards on one way through a conversation come to, as a condition.
+
+    A way on inside a conversation is two links - the line that offers a reply and
+    the reply that leads to an entry - and each may carry its own `Active` guard,
+    which the engine runs before it offers that way. An option asks what both
+    ask, read the same way an opening is (CONVERSATION_SCRIPTS, "starts_when"),
+    and returns {} where neither asks anything.
+
+    A guard this tool has no reading for leaves the whole way unguarded and is
+    named in the run (report["guards_not_read"]): an option that cannot ask is
+    better play than a player's line that has gone missing. `where` names the
+    line the way the game plays it, for the report.
+    """
+    tests = []
+    for name in guards:
+        if not name:
+            continue
+        guard = _script_of_the_table(name).get("starts_when")
+        if not guard:
+            report["guards_not_read"].append("%s guarding %s" % (name, where))
+            return {}
+        tests.append(guard)
+    return _a_condition(tests)
+
+
+def _the_guards_beside(record, key, count):
+    """The guard names standing beside a list of indices, padded to its length.
+
+    A dialogue's records keep each link's guard in a list parallel to its index
+    (read_dialogue). A record written by hand, or by a reading older than this
+    one, may keep none: a link with no guard name is a link that asks nothing,
+    which is what the empty name stands for.
+    """
+    names = list(record.get(key) or [])
+    while len(names) < count:
+        names.append("")
+    return names[:count]
 
 
 def _name_from_the_table(definitions, report, counted_as):
@@ -2081,7 +2373,20 @@ def _catalogue(blueprints, contents, report):
     # A thing whose placements offer different verbs has no one answer to put in
     # a definition, which describes a kind - the same rule the names and the
     # descriptions follow - so it is defined with none and the run reports it.
-    offered = {}
+    #
+    # What a lock on a placed thing asks for. The placement's own `Locked` and
+    # `KeyName` are data rather than bytecode, and they are the only word the
+    # module has on it: the author's b11chestscript sits on the chest's
+    # OnUserDefined, which nothing runs, and its OnUsed is empty. `KeyName` is the
+    # *tag* of the key object, so it is resolved against the blueprints the module
+    # ships to the id the key's definition has.
+    by_tag = {}
+    for resref in sorted(blueprints):
+        tag = str(blueprints[resref].get("tag") or "").strip()
+        if tag and resref in by_resref:
+            by_tag.setdefault(tag, by_resref[resref])
+
+    offered, locks = {}, {}
     for resref in sorted(contents):
         for kind in ("placeables", "doors"):
             for thing in contents[resref].get(kind, []):
@@ -2092,6 +2397,9 @@ def _catalogue(blueprints, contents, report):
                     continue
                 offered.setdefault(identifier, set()).add(
                     tuple(_verbs_the_source_offers(thing, kind)))
+                if int(thing.get("Locked") or 0) and str(thing.get("KeyName") or "").strip():
+                    locks.setdefault(identifier, set()).add(
+                        str(thing.get("KeyName")).strip())
 
     for identifier in sorted(offered):
         agreed_on = offered[identifier]
@@ -2109,7 +2417,13 @@ def _catalogue(blueprints, contents, report):
         if read_as_words in verbs and WORDS.get(identifier, {}).get(read_as_words):
             verbs.remove(read_as_words)
         if verbs:
-            definitions[identifier]["uses"] = [{"id": verb} for verb in verbs]
+            uses = [{"id": verb} for verb in verbs]
+            key = _the_key_a_lock_asks_for(locks.get(identifier), by_tag, identifier, report)
+            if key:
+                for use in uses:
+                    if use["id"] == "open":
+                        use["requires"] = {"carries": key}
+            definitions[identifier]["uses"] = uses
             report["verbs_from_the_source"] += 1
 
     # The verb the kind of thing a definition is carries, where no box does
@@ -2187,6 +2501,12 @@ def _creature_catalogue(blueprints, placed, dialogues, report,
     definitions, by_resref = {}, {}
     for resref in sorted(blueprints):
         blueprint = blueprints[resref]
+        # What the blueprint itself hangs on its creature, read here as well as
+        # on every placement of it: a person the module ships and never places
+        # has no placement for the run to read, and a script on a blueprint is
+        # as unread as one on an area object (CREATURE_SCRIPTS).
+        _the_creature_scripts_not_read(_creature_events(blueprint),
+                                       dialogues, report)
         identifier = _safe_id(blueprint["tag"] or resref)
         if not identifier:
             continue
@@ -2537,11 +2857,12 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
     """One dialogue as a conversation the document holds: its entries, each with
     its replies.
 
-    The definition's id is the dialogue's own resref. An entry's id is
-    `<resref>_eNN`, NN being where the entry stands in the original's list, so a
-    reply names the entry it leads to the way the original's own link did. An
-    entry is not a space: its id only has to be unique in the document, and the
-    game refuses one that is also a space's.
+    The definition's id is the dialogue's own resref. An entry's id is `eNN`, NN
+    being where the entry stands in the original's list: the id is the
+    conversation's own - unique among its entries and carrying no part of the
+    resref, which the game joins to it when it builds the space an entry is played
+    as (`<resref>_eNN`). An entry is not a space: its id only has to be unique in
+    its conversation, and the name it makes with the resref may not be a space's.
 
     A reply leads to an entry of the same conversation, or nowhere. The original
     ended a conversation by having a reply with no follow-up entry - the engine
@@ -2578,7 +2899,7 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
     (LEAVING_CONVERSATIONS).
     """
     def entry_id(i):
-        return "%s_e%02d" % (resref, i)
+        return "e%02d" % i
 
     # What a reply's own script shows, and the entry that shows it. A script read
     # as "shows" (CONVERSATION_SCRIPTS) is one whose whole effect a player watched
@@ -2607,10 +2928,14 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
             return onward
         if (script, onward) in showing:
             return showing[(script, onward)]
-        identifier = "%s_shows_%s" % (resref, script)
+        # The id is the conversation's own, and it is named for the script rather
+        # than numbered so that a re-run of this tool names the same entry again
+        # however the dialogue's lines moved. The resref it is played under is the
+        # game's to join on.
+        identifier = "shows_%s" % script
         n = 2
         while identifier in showing_ids:
-            identifier, n = "%s_shows_%s_%d" % (resref, script, n), n + 1
+            identifier, n = "shows_%s_%d" % (script, n), n + 1
         showing_ids.add(identifier)
         showing[(script, onward)] = identifier
         answer = {"label": CONTINUE_LABEL}
@@ -2681,24 +3006,37 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
             text = EMPTY_LINE_TEXT
         options, ways_out = [], []
         if entry["replies"]:
-            for reply_index in entry["replies"]:
+            offered_guards = _the_guards_beside(entry, "reply_guards", len(entry["replies"]))
+            for at, reply_index in enumerate(entry["replies"]):
                 reply = dialogue["replies"][reply_index]
                 label = (_as_this_play_says_it(reply["text"], report)
                          or CONTINUE_LABEL)
                 if not reply["text"]:
                     report["empty_reply_labels"] += 1
-                targets = [t for t in reply["targets"] if 0 <= t < len(dialogue["entries"])]
-                if len(targets) > 1:
+                # What the link from this line to this reply asks, and what the
+                # link from the reply to the entry it leads to asks: the engine
+                # runs both, so the option asks both.
+                offered = offered_guards[at]
+                target_guards = _the_guards_beside(reply, "target_guards",
+                                                   len(reply["targets"]))
+                ways = [(t, g) for t, g in zip(reply["targets"], target_guards)
+                        if 0 <= t < len(dialogue["entries"])]
+                if len(ways) > 1:
                     report["multi_target_replies"] += 1
-                for n, target in enumerate(targets):
+                where = "%s_%s" % (resref, entry_id(i))
+                for n, (target, target_guard) in enumerate(ways):
                     reached.add(target)
                     answer = {"label": label if n == 0 else "%s (%d)" % (label, n + 1)}
                     shown = the_showing_entry(reply, entry_id(target))
                     if shown:
                         answer["goto"] = shown
+                    condition = _the_condition_of_links(
+                        [offered, target_guard], where, report)
+                    if condition:
+                        answer["requires"] = condition
                     options.append(answer)
                     ways_out.append(False)
-                if not targets:
+                if not ways:
                     # No follow-up entry is the end of the talk: the game takes
                     # the player back to the space it was entered from, which is
                     # what the engine's closing of the dialogue came to.
@@ -2706,6 +3044,9 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
                     shown = the_showing_entry(reply, None)
                     if shown:
                         answer["goto"] = shown
+                    condition = _the_condition_of_links([offered], where, report)
+                    if condition:
+                        answer["requires"] = condition
                     options.append(answer)
                     ways_out.append(True)
         else:
@@ -2770,6 +3111,15 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
             _add_a_move(record, sent)
             report["people_sent_by_script"].add("%s to %s (from %s)" % (
                 sent["person"], sent["to"][1], entry.get("script")))
+        # What this line's own words hand over, where no script does
+        # (GIVEN_BY_THE_WORDS): an action of its own after the line has said
+        # itself, which is where a move of its own stands too.
+        given = GIVEN_BY_THE_WORDS.get(resref, {}).get(i)
+        if given:
+            record["actions"].append(
+                {"action": "GiveThing", "action_params": [str(given)]})
+            report["given_by_the_words"].append(
+                "%s: %s given on entry e%02d" % (resref, given, i))
         if not record["actions"]:
             # A line that does nothing but say its words: ShowText, which is what
             # the reader takes a record stating no action at all to mean
@@ -2803,7 +3153,10 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
                 continue
             targets = [t for t in reply["targets"] if 0 <= t < len(dialogue["entries"])]
             if len(targets) != 1:
-                report["end_effects_with_nowhere_to_go"].append(entry_id(i))
+                # The report names the entry as the game plays it - the resref and
+                # the entry's own id together - since that is what a reader can
+                # find in the module's spaces.
+                report["end_effects_with_nowhere_to_go"].append("%s_%s" % (resref, entry_id(i)))
                 continue
             onward = by_id[entry_id(targets[0])]
             # The move is one action of that entry's own, after whatever the
@@ -2847,6 +3200,23 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # reading for.
         "scripts_from_the_table": set(), "scripts_not_read": set(),
         "guards_not_read": [], "openings_never_reached": [],
+        # What the author hung on a creature, and what this tool read of it
+        # (CREATURE_SCRIPTS): the lines a person says as a player arrives, and
+        # every script on a creature that nothing reads and that is not one of
+        # NWN's own handlers - the report line that makes the next one visible.
+        "lines_said_on_arrival": [], "creature_scripts_not_read": set(),
+        # What a placed thing's own lock asked for, read off the placement rather
+        # than off a script (_the_key_a_lock_asks_for): the locks this tool wrote
+        # a condition for, the ones naming a key the module does not ship, and
+        # the ones two placements of one thing disagree about.
+        "locks_from_the_source": set(), "locks_without_a_key": set(),
+        "locks_two_ways": set(),
+        # What the author's own words did where no script does, and where they
+        # put a conversation nothing carries (GIVEN_BY_THE_WORDS,
+        # CONVERSATIONS_THE_WORDS_PLACE) - the tool's reading of the words, which
+        # the module's own notes say is the tool's.
+        "given_by_the_words": [], "conversations_placed_by_the_words": set(),
+        "placed_by_the_words_nowhere": [],
         "flags_from_the_source": {},
         "people_leaving_by_script": set(), "people_leaving_unwired": set(),
         # What the conversations' scripts did that is neither a flag nor a
@@ -3135,12 +3505,29 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             given = str(creature.get("FirstName") or "").strip()
             person = _person(creature, given, convo, by_resref,
                              creature_by_resref, report)
+            # Everything the author hung on this creature that nothing reads,
+            # named once: a script on a creature is the one part of the source
+            # this tool can pass over without saying so (CREATURE_SCRIPTS).
+            _the_creature_scripts_not_read(_creature_events(creature),
+                                           dialogues, report)
             if not person["id"]:
                 # A creature with no tag has no id to be known by, so it is
                 # counted rather than written as a record nothing can name.
                 report["people_without_a_tag"] += 1
             else:
                 people.append(person)
+            # A line the author put in this person's mouth as a player comes
+            # near: said on every arrival, which is what OnPerception firing on
+            # a player it notices comes to. Unguarded and after whatever else
+            # arriving here does, so a room that greets a player says where they
+            # are first and who spoke second (ModuleText.space_text).
+            said = _script_on_a_creature(
+                creature.get("ScriptOnNotice")).get("says")
+            if said and person["id"]:
+                arrivals.append({"action": "Speak",
+                                 "action_params": [person["id"], said]})
+                report["lines_said_on_arrival"].append(
+                    "%s in %s: %s" % (person["id"], loc_name, said))
             if convo:
                 placed.add(convo)
                 offered.add(convo)
@@ -3149,10 +3536,28 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                 # placed under, which is at least the author's own word.
                 label = given or str(creature.get("Tag") or "someone").strip()
                 who.append(label)
-                for index, requires in _conversation_openings(
-                        dialogues[convo], "%s in %s" % (convo, loc_name), report):
+                # Read once: an opening's own reading of its guards is added to
+                # the run, so asking the same conversation twice would report
+                # the same thing twice.
+                openings = _conversation_openings(
+                    dialogues[convo], "%s in %s" % (convo, loc_name), report)
+                for index, requires in openings:
                     options.append(_conversation_option("Talk to %s" % label,
                         convo, index, requires, person["id"]))
+                # A person the author's own OnPerception puts a word in the
+                # player's way: they begin the conversation they carry as the
+                # player arrives, once, and before they are spoken to. It is the
+                # same guarded arrival the camp has for Sebastian (the `spawned`
+                # loop below), and for the same reason - a document has no
+                # events, so what the event did becomes what arriving does.
+                if person["id"] and _script_on_a_creature(
+                        creature.get("ScriptOnNotice")).get("speaks_first"):
+                    for index, requires in openings:
+                        arrivals.append({
+                            "action": "StartConversation",
+                            "action_params": [convo, "e%02d" % index],
+                            "requires": _a_condition(requires, person["id"],
+                                                     first_arrival=True)})
             elif given:
                 # Present, but carries no dialogue: named in the record and
                 # nothing to say. The run counts them apart from the people
@@ -3232,7 +3637,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                     convo, index, requires, person["id"]))
                 arrivals.append({
                     "action": "StartConversation",
-                    "action_params": [convo, "%s_e%02d" % (convo, index)],
+                    "action_params": [convo, "e%02d" % index],
                     "requires": _a_condition(requires, person["id"],
                                              first_arrival=True)})
 
@@ -3497,6 +3902,27 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         conversation_definitions.append(_conversation_definition(
             dialogues[resref], resref, report, carrier.get(resref, "")))
 
+    # A conversation nothing carries, which the module's own words place: offered
+    # in the area the scene happens in, by its opening line, unguarded - which is
+    # what the source's own StartingList says and what the OnEnter script the
+    # author never wrote would have come to (CONVERSATIONS_THE_WORDS_PLACE). It
+    # is placed, so the room below is not where it is kept.
+    for resref in sorted(CONVERSATIONS_THE_WORDS_PLACE):
+        if resref not in dialogues:
+            continue
+        area = CONVERSATIONS_THE_WORDS_PLACE[resref]
+        loc = locations_by_name.get(names.get(area, ""))
+        if loc is None:
+            report["placed_by_the_words_nowhere"].append(resref)
+            continue
+        for index, requires in _conversation_openings(
+                dialogues[resref], "%s where its own words put it" % resref, report):
+            loc["spaces"][0]["options"].append(_conversation_option(
+                _opening_line(dialogues[resref]) or resref, resref, index, requires))
+        placed.add(resref)
+        report["conversations_placed_by_the_words"].add(
+            "%s in %s" % (resref, loc["name"]))
+
     report["placed_conversations"] = sorted(placed)
 
     # A conversation no placed creature carries cannot be walked into: the
@@ -3572,6 +3998,34 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     # and the toolset would otherwise have to fill in again after this run.
     _container_slots(definitions, locations, report)
 
+    # The readings in this module that are this tool's rather than the source's
+    # statement, said in the module's own notes. Everything else this run writes
+    # is the source read - a field, a script's bytecode, an area's own text - and
+    # where the notes above speak of a reading rather than a statement they say
+    # whose it is. These three are the ones a reader of the file alone could take
+    # for the author's own, so each is named here as well as in the run, and a run
+    # that made none of them says nothing.
+    notes_of_the_tool = []
+    if report["given_by_the_words"]:
+        notes_of_the_tool.append(
+            "A line of the author's own words hands the play a thing, where no script "
+            "does: %s. The words are all there is of it, and the thing is placed "
+            "nowhere else - so that the play comes to carry it is this tool's reading "
+            "of what the line says, not the source's statement." %
+            "; ".join(report["given_by_the_words"]))
+    if report["conversations_placed_by_the_words"]:
+        notes_of_the_tool.append(
+            "A conversation the engine would have opened from a script, and the author "
+            "wrote none, is offered where the scene's own words put it: %s. The place "
+            "is this tool's reading of those words." %
+            "; ".join(sorted(report["conversations_placed_by_the_words"])))
+    if report["locks_from_the_source"]:
+        notes_of_the_tool.append(
+            "A thing the source locked keeps its lock here as a condition on the verb "
+            "that opens it: %s. The lock is the placement's own field and not a script, "
+            "but that a lock becomes a condition on a use is this tool's reading." %
+            "; ".join(sorted(report["locks_from_the_source"])))
+
     doc = {
         "version": "module-schema-draft-1",
         "module": module_id,
@@ -3634,7 +4088,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             "player back to the space it was entered from: the original's engine "
             "closed the dialogue and said nothing, and a reply that leads nowhere "
             "reads as the way out ('Farewell.', 'Say nothing more.').",
-        ],
+        ] + notes_of_the_tool,
         "regions": [{"name": region_display,
                      "description": "The island of the Phase 1 Neverwinter Nights adventure.",
                      "locations": locations}],
@@ -3755,7 +4209,8 @@ def _check_action(action, params, options, path, errors, options_at=""):
     by are: SetFlag names a flag and the number to give it, MovePerson names the
     person and then either nothing (they are out of the module) or the region,
     location and space they are standing in now, KillPerson the one person it
-    takes away, and DamagePlayer the one number of hit points it spends. The two
+    takes away, and DamagePlayer the one number of hit points it spends.
+    GiveThing names the one definition the play comes to carry. The two
     a person is met by are the same shape: SpawnPerson names the person and the
     definition they are made from, and StartConversation the conversation and the
     entry it begins on, which is where a "Talk to ..." choice leads as well.
@@ -3803,6 +4258,12 @@ def _check_action(action, params, options, path, errors, options_at=""):
             errors.append(path + ".action_params[0]: not a number of hit points")
         elif int(float(str(params[0]).strip())) < 0:
             errors.append(path + ".action_params[0]: a wound is 0 hit points or more")
+    elif action == "GiveThing":
+        if not isinstance(params, list) or len(params) != 1:
+            errors.append(path + ".action_params: GiveThing requires 1 parameter "
+                                 "(the thing's definition)")
+        elif not isinstance(params[0], str) or not params[0]:
+            errors.append(path + ".action_params[0]: not a non-empty string")
     elif action in ("SpawnPerson", "StartConversation"):
         if not isinstance(params, list) or len(params) != 2:
             errors.append(path + ".action_params: %s requires 2 parameters (%s)"
@@ -3909,14 +4370,27 @@ def _is_whole_number(text):
         return False
 
 
+def entry_space_name(resref, identifier):
+    """The name the game builds for one entry of a conversation: the resref and
+    the entry's own id together, which is what the space it is played as is called.
+
+    The two projects each keep this rule for themselves - the game's loader
+    (gamePlay/ModuleDocument.gd) and the toolset (Conversations.gd) - and this is
+    the third copy, so that a document this tool writes is judged by the names the
+    game will give it rather than by the ids alone.
+    """
+    return "%s_%s" % (resref, identifier)
+
+
 def _check_conversations(doc, space_ids, errors):
     """The conversations section: a definition per dialogue and its entries.
 
     Returns {resref: set of entry ids}. Every entry becomes a space when the
-    module is built, so its id may not be a space's, another entry's, or another
-    conversation's entry; and a reply's goto names an entry of the same
-    conversation, since a dialogue has no other where. The section is optional,
-    like the creatures one: a document written before it existed carries none.
+    module is built, named for its conversation and its own id together, so that
+    name may not be a space's, another entry's, or another conversation's entry;
+    and a reply's goto names an entry of the same conversation, since a dialogue
+    has no other where. The section is optional, like the creatures one: a
+    document written before it existed carries none.
     """
     entry_ids = {}
     if "conversations" not in doc:
@@ -3929,8 +4403,8 @@ def _check_conversations(doc, space_ids, errors):
     if not isinstance(listed, list):
         errors.append("conversations.conversation_definitions: missing or not an array")
         return entry_ids
-    # Every entry's id first, so a duplicate can be told which conversation it
-    # already belongs to.
+    # Every entry's played name first, so a duplicate can be told which
+    # conversation it already belongs to.
     owners = {}
     for definition in listed:
         if not isinstance(definition, dict):
@@ -3939,8 +4413,9 @@ def _check_conversations(doc, space_ids, errors):
         for entry in definition.get("entries") or []:
             if isinstance(entry, dict):
                 identifier = str(entry.get("id", ""))
-                if identifier and identifier not in owners:
-                    owners[identifier] = resref
+                name = entry_space_name(resref, identifier)
+                if identifier and name not in owners:
+                    owners[name] = resref
     known = {}
     for d, definition in enumerate(listed):
         path = "conversations.conversation_definitions[%d]" % d
@@ -3983,14 +4458,18 @@ def _check_entries(entries, path, resref, space_ids, owners, errors):
             errors.append(epath + ".id: missing or not a non-empty string")
         elif identifier in ids:
             errors.append(epath + ".id: duplicate entry id '%s'" % identifier)
-        elif identifier in space_ids:
-            errors.append(epath + ".id: '%s' is already a space id" % identifier)
-        elif identifier in owners and owners[identifier] != resref:
-            errors.append(epath + ".id: '%s' is already another conversation's entry"
-                          % identifier)
         else:
-            ids[identifier] = True
-            held.add(identifier)
+            # The id is the conversation's own; what may not be shared is the name
+            # the game builds from it and the resref.
+            name = entry_space_name(resref, identifier)
+            if name in space_ids:
+                errors.append(epath + ".id: '%s' is already a space id" % name)
+            elif name in owners and owners[name] != resref:
+                errors.append(epath + ".id: '%s' is already another conversation's entry"
+                              % name)
+            else:
+                ids[identifier] = True
+                held.add(identifier)
         if "text" in entry and not isinstance(entry["text"], str):
             errors.append(epath + ".text: not a string")
         options = entry.get("options")
@@ -4450,6 +4929,28 @@ def main(argv=None):
     if report["guards_not_read"]:
         print("  openings whose state this tool cannot read or write, left opening "
               "where the original lists them first: %s" % "; ".join(report["guards_not_read"]))
+    if report["locks_from_the_source"]:
+        print("  locks a placement states itself, written as a `carries` condition on "
+              "the use that opens it: %s"
+              % "; ".join(sorted(report["locks_from_the_source"])))
+    if report["locks_without_a_key"]:
+        print("  locks naming a key this module does not ship, so no condition could "
+              "be written for them: %s" % "; ".join(sorted(report["locks_without_a_key"])))
+    if report["locks_two_ways"]:
+        print("  things two placements locked with different keys, the definition "
+              "left unlocked: %s" % ", ".join(sorted(report["locks_two_ways"])))
+    if report["given_by_the_words"]:
+        print("  things the author's own words hand over, where no script does - this "
+              "tool's reading of the line, written as a GiveThing action: %s"
+              % "; ".join(report["given_by_the_words"]))
+    if report["conversations_placed_by_the_words"]:
+        print("  conversations the author's own words place, where nothing in the "
+              "module carries them - offered in the area the scene happens in: %s"
+              % "; ".join(sorted(report["conversations_placed_by_the_words"])))
+    if report["placed_by_the_words_nowhere"]:
+        print("  conversations the words place in an area this module does not hold, "
+              "left to the conversations nothing carries: %s"
+              % ", ".join(report["placed_by_the_words_nowhere"]))
     if report["openings_never_reached"]:
         print("  openings the original lists below one that asks nothing, which the "
               "engine never reads and this document does not offer: %s"
@@ -4458,6 +4959,15 @@ def main(argv=None):
         print("  scripts on a conversation this tool had no reading for, so nothing "
               "they did is in the document: %d (%s)"
               % (len(report["scripts_not_read"]), ", ".join(sorted(report["scripts_not_read"]))))
+    if report["lines_said_on_arrival"]:
+        print("  lines a person says as a player arrives, where the author's own "
+              "script on them says it and nothing in the document could: %s"
+              % "; ".join(sorted(report["lines_said_on_arrival"])))
+    if report["creature_scripts_not_read"]:
+        print("  scripts on a creature this tool had no reading for, and that are not "
+              "NWN's own handlers, so nothing they did is in the document: %d (%s)"
+              % (len(report["creature_scripts_not_read"]),
+                 ", ".join(sorted(report["creature_scripts_not_read"]))))
     if report["end_effects_with_nowhere_to_go"]:
         print("  conversations that can end in a space without ending there, so the "
               "end script has no home: %s"

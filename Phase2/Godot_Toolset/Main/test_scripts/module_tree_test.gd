@@ -556,7 +556,7 @@ func _ready() -> void:
 	# row here, as a creature does.
 	var conversations = talks_panel.get_node("conversations_editor")
 	var held_talks = conversations.session
-	_check(held_talks.set_entries("dogtalk", [{"id": "dogtalk_e00",
+	_check(held_talks.set_entries("dogtalk", [{"id": "e00",
 		"text": "The dog barks once.", "options": [{"label": "Farewell."}]}]).ok,
 		"a conversation's entries are written through the session")
 	var live_talks = _rows(_rows(contents.get_root())[3])
@@ -717,15 +717,15 @@ func _module_a() -> Dictionary:
 		]},
 		"conversations": {"conversation_definitions": [
 			{"id": "guardtalk", "entries": [
-				{"id": "guardtalk_e00", "text": "The guard looks up.", "options": [
+				{"id": "e00", "text": "The guard looks up.", "options": [
 					{"label": "Farewell."},
-					{"label": "Who are you?", "goto": "guardtalk_e01"},
+					{"label": "Who are you?", "goto": "e01"},
 				]},
-				{"id": "guardtalk_e01", "text": "A guard of the night watch.",
+				{"id": "e01", "text": "A guard of the night watch.",
 					"options": [{"label": "Good day."}]},
 			]},
 			{"id": "dogtalk", "entries": [
-				{"id": "dogtalk_e00", "text": "The dog wags its tail.", "options": [
+				{"id": "e00", "text": "The dog wags its tail.", "options": [
 					{"label": "Good dog."}]},
 			]},
 		]},

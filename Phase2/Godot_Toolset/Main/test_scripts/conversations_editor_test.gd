@@ -24,6 +24,7 @@ const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
 const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const Conversations = preload("res://middleware/module/Conversations.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
+const ConditionField = preload("res://user_interface/condition_field.gd")
 
 const TALK_SCENE := "res://screens/conversations_editor/conversation_editor.tscn"
 const LIST_ROWS := "Master/ConversationsList"
@@ -130,17 +131,20 @@ func _ready() -> void:
 	var made = Conversations.definition(session.doc, "conversation_1")
 	_check(not made.empty() and made["entries"].size() == 1,
 		"one entry, so the dialogue can be left")
-	_check(str(made["entries"][0]["id"]) == "conversation_1_e00"
+	_check(str(made["entries"][0]["id"]) == "e00"
 		and _same(made["entries"][0]["options"], [{"label": "Farewell."}]),
-		"with one id nothing else uses and one way out")
+		"with an id the conversation minted for itself and one way out")
 	_check(_talk_window(host, "conversation_1") != null, "and opens its window")
 	editor._on_add()
 	_check(_resrefs(session).has("conversation_2"), "a second Add takes the next name")
+	_check(str(Conversations.first_entry(session.doc, "conversation_2").get("id", "")) == "e00",
+		"and its entry is e00 as well: an id is the conversation's own, so two "
+		+ "conversations each hold one")
 	_check(_row_count(editor) == 4, "both records are in the list")
 	_check(editor.get_node(LIST_MODIFIED).visible, "and the file is marked unwritten")
 
-	# Rename moves the name and everything spelled from it. A name the document
-	# already holds is marked as it is typed and refused on Rename.
+	# Rename moves the name and every reference to the conversation. A name the
+	# document already holds is marked as it is typed and refused on Rename.
 	_select_row(tree, "guardtalk")
 	editor._on_rename()
 	_check(editor.get_node("RenameDialog").visible, "Rename asks for the new name")
@@ -156,18 +160,19 @@ func _ready() -> void:
 	_check(_resrefs(session).has("watchtalk") and not _resrefs(session).has("guardtalk"),
 		"Rename moves the record to the new name")
 	_check(session.doc["conversations"]["conversation_definitions"][0]["entries"][0]["id"]
-		== "watchtalk_e00",
-		"and every entry id is spelled from it")
-	var inside = Conversations.entry(session.doc, "watchtalk", "watchtalk_e00")
+		== "e00",
+		"and the entries' ids left exactly as they were, the id being the "
+		+ "conversation's own rather than spelled from its name")
+	var inside = Conversations.entry(session.doc, "watchtalk", "e00")
 	var goto = ""
 	for option in inside.get("options", []):
 		if str(option.get("goto", "")) != "":
 			goto = str(option["goto"])
-	_check(goto == "watchtalk_e01", "with the replies inside it following")
+	_check(goto == "e01", "with the replies inside it naming the ids they named")
 	var space_option = session.doc["regions"][0]["locations"][0]["spaces"][0]["options"][0]
 	_check(str(space_option.get("conversation", "")) == "watchtalk"
-		and str(space_option.get("entry", "")) == "watchtalk_e01",
-		"a talk choice follows the name and the entry it opens on")
+		and str(space_option.get("entry", "")) == "e01",
+		"a talk choice follows the name while the entry it opens on stays")
 	var person = session.doc["regions"][0]["locations"][0]["spaces"][0]["occupants"][0]
 	_check(str(person.get("conversation", "")) == "watchtalk", "and a person carrying it")
 	_check(editor.get_node(LIST_STATUS).text.find("Renamed guardtalk to watchtalk") >= 0,
@@ -195,14 +200,20 @@ func _ready() -> void:
 	_check(watch.get_node("Master/Header/EntryCountLabel").text == "2 entries",
 		"and how many entries it has")
 	_check(watch.entries_table.row_count() == 2, "one row per entry")
-	_check(watch.id_value.text == "watchtalk_e00", "the first entry is the one the form shows")
+	_check(watch.id_value.text == "e00", "the first entry is the one the form shows")
+	_check(watch.id_value.hint_tooltip.find("watchtalk_e00") >= 0
+		and watch.id_value.mouse_filter != Control.MOUSE_FILTER_IGNORE,
+		"with the name the game plays it under said in the row's hint - a hint "
+		+ "being drawn only for the control the pointer is over, and a label "
+		+ "letting the pointer through unless it is told otherwise: "
+		+ watch.id_value.hint_tooltip)
 	_check(watch.text_edit.text == "The guard looks up.", "its words")
 	_check(watch.reply_rows.size() == 2, "its two replies, one row each")
-	_check(_destination(watch, 0) == "watchtalk_e01", "a reply says which entry it leads to")
+	_check(_destination(watch, 0) == "e01", "a reply says which entry it leads to")
 	_check(_destination(watch, 1) == "", "and a reply with nowhere to go ends the talk")
 	watch.entries_table.get_root().get_children().get_next().select(0)
 	watch.entries_table.emit_signal("item_selected")
-	_check(watch.id_value.text == "watchtalk_e01", "picking the second row fills the form from it")
+	_check(watch.id_value.text == "e01", "picking the second row fills the form from it")
 	_check(watch.action_rows.size() == 1 and watch.action_rows[0]["action"].text == "SetFlag",
 		"with its action, one row of the list")
 	_check(watch.action_rows[0]["params"].text == "MetGuard\n1",
@@ -213,7 +224,7 @@ func _ready() -> void:
 	watch.text_edit.emit_signal("text_changed")
 	_check(watch.has_draft(), "typing is held as the window's draft")
 	_check(watch.keep_draft().empty(), "and kept into the tree on asking")
-	var kept = Conversations.entry(session.doc, "watchtalk", "watchtalk_e01")
+	var kept = Conversations.entry(session.doc, "watchtalk", "e01")
 	_check(str(kept.get("text", "")) == "A guard of the night watch.",
 		"the tree holds what was typed")
 	_check(not watch.has_draft(), "and the draft is spent")
@@ -223,13 +234,13 @@ func _ready() -> void:
 	# Add entry takes the next id the document does not use, and Add reply writes a
 	# reply that ends the talk until it is given somewhere to go.
 	watch._on_add_entry()
-	_check(Conversations.entry(session.doc, "watchtalk", "watchtalk_e02").empty(),
+	_check(Conversations.entry(session.doc, "watchtalk", "e02").empty(),
 		"Add entry makes no tree write of its own")
-	_check(watch.selected == 2 and watch.id_value.text == "watchtalk_e02",
+	_check(watch.selected == 2 and watch.id_value.text == "e02",
 		"the new entry is the next id and the form is on it")
 	_check(watch.entry_count.text == "3 entries", "the count follows")
 	_check(watch.keep_draft().empty(), "and keeping the window writes it")
-	_check(not Conversations.entry(session.doc, "watchtalk", "watchtalk_e02").empty(),
+	_check(not Conversations.entry(session.doc, "watchtalk", "e02").empty(),
 		"the tree holds the entry Add made")
 	_check(watch.reply_rows.size() == 1, "an added entry opens with one reply")
 	_check(str(watch.reply_rows[0]["label"].text) == "Farewell.",
@@ -239,15 +250,50 @@ func _ready() -> void:
 	watch.reply_rows[1]["label"].text = "Go on."
 	watch.reply_rows[1]["label"].emit_signal("text_changed", "Go on.")
 	_check(watch.keep_draft().empty(), "a reply with no destination is kept")
-	var new_entry = Conversations.entry(session.doc, "watchtalk", "watchtalk_e02")
+	var new_entry = Conversations.entry(session.doc, "watchtalk", "e02")
 	_check(_same(new_entry.get("options", []),
 		[{"label": "Farewell."}, {"label": "Go on."}]),
 		"as a reply that ends the talk - no goto at all")
-	_pick_destination(watch, 1, "watchtalk_e00")
+	_pick_destination(watch, 1, "e00")
 	_check(watch.keep_draft().empty(), "and given a destination it leads there")
-	new_entry = Conversations.entry(session.doc, "watchtalk", "watchtalk_e02")
-	_check(str(new_entry["options"][1].get("goto", "")) == "watchtalk_e00",
+	new_entry = Conversations.entry(session.doc, "watchtalk", "e02")
+	_check(str(new_entry["options"][1].get("goto", "")) == "e00",
 		"the entry it was pointed at")
+
+	# What an action and a reply ask before they happen is drawn on their own rows,
+	# by the one control that asks a condition wherever one is asked (a choice and
+	# a converted room's arrival use the same one: place_editor_test), and written
+	# from it: one test as `flag` with `is`, several as `flags`, which is the
+	# spelling the file comes in.
+	new_entry["actions"] = [{"action": "SetFlag", "action_params": ["iGoneToBoat", "0"],
+		"requires": {"occupant": "p1D10Sebastian", "flags": [
+			{"flag": "iGoneToBoat", "is": 0}, {"flag": "iTalkedToSebastian", "is": 0}]}}]
+	new_entry["options"][1]["requires"] = {"flag": "the_boat_left", "is": 1, "visited": false}
+	watch._refresh_from_tree()
+	_check(watch.action_rows.size() == 1 and watch.reply_rows.size() == 2,
+		"the entry states an action and two replies")
+	_check(watch.action_rows[0]["condition"].summary()
+		== "while p1D10Sebastian is here, if iGoneToBoat is 0 and iTalkedToSebastian is 0",
+		"and what the action asks before it runs stands on its own row")
+	_check(watch.reply_rows[1]["condition"].summary()
+		== "on a first arrival, if the_boat_left is 1",
+		"as does what a reply asks before it is offered")
+	_check(watch.reply_rows[0]["condition"].summary() == "always",
+		"a reply that asks nothing saying so rather than showing nothing")
+	_ask(watch.action_rows[0]["condition"], "p1D10Sebastian", ConditionField.VISITED_FIRST,
+		[{"flag": "iGoneToBoat", "is": 0}])
+	_ask(watch.reply_rows[1]["condition"], "", ConditionField.VISITED_ANY, [])
+	_check(watch.has_draft(), "asking something of either is a change the window holds")
+	_check(watch.keep_draft().empty(), "and keeping the window takes it")
+	new_entry = Conversations.entry(session.doc, "watchtalk", "e02")
+	_check(_same(new_entry["actions"][0].get("requires"),
+		{"occupant": "p1D10Sebastian", "flag": "iGoneToBoat", "is": 0, "visited": false}),
+		"the action's condition written as the one test it now is")
+	_check(not new_entry["options"][1].has("requires"),
+		"and a reply asked nothing again has no condition in the record at all")
+	_check(str(new_entry["options"][0].get("label", "")) == "Farewell."
+		and str(new_entry["options"][1].get("goto", "")) == "e00",
+		"with the replies in the order they were offered and the destination they were given")
 
 	# Remove entry takes it out, and a reply that led to it goes with it.
 	watch.entries_table.get_root().get_children().select(0)
@@ -255,12 +301,12 @@ func _ready() -> void:
 	watch._on_remove_entry()
 	_check(watch.entry_count.text == "2 entries", "Remove entry drops the row")
 	_check(watch.keep_draft().empty(), "and the window is kept")
-	_check(Conversations.entry(session.doc, "watchtalk", "watchtalk_e00").empty(),
+	_check(Conversations.entry(session.doc, "watchtalk", "e00").empty(),
 		"the tree no longer holds the entry")
 	var leads_to_gone = false
 	for entry in Conversations.entries(session.doc, "watchtalk"):
 		for option in entry.get("options", []):
-			if str(option.get("goto", "")) == "watchtalk_e00":
+			if str(option.get("goto", "")) == "e00":
 				leads_to_gone = true
 	_check(not leads_to_gone, "nor does any reply still lead to it")
 
@@ -284,8 +330,11 @@ func _ready() -> void:
 		"and the window's own key")
 	_check(watch.get_parent().window_title() == "Conversation - nightwatch",
 		"and its title")
-	_check(watch.id_value.text == "nightwatch_e00" or watch.id_value.text == "nightwatch_e01",
-		"the entries are read again under the new name: " + watch.id_value.text)
+	_check(watch.id_value.text == "e02"
+		and watch.id_value.hint_tooltip.find("nightwatch_e02") >= 0,
+		"the entries are read again under the new name, the form on the entry it was "
+		+ "on and its id untouched - e02, played as nightwatch_e02: "
+		+ watch.id_value.hint_tooltip)
 	_check(_resrefs(session).has("nightwatch"), "the tree holds the new name")
 	_check(watch.get_node(TALK_STATUS).text.find("Renamed") >= 0
 		or watch.get_node(TALK_STATUS).text.find("Editing") >= 0,
@@ -301,7 +350,9 @@ func _ready() -> void:
 	_check(editor._on_save(), "Save writes with the conversation window open")
 	var written = api.load_path(path)
 	_check(written.ok, "and the file it writes can be read back")
-	var saved_entry = Conversations.entry(written.doc, "nightwatch", "nightwatch_e00")
+	# e00 was the entry Remove entry took out, and a rename renumbers nothing, so
+	# the conversation's first entry is the e01 that followed it out.
+	var saved_entry = Conversations.entry(written.doc, "nightwatch", "e01")
 	_check(str(saved_entry.get("text", "")) == "The night guard looks up.",
 		"with what the conversation window held")
 	_check(Conversations.holds(written.doc, "nightwatch"), "and the record it belongs to")
@@ -321,7 +372,7 @@ func _ready() -> void:
 	_check(editor.get_node(LIST_STATUS).text.find("Not saved:") == 0,
 		"in the section's words: " + editor.get_node(LIST_STATUS).text)
 	var still = api.load_path(path)
-	var still_entry = Conversations.entry(still.doc, "nightwatch", "nightwatch_e00")
+	var still_entry = Conversations.entry(still.doc, "nightwatch", "e01")
 	var still_options = still_entry.get("options", [])
 	_check(still_options.size() == 1 and str(still_options[0].get("label", "")) != "Nowhere.",
 		"the file keeps what was last written")
@@ -437,6 +488,39 @@ func _pick_destination(window, row: int, entry_id: String) -> void:
 			return
 
 
+# A condition asked of a row the way the author asks it (condition_field.gd): who
+# has to be here, whether the row is asked of a first arrival or a later one, and a
+# test for each flag the play-through must be carrying. Each field is set the way
+# its own signal sets it, so what is read back is what the fields say.
+func _ask(condition, occupant: String, visited: int, tests: Array) -> void:
+	condition.occupant_edit.text = occupant
+	condition.occupant_edit.emit_signal("text_changed", occupant)
+	condition.visited_picker.select(visited)
+	condition.visited_picker.emit_signal("item_selected", visited)
+	while condition.test_rows.size() > tests.size():
+		var last = condition.test_rows[condition.test_rows.size() - 1]
+		_button(last["line"], "Remove").emit_signal("pressed")
+	while condition.test_rows.size() < tests.size():
+		_button(condition, "Add test").emit_signal("pressed")
+	for index in range(tests.size()):
+		var row = condition.test_rows[index]
+		row["flag"].text = tests[index]["flag"]
+		row["flag"].emit_signal("text_changed", tests[index]["flag"])
+		row["holds"].value = tests[index]["is"]
+
+
+# A button by the text it carries: a condition's rows nest, so the walk goes down
+# through them rather than only over the node it was given.
+func _button(node: Node, text: String) -> Button:
+	for child in node.get_children():
+		if child is Button and child.text == text:
+			return child as Button
+		var found = _button(child, text)
+		if found != null:
+			return found
+	return null
+
+
 func _row_name(tree: Tree, resref: String) -> String:
 	var row = tree.get_root().get_children()
 	while row != null:
@@ -532,18 +616,18 @@ func _module() -> Dictionary:
 	doc["module"] = "Module_C"
 	doc["conversations"] = {"conversation_definitions": [
 		{"id": "guardtalk", "entries": [
-			{"id": "guardtalk_e00", "text": "The guard looks up.",
+			{"id": "e00", "text": "The guard looks up.",
 				"action": "ShowText", "action_params": [],
 				"options": [
-					{"label": "Who are you?", "goto": "guardtalk_e01"},
+					{"label": "Who are you?", "goto": "e01"},
 					{"label": "Farewell."},
 				]},
-			{"id": "guardtalk_e01", "text": "A guard of the watch.",
+			{"id": "e01", "text": "A guard of the watch.",
 				"action": "SetFlag", "action_params": ["MetGuard", "1"],
 				"options": [{"label": "Good day."}]},
 		]},
 		{"id": "othertalk", "entries": [
-			{"id": "othertalk_e00", "text": "The harbourmaster nods.",
+			{"id": "e00", "text": "The harbourmaster nods.",
 				"options": [{"label": "Farewell."}]},
 		]},
 	]}
@@ -553,7 +637,7 @@ func _module() -> Dictionary:
 				"id": "Boat_000", "action": "ShowText", "action_params": [],
 				"text": "The pier.", "start": true,
 				"options": [{"label": "Talk to the guard",
-					"conversation": "guardtalk", "entry": "guardtalk_e01"}],
+					"conversation": "guardtalk", "entry": "e01"}],
 				"occupants": [{"id": "Guard_01", "creature": "guardbody",
 					"conversation": "guardtalk"}],
 			}],

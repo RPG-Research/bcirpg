@@ -260,6 +260,7 @@ func _run() -> void:
 	var regions = ModuleDocument.build_regions(doc)
 	var unnamed_in_words = 0
 	var named_in_words = 0
+	var unseen_in_words = 0
 	var unread_records = 0
 	var prose_changed = 0
 	var unnamed_people = 0
@@ -275,16 +276,23 @@ func _run() -> void:
 		var built = ModuleText.space_text(space.locale_description, space.occupants,
 			space.provisions, creature_map, item_map)
 		var named = []
+		var unseen = []
 		for person in space.occupants:
 			if typeof(person) != TYPE_DICTIONARY:
 				continue
 			var shown = _shown_name(person, creatures)
-			if shown != "":
-				named.append(shown)
-			else:
+			if shown == "":
 				unnamed_people += 1
 				print("        %s: %s is here with no name at all"
 					% [space_doc.get("id"), person.get("id")])
+			elif bool(person.get("hidden", false)):
+				# A person the source made invisible: the room does not name
+				# them, so the line the composer builds must not either
+				# (ModuleText.here_lines, and `occupants[].hidden` in
+				# ModuleSchemas.md §4).
+				unseen.append(shown)
+			else:
+				named.append(shown)
 		for name in named:
 			# Compared without case: a name of a kind that opens the line the
 			# composer writes ("A seagull is here, and has nothing to say.") is
@@ -292,6 +300,11 @@ func _run() -> void:
 			if built.to_lower().find(name.to_lower()) < 0:
 				named_in_words += 1
 				print("        %s: the words built for it do not name %s"
+					% [space_doc.get("id"), name])
+		for name in unseen:
+			if built.to_lower().find(name.to_lower()) >= 0:
+				unseen_in_words += 1
+				print("        %s: the words built for it name %s, who is not to be seen"
 					% [space_doc.get("id"), name])
 		if built.find("Something is here.") >= 0:
 			unnamed_in_words += 1
@@ -305,6 +318,8 @@ func _run() -> void:
 	_check(named_in_words == 0, "every person the module names is named in the words built for their space")
 	_check(unnamed_people == 0 and unnamed_in_words == 0,
 		"and nobody is left nameless: the placement's name or the definition's, so no space is reduced to saying that something is here")
+	_check(unseen_in_words == 0,
+		"and a person the room is not to name is named by neither line the composer builds")
 	_check(prose_changed == 0, "and the prose the module wrote is left as it is")
 
 	# -- and what is here is the game's to say, from the same records
@@ -689,18 +704,18 @@ func _run() -> void:
 		"as the pair the source's two starting links are: the line for a play-through that has met it, and the line for one that has not")
 	_check(talk.size() == 2 and \
 			str(talk[0].get("conversation", "")) == "p1_f7_inj_dog" and \
-			str(talk[0].get("entry", "")) == "p1_f7_inj_dog_e05" and \
+			str(talk[0].get("entry", "")) == "e05" and \
 			str(talk[1].get("conversation", "")) == "p1_f7_inj_dog" and \
-			str(talk[1].get("entry", "")) == "p1_f7_inj_dog_e00",
+			str(talk[1].get("entry", "")) == "e00",
 		"each reaching the line the source's own guard chooses it for")
-	_check(_entry_text(doc, "p1_f7_inj_dog_e05") == BARK and \
-			_entry_text(doc, "p1_f7_inj_dog_e00") == WHINES,
+	_check(_entry_text(doc, "p1_f7_inj_dog", "e05") == BARK and \
+			_entry_text(doc, "p1_f7_inj_dog", "e00") == WHINES,
 		"and those being the two lines the source wrote for those groups")
 
 	# The mark, and what it guards: the talk's opening entry sets the flag, which
 	#	is where the source set it - on the player, when the conversation began,
 	#	the engine having nowhere else to keep it (ScriptsAndState.md §4 q1).
-	var whines = _entry_of(doc, "p1_f7_inj_dog_e00")
+	var whines = _entry_of(doc, "p1_f7_inj_dog", "e00")
 	_check(_does(whines, "SetFlag", "WeMet,1"),
 		"the space the talk opens in is where the mark is set, as the source's own script set it")
 
@@ -715,18 +730,17 @@ func _run() -> void:
 	#	action exists (Game._kill_person).
 	var moved = []
 	var killed = []
-	for ending in ["p1_f7_inj_dog_e02", "p1_f7_inj_dog_e03",
-			"p1_f7_inj_dog_e04", "p1_f7_inj_dog_e05"]:
-		var leave = _entry_of(doc, ending)
+	for ending in ["e02", "e03", "e04", "e05"]:
+		var leave = _entry_of(doc, "p1_f7_inj_dog", ending)
 		if _does(leave, "MovePerson", DOG):
 			moved.append(ending)
 		elif _does(leave, "KillPerson", DOG):
 			killed.append(ending)
 	_check(moved.size() == 3,
 		"the three lines the talk can end on without killing the animal take it out of the module, which is what the source's end script did however the talk went")
-	_check(killed.size() == 1 and killed[0] == "p1_f7_inj_dog_e02",
+	_check(killed.size() == 1 and killed[0] == "e02",
 		"and the line that ends in its death says so instead, the source's own kill script being one the table reads")
-	_check(_entry_text(doc, "p1_f7_inj_dog_e02").begins_with("You kill the animal"),
+	_check(_entry_text(doc, "p1_f7_inj_dog", "e02").begins_with("You kill the animal"),
 		"the ending where the animal dies still says what the author wrote, the action standing beside the text rather than instead of it")
 
 	# -- the other two who leave: a line of a conversation, and a pair of
@@ -739,14 +753,13 @@ func _run() -> void:
 	# stands in - a reply's own line being its own, the space it leads on to is
 	# where the person goes (`takes`, CONVERSATION_SCRIPTS).
 	var offer = "You should come back to the ship with me, Stephano. (You will return to the ship in silence.)"
-	var to_the_ship = _entry_of(doc, "p1f4shipstephano_e05")
+	var to_the_ship = _entry_of(doc, "p1f4shipstephano", "e05")
 	_check(_does(to_the_ship, "MovePerson", STEPHANO),
 		"the line the offer of the walk back leads on to is where Stephano goes, which is the space his reply's own script takes him away on")
 	var lines_leading_there = 0
-	for line in ["p1f4shipstephano_e01", "p1f4shipstephano_e02",
-			"p1f4shipstephano_e03", "p1f4shipstephano_e04"]:
-		for option in _options_labelled(_entry_of(doc, line), offer):
-			if str(option.get("goto", "")) == "p1f4shipstephano_e05":
+	for line in ["e01", "e02", "e03", "e04"]:
+		for option in _options_labelled(_entry_of(doc, "p1f4shipstephano", line), offer):
+			if str(option.get("goto", "")) == "e05":
 				lines_leading_there += 1
 	_check(lines_leading_there == 4,
 		"each of the four lines the conversation offers it on reaches that one line, so taking the offer anywhere in the talk is what takes him away")
@@ -758,14 +771,13 @@ func _run() -> void:
 	# (LEAVING_CONVERSATIONS), keyed by the conversation, and it comes to what the
 	# dog's comes to: every line his conversation can end on takes him out.
 	var caliban_out = []
-	for ending in ["calibanf6_e04", "calibanf6_e05",
-			"calibanf6_e06"]:
-		var leave = _entry_of(doc, ending)
+	for ending in ["e04", "e05", "e06"]:
+		var leave = _entry_of(doc, "calibanf6", ending)
 		if _does(leave, "MovePerson", CALIBAN):
 			caliban_out.append(ending)
 	_check(caliban_out.size() == 3,
 		"every line Caliban's conversation can end on takes him out of the module, which is what the pair of escape scripts the module ships for him and carries nowhere says - the converter's reading of them, not the engine's word")
-	_check(_entry_text(doc, "calibanf6_e06").begins_with("Excellent, Master will be pleased."),
+	_check(_entry_text(doc, "calibanf6", "e06").begins_with("Excellent, Master will be pleased."),
 		"and each of those lines still says the author's own words, the action standing beside the text rather than instead of it")
 
 	# -- a dialogue set on a thing is not a thing to do
@@ -785,7 +797,7 @@ func _run() -> void:
 				offered_lines += 1
 	_check(offered_lines == 0,
 		"the conversation the scrub's tree carries is offered nowhere, nothing on the tree being what starts one it carries")
-	_check(_entry_text(doc, "p1_f7_fruit_tree_e00") == tree_line,
+	_check(_entry_text(doc, "p1_f7_fruit_tree", "e00") == tree_line,
 		"and the line is kept as the module's own words in the bucket of dialogues nothing starts, rather than dropped")
 
 	# -- the camp: a starting list of three, written as three whole states
@@ -810,9 +822,9 @@ func _run() -> void:
 			_condition(meets[2]) == "flags=iGoneToBoat=0;iTalkedToSebastian=0,occupant=p1D10Sebastian",
 		"each asking for the whole state it belongs to: the boat line, the talk after him, and the talk that first time")
 	_check(meets.size() == 3 and \
-			str(meets[0].get("entry", "")) == "p1d10seb_dialog1_e18" and \
-			str(meets[1].get("entry", "")) == "p1d10seb_dialog1_e17" and \
-			str(meets[2].get("entry", "")) == "p1d10seb_dialog1_e00",
+			str(meets[0].get("entry", "")) == "e18" and \
+			str(meets[1].get("entry", "")) == "e17" and \
+			str(meets[2].get("entry", "")) == "e00",
 		"and each reaching the line the source's own guard chose it for, in the order it lists them")
 	# And where a script sends him: `p1d0seb_telenpc` takes him to the beach, so
 	#	the same three choices are written on the beach too - each already asking
@@ -821,14 +833,14 @@ func _run() -> void:
 	var beach = _space_of_id(doc, "The_beach_hub")
 	var there = _options_labelled(beach, "Talk to Sebastian")
 	_check(there.size() == 3 and \
-			str(there[0].get("entry", "")) == "p1d10seb_dialog1_e18" and \
-			str(there[2].get("entry", "")) == "p1d10seb_dialog1_e00",
+			str(there[0].get("entry", "")) == "e18" and \
+			str(there[2].get("entry", "")) == "e00",
 		"and the beach he is sent to offers the same three, so the boat line is reachable where he then stands")
 	# The first talk is where the state changes: the source's own set-talk script
 	#	runs on the entry he runs up on, and that is the line the third opening
 	#	reaches, so the next time he is spoken to the second opening is the one on
 	#	offer.
-	var runs_up = _entry_of(doc, "p1d10seb_dialog1_e00")
+	var runs_up = _entry_of(doc, "p1d10seb_dialog1", "e00")
 	_check(_does(runs_up, "SetFlag", "iTalkedToSebastian,1"),
 		"and the line he first talks on being where the source's own script marks the talk as had")
 
@@ -854,9 +866,9 @@ func _run() -> void:
 			"and being about him, who the same arrival is what brings in")
 		opens[action["params"]] = true
 	_check(opens.size() == 3 and \
-			opens.has("p1d10seb_dialog1,p1d10seb_dialog1_e18") and \
-			opens.has("p1d10seb_dialog1,p1d10seb_dialog1_e17") and \
-			opens.has("p1d10seb_dialog1,p1d10seb_dialog1_e00"),
+			opens.has("p1d10seb_dialog1,e18") and \
+			opens.has("p1d10seb_dialog1,e17") and \
+			opens.has("p1d10seb_dialog1,e00"),
 		"and the lines it opens on being the three the source's own starting list chooses between")
 	_check(_does(camp, "ShowText", ""),
 		"the room says its own words first, so what is read is walking in and then him coming at you")
@@ -878,25 +890,25 @@ func _run() -> void:
 			_condition(king[1]) == "flag=nFirstTimeTalked,is=0,occupant=KingAlanso",
 		"the Great Hall offers Alonso's talk as the two states the source's starting list picks between")
 	_check(king.size() == 2 and \
-			str(king[0].get("entry", "")) == "fixed_alanso_e04" and \
-			str(king[1].get("entry", "")) == "fixed_alanso_e00",
+			str(king[0].get("entry", "")) == "e04" and \
+			str(king[1].get("entry", "")) == "e00",
 		"and each reaching the line the source's own guard chose it for: the greeting for a player he has met, and the first meeting")
 	var katana = _options_labelled(hall, "Talk to Katana")
 	_check(katana.size() == 2 and \
-			str(katana[0].get("entry", "")) == "fixed_katana_e02" and \
-			str(katana[1].get("entry", "")) == "fixed_katana_e00",
+			str(katana[0].get("entry", "")) == "e02" and \
+			str(katana[1].get("entry", "")) == "e00",
 		"and the katana's the same two, the second meeting being the line it has for a player it has already pondered for")
-	var first_meeting = _entry_of(doc, "fixed_alanso_e00")
+	var first_meeting = _entry_of(doc, "fixed_alanso", "e00")
 	_check(_does(first_meeting, "SetFlag", "nFirstTimeTalked,1"),
 		"the first meeting being what puts the play-through in the state the other opening answers")
 	var shore_again = _options_labelled(_space_of_id(doc, "The_kelp_shore_hub"), "Talk to Trinculo")
 	_check(shore_again.size() == 2 and \
 			_condition(shore_again[0]) == "flag=trinculoQuest,is=100,occupant=TRINCULO" and \
 			_condition(shore_again[1]) == "flag=trinculoQuest,is=0,occupant=TRINCULO" and \
-			str(shore_again[0].get("entry", "")) == "p1i3conv_trnculo_e06" and \
-			str(shore_again[1].get("entry", "")) == "p1i3conv_trnculo_e00",
+			str(shore_again[0].get("entry", "")) == "e06" and \
+			str(shore_again[1].get("entry", "")) == "e00",
 		"and Trinculo's the same again, on a flag the module gives the number 100 rather than 1")
-	var quest_mark = _entry_of(doc, "p1i3conv_trnculo_e00")
+	var quest_mark = _entry_of(doc, "p1i3conv_trnculo", "e00")
 	_check(_does(quest_mark, "SetFlag", "trinculoQuest,100"),
 		"his first line setting that number, which is what the guard asks after")
 
@@ -1203,22 +1215,19 @@ func _conversation(doc, resref: String) -> Dictionary:
 	return {}
 
 
-#FUNCTION: One conversation entry by its id, or {}
-#Notes: Entry ids are unique across the document, so no conversation needs to be
-#	named to find one - the search is over the section.
-func _entry_of(doc, entry_id: String) -> Dictionary:
-	for definition in _conversations(doc):
-		if typeof(definition) != TYPE_DICTIONARY:
-			continue
-		for entry in definition.get("entries", []):
-			if typeof(entry) == TYPE_DICTIONARY and str(entry.get("id", "")) == entry_id:
-				return entry
+#FUNCTION: One conversation entry, by its conversation and its own id, or {}
+#Notes: An entry's id is the conversation's own - `e00` stands in every
+#	conversation the module holds - so the conversation is named along with it.
+func _entry_of(doc, resref: String, entry_id: String) -> Dictionary:
+	for entry in _conversation(doc, resref).get("entries", []):
+		if typeof(entry) == TYPE_DICTIONARY and str(entry.get("id", "")) == entry_id:
+			return entry
 	return {}
 
 
 #FUNCTION: What a conversation entry says, as the document writes it
-func _entry_text(doc, entry_id: String) -> String:
-	return str(_entry_of(doc, entry_id).get("text", ""))
+func _entry_text(doc, resref: String, entry_id: String) -> String:
+	return str(_entry_of(doc, resref, entry_id).get("text", ""))
 
 
 #FUNCTION: Whether some space's option starts a conversation, by its resref

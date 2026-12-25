@@ -20,10 +20,14 @@
 #	  * and a save whose talk is not recorded - one written before the game kept
 #	    it - leaves the talk to the space that offers it, which the loader put on
 #	    every entry, rather than trapping the play in the talk
-#	  * and the reader refuses every malformed conversation: an entry taking a
-#	    space's id or another's, a reply leading nowhere in its own conversation,
-#	    a choice leading into what the module does not hold, and a conversation with
-#	    nothing to open on
+#	  * and the reader refuses every malformed conversation: an entry whose played
+#	    name a space or another conversation's entry already has, a reply leading
+#	    nowhere in its own conversation, a choice leading into what the module does
+#	    not hold, and a conversation with nothing to open on
+#	  * an entry's id is the conversation's own (`e00`), and the name the game plays
+#	    it under - what a space of the module is called, what a save records and
+#	    what a reply leads to - is the resref and that id together
+#	    (ModuleDocument.entry_space_name)
 #	  * a conversation offered from more than one room is sound, and each room
 #	    gets its own copy of the entries, named for the room
 #	    (ModuleDocument.ENTRY_OF_A_TALK), so a talk is played where it is offered
@@ -47,6 +51,7 @@ const CAMP_TEXT = "A camp under a cold sky. Ways on: the shore."
 const SHORE_TEXT = "The shore is grey. Ways on: the camp."
 const GREETING = "The boat greets you."
 const CREAK = "The boat creaks."
+const CHEST_TEXT = "The chest stands open. Ways on: the camp."
 
 var failures = 0
 
@@ -86,8 +91,12 @@ func _run() -> void:
 	var built = []
 	for space in camp.contained_subLocations:
 		built.append(str(space.locale_name))
-	_check(str(built) == str(["camp", "shore", "boat_talk_e00", "boat_talk_e01"]),
-		"the room's own spaces come first, and the conversation's entries after them")
+	# The entries are stored under their own ids - e00, e01 - and the names below
+	#	are what the loader builds from them and the resref: the spelling every
+	#	module, and every save, has always carried.
+	_check(str(built) == str(["camp", "shore", "chest", "boat_talk_e00", "boat_talk_e01"]),
+		"the room's own spaces come first, and the conversation's entries after them, "
+		+ "named for the conversation and their own ids")
 	var greeting = _space(regions, "boat_talk_e00")
 	var creaking = _space(regions, "boat_talk_e01")
 	_check(greeting.locale_description == GREETING and
@@ -185,6 +194,23 @@ func _run() -> void:
 	_check(str(game.current_space.locale_name) == "camp",
 		"and leaving the talk finds the room that offers it, rather than staying in it")
 
+	# -- a choice asking what the play carries: the same test a use asks, read by
+	#	the same reader, and what a converted conversation's guarded replies are
+	#	written with (ScriptsAndState.md §8). The play is at the camp here.
+	_check(not _labels(game).has("Unlock the chest"),
+		"a choice asking for a thing the play is not carrying is not offered")
+	game._give_thing("key")
+	game.show_space(game.current_space)
+	yield(get_tree(), "idle_frame")
+	_check(_labels(game).has("Unlock the chest"),
+		"and it is offered once the thing is carried, the condition read out of the inventory")
+	_press(game, "Unlock the chest")
+	yield(get_tree(), "idle_frame")
+	_check(str(game.current_space.locale_name) == "chest" and _text_of(game) == CHEST_TEXT,
+		"so the way it guards is a way the play can take")
+	_press(game, "Walk back to camp")
+	yield(get_tree(), "idle_frame")
+
 	# -- a choice that names its entry opens there
 	_press(game, "Talk again")
 	yield(get_tree(), "idle_frame")
@@ -199,10 +225,20 @@ func _run() -> void:
 		"conversations: not an object")
 	_refuses(_mutated({"conversations": {}}), "a section with no list",
 		"conversations.conversation_definitions: missing or not an array")
-	_refuses(_entry_mutated({"id": "camp"}), "an entry taking a space's id",
-		"is already a space id")
 	_refuses(_entry_mutated({"id": ""}), "an entry with no id",
 		"id: missing or not a non-empty string")
+	# An entry's id is its own conversation's small thing: the id a space of the
+	#	module happens to have is nothing to it, since the game plays the entry
+	#	under the name the resref and the id make together.
+	_check(ModuleDocument.validate(_entry_mutated({"id": "camp"})).empty(),
+		"an entry may hold an id a space of the module holds, played as boat_talk_camp")
+	var named_like = _mutated({})
+	named_like["conversations"]["conversation_definitions"][0]["entries"][0]["id"] = "e09"
+	named_like["regions"][0]["locations"][0]["spaces"].append(
+		{"id": "boat_talk_e09", "action": "ShowText", "action_params": [], "text": "",
+			"options": []})
+	_refuses(named_like, "an entry the game would play under a space's name",
+		"is already a space id")
 	_refuses(_entry_mutated({"text": 3}), "an entry whose text is not a string",
 		"text: not a string")
 	_refuses(_entry_mutated({"action": ""}), "an entry with an empty action",
@@ -231,7 +267,7 @@ func _run() -> void:
 	_refuses(_option_mutated({"conversation": "ghost_talk"}),
 		"a choice leading into a conversation the module does not hold",
 		"names no conversation in this module")
-	_refuses(_option_mutated({"entry": "boat_talk_e09"}),
+	_refuses(_option_mutated({"entry": "e09"}),
 		"a choice naming no entry of the conversation it opens",
 		"names no entry of conversation 'boat_talk'")
 	_refuses(_option_mutated({"conversation": ""}),
@@ -239,7 +275,7 @@ func _run() -> void:
 		"conversation: missing or not a non-empty string")
 	var entry_alone = _mutated({})
 	entry_alone["regions"][0]["locations"][0]["spaces"][0]["options"][0] = \
-		{"label": "Talk", "entry": "boat_talk_e00"}
+		{"label": "Talk", "entry": "e00"}
 	_refuses(entry_alone, "a choice naming an entry and no conversation",
 		"entry: named without a conversation")
 	var both = _base_doc()
@@ -256,8 +292,8 @@ func _run() -> void:
 	#	their talk too. Each room it is offered from gets its own copy of the
 	#	entries, named for the room (ModuleDocument.ENTRY_OF_A_TALK), so a talk is
 	#	played where it is offered and leaving it returns there. The room that
-	#	holds the bare ids is the first one the document offers it from, so every
-	#	id a module written before this rule had is unchanged.
+	#	holds the bare names is the first one the document offers it from, so every
+	#	space name a module written before this rule had is unchanged.
 	var twice = _base_doc()
 	twice["regions"][0]["locations"].append({"name": "The Shore", "spaces": [
 		{"id": "banks", "action": "ShowText", "action_params": [], "text": SHORE_TEXT,
@@ -282,16 +318,17 @@ func _run() -> void:
 			ModuleDocument.LEAVE_TALK_TOKEN]),
 		"and a reply inside the copy leads to the copy, so the talk is played in the room it was entered from")
 	var other = _base_doc()
-	other["conversations"]["conversation_definitions"].append({"id": "other_talk",
-		"entries": [{"id": "boat_talk_e00", "text": "Other.", "options": [
+	other["conversations"]["conversation_definitions"].append({"id": "boat",
+		"entries": [{"id": "talk_e00", "text": "Other.", "options": [
 			{"label": "Bye"}]}]})
-	_refuses(other, "an entry taking another conversation's entry id",
+	_refuses(other,
+		"an entry the game would play under another conversation's entry's name",
 		"is already another conversation's entry")
 	var repeated = _base_doc()
 	repeated["conversations"]["conversation_definitions"][0]["entries"].append(
-		{"id": "boat_talk_e00", "text": "Again.", "options": [{"label": "Bye"}]})
+		{"id": "e00", "text": "Again.", "options": [{"label": "Bye"}]})
 	_refuses(repeated, "a repeated entry id within one conversation",
-		"duplicate entry id 'boat_talk_e00'")
+		"duplicate entry id 'e00'")
 	var repeated_talk = _base_doc()
 	repeated_talk["conversations"]["conversation_definitions"].append(
 		{"id": "boat_talk", "entries": []})
@@ -326,22 +363,34 @@ func _base_doc() -> Dictionary:
 							{"label": "Talk to the boat",
 								"conversation": "boat_talk"},
 							{"label": "Talk again",
-								"conversation": "boat_talk", "entry": "boat_talk_e01"},
+								"conversation": "boat_talk", "entry": "e01"},
+							# A choice asking what the play carries: the same test a
+							#	use asks, read by the same reader, and what a
+							#	converted conversation's guarded replies are written
+							#	with (ScriptsAndState.md §8).
+							{"label": "Unlock the chest", "goto": "chest",
+								"requires": {"carries": "key"}},
 							{"label": "Walk to the shore", "goto": "shore"}]},
 					{"id": "shore", "action": "ShowText", "action_params": [],
 						"text": SHORE_TEXT,
 						"options": [{"label": "Walk back to camp", "goto": "camp"}]},
+					{"id": "chest", "action": "ShowText", "action_params": [],
+						"text": CHEST_TEXT,
+						"options": [{"label": "Walk back to camp", "goto": "camp"}]},
 				],
 			}],
 		}],
+		"items": {"item_definitions": [
+			{"id": "key", "name": {"default": "a key"}},
+		]},
 		"conversations": {"conversation_definitions": [{
 			"id": "boat_talk",
 			"entries": [
-				{"id": "boat_talk_e00", "text": GREETING,
+				{"id": "e00", "text": GREETING,
 					"options": [
-						{"label": "Ask about the crossing", "goto": "boat_talk_e01"},
+						{"label": "Ask about the crossing", "goto": "e01"},
 						{"label": "Farewell."}]},
-				{"id": "boat_talk_e01", "text": CREAK, "action": "SetFlag",
+				{"id": "e01", "text": CREAK, "action": "SetFlag",
 					"action_params": ["talked", "1"],
 					"options": [{"label": "Farewell."}]},
 			],

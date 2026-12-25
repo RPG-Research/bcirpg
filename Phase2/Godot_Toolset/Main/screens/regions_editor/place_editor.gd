@@ -914,7 +914,40 @@ func _space_context(record: Dictionary) -> Dictionary:
 		"creatures": _definition_ids(session.creatures()),
 		"conversations": Conversations.resrefs(session.doc),
 		"conversation_entries": _conversation_entries(),
+		# Where the space stands, and every location it could stand in: the row the
+		# space's window reads and the list Move opens. What names a place is the
+		# document's business, which is why the form is handed the names rather than
+		# the document.
+		"location": _place_name(at),
+		"locations": _location_choices(),
 	}
+
+
+# A location named the way a ChangeLocation names one - its region, then its own
+# name - with a place the document gives no name said as such rather than as a
+# blank.
+func _place_name(address: Dictionary) -> String:
+	var region = _record_at({"region": int(address.get("region", -1))}, "region")
+	var location = _record_at({"region": int(address.get("region", -1)),
+		"location": int(address.get("location", -1))}, "location")
+	return "%s / %s" % [_or(str(region.get("name", "")), "(unnamed region)"),
+		_or(str(location.get("name", "")), "(unnamed location)")]
+
+
+# Every location the document holds, in document order, each saying whether it is
+# the one the window's space stands in: what the Move list offers, and what it
+# ticks.
+func _location_choices() -> Array:
+	var out = []
+	var here = {"region": int(at.get("region", -1)), "location": int(at.get("location", -1))}
+	for r in range(api.regions_of(session.doc).size()):
+		for l in range(api.locations_of(session.doc, r).size()):
+			out.append({
+				"label": _place_name({"region": r, "location": l}),
+				"at": {"region": r, "location": l},
+				"here": r == here["region"] and l == here["location"],
+			})
+	return out
 
 
 # Each conversation with the entries a choice's entry picker offers: the id, and
@@ -1016,6 +1049,19 @@ func _keep_space(edited: Dictionary) -> Array:
 	if JSON.print([] if typeof(options) != TYPE_ARRAY else options) \
 			!= JSON.print(edited["options"]):
 		errors.append_array(api.set_options(session.doc, id, edited["options"]).errors)
+	# The move goes last: the rename above is addressed by where the space stands,
+	# and moving it first would leave that address naming nothing. A move is the
+	# document's own rule, and nothing else has to follow it - a choice names a space
+	# by id and a goto resolves across the document - so the only thing left to do is
+	# stand where the space now is, which _settle() reads back when this returns.
+	var move = edited.get("move")
+	if typeof(move) == TYPE_DICTIONARY and not move.empty():
+		var moved = api.move_space(session.doc, id, move)
+		errors.append_array(moved.errors)
+		if moved.ok:
+			var found = api.find_space(session.doc, id)
+			if not found.empty():
+				at = found["at"]
 	return errors
 
 

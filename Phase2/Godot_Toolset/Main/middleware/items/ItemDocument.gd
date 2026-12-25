@@ -740,6 +740,8 @@ func _validate_uses(definition: Dictionary, path: String) -> Array:
 			continue
 		if not use.has("id") or typeof(use["id"]) != TYPE_STRING or use["id"] == "":
 			errors.append(upath + ".id: missing or empty")
+		if use.has("requires"):
+			errors.append_array(_validate_requires(use["requires"], upath + ".requires"))
 		if use.has("skill_gate"):
 			errors.append_array(_validate_gate(use["skill_gate"], upath + ".skill_gate"))
 		if use.has("resolution"):
@@ -793,6 +795,73 @@ func _validate_uses(definition: Dictionary, path: String) -> Array:
 					errors.append(upath + ".effect.stats: not an array")
 				if effect.has("amount"):
 					errors.append_array(_validate_level(effect["amount"], upath + ".effect.amount"))
+	return errors
+
+
+#FUNCTION: What a use asks before it happens
+#Params: the condition as the record states it, and the path to name it by
+#Returns: messages for every fault in the condition's shape
+#Notes: The same rule the game keeps (ModuleDocument._validate_requires), which
+#	is also the rule a space's action and a choice are held to: a person standing
+#	here, what the play-through is carrying, the flags its own words have set, and
+#	whether the place has been shown before this arrival. Several questions are
+#	`flags`, one test for each, all of which must hold; asking the same thing both
+#	ways at once is refused. The game goes one step further and checks that a
+#	`carries` names a definition the module holds; here the shape is all that is
+#	read, the way `occupant` is read everywhere in the toolset.
+func _validate_requires(requires, path: String) -> Array:
+	var errors = []
+	if typeof(requires) != TYPE_DICTIONARY:
+		errors.append(path + ": not an object")
+		return errors
+	if requires.has("occupant"):
+		if typeof(requires["occupant"]) != TYPE_STRING or requires["occupant"] == "":
+			errors.append(path + ".occupant: not a non-empty string")
+	if requires.has("carries"):
+		if typeof(requires["carries"]) != TYPE_STRING or requires["carries"] == "":
+			errors.append(path + ".carries: not a non-empty string")
+	if requires.has("visited") and typeof(requires["visited"]) != TYPE_BOOL:
+		errors.append(path + ".visited: not a bool")
+	if requires.has("flag") != requires.has("is"):
+		errors.append(path + ": flag and is are asked together or not at all")
+		return errors
+	if requires.has("flag") and requires.has("flags"):
+		errors.append(path + ": flags is the several-test spelling of flag and is")
+		return errors
+	if requires.has("flags"):
+		if typeof(requires["flags"]) != TYPE_ARRAY or requires["flags"].empty():
+			errors.append(path + ".flags: not a non-empty list of flag and is")
+			return errors
+		for at in range(requires["flags"].size()):
+			errors.append_array(_validate_flag_test(requires["flags"][at],
+				"%s.flags[%d]" % [path, at]))
+		return errors
+	if requires.has("flag"):
+		errors.append_array(_validate_flag_test(requires, path))
+	return errors
+
+
+#FUNCTION: One flag question a condition asks
+#Params: the test as the record states it, and the path to name it by
+#Returns: messages for every fault in the test's shape
+#Notes: The flag's name and the number it must hold, asked together or not at
+#	all, and a number a flag can be - a whole one, since that is what the game
+#	compares (Game._requires_holds).
+func _validate_flag_test(test, path: String) -> Array:
+	var errors = []
+	if typeof(test) != TYPE_DICTIONARY:
+		errors.append(path + ": not an object")
+		return errors
+	if test.has("flag") != test.has("is"):
+		errors.append(path + ": flag and is are asked together or not at all")
+		return errors
+	if typeof(test["flag"]) != TYPE_STRING or test["flag"] == "":
+		errors.append(path + ".flag: not a non-empty string")
+	var value = test["is"]
+	if typeof(value) != TYPE_INT and typeof(value) != TYPE_REAL:
+		errors.append(path + ".is: not a number")
+	elif not _is_int(value):
+		errors.append(path + ".is: not a whole number")
 	return errors
 
 

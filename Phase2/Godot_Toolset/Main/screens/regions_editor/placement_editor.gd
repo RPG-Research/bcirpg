@@ -188,7 +188,7 @@ func keep_draft() -> Array:
 	_space_from(found)
 	var before = record.duplicate(true)
 	var fields = form.placement_edited()["fields"]
-	for key in ["name", "conversation", "quantity", "takeable"]:
+	for key in ["name", "conversation", "hidden", "quantity", "takeable"]:
 		record.erase(key)
 	for key in fields.keys():
 		record[key] = fields[key]

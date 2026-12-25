@@ -24,11 +24,13 @@
 #	out the same way.
 #	A space's arrival is a list rather than one action, and an entry's is the same
 #	list, because a room may set a flag, bring somebody in and start a talk as the
-#	player walks in, in that order. Each row draws the verb and its parameters and
-#	carries the rest of what it was filled from - a `requires`, the condition the
-#	action runs under - through untouched, as a choice row carries its own. The form
-#	draws no condition for either: what a condition says is the document's little
-#	language, and the toolset has no widget for it yet.
+#	player walks in, in that order. Each row draws the verb, its parameters and the
+#	condition it runs under, and carries the rest of what it was filled from -
+#	anything the schema holds that this form has no field for - through untouched, as
+#	a choice row carries its own. The condition is drawn by one control wherever one
+#	is asked for (condition_field.gd): the same words, the same fields and the same
+#	spelling on an action, on a choice and on a reply, so what a condition may ask
+#	does not differ between the windows that ask it.
 #	Every picker that names another record is a reference, and each one carries an
 #	Open button beside it that follows the reference to that record's own window:
 #	a choice's destination to the space it leads to (or to the conversation it
@@ -75,6 +77,8 @@ extends VBoxContainer
 const PlaceTable = preload("res://user_interface/place_table.gd")
 const Ids = preload("res://middleware/module/Ids.gd")
 const Actions = preload("res://middleware/module/ModuleActions.gd")
+const ConditionField = preload("res://user_interface/condition_field.gd")
+const PassageBox = preload("res://user_interface/passage_box.gd")
 
 signal changed
 # A place under this one was asked for: open its window, add one, or remove it.
@@ -105,9 +109,6 @@ signal reference_opened(source, id)
 const NO_SELECTION_TEXT := "Select a region, a location or a space."
 # The label column of a row, the width the items wizard's rows use.
 const FIELD_WIDTH := 180.0
-# The room a space's prose, or a list of parameters, is given before it scrolls
-# within itself.
-const TEXT_HEIGHT := 72.0
 # The room a picker keeps before it is fitted to the ids its menu offers: a field
 # with no starting width would be a word in the row. A choice's destination and a
 # definition picker are both fitted from here.
@@ -167,6 +168,16 @@ var action_count = null
 var actions = []
 var start_check = null
 var text_edit = null
+# Where the space stands, and the button that opens the list of locations it could
+# stand in. A space's place in the tree is not one of its fields - the document's
+# structure holds it, not the record - so the row is a request the window makes of
+# the editor rather than a field it writes: what the author picks is held here and
+# handed over by edited(), and the editor moves the space through the document's
+# own rule when the window is kept.
+var location_label = null
+var location_button = null
+var location_choices = []
+var move_to := {}
 # One per choice row: {label: LineEdit, destination: OptionButton, goto: String,
 # conversation: String, entry: String, entry_picker: OptionButton, mark: Label,
 # line: HBoxContainer}, in the order the choices are offered. A row leads either to
@@ -207,6 +218,7 @@ var conversation_picker = null
 var item_picker = null
 var quantity_edit = null
 var takeable_check = null
+var hidden_check = null
 # The ids a definition is picked from, as they were when the form was filled: what
 # the module defines under items and under creatures.
 var definition_ids = {"items": [], "creatures": []}
@@ -255,6 +267,10 @@ func clear() -> void:
 	actions = []
 	start_check = null
 	text_edit = null
+	location_label = null
+	location_button = null
+	location_choices = []
+	move_to = {}
 	choice_rows = []
 	choice_count = null
 	destinations = []
@@ -269,6 +285,7 @@ func clear() -> void:
 	item_picker = null
 	quantity_edit = null
 	takeable_check = null
+	hidden_check = null
 	definition_ids = {"items": [], "creatures": [], "conversations": []}
 	child_table = null
 	child_edit_button = null
@@ -343,7 +360,9 @@ func fill_location(region: Dictionary, location: Dictionary, address: Dictionary
 #	lead here and the ones this space offers, the ids a destination may name, the
 #	actions the toolset's list carries, the item and creature definitions a
 #	placement may name, the conversations a person may carry, and the entries of
-#	each conversation a choice may open. Everything the
+#	each conversation a choice may open. Where the space stands, and the locations
+#	it could be moved to, come with it too, since a space's place is the document's
+#	and not the record's: the form draws the names it is handed. Everything the
 #	regions section holds for a space is here, including the two lists §4 keeps on
 #	the space - the people standing in it and the things placed in it - each a list
 #	of doors to the placement's own window rather than a form under the table.
@@ -362,6 +381,7 @@ func fill_space(space: Dictionary, address: Dictionary, context: Dictionary) -> 
 		"The id every choice, every ChangeLocation and every script names this space by",
 		id, context.get("ids", []), id, false, "id")
 	start_check = _start_row(bool(context["is_start"]))
+	_location_row(context.get("locations", []), str(context.get("location", "")))
 	text_edit = _text_row(str(space.get("text", "")))
 	destinations = context["ids"]
 	talks = context.get("conversation_entries", {})
@@ -376,16 +396,20 @@ func fill_space(space: Dictionary, address: Dictionary, context: Dictionary) -> 
 
 
 #FUNCTION: What the author has made of the record
-#Returns: {name, description, fields, options}: the name or id as it stands typed,
-#	a named place's prose, the fields set_space takes, and the choices. A kind of
-#	place that has no such field hands back nothing for it.
-#Notes: A choice row with neither half filled in is left out - the button was
+#Returns: {name, description, fields, options, move}: the name or id as it stands
+#	typed, a named place's prose, the fields set_space takes, the choices, and the
+#	location the author has asked a space to move to ({} when they have asked for
+#	none). A kind of place that has no such field hands back nothing for it.
+#Notes: A space's `move` is not one of its fields: the document holds where a space
+#	stands, so the window hands the request to the editor, which moves the space
+#	through RegionsDocument.move_space. A choice row with neither half filled in is
+#	left out - the button was
 #	pressed and the row not used - so pressing Add choice and moving on is not a
 #	refusal. An action row with no verb picked is left out the same way. A choice
 #	with one half written, or an action with a verb and no parameters, is handed over
 #	as it stands, and the document refuses it in its own words. The rest of a choice
-#	and the rest of an action go back as they came: a `requires` the form does not
-#	draw is not this form's to drop. What the space
+#	and the rest of an action go back as they came: a key the form draws no field for
+#	is not this form's to drop. What the space
 #	holds is not read here: a
 #	placement is its own record in the session's tree, edited in its own window
 #	(placement_editor.gd), so the space's form never writes it.
@@ -400,21 +424,23 @@ func edited() -> Dictionary:
 			"text": text_edit.text,
 			"start": start_check.pressed,
 		}
+		out["move"] = move_to.duplicate()
 		for choice in choice_rows:
 			var label = _typed(choice["label"])
 			var goto = str(choice["goto"])
 			var conversation = str(choice["conversation"])
 			if label == "" and goto == "" and conversation == "":
 				continue
-			# The row draws a choice's two halves and the row it was filled from is
-			# the rest of them, so a key it does not draw - `requires`, what a
-			# choice asks of the play-through before it is offered - rides through
-			# as it came rather than coming off a choice the author only reworded.
-			# Where the row leads is this form's own, though, and stated one way:
-			# a space's id, or a talk with the entry it opens on - none, its first.
+			# The row draws a choice's two halves and what it asks, and the row it
+			# was filled from is the rest of them, so a key the form draws no field
+			# for rides through as it came rather than coming off a choice the
+			# author only reworded. What the row says and where it leads are this
+			# form's own, though, and stated one way: a space's id, or a talk with
+			# the entry it opens on - none, its first - and the condition last,
+			# which is the order the converter writes a choice in.
 			var row_option = choice["held"].duplicate(true)
 			row_option["label"] = label
-			for key in ["goto", "conversation", "entry"]:
+			for key in ["goto", "conversation", "entry", "requires"]:
 				row_option.erase(key)
 			if conversation != "":
 				row_option["conversation"] = conversation
@@ -422,6 +448,7 @@ func edited() -> Dictionary:
 					row_option["entry"] = str(choice["entry"])
 			else:
 				row_option["goto"] = goto
+			ConditionField.set_condition(row_option, choice["condition"].value())
 			out["options"].append(row_option)
 		return out
 	out["name"] = _typed(name_edit)
@@ -533,7 +560,6 @@ func _description_row(text: String, hint: String) -> TextEdit:
 	edit.size_flags_horizontal = SIZE_EXPAND_FILL
 	edit.connect("text_changed", self, "_on_changed")
 	row(self, "Description", hint).add_child(edit)
-	edit.rect_min_size = Vector2(0, _text_box_height(edit, 3))
 	_fill_passage(edit, text)
 	return edit
 
@@ -546,21 +572,8 @@ func _text_row(text: String) -> TextEdit:
 	edit.size_flags_horizontal = SIZE_EXPAND_FILL
 	edit.connect("text_changed", self, "_on_changed")
 	row(self, "Text", "What the player reads when they stand here").add_child(edit)
-	edit.rect_min_size = Vector2(0, _text_box_height(edit, 3))
 	_fill_passage(edit, text)
 	return edit
-
-
-# The height of `lines` lines in a box of the type it is drawn with: the font's own
-# height, the space the box puts between its lines, and the frame it draws them in.
-# Measured from the box once it is in the tree, so a larger type asks for a taller
-# box rather than a fixed 72 pixels.
-func _text_box_height(edit: TextEdit, lines: int) -> float:
-	var font = edit.get_font("font")
-	if font == null:
-		return TEXT_HEIGHT
-	var line = font.get_height() + edit.get_constant("line_spacing")
-	return float(line * lines) + edit.get_stylebox("normal").get_minimum_size().y
 
 
 # The parameters, one to a line: the schema holds them as a list in the order the
@@ -573,7 +586,6 @@ func _params_row(form: VBoxContainer, params) -> TextEdit:
 	edit.size_flags_horizontal = SIZE_EXPAND_FILL
 	edit.connect("text_changed", self, "_on_changed")
 	row(form, "Parameters", "What the action is given, one to a line, in the order it reads them").add_child(edit)
-	edit.rect_min_size = Vector2(0, _text_box_height(edit, 3))
 	_fill_passage(edit, PoolStringArray(_texts(params)).join("\n"))
 	return edit
 
@@ -581,43 +593,24 @@ func _params_row(form: VBoxContainer, params) -> TextEdit:
 # The app's type is put on the screens above the form when the author changes its
 # size, and every passage box measures its lines again: the font a box draws with
 # is the theme's, and the engine keeps the measurements it made with the old one.
+# (PassageBox says why the text has to go in again rather than the height being
+# asked for a second time.)
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED:
 		for edit in passages:
-			_remeasure_passage(edit)
+			if is_instance_valid(edit):
+				PassageBox.remeasure(edit)
 
 
-#FUNCTION: Put a passage in its box, measured in the font the box draws with
+#FUNCTION: Put a passage in its box, and remember the box
 #Params: the box, and what it shows
 #Returns: nothing
-#Notes: Godot 3.5 measures a line the first time it is asked how wide it is and
-#	keeps that number when a theme swaps the font underneath it. A box given its
-#	text before it joins the tree is measured in the default theme's small font,
-#	so at the app's own type it believes its lines fit: the prose runs off the
-#	right edge, the box never wraps, and neither scroll bar comes up. So the text
-#	goes in once the box is in the tree, and in again when the form hears the
-#	theme change, which is when the font it is drawn with changes - the caret is
-#	kept across that. (Godot 4 has no such cache; this would not be needed there.)
+#Notes: The box is in the tree by the time this is called, so the passage is
+#	measured in the font the form is drawn with (PassageBox). Remembering it is
+#	what lets the theme-change above measure every one of them again.
 func _fill_passage(edit: TextEdit, text: String) -> void:
-	edit.text = text
+	PassageBox.fill(edit, text)
 	passages.append(edit)
-
-
-#FUNCTION: Measure the passage boxes again
-#Params: the box
-#Returns: nothing
-#Notes: The text is put in again, which is what makes the box measure its lines
-#	in the font it is drawn with now, and the box keeps its three lines of that
-#	font; the caret is put back where it was.
-func _remeasure_passage(edit: TextEdit) -> void:
-	if not is_instance_valid(edit):
-		return
-	var caret_line = edit.cursor_get_line()
-	var caret_column = edit.cursor_get_column()
-	edit.text = edit.text
-	edit.cursor_set_line(caret_line)
-	edit.cursor_set_column(caret_column)
-	edit.rect_min_size = Vector2(0, _text_box_height(edit, 3))
 
 
 # The actions: a heading with the count and the button that adds one, then a row
@@ -638,12 +631,13 @@ func _actions_row(space: Dictionary, context: Dictionary) -> void:
 	_refresh_action_count()
 
 
-# One action row: what the action does, and what it is given. A block of its own
-# rather than one line, because the parameters are a list and a list is a box of
-# lines - and two actions in a room are two blocks, read down rather than across.
+# One action row: what the action does, what it is given, and what it asks before
+# it runs. A block of its own rather than one line, because the parameters are a
+# list and a list is a box of lines - and two actions in a room are two blocks, read
+# down rather than across.
 #	`held` is the action this row was filled from, which the row keeps so that a key
-#	it does not draw - `requires`, the condition the action runs under - goes back as
-#	it came (edited()). A row the author adds holds nothing.
+# it draws no field for goes back as it came (edited()). A row the author adds holds
+# nothing.
 func _add_action_row(action: String, params, context: Dictionary, held = {}) -> Dictionary:
 	var block = VBoxContainer.new()
 	block.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -661,10 +655,15 @@ func _add_action_row(action: String, params, context: Dictionary, held = {}) -> 
 	verb_row.add_child(picker)
 	verb_row.add_child(remove)
 	var edit = _params_row(block, params)
+	var condition = ConditionField.new(ConditionField.condition_of(held), FIELD_WIDTH, "Condition",
+		"What the action asks of the play-through before it runs")
+	condition.connect("changed", self, "_on_changed")
+	block.add_child(condition)
 	# What the row was filled from, so the keys it does not draw go back as they came
 	# rather than being dropped by an action the author only reworded.
 	var kept = held.duplicate(true) if typeof(held) == TYPE_DICTIONARY else {}
-	var entry = {"action": picker, "params": edit, "line": block, "held": kept}
+	var entry = {"action": picker, "params": edit, "condition": condition,
+		"line": block, "held": kept}
 	action_rows.append(entry)
 	remove.connect("pressed", self, "_on_remove_action", [entry])
 	_refresh_action_count()
@@ -699,6 +698,50 @@ func _start_row(is_start: bool) -> CheckBox:
 	return check
 
 
+#FUNCTION: Where the space stands, and the way to move it somewhere else
+#Params: the locations it could stand in, and the name of the one it is in
+#Notes: The row is not a field: which region and location hold a space is the
+#	document's structure, and the record states no such thing, so nothing here is
+#	written into the space. It reads where the space stands and opens a list of the
+#	document's locations - a place is named by its region and its name, which is how
+#	a ChangeLocation names one too - and what the author picks is handed to the
+#	editor, which moves the space with everything placed in it when the window is
+#	kept. The location the space already stands in is shown in the list, ticked and
+#	unpickable, so that the list says where the space is as well as where it could
+#	go. A menu rather than a second dialog: the row is a line like any other, and
+#	the whole answer fits in it.
+func _location_row(choices: Array, here: String) -> void:
+	var line_row = row(self, "Location",
+		"The region and location the space stands in - the way a ChangeLocation names it")
+	location_label = value(line_row, here, "Where the space stands in the document")
+	location_button = MenuButton.new()
+	location_button.text = "Move..."
+	location_button.hint_tooltip = "Moves the space, and everything placed in it, to another location"
+	line_row.add_child(location_button)
+	location_choices = choices
+	var popup = location_button.get_popup()
+	popup.clear()
+	for index in range(choices.size()):
+		var choice = choices[index]
+		popup.add_item(str(choice["label"]), index)
+		popup.set_item_metadata(index, choice["at"])
+		popup.set_item_disabled(index, bool(choice["here"]))
+		popup.set_item_checked(index, bool(choice["here"]))
+	popup.connect("id_pressed", self, "_on_location_picked")
+
+
+# The location the author has asked for: the label reads it back, so a window
+# holds where the space is going as well as where it is until it is kept.
+func _on_location_picked(index: int) -> void:
+	var popup = location_button.get_popup()
+	var chosen = popup.get_item_metadata(index)
+	if typeof(chosen) != TYPE_DICTIONARY:
+		return
+	move_to = chosen.duplicate()
+	location_label.text = str(popup.get_item_text(index))
+	_on_changed()
+
+
 # The choices: a heading with the count and the button that adds one, then a row
 # each - what it says, where it goes, and the button that takes it out. The order
 # is the order the player is offered them in, so the rows are in document order.
@@ -720,22 +763,29 @@ func _choices_row(space: Dictionary, context: Dictionary) -> void:
 	call_deferred("_fit_columns")
 
 
-# One choice row. The destination is picked rather than typed: it is the id of a
-# space, and a typo in it is a module the game will not load. It is drawn as a
-# picker rather than as a word - an option field, its text left-aligned with the
-# arrow that says a list opens from it - so the row says what it is before it is
-# clicked.
-#	`held` is the option this row was filled from, which the row keeps so that a
-# key it does not draw - `requires`, what the choice asks of the play-through
-# before it is offered - goes back as it came (edited()). A row the author adds
-# holds nothing.
+# One choice row: what it says, where it goes, the button that takes it out, and
+# the condition it is offered under. The destination is picked rather than typed: it
+# is the id of a space, and a typo in it is a module the game will not load. It is
+# drawn as a picker rather than as a word - an option field, its text left-aligned
+# with the arrow that says a list opens from it - so the row says what it is before
+# it is clicked.
+#	A block of its own rather than one line, so that what the choice asks stands
+# under it and the rows of a list are read down rather than across; the condition
+# is set in under the words, where the choice's own label stands, so a list of
+# three openings to the same talk is told apart by reading down it.
+#	`held` is the option this row was filled from, which the row keeps so that a key
+# it does not draw goes back as it came (edited()). A row the author adds holds
+# nothing.
 func _add_choice(label: String, goto: String, context: Dictionary, held = {}) -> Dictionary:
+	var block = VBoxContainer.new()
+	block.size_flags_horizontal = SIZE_EXPAND_FILL
+	add_child(block)
 	var line_row = HBoxContainer.new()
 	line_row.size_flags_horizontal = SIZE_EXPAND_FILL
+	block.add_child(line_row)
 	var spacer = Control.new()
 	spacer.rect_min_size = Vector2(INDENT, 0)
 	line_row.add_child(spacer)
-	add_child(line_row)
 	var label_edit = LineEdit.new()
 	label_edit.text = label
 	label_edit.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -774,11 +824,18 @@ func _add_choice(label: String, goto: String, context: Dictionary, held = {}) ->
 	# What the row was filled from, so the keys it does not draw go back as they
 	# came rather than being dropped by a reworded choice.
 	var kept = held.duplicate(true) if typeof(held) == TYPE_DICTIONARY else {}
+	# What the choice asks before it is offered, drawn where the choice's own words
+	# stand: the form's name column is not filled in, so the words are set in under
+	# the label rather than beside it.
+	var condition = ConditionField.new(ConditionField.condition_of(kept), INDENT, "",
+		"What the choice asks of the play-through before it is offered")
+	condition.connect("changed", self, "_on_changed")
+	block.add_child(condition)
 	var choice = {"label": label_edit, "destination": destination, "goto": goto,
 		"conversation": str(kept.get("conversation", "")),
 		"entry": str(kept.get("entry", "")),
-		"entry_picker": entry_picker, "mark": mark,
-		"open": open, "line": line_row, "held": kept}
+		"entry_picker": entry_picker, "mark": mark, "condition": condition,
+		"open": open, "line": block, "held": kept}
 	choice_rows.append(choice)
 	# The entry picker is fitted like a definition picker: as wide as the words its
 	# own menu holds, and no wider than a third of the row.
@@ -1375,6 +1432,7 @@ func fill_placement(placement_kind: String, record: Dictionary, address: Diction
 		conversation_picker = _picker(row(self, "Conversation",
 			"The conversation this person carries, by the resref its spaces are named by"),
 			"conversations", _string_or(record, "conversation", ""))
+		hidden_check = _hidden_row(bool(record.get("hidden", false)))
 		_placement_list_rows("Kit", "thing", "Something this person starts holding",
 			"Nothing carried yet - press Add thing to give them something",
 			_objects_of(record, "provisions"), path + ["provisions"])
@@ -1413,6 +1471,8 @@ func placement_edited() -> Dictionary:
 			fields["name"] = named
 		if conversation != "":
 			fields["conversation"] = conversation
+		if hidden_check != null and hidden_check.pressed:
+			fields["hidden"] = true
 	elif kind == "thing":
 		fields["id"] = str(item_picker["id"])
 		var quantity = _typed(quantity_edit)
@@ -1544,6 +1604,24 @@ func _takeable_row(value: bool) -> CheckBox:
 		"on what the module says is a player's to carry")
 	check.connect("toggled", self, "_on_changed")
 	row(self, "Takeable", "Whether a player may carry this thing off").add_child(check)
+	return check
+
+
+# Whether the room names this person among the people standing here: a box, and
+# nothing where it is unticked (ModuleSchemas.md §4, `hidden`). They are standing
+# here all the same - their talk is still offered, a talk with them still begins,
+# and a condition asking for them by `occupant` still holds - so the box is about
+# what the room says and not about who is present. The converted module's own
+# answer is on it: Ariel's spawn script makes her permanently invisible, and the
+# source's own notice script has her speak before she is seen.
+func _hidden_row(value: bool) -> CheckBox:
+	var check = CheckBox.new()
+	check.text = "Not named among the people here"
+	check.pressed = value
+	check.hint_tooltip = ("Ticked, the room's own lines say nothing about them; their talk " +
+		"is still offered and a condition asking for them still holds")
+	check.connect("toggled", self, "_on_changed")
+	row(self, "Hidden", "Whether the room names this person among the people here").add_child(check)
 	return check
 
 
@@ -1702,11 +1780,13 @@ func _typed(edit) -> String:
 
 
 # The actions as the document holds them, in the order the rows stand: a list of
-# {action, action_params}, each with whatever else it was filled from - a
-# `requires` - put back as it came. A row whose picker says no action is left out,
-# the way a choice row with neither half filled in is: the button was pressed and
-# the row not used. A row with a verb and no parameters is handed over as it
-# stands, and the document refuses it in its own words.
+# {action, action_params}, each with what its condition asks and the rest of what
+# it was filled from put back as it came. A row whose picker says no action is left
+# out, the way a choice row with neither half filled in is: the button was pressed
+# and the row not used. A row with a verb and no parameters is handed over as it
+# stands, and the document refuses it in its own words. A condition asking nothing
+# is left out of the record rather than written empty, so an action that asks
+# nothing reads as one.
 func _actions_value() -> Array:
 	var out = []
 	for entry in action_rows:
@@ -1716,6 +1796,7 @@ func _actions_value() -> Array:
 		var action = entry["held"].duplicate(true)
 		action["action"] = verb
 		action["action_params"] = _lines_of(entry["params"])
+		ConditionField.set_condition(action, entry["condition"].value())
 		out.append(action)
 	return out
 

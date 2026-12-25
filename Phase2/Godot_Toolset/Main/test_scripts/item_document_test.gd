@@ -446,7 +446,7 @@ func _run() -> void:
 	]}
 	people["conversations"] = {"conversation_definitions": [
 		{"id": "guard_talk", "entries": [
-			{"id": "guard_talk_e00", "text": "", "options": [{"label": "Farewell."}]}]},
+			{"id": "e00", "text": "", "options": [{"label": "Farewell."}]}]},
 	]}
 	people["regions"] = [{
 		"name": "Realm",
@@ -604,7 +604,7 @@ func _run() -> void:
 	# is a record in the conversations section, and this is guard_talk's one entry.
 	first_people["conversations"] = {"conversation_definitions": [
 		{"id": "guard_talk", "entries": [
-			{"id": "guard_talk_e00", "text": "", "options": [{"label": "Farewell."}]}]}]}
+			{"id": "e00", "text": "", "options": [{"label": "Farewell."}]}]}]}
 	var people_save = api.save_path(CREATURES_PATH, api.empty_document(), "", first_people,
 		["creatures"])
 	_check(people_save.ok, "a document whose only change is a creature saves")

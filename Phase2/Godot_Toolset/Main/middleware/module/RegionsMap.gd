@@ -21,10 +21,9 @@
 #	nothing about reachability for a file that has errors, and a canvas has to mark
 #	its cards for a file the author is still repairing.
 #	A choice that starts a conversation is no wire either: its entries are played
-#	beside the offering space, in that space's own location, so there is no card to
-#	point at. The card's row says "Talk: <resref>" and is marked when the document
-#	holds no such conversation (the one-location rule keeps the entries in one
-#	place; RegionsDocument._offered_from_errors).
+#	beside the offering space, in each room that offers the talk, so there is no
+#	card to point at. The card's row says "Talk: <resref>" and is marked when the
+#	document holds no such conversation (RegionsDocument._offered_from_errors).
 #	This is its own file rather than two more methods on RegionsDocument, which is
 #	at its public-method cap; it reads that class rather than the document shape,
 #	so the rule for what a space holds and who a goto resolves to stays in one

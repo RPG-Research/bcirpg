@@ -180,6 +180,16 @@ const NOTHING_LEFT := "There is nothing left of %s."
 #	on a stat nothing applies yet. Said plainly, because the alternative is
 #	pretending the thing did something (#128's tail).
 const NOT_RESOLVED := "You %s %s. Nothing is resolved yet."
+#And where the use asks something the play does not meet: the chest that wants a
+#	key the character is not carrying. A use states its condition and the game
+#	reads it before anything else about the verb (Game.show_verb), so a gated use
+#	is refused on the same terms whichever verb it is - and the verb is still
+#	offered, because a locked chest a player is told about is better play than a
+#	chest with no way to touch it, and it is what the original's engine said. The
+#	module's own words for the refusal would be a field on a use the format does
+#	not have, so the game says its line, as it does at every other use the module
+#	wrote no words for.
+const CANNOT := "You cannot %s %s."
 
 #What the game adds to the room when the play-through's hit points are gone: the
 #	state itself and nothing more, in the room's own voice and after the room's
@@ -273,6 +283,17 @@ var instance_counter = 0
 #	leaves this as it was, so the verbs on it still act on the things of the page
 #	the player came from.
 var current_holder = {}
+
+#Name: said_here
+#Use: [{name, line}] for what somebody said as the play walked into the room it
+#	is standing in, in the order they said it. A module states it as a Speak
+#	action, which is a person the module places saying a line the author wrote
+#	(Game._run_action), and the room's words end with it (ModuleText.said_lines).
+#	The name is resolved when the line is spoken, so a line stays attributed to
+#	whoever said it even after they have gone. Emptied by each arrival and read
+#	out of once, because what was said was said at that moment and a room shown
+#	again is not an arrival (Game.change_node, Game.show_space).
+var said_here = []
 
 #Name: loaded_module
 #Use: {id, path, version} of the module document this game is playing, written
@@ -818,7 +839,14 @@ func runJSON_NodeBuilder(module_file_path:String)->Array:
 	var start = nodeArray_JSON[0]
 	var location = _location_holding(start)
 	_set_place(_region_holding(location), location, nodeArray_JSON)
-	show_space(start)
+	#The space a play-through opens on is arrived at rather than merely drawn, so
+	#	what its own actions do happens before the room is said - a module whose
+	#	opening room has somebody greet the player says so. It is the same arrival
+	#	every later one is (change_node), which is why it is that function here
+	#	and not a second copy of it: the character's own state is started by the
+	#	caller afterwards, and an opening space's actions are the play-through's
+	#	(the flags it sets, the people it moves) rather than the character's.
+	change_node(start.locale_name)
 	return nodeArray_JSON
 
 
@@ -1460,6 +1488,50 @@ func _take(holder: Dictionary, definition_id: String) -> String:
 	return TAKEN % ModuleText.thing_name(definition_id, loaded_items)
 
 
+#FUNCTION: Put a thing the module holds into the character's hands
+#Params: the id of the definition the thing is made from
+#Returns: Nothing; a definition the module does not hold is reported and nothing
+#	is given
+#Notes: A thing handed over rather than picked up, which is what the original's
+#	own scripts do with GiveItem and what a converted line the author wrote but
+#	never scripted comes to (the converter's GIVEN_BY_THE_WORDS). The record is
+#	made here and not taken from anywhere, so it arrives on the character the way
+#	a thing taken off a floor does - the same carried record, the same id and
+#	snapshot (Game._carried_record) - and what a save writes and what a `carries`
+#	condition asks after do not depend on how the thing was come by. A thing the
+#	character already has is given again: two of a thing is two records, which is
+#	what two of a thing taken off a floor is too.
+func _give_thing(definition_id: String) -> void:
+	if _item_definition(definition_id).empty():
+		push_warning("GiveThing: this module holds no definition '%s'." % definition_id)
+		return
+	_inventory().append(_carried_record({"definition_id": definition_id}))
+
+
+#FUNCTION: Somebody says a line as the play walks into the room
+#Params: who - the id the module placed the person under
+#	line - the words, as the author wrote them
+#	space - the room the play is arriving in
+#Returns: Nothing; the line is recorded for the room's own words to end with
+#Notes: The name is resolved now rather than when the room is drawn, so a line
+#	stays attributed to whoever said it even after they have left: a person a
+#	script moves out in the same breath as they speak is still named as the
+#	speaker. The name is the one the room would have used for them
+#	(ModuleText.person_name), and a speaker the room does not hold - which a
+#	module may state, a person being somewhere the play has not been placed - is
+#	named by the id the module placed them under, rather than left unattributed.
+#	Read out by ModuleText.said_lines and emptied by the next arrival
+#	(Game.change_node, Game.show_space).
+func _say_line(who: String, line: String, space: Locale) -> void:
+	var name_text = who
+	var person = _occupant_record(space, who)
+	if person != null:
+		var shown = ModuleText.person_name(person, loaded_creatures)
+		if shown != "":
+			name_text = shown
+	said_here.append({"name": name_text, "line": line})
+
+
 #FUNCTION: Put down what the character is carrying
 #Params: the holder the page is on, and the id of the definition the player named
 #Returns: what to say, or "" where they carry no such thing
@@ -1521,6 +1593,38 @@ func _worn_capabilities() -> Array:
 		caps = caps + ItemProjection.project(_item_definition(definition_id),
 			record, pSingleton.pc)
 	return caps
+
+
+#FUNCTION: Whether a thing's use may be taken up at all
+#Params: item_id - the id of the definition the thing was placed from
+#	verb_id - which verb, the id the use is stated under
+#Returns: true where the use states no condition, or the condition holds
+#Notes: A use may ask something of the play before it is answered - the chest
+#	that wants a key - and this is the one place that is read, at the top of
+#	show_verb and before any verb is answered. Read once so a gated use is
+#	refused on the same terms whichever verb it is, and read by the same reader a
+#	choice and an arrival action are read by (_requires_holds), so a module
+#	cannot come to disagree with itself about what it asks. A verb the definition
+#	does not state is not a use and asks nothing: the game's own verbs - take,
+#	drop, equip, look - are the game's and are never gated.
+func _use_holds(item_id: String, verb_id: String) -> bool:
+	var use = ModuleText.use_of(item_id, verb_id, loaded_items)
+	if use.empty():
+		return true
+	return _requires_holds(current_space, use.get("requires"), _here_was_visited())
+
+
+#FUNCTION: Whether the room the play is standing in has been shown before
+#Params: none
+#Returns: the current space's own mark, or false where there is no room at all
+#Notes: The mark an arrival's `visited` condition is read against, for the one
+#	other reader that can ask it (Game._use_holds): a use is pressed from a room
+#	the play is already standing in, so the answer is the room's own - and a
+#	thing carried into a page that is not a room asks nothing about one.
+func _here_was_visited() -> bool:
+	if current_space == null:
+		return false
+	return bool(current_space.visited)
 
 
 #FUNCTION: Ask a carried thing to do one of the things it can be asked to do
@@ -1777,6 +1881,12 @@ func show_space(space: Locale) -> void:
 	#	words: the room still says what is here and what it offers, and the game's
 	#	last word is the state the play is in (DEAD_LINE).
 	var words = space_text(space)
+	#What was said as the play walked in belongs to that arrival and is said
+	#	once: the room is read out of it here and the record emptied, so a room
+	#	rendered again without an arrival - a talk ending, a save restored, the
+	#	room shown over itself - does not say it a second time (said_here,
+	#	change_node).
+	said_here = []
 	if character_is_dead():
 		words = words + "\n" + DEAD_LINE
 	create_response(words)
@@ -1867,12 +1977,20 @@ func _option_offered(space: Locale, index: int) -> bool:
 #	`{visited: true}` is what a room does to somebody who has been here before.
 #	A condition that is not an object, and a space whose options carry no
 #	condition at all, ask nothing and always hold.
+#	`carries` asks the other way about - not what is in the room but what the
+#	character has in hand, which is what a converted script asking HasItem comes
+#	to. It is read off the inventory by the same two readers everything else
+#	finds a carried thing by, so a thing the play is carrying is one wherever it
+#	is looked for, and a condition is answered the same way whether the thing was
+#	taken from a room, out of a chest, or handed over by an action.
 func _requires_holds(space: Locale, requires, was_visited: bool) -> bool:
 	if typeof(requires) != TYPE_DICTIONARY:
 		return true
 	if requires.has("visited") and bool(requires["visited"]) != was_visited:
 		return false
 	if requires.has("occupant") and not _person_is_here(space, str(requires["occupant"])):
+		return false
+	if requires.has("carries") and _row_named(_inventory(), str(requires["carries"])).empty():
 		return false
 	if requires.has("flag"):
 		return _flag_value(str(requires["flag"])) == int(requires.get("is", 0))
@@ -1904,7 +2022,11 @@ func _person_is_here(space: Locale, id: String) -> bool:
 #Notes: The one place a person's record is looked up in a space, so what a
 #	condition asks and what a move moves cannot come to disagree.
 func _occupant_record(space: Locale, id: String):
-	if typeof(space.occupants) != TYPE_ARRAY:
+	#A room that is not there holds nobody: a condition can be read where the play
+	#	is not standing in a space at all (Game._use_holds, a use pressed from a
+	#	page that is not a room), and the answer for one is the answer for a room
+	#	with nobody in it.
+	if space == null or typeof(space.occupants) != TYPE_ARRAY:
 		return null
 	for person in space.occupants:
 		if typeof(person) == TYPE_DICTIONARY and str(person.get("id", "")) == id:
@@ -2035,6 +2157,17 @@ func show_thing(item_id: String) -> void:
 #	which is nothing yet (ScriptsAndState.md §5, #128). The button that reached
 #	here named both, so the line names them again and nothing else.
 func show_verb(item_id: String, verb_id: String) -> void:
+	#A use the module gated is read here, once, before the verb is answered at
+	#	all: the same check the room makes before it offers a choice, so a thing
+	#	that wants a key says so whichever verb was pressed and a container it
+	#	cannot be opened is not opened into either. The verb was offered and is
+	#	answered - with what the game says about not being able to (CANNOT).
+	if not _use_holds(item_id, verb_id):
+		create_response(CANNOT % [verb_id, ModuleText.thing_name(item_id, loaded_items)])
+		clear_prior_options()
+		create_option(BACK_LABEL, BACK_TOKEN)
+		focus_first_option()
+		return
 	if verb_id == ModuleText.OPEN_VERB and _holds_something(item_id):
 		show_contents(item_id)
 		return
@@ -2132,7 +2265,8 @@ func _holds_something(item_id: String) -> bool:
 #	floor is not read out again and a thing put down is (_shown_provisions).
 func space_text(space: Locale) -> String:
 	return ModuleText.space_text(space.locale_description, space.occupants,
-		_shown_provisions(_holder_of_room(space)), loaded_creatures, loaded_items)
+		_shown_provisions(_holder_of_room(space)), loaded_creatures, loaded_items,
+		said_here)
 
 
 #FUNCTION: Write the game's own save
@@ -2622,6 +2756,11 @@ func change_node(destinationNode: String, _destinationParams: Array = []) -> voi
 	#	true. A dead character never reaches this - the guard above shows the room
 	#	and returns - so no action of a space is run for them.
 	var was_visited = target_Locale.visited
+	#What was said in the room the play is leaving is not this arrival's, so the
+	#	record starts empty: an arrival whose own action takes the screen - a talk
+	#	begun as the player walks in - leaves nothing behind for the room to say
+	#	later, when it is shown again without an arrival.
+	said_here = []
 	var done = _run_actions(target_Locale, was_visited)
 	#The room is shown only where the actions left the screen to it: an action
 	#	that drew its own screen has already said what the arrival is, and showing
@@ -2767,6 +2906,17 @@ func _run_action(space: Locale, action: String, params: Array) -> int:
 	elif action == "StartConversation" && params.size() >= 2:
 		_start_conversation(params, space)
 		return ACTION_TOOK_SCREEN
+	#The two that are said rather than done, and both stand where ShowText would:
+	#	what the play carries and what was said are read on the screen the room
+	#	draws next, which is where the change is seen. Giving a thing is the one
+	#	action whose effect is on the character rather than on the room, and it is
+	#	put in the character's hands the way a thing taken off a floor is.
+	elif action == "GiveThing" && params.size() >= 1:
+		_give_thing(str(params[0]))
+		return ACTION_SHOWS_ROOM
+	elif action == "Speak" && params.size() >= 2:
+		_say_line(str(params[0]), str(params[1]), space)
+		return ACTION_SHOWS_ROOM
 	#Conflict actions (d20 conflict system, see gamePlay/conflict/):
 	elif action == "StartSimpleConflict":
 		_start_conflict(Simple_Conflict_Source, space)
@@ -2881,11 +3031,11 @@ func _spawn_person(params: Array, into) -> void:
 #	change_node sets for any talk entered from a space that is not of it) and
 #	every entry of it behaves as it does anywhere else.
 #	A conversation offered from more than one location has a room in each, and
-#	the room this is run in decides which copy of the entries is meant - the
-#	entry id the module states is qualified by what this room holds
-#	(Locale.talk_prefixes, ModuleDocument._build_location), the way a choice's
-#	entry is. In the room the conversation calls home the prefix is "" and the
-#	id is the module's own.
+#	the room this is run in decides which copy of the entries is meant: the entry
+#	the module states is its conversation's own, and what this room holds
+#	qualifies the name the loader built from it (ModuleDocument.entry_space_name,
+#	Locale.talk_prefixes) - the way a choice's entry is. In the room the
+#	conversation calls home the qualifier is "".
 func _start_conversation(params: Array, space: Locale) -> void:
 	var conversation = str(params[0])
 	var entry = str(params[1])
@@ -2896,7 +3046,7 @@ func _start_conversation(params: Array, space: Locale) -> void:
 	if space != null:
 		prefix = str(space.talk_prefixes.get(conversation, ""))
 	show_space(space)
-	change_node(prefix + entry)
+	change_node(ModuleDocument.entry_space_name(conversation, entry, prefix))
 
 
 #FUNCTION: Take a person out of the module by their death

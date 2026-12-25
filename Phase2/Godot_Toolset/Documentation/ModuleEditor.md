@@ -406,10 +406,14 @@ space by id.
 and an occupant placement carry `conversation` by the resref of a dialogue, and the module holds
 the dialogue as a record of its own in the conversations section: `middleware/module/
 Conversations.gd` reads that section in one place — the resrefs a document holds, the entries of
-one, where its first entry sits — and `middleware/module/ConversationsDocument.gd` owns and
-validates it, rewriting a rename through every reference. A space's choice names a conversation
-rather than a space, in `conversation` with an optional `entry`; the old space-backed reading
-(the converter's `<location-slug>__<resref>_eNN` entry ids, each entry space naming its own
+one, where its first entry sits, and the name the game plays an entry under — and
+`middleware/module/ConversationsDocument.gd` owns and validates it, rewriting a rename through
+every reference to the record — a space's choice, a person — while the entries' ids are the
+conversation's own (`eNN` as the converter writes them): the name the game addresses an entry space
+by is the resref and the id joined (`Conversations.entry_space_name`, `<resref>_<id>`), so a rename
+moves those names and touches no id, no `goto` and no choice's `entry`. A space's choice names a
+conversation rather than a space, in `conversation` with an optional `entry`; the old space-backed
+reading (the converter's `<location-slug>__<resref>_eNN` entry ids, each entry space naming its own
 `conversation`) is gone, with no compatibility path, because no shipped module holds one. Both
 fields are therefore picked from the conversations the document holds rather than typed, and each
 picker carries a small **Open** button that follows the reference to the conversation window
@@ -426,6 +430,63 @@ creature placement carries Open to that definition's own window — the same sce
 module tree's rows use, so a record is one window whichever door asked. Each says the same two
 things: what the document holds is offered, and a name it does not is kept, marked "not in the
 module", and left with Open disabled.
+
+**A condition is drawn on the row that asks one.** Every row that can ask something — a space's
+action, a space's choice, an entry's action, an entry's reply, and an item's use — draws what it asks
+(`user_interface/condition_field.gd`), so the camp's four arrivals and the beach hub's three "Talk
+to Sebastian" rows are told apart on the screen rather than by opening the file, and a row taken out
+and added again can be given its condition back rather than losing it. One control serves all five,
+so what a condition may ask for is the same in every window that asks it and the words under a row
+cannot drift from the fields behind them. The row is a line: the name at the form's own column width
+(`place_form.FIELD_WIDTH`, 180 in the place window, 90 in the conversation window, 120 in the item
+wizard) and a button
+whose text is the condition in words. The button is the way in — pressing it shows the fields under
+the words, pressing it again puts them away — which is what lets a list of choices be read down for
+which of them are guarded: a row that asks nothing is one line saying `always`, where a row that set
+out its fields would be several lines of mostly empty ones. The fields are `Who is here` (a tag,
+blank for anyone), `Carrying` (the id of a thing definition the module holds, blank for nothing),
+`Shown before` (asked nothing, only on a first arrival, only on a later arrival)
+and `Flags`, a line each of flag, `is` and the button that takes the test out, behind `Add test`.
+The words are the whole of the condition read back, in the order the fields are read: `on a first
+arrival, while p1D10Sebastian is here, if iGoneToBoat is 1`, and `if iGoneToBoat is 0 and
+iTalkedToSebastian is 0` where it asks the flags two things at once. What is written back is written
+the converter's way (`Phase2/Tools/nwn_to_module.py::_a_condition`): one test as `flag` with `is` and
+several as `flags`, the person as `occupant`, the thing carried as `carries` and the shown-before
+test as `visited`, each only where
+it is asked, so a converted module's condition goes back into the file in the spelling it came in and
+a conversion stays a no-op. A row that asks nothing writes nothing: the value is the empty
+dictionary, which erases `requires` rather than writing it empty, the way an empty list erases its own
+key. `requires` had been one of the keys the two forms' headers said they do not draw, and both
+headers are corrected; what still rides through undrawn is what neither form draws, such as an action
+block's keys the toolset's list does not carry.
+
+**Three fields the forms did not draw are drawn where the record that owns them is typed.** A
+person's `description` is a passage box in the creature window beside the name — the same box a
+space's prose and a region's description are typed in (`PassageBox`) — written as the document spells
+it, `{default, overrides[]}` with the file's overrides kept, and erased when the box is left empty
+and the record states no overrides: the default is the words for a reader who named no genre, so a
+record with none is a record with no description rather than one with an empty one. A person's
+`fight` is a `Fight` section, drawn only where the module states one: `Add fight` presses a block
+into being, `Remove` takes it out, `Hit points` and `Gives up at` are numbers, and the capability
+rows are the ones the record states, in the order it states them, with `Add capability` picking from
+the play's own thirteen ids (`middleware/capabilities/GameCapabilities.gd`, which spells them once).
+A capability the file does not name is not invented, because a score of 0 and a score the module
+never wrote are two different things, and a module that says nothing about a person is one the game's
+own opponent stands in for. `as_written` stays undrawn — the source's own numbers, kept for a reader
+comparing the two files rather than for an author to set — and a `Gives up at` box left empty writes
+no `yields_at` at all, since that and 0 are one thing to the game and the absent key is what a person
+who fights to none is written as. Where a space stands is a `Location` row in the space's own window:
+what names the place it stands in, and a `Move…` button whose menu is every location the module
+holds, read in document order as "Region / Location", with the space's own place ticked and
+unpickable. The move is not a field of the record — a space's place is the document's and no key
+states it — so the form hands the request to the editor, which performs `RegionsDocument.move_space`
+when the window is kept, and `_settle` then recomputes the window's key, title and home address from
+the record: the window that was keyed by "Island / Boat_001" is keyed by "Dock / Boat_001" after the
+move. What a move has to follow is inside the document: a choice names a space by id wherever it
+stands, so every `goto` that named it is unchanged, while a `ChangeLocation` names its destination a
+place at a time — region, then location, then space, and the game looks for the space inside the
+location it was given — so the landings that meant this space have two of their three names rewritten
+with it (q11).
 
 **A save of one section is not refused by another section's problems.** That came out of driving the
 window: `RegionsDocument.save_path` checked the regions rules and then handed the document to
@@ -686,23 +747,33 @@ than repairing one:
   regions are broken is still refused by name), and a merge where another writer changed `items`
   while this one changed `regions`, and a region's and a location's description written with the
   name while a space's is refused, a rename following the choices that name the place — one in the
-  same location and one that crosses to another — and a person carrying a conversation the document
-  holds no entry for warned about rather than refused — 312 checks;
+  same location and one that crosses to another, a move taking the landing that named the space with
+  it to the place it stands in now while a landing that named it somewhere else is left as written —
+  and a person carrying a conversation the document holds no entry for warned about rather than
+  refused — 332 checks;
 - a `conversations_test` for the section's reader and its owner (`middleware/module/
   Conversations.gd`, `ConversationsDocument.gd`): the resrefs in document order and each once,
-  a definition's entries and where its first entry sits, a conversation created with one entry and
-  one way out, renamed with its entries' ids and every reference — a space's choice, a person, the
-  creature definition behind them, and another conversation's reply — following the name, and
-  removed only where nothing still names it; an entry list written through `set_entries` and
-  refused where it names an entry a reply
-  still leads to, a reply that leads nowhere, an id another conversation or a space holds, and the
-  one-location rule; and a document with no conversations making no objection while a malformed
-  section is refused by name — the count the suite prints;
+  a definition's entries and where its first entry sits, the name the game plays an entry space
+  under built from the resref and the entry's own id, a conversation created with one entry and
+  one way out, renamed with every reference to the record — a space's choice, a person, the
+  creature definition behind them — following the name while its entries' ids, the reply gotos
+  and the choices' `entry` fields are left as they were, and removed only where nothing still
+  names it; an entry list written through `set_entries` and refused where it names an entry a
+  reply still leads to, a reply that leads nowhere, an entry whose played name is already a
+  space's or another conversation's entry's, and an id minted as the first number its own
+  conversation does not use even where another conversation holds it while a space of that name
+  makes the number be passed over; a rename refused where the names its entries would take are a
+  space's or another conversation's, leaving the record as the file had it; and a document with no
+  conversations making no objection while a malformed section is refused by name — the count the
+  suite prints;
 - a `conversations_editor_test` for the list and the conversation window
   (`screens/conversations_editor`): a row per record from the section, Edit and a double-click as
-  doors into the record rather than forms, Add making a playable record and opening it, Rename
-  moving every reference with the name — the replies inside the conversation, a talk choice and a
-  person — and Remove refused while something still names the record; the conversation window
+  doors into the record rather than forms, Add making a playable record and opening it — each new
+  conversation's entries minted from `e00` whatever the conversations beside it hold, the id row
+  reading that id with the space the game plays it as in its hint (`watchtalk_e00`) — Rename
+  moving every reference to the record with the name — a talk choice and a person — while the
+  entries' ids, the replies' gotos and the choice's `entry` are left as they were, and Remove
+  refused while something still names the record; the conversation window
   filling its form from an entry, keeping what is typed into the tree (`set_entries`) rather than
   the file, adding and removing entries and replies, refusing a reply that leads nowhere,
   following a rename onto its own key and title, and closing when the record is taken away under
@@ -725,7 +796,7 @@ than repairing one:
   refuses it; the app's File > Save writing the file and reading it back with the marker down; a
   module whose `items` are missing what the items schema wants still saved with the bar saying how
   many problems it left standing in the rest of the document; and closing with edits held — asked
-  first, then written by the question's own button — 168 checks;
+  first, then written by the question's own button — 173 checks;
 - a `place_editor_test` for the place window on its own, opened the way both doors open it: the
   title, status bar and the absence of a Save button for each kind; a draft typed, the close
   question asked and each of its three answers; a rename rekeying the window, retitling it and
@@ -743,9 +814,16 @@ than repairing one:
   erased, a person's conversation picked from the document's conversations, marked when the file
   names one it does not hold, and opened in the conversation's own window, an item placement
   opening the item's window, a person with no creature refused by name, and a region's and a
-  location's description typed and kept beside the name; every reference picker carrying Open to
+  location's description typed and kept beside the name; a condition drawn on an action row and on a
+  choice row and read back off them — the camp's own three shapes, one test spelled `flag` with `is`
+  and two spelled `flags`, the words a row reads while it is collapsed, several actions keeping their
+  order across a keep, a row taken out and added again given a condition back, and a condition
+  cleared erasing the key; the move — the row saying where the space stands, the menu listing every
+  location in document order with the space's own place ticked and unpickable, and a move to another
+  location landing on keep, leaving the window keyed, titled and addressed on the space's new place
+  with the choice that named it unchanged; every reference picker carrying Open to
   what it names — a choice's destination to its space, an item or a creature placement to that
-  definition's window — and a name the document holds nothing for marked with Open disabled — 204
+  definition's window — and a name the document holds nothing for marked with Open disabled — 285
   checks;
 - a `placement_editor_test` for the one window a person or a thing is typed in, opened the way
   both doors open it: the keys and titles both doors compute; a person read into the form by tag,
@@ -757,7 +835,7 @@ than repairing one:
   window's path and key without moving the record, and a record removed elsewhere closing the
   window; a stale address closing it; the same record asked for twice keeping the author's typing;
   the kit's Add opening the new thing's window; the conversation and item doors; and no module, or
-  a file that cannot be read, said on the bar — 78 checks;
+  a file that cannot be read, said on the bar — 87 checks;
 - `item_session_test`'s regions half: a save through `save_regions` claiming only that section, the
   regions rules in the frame's fresh-fault comparison (a fault the run introduced refusing the
   write, a fault the file carried tolerated), and a placement that names no definition in the
@@ -773,7 +851,7 @@ than repairing one:
   reaches through choices and `ChangeLocation` landings, what nothing reaches, a cycle (both ways,
   and a space naming itself) ending rather than running on, and a module with no start reaching
   nothing while the cards are still every space; and malformed records answered rather than
-  failing — 60 checks;
+  failing — 69 checks;
 - a `regions_canvas_test` for the canvas window, driving it the way the author does rather than by
   calling the document: a card per space with its badges, names, action, prose and choice rows in
   the space's order, a talk choice's row reading "Talk: <resref>" with no line and a name the
@@ -834,7 +912,7 @@ that placement's window under the key the space's lists use, a place committed i
 redrawing the tree's row, a module opened on the app's own
 screen bringing the tree up, and the module the app remembers at the start putting the tree up when
 the screen opens — its title bar below the menu row, not over it, even when the type is drawn at a
-larger step — 119 checks. The Regions row
+larger step — 137 checks. The Regions row
 opens the new list; the XML editor is opened by Tools > Module Creation, until the canvas is ported
 and it is retired.
 
@@ -859,7 +937,7 @@ so.
 | 8 | **Decided: the regions side reads what a space holds, and edits it.** The list's space rows count the people and the things; the space's own window lists both and opens each record's own window to edit it (§6), resolving each placement against the module's definitions and marking one the module does not hold rather than erasing it. One gap stays: what leads to a space is read from the options naming it, so a `ChangeLocation` that lands in it is not counted, though the walk follows it. | #125 |
 | 9 | **Decided: a region's and a location's description is written.** The place window types it in a wrapping box beside the name, and `rename_place` writes both: a name and a description are the two fields a region or a location owns. A description passed for a space is refused by name — a space's prose is its `text`, which `set_space` writes — and so is one that is not a string. The schema allows the field on both named kinds and the corpus uses it; the editing pass had left it read-only because there was no setter, and the setter is the signature's optional fourth argument rather than a twenty-first public method. | #120 |
 | 10 | **Decided, then reversed: the map was the gesture.** View > Space Map draws the spaces and the choices between them, and it first took the two edge gestures — a choice row dragged up or down as the space's new order, a row dragged onto another card pointing that choice there, both through `set_options`. That was taken out: a card is a **read-only view** of its space, an uneditable thing to pick, grab and open, carrying one hovertext, so a gesture on it can only pick it, drag it about the map or open the space's window, and the choices' order, where a choice leads and every field are changed in the place window, where every change to a space is made (§6). `set_options` stays that window's writer. | #120 |
-| 11 | `move_space` moves a space between locations in the API and no gesture reaches it; a space is added where the author wants it and removed where it is, so nothing yet needs the move. | #120 |
+| 11 | **Decided: the space window's `Move…` is the gesture.** `move_space` moved a space between locations in the API with nothing reaching it, which left an author who had put a space in the wrong place with Remove and Add — and Add makes a new id, so every `goto` that named the space would have to be pointed again. The space's own window now says where it stands and offers every location in a menu, and the move is taken when the window is kept: the request is a field of the form and not of the record, because where a space stands is the document's and no key states it, so the editor performs the move and re-addresses the window on the space's new place (§6). What the move has to follow is inside the document, and it is not the choices: a `goto` names a space by id wherever it stands, so the choices are unchanged, while a `ChangeLocation` names its destination a place at a time and the game finds the space inside the location it was given — two of its three names wrong once the space stands elsewhere, and no warning to say so, since the region, the location and the space id all still resolve. `move_space` therefore re-points the landings that named the space where it stood; a landing that named it somewhere else was a journey the module could not make already and is left as the file wrote it. | #120, #125 |
 | 12 | **Decided: `ItemDocument.save_path` is `validate` + `write_path`.** Found by driving the window: a save of the regions section was refused by eight pre-existing `items` errors in `Module_Demo_004_Tempestia.json`, so the module the conversion produced could not have its regions edited. `write_path` is the file half and `save_path` is that with the items side's own gate in front of it, so no caller changed and no rule moved. The regions window gates on its own rules, writes through `write_path`, and shows the rest of the document's problems; the bar says how many there are, and the button opens them. The creatures window follows the same rule one noun over: `ItemSession.save_creatures` gates on `ItemDocument.creature_errors` (the section's records and the people placed from them) and writes the `creatures` section through `write_path`, reporting the rest, so the same pre-existing items errors cannot make the people unwritable; the window on a single creature uses that same save when it is the one holding the file (the module tree opens it alone). §6 has the whole of it. | #120 |
 | 13 | **Decided: a section window's JSON view shows that section, not the whole file.** A save claims sections, and this window's work is its own section (q7, q12), so the view answers the same question — what will this window's work write — and printing the whole document from three windows made one file look like three different ones. The items wizard prints `items`, the creatures window `creatures`, and the regions window `regions`, and each titles its view for its section ("Items - current JSON", and so on). The two presentations stay as they were: the regions window shows it in its own exclusive `AcceptDialog`, the items and creatures windows in a floating `WindowOpener` panel (the items wizard's checks assert the panel deliberately: it lands in the app's scene, a second press refreshes it, it goes with the wizard). A view of the whole file has no window of its own; the module window holds the file's fields and is the place one would go, if a pass adds it. | #120 |
 | 14 | **Decided: a level's pane writes its own fields and its child list, and nothing that belongs to a child.** A node's pane edits its own attributes and may add or remove its children; a child's attributes are written on the child's pane one level down — in the same window, or in a window of that node's own that joins the same session (`ItemSchemas.md` §11 q25) — because a save claims a section rather than a node (q7) and a second window on the same section is a writer `ItemDocument.write_path` refuses. A child earns a pane when it can hold children of its own — a region, a location, a space, a provision, an occupant, and the things a container holds — while an item's `uses`, a space's `options` and a genre override never nest and stay rows of the form they appear in. The three editors read this way: the items window's list is the items section's child list and nothing else (add, remove, select, a row opening the item's own window, which is where the record is typed), the creatures window (`screens/creatures_editor`) is `creatures`'s list the same way (a row opening the window on that person, `screens/creature_editor`, where that record is typed), and this window's list of regions and the place windows are the same pair — a region's and a location's
@@ -872,3 +950,4 @@ are typed, the kit and the contents being the same list of doors one level down,
 where the fourth pass found a gap.
 Read one window out, the same rule says what a window opened on a node may be: its root is that node, loaded from the tree, and closing it merges its result back into the tree the session holds — a window on a node and never a second writer of the section, which is what keeps this rule true whichever window the author is standing in (`ItemSchemas.md` §11 q25). The creature and item windows are the ones that can stand alone: the module tree opens either with no list raised, so it reads the file itself, holds the session and saves its own section through the same save its list window makes (the creatures section save, q12, or the items window's save), which is the same write when both are open. | #125 |
 | 15 | **Decided: every referenceable name is checked as it is typed and swept when it is renamed.** A region's name, a location's name, a space's id, an item's tag and a creature's tag are references the document writes elsewhere, so each row says as it is typed what the document would refuse — missing or empty, or a name another record at that level holds, matched without case — and the document refuses the same when the window is kept. A region's or a location's duplicate name is refused on write while a file that already holds one still loads and is warned about, so an imported module can be repaired. The name a new record is made under is `Ids.fresh`'s `<kind>_<n>`, the sequential scheme rather than a random number, one past the highest the document uses anywhere — a number only a dangling reference still writes counts, so it is not handed out again. A rename sweeps what names the record: every `goto` and `ChangeLocation` parameter 3 for a space, the `ChangeLocation` parameters for a region or a location, every provision (nested `contents` and a person's kit among them) for an item, and every occupant for a creature; a rename onto a tag the section already holds is refused, and the record keeps its place in its section's list. | #125 |
+| 16 | **Decided: a condition is drawn where it is asked, and the fields the forms had left out are drawn with it.** A condition was read, validated and preserved across an edit but never shown, so the camp's four arrivals and the hub's three "Talk to Sebastian" rows read alike on the screen and the natural way to change an action — take the row out and add it again — was the one way to lose the condition; a person's `description` and `fight` and a space's place had no widget at all. One control draws a condition on all four rows that can ask one, collapsed to the words and expanded to the fields, writing the spelling the converter writes (`flag` with `is`, `flags`, `occupant`, `visited`) so a converted module round-trips; the creature window draws the other two, and the space window's `Location` row the third (§6). What stays undrawn is deliberate or another pass's: a creature's `as_written` is the source's own numbers, kept to be compared rather than set; a conversation entry's `id` is drawn read-only, since a reply's `goto` and a choice's `entry` name it and no pass sweeps those when it changes — the conversation's own rename no longer touches the ids, so that sweep is the row's whole reason; and what the item wizard's coverage of `item_schema.json` is missing has not been audited. | #125 |

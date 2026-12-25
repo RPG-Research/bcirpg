@@ -11,10 +11,15 @@
 #	into the tree when the window closes, so the edit is an edit to the tree in
 #	memory, and File > Save writes the module through the session the frame keeps.
 #	The fields are the record's own and no more: the tag every definition is
-#	addressed by, the default name, one name override per genre, and the
-#	conversation it starts when it has one. A person's other words - a description
-#	- are not in the schema's creature record, so the form does not invent one; a
-#	key the record carries and no field draws rides through untouched.
+#	addressed by, the default name, the prose a player is shown when they look at
+#	them, one name override per genre, the conversation it starts when it has one,
+#	and - where the module means a player to fight them - the numbers they fight
+#	with. The description is a passage, so it is a box that wraps and scrolls in
+#	the font the form is drawn with, and the fight is a block the author presses
+#	into being: nothing is invented for a person the module says nothing about, and
+#	the source's own numbers kept beside the play's (`as_written`) stay undrawn,
+#	being a reader's to compare rather than an author's to set. A key the record
+#	carries and no field draws rides through untouched.
 #	The conversation is a reference rather than a word typed here: the schema holds
 #	a dialogue as a record of the conversations section (Conversations.gd), so the
 #	field is chosen from the conversations the document holds, marked when the
@@ -38,6 +43,8 @@ const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const GameGenres = preload("res://middleware/genres/GameGenres.gd")
 const Conversations = preload("res://middleware/module/Conversations.gd")
 const Ids = preload("res://middleware/module/Ids.gd")
+const GameCapabilities = preload("res://middleware/capabilities/GameCapabilities.gd")
+const PassageBox = preload("res://user_interface/passage_box.gd")
 const ConversationEditor = preload("res://screens/conversations_editor/conversation_editor.gd")
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 const UserPath = preload("res://user_interface/user_path.gd")
@@ -51,6 +58,38 @@ const OPEN_ACROSS := 0.4
 const TOP_GUTTER := 64.0
 const STATUS_BAR_MARGIN := 3.0
 const STATUS_BAR_GAP := 6.0
+
+# The name column the rows the form builds line up with: the scene's own rows
+# carry this width, and a row made here sits in the same column so that a fight
+# reads as part of the same form. FIGHT_INDENT sets a capability in under the
+# fields it is a number of, the width of that column.
+const FIELD_WIDTH := 120.0
+const FIGHT_INDENT := 120.0
+# What a capability score is: a percentile a conflict reads, which is the range
+# the schema states. The box states it back rather than letting a score outside it
+# be typed at all.
+const SCORE_LOW := 0
+const SCORE_HIGH := 100
+# The room a score box takes: a score of a few digits and the arrows beside them.
+const SCORE_WIDTH := 70.0
+# The keys of the block the form draws, so that a key it does not draw can be told
+# from one it does: a blank giving-up box means the field is absent, not that the
+# number the file had is somehow still the form's. Everything else the file states
+# in the block - the source's own numbers under `as_written` - is the file's.
+const FIGHT_FIELDS := ["caps", "hp", "yields_at"]
+
+# What the fight block's fields say. None of it offers the source's own numbers:
+# a fight is played with the play's numbers, and the source's are kept beside them
+# in `as_written`, which is a reader's to compare (ModuleSchemas.md §3).
+const HIT_POINTS_HINT := "What a fight takes off them: the play's own number, one or " \
+	+ "more - not the source's, whose own hit points are a party's fight"
+const GIVES_UP_HINT := "The hit points at or below which they give up instead of " \
+	+ "being beaten to none. Blank means they fight until they have none"
+const CAPABILITY_HINT := "One of the play's capabilities, by the id a conflict reads off them"
+const SCORE_HINT := "The percentile score a conflict reads off them there, 0 to 100"
+const FIGHT_ADD_HINT := "Draws the numbers a fight reads off them. A person the module " \
+	+ "says nothing about has none, and then the game's own opponent stands in for them"
+const FIGHT_REMOVE_HINT := "Takes the numbers away: the person has no fight block at all"
 
 # The file's working state, held by the creatures window and joined here.
 var session = null
@@ -77,6 +116,15 @@ var id_mark = null
 # Genres the file used that the built-in list does not know, kept so a row offers
 # them as well.
 var extra_genres = []
+# The fight block's own two fields, and nothing where no block is drawn: whether
+# the form is showing a fight is exactly whether it has hit points to show, which
+# is one state rather than a flag beside the rows that could disagree with them.
+var hit_points_box = null
+var gives_up_edit = null
+# The capability rows the fight block holds, as {cap, score, line}: one per
+# capability the record states, in the order it states them, plus any the author
+# has added and not yet named.
+var cap_rows = []
 # What the last refusal was about, so the list the button opens can be shown again.
 var problems = []
 var problems_title := "Problems"
@@ -90,11 +138,14 @@ var keep_button = null
 
 onready var id_edit = get_node("Scroll/VBox/Form/Rows/IdRow/IdEdit")
 onready var name_edit = get_node("Scroll/VBox/Form/Rows/NameRow/NameEdit")
+onready var description_edit = get_node("Scroll/VBox/Form/Rows/DescriptionRow/DescEdit")
 onready var conversation_picker = get_node("Scroll/VBox/Form/Rows/ConversationRow/ConversationPicker")
 onready var conversation_mark = get_node("Scroll/VBox/Form/Rows/ConversationRow/ConversationMark")
 onready var conversation_open_button = get_node("Scroll/VBox/Form/Rows/ConversationRow/ConversationOpenButton")
 onready var overrides_container = get_node("Scroll/VBox/Form/Rows/OverridesContainer")
 onready var add_override_button = get_node("Scroll/VBox/Form/Rows/OverridesHeader/AddOverrideButton")
+onready var fight_button = get_node("Scroll/VBox/Form/Rows/FightRow/FightButton")
+onready var fight_box = get_node("Scroll/VBox/Form/Rows/FightContainer")
 onready var close_dialog = get_node("CloseDialog")
 onready var status_label = get_node("StatusBar/CommitRow/StatusLabel")
 onready var problems_button = get_node("StatusBar/CommitRow/ProblemsButton")
@@ -112,11 +163,13 @@ func _ready() -> void:
 	id_edit.get_parent().add_child(id_mark)
 	id_edit.connect("text_changed", self, "_on_id_typed")
 	name_edit.connect("text_changed", self, "_on_field_changed")
+	description_edit.connect("text_changed", self, "_on_field_changed")
 	# The conversation is picked from what the document holds and followed by the
 	# button beside the picker, rather than typed.
 	conversation_picker.get_popup().connect("id_pressed", self, "_on_conversation_picked")
 	conversation_open_button.connect("pressed", self, "_on_conversation_open")
 	add_override_button.connect("pressed", self, "_on_add_override")
+	fight_button.connect("pressed", self, "_on_fight_pressed")
 	close_button.connect("pressed", self, "_on_close")
 	problems_button.connect("pressed", self, "_on_problems_pressed")
 	problems_dialog.get_ok().text = "Close"
@@ -372,6 +425,7 @@ func populate(definition: Dictionary, taken := []) -> void:
 	id_edit.text = str(definition.get("id", ""))
 	var name = definition.get("name", {})
 	name_edit.text = str(name.get("default", ""))
+	PassageBox.fill(description_edit, _description_text(definition))
 	loaded_conversation = str(definition.get("conversation", ""))
 	_fill_conversations()
 	extra_genres = []
@@ -385,8 +439,20 @@ func populate(definition: Dictionary, taken := []) -> void:
 			"genre": _genre_of(override),
 			"name": str(override.get("value", ""))
 		})
+	_fill_fight(definition.get("fight"))
 	_check_id()
 	populating = false
+
+
+# What the record says a person looks like. The words are the two the schema's
+# text grammar states - a default and the overrides a genre may substitute - and
+# the box draws the default; the overrides are the toolset's to keep rather than
+# draw, which is what _write_description does with them.
+func _description_text(definition: Dictionary) -> String:
+	var words = definition.get("description", {})
+	if typeof(words) != TYPE_DICTIONARY:
+		return ""
+	return str(words.get("default", ""))
 
 
 func _clear_form() -> void:
@@ -396,10 +462,12 @@ func _clear_form() -> void:
 	id_taken = []
 	id_edit.text = ""
 	name_edit.text = ""
+	PassageBox.fill(description_edit, "")
 	loaded_conversation = ""
 	_fill_conversations()
 	extra_genres = []
 	_clear_overrides()
+	_fill_fight(null)
 	if id_mark != null:
 		id_mark.text = ""
 		id_mark.visible = false
@@ -586,12 +654,201 @@ func _on_remove_override(row: Node) -> void:
 	_on_field_changed()
 
 
+# ============================================================
+# The fight block
+# ============================================================
+
+#FUNCTION: Draw what the file says a person is worth in a fight
+#Params: the record's `fight`, or anything at all where it states none
+#Returns: nothing
+#Notes: A person's numbers are drawn only where the module gives them: a module
+#	need not say what anyone is worth in a fight, and then the game's own opponent
+#	stands in for them, so the form invents no block and the button makes one. What
+#	is drawn is what the file states - the capability rows in the order it states
+#	them, and nothing for a capability it does not, since a score of 0 and a score
+#	the module never wrote are two different things. The source's own numbers
+#	(`as_written`) are not drawn at all: they are kept beside the play's for a
+#	reader comparing the two files, which is not a field an author sets.
+func _fill_fight(fight) -> void:
+	_clear_fight()
+	var held = fight if typeof(fight) == TYPE_DICTIONARY else {}
+	if not held.empty():
+		_add_hit_points(held.get("hp"))
+		_add_gives_up(held.get("yields_at"))
+		var heading = _fight_row("Capabilities", CAPABILITY_HINT)
+		var add = Button.new()
+		add.text = "Add capability"
+		add.hint_tooltip = "Adds one of the play's capabilities, with the score a conflict reads off them"
+		add.connect("pressed", self, "_on_add_capability")
+		heading.add_child(add)
+		var caps = held.get("caps")
+		for cap in caps if typeof(caps) == TYPE_DICTIONARY else {}:
+			_add_cap_row(str(cap), int(caps[cap]))
+	_set_fight_button()
+
+
+# Whether the form is drawing a fight at all: a person the module says nothing
+# about has no numbers, and the form has no block.
+func _fight_drawn() -> bool:
+	return hit_points_box != null
+
+
+# The button says which way the block goes, so a form with no block reads as one
+# that can have one and a form with numbers reads as one that can lose them.
+func _set_fight_button() -> void:
+	var drawn = _fight_drawn()
+	fight_button.text = "Remove" if drawn else "Add fight"
+	fight_button.hint_tooltip = FIGHT_REMOVE_HINT if drawn else FIGHT_ADD_HINT
+
+
+# One row of the block: the form's own name column, and whatever the caller puts
+# beside it. The rows are built rather than carried in the scene because they are
+# only there when the record states a fight - the way the genre rows are.
+func _fight_row(name: String, hint: String) -> HBoxContainer:
+	var row = HBoxContainer.new()
+	row.size_flags_horizontal = SIZE_EXPAND_FILL
+	var label = Label.new()
+	label.text = name
+	label.rect_min_size = Vector2(FIELD_WIDTH, 0)
+	label.hint_tooltip = hint
+	label.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.add_child(label)
+	fight_box.add_child(row)
+	return row
+
+
+# The hit points a fight takes off them: a box with the schema's own floor in it,
+# so the number the game refuses cannot be typed. A record that states none starts
+# at the one hit point a fight begins from.
+func _add_hit_points(value) -> void:
+	var row = _fight_row("Hit points", HIT_POINTS_HINT)
+	hit_points_box = SpinBox.new()
+	hit_points_box.min_value = 1
+	hit_points_box.max_value = 9999
+	hit_points_box.step = 1
+	hit_points_box.value = int(value) if value != null else 1
+	hit_points_box.rect_min_size = Vector2(SCORE_WIDTH, 0)
+	hit_points_box.hint_tooltip = HIT_POINTS_HINT
+	hit_points_box.connect("value_changed", self, "_on_field_changed")
+	row.add_child(hit_points_box)
+
+
+# The point at which they give up. A box rather than a spin box because the field
+# itself may be absent - they fight until they have none, which is what blank says
+# - and a spin box always holds a number. What is typed is read as a whole number
+# of hit points by record(), which refuses anything else rather than guessing.
+func _add_gives_up(value) -> void:
+	var row = _fight_row("Gives up at", GIVES_UP_HINT)
+	gives_up_edit = LineEdit.new()
+	gives_up_edit.placeholder_text = "none"
+	gives_up_edit.text = "" if value == null else str(int(value))
+	gives_up_edit.rect_min_size = Vector2(SCORE_WIDTH, 0)
+	gives_up_edit.hint_tooltip = GIVES_UP_HINT
+	gives_up_edit.connect("text_changed", self, "_on_field_changed")
+	row.add_child(gives_up_edit)
+
+
+# One capability and the score a conflict reads off them: the id picked from the
+# play's own list, and a percentile from 0 to 100. A capability the toolset's list
+# does not know - a file written against a system this one has never heard of - is
+# offered again rather than renamed, the way an unknown genre is.
+func _add_cap_row(cap: String, score: int) -> void:
+	var row = HBoxContainer.new()
+	row.size_flags_horizontal = SIZE_EXPAND_FILL
+	var spacer = Control.new()
+	spacer.rect_min_size = Vector2(FIGHT_INDENT, 0)
+	row.add_child(spacer)
+	var picker = OptionButton.new()
+	picker.clip_text = true
+	picker.size_flags_horizontal = SIZE_EXPAND_FILL
+	picker.hint_tooltip = CAPABILITY_HINT
+	picker.add_item("(choose)")
+	for id in GameCapabilities.ids():
+		picker.add_item(str(id))
+	_select_capability(picker, cap)
+	row.add_child(picker)
+	var value = SpinBox.new()
+	value.min_value = SCORE_LOW
+	value.max_value = SCORE_HIGH
+	value.step = 1
+	value.value = score
+	value.rect_min_size = Vector2(SCORE_WIDTH, 0)
+	value.hint_tooltip = SCORE_HINT
+	value.connect("value_changed", self, "_on_field_changed")
+	row.add_child(value)
+	var remove = Button.new()
+	remove.text = "Remove"
+	remove.hint_tooltip = "Takes this capability out of the fight"
+	row.add_child(remove)
+	fight_box.add_child(row)
+	var held = {"cap": picker, "score": value, "line": row}
+	cap_rows.append(held)
+	picker.connect("item_selected", self, "_on_field_changed")
+	remove.connect("pressed", self, "_on_remove_capability", [held])
+	if not populating:
+		_on_field_changed()
+
+
+# The capability a row states, or "" where the author has not picked one: the row
+# is there and the menu is not answered, which is a row to write nothing for.
+func _select_capability(option: OptionButton, cap: String) -> void:
+	if cap == "":
+		option.select(0)
+		return
+	for i in range(option.get_item_count()):
+		if option.get_item_text(i) == cap:
+			option.select(i)
+			return
+	option.add_item(cap)
+	option.select(option.get_item_count() - 1)
+
+
+func _cap_of_row(row: Dictionary) -> String:
+	var option = row["cap"]
+	var at = option.get_selected()
+	return "" if at <= 0 else option.get_item_text(at)
+
+
+func _clear_fight() -> void:
+	for row in fight_box.get_children():
+		fight_box.remove_child(row)
+		row.free()
+	cap_rows = []
+	hit_points_box = null
+	gives_up_edit = null
+
+
+# Add draws the block a record that states no numbers has none of; Remove takes it
+# away again, and with it the key - what the record follows is the block being
+# drawn, not what is in the fields.
+func _on_fight_pressed() -> void:
+	if _fight_drawn():
+		_clear_fight()
+		_set_fight_button()
+	else:
+		_fill_fight({"hp": 1})
+	_on_field_changed()
+
+
+func _on_add_capability() -> void:
+	_add_cap_row("", SCORE_LOW)
+
+
+func _on_remove_capability(row: Dictionary) -> void:
+	cap_rows.erase(row)
+	fight_box.remove_child(row["line"])
+	row["line"].free()
+	_on_field_changed()
+
+
 #FUNCTION: The record
 #Params: an array to report the problems into
 #Returns: the record to keep in the tree
 #Notes: The form draws part of a definition, so an edit is merged onto the record
 #	it was filled from: a key the form does not draw rides through, and a
-#	conversation cleared in the form comes out rather than staying empty.
+#	conversation cleared in the form comes out rather than staying empty. The
+#	description and the fight are written by their own two methods below, each
+#	because the field the form draws is part of what the record may state there.
 func record(errors: Array) -> Dictionary:
 	var id = id_edit.text.strip_edges().to_lower()
 	if id == "":
@@ -606,12 +863,88 @@ func record(errors: Array) -> Dictionary:
 	if not overrides.empty():
 		name["overrides"] = overrides
 	definition["name"] = name
+	_write_description(definition)
+	_write_fight(definition, errors)
 	var conversation = loaded_conversation
 	if conversation == "":
 		definition.erase("conversation")
 	else:
 		definition["conversation"] = conversation
 	return definition
+
+
+#FUNCTION: The prose a player is shown, put into the record
+#Params: the record being written
+#Returns: nothing
+#Notes: The box holds the default words; the per-genre overrides the same text
+#	grammar carries are not drawn, so they are kept as the file had them rather
+#	than written away, which is what the form does with every key it does not
+#	draw. A box left empty with no overrides behind it is no description at all -
+#	the schema's `absent` - rather than a description of nothing, so the key comes
+#	out of the record instead of standing there empty. (The game reads the default
+#	and requires one wherever the key is there at all: gamePlay/ModuleDocument.gd's
+#	_validate_text.)
+func _write_description(definition: Dictionary) -> void:
+	var typed = description_edit.text.strip_edges()
+	var words = definition.get("description", {})
+	var overrides = words.get("overrides") if typeof(words) == TYPE_DICTIONARY else null
+	var kept_overrides = overrides if typeof(overrides) == TYPE_ARRAY else []
+	if typed == "" and kept_overrides.empty():
+		definition.erase("description")
+		return
+	var held = {"default": typed}
+	if not kept_overrides.empty():
+		held["overrides"] = kept_overrides
+	definition["description"] = held
+
+
+#FUNCTION: The numbers a person fights with, put into the record
+#Params: the record being written, and an array to report into a block the schema
+#	would refuse
+#Returns: nothing
+#Notes: A block the form draws is written in the converter's own order - `caps`,
+#	`hp`, `yields_at` - and every other key the file states in the block, the
+#	source's own numbers included, is left as the file had it. The three the form
+#	draws are the form's: a giving-up box left blank writes no `yields_at` at all,
+#	rather than letting the number the file had stand as a key nothing draws. A
+#	block the form does not draw is no `fight` key at all, which is the field the
+#	game reads as a person the demo opponent stands in for. A capability row the
+#	author has not picked from is left out, the way the condition field leaves out a
+#	test with no flag; a block with no capability in it, or with one named twice, is
+#	refused rather than written, because a fight is read from those numbers and
+#	`_validate_fight` wants at least one of them.
+func _write_fight(definition: Dictionary, errors: Array) -> void:
+	if not _fight_drawn():
+		definition.erase("fight")
+		return
+	var caps = {}
+	var named = {}
+	for row in cap_rows:
+		var cap = _cap_of_row(row)
+		if cap == "":
+			continue
+		if named.has(cap):
+			errors.append("two capability rows use %s" % cap)
+			continue
+		named[cap] = true
+		caps[cap] = int(row["score"].value)
+	if caps.empty():
+		errors.append("a fight needs at least one capability")
+	var fight = {"caps": caps, "hp": int(hit_points_box.value)}
+	var typed = str(gives_up_edit.text).strip_edges()
+	if typed != "":
+		if not typed.is_valid_integer():
+			errors.append("the gives-up point is a whole number of hit points, or blank")
+		elif int(typed) < 0:
+			errors.append("the gives-up point is a number of hit points, not a negative one")
+		else:
+			fight["yields_at"] = int(typed)
+	var held = definition.get("fight")
+	if typeof(held) == TYPE_DICTIONARY:
+		for key in held:
+			if not FIGHT_FIELDS.has(key):
+				fight[key] = held[key]
+	definition["fight"] = fight
 
 
 #FUNCTION: The tree moved under this window
@@ -686,6 +1019,11 @@ func _notification(what: int) -> void:
 func _fit_theme() -> void:
 	fit_dialogs()
 	fit_status_bar()
+	# The description is a passage: it measures its lines in the font it is drawn
+	# with, which a change of type swaps underneath it, so it measures them again
+	# (PassageBox says why the text goes in again rather than the height being
+	# asked for a second time).
+	PassageBox.remeasure(description_edit)
 
 
 func _size_window() -> void:

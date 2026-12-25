@@ -23,21 +23,21 @@
 #	stand in a grid of their own, and regions stack below one another. By place,
 #	then walk groups them the same way and fills each location's block in the
 #	order the walk reaches its spaces.
-#	A card is a door: a doubled click, or Enter while it has the focus, opens the
-#	space's own window - PlaceEditor.open_place, the one door the Regions list and
-#	the module tree use - so every way to a space raises one window. A click picks
-#	a card and its lines brighten, which is how an author follows one thread
-#	through a crowded map. Zooming and panning are the canvas's, with the wheel and
-#	a drag on the background.
+#	A card is a thing to grab and a door: a doubled click, or Enter while it has
+#	the focus, opens the space's own window - PlaceEditor.open_place, the one door
+#	the Regions list and the module tree use - so every way to a space raises one
+#	window. Any press on the card picks it and starts dragging it, and the card
+#	reads the same wherever the pointer stops on it: one hovertext, saying what
+#	space it is and how to open it. A click picks a card and its lines brighten,
+#	which is how an author follows one thread through a crowded map. Zooming and
+#	panning are the canvas's, with the wheel and a drag on the background.
 #	The window joins the file's session rather than reading the file over work
 #	another window holds, and follows it: an edit made in a place window, a reload,
-#	a save or a merge redraws the map. The map writes the choices and nothing else:
-#	a row dragged up or down is the space's new order, a row dragged onto another
-#	card is a choice pointed there, both written through the document's own rule.
-#	A refusal leaves the tree as it was, so the redraw puts the rows back and the
-#	bar carries the document's words. Everything else - the fields, the start,
-#	adding and removing - is a place window's. Close asks nothing, since nothing is
-#	ever left unwritten here.
+#	a save or a merge redraws the map. The map writes nothing: the cards are the
+#	document drawn, and every change to a space - its choices and their order,
+#	where a choice leads, its fields, the start, adding and removing - is made in
+#	the space's own window. Close asks nothing, since nothing is ever left
+#	unwritten here.
 #	The shape is the Regions window's: a heading, the pane that takes the rest of
 #	the height, and the status bar that says what was read and what the document's
 #	rules make of it. The pane is the canvas rather than a list; it scrolls - pans -
@@ -596,7 +596,6 @@ func _add_card(card: Dictionary, places: Dictionary) -> void:
 	node.connect("selected", self, "_on_card_selected")
 	node.connect("dragged", self, "_on_card_dragged")
 	node.connect("moved", self, "_on_card_moved")
-	node.connect("choice_dropped", self, "_on_choice_dropped")
 	node.show_card(card)
 	var key = _key(card["at"])
 	node.rect_position = _moved.get(key, places.get(key, ORIGIN))
@@ -809,7 +808,7 @@ func _on_card_selected(at: Dictionary) -> void:
 		card.set_selected(_key(card.at) == _selected)
 	for line in _lines:
 		_paint_line(line)
-	_set_status("%s - double-click it, or press Enter, to edit it" % _label_at(at))
+	_set_status("%s - double-click it, or press Enter, to edit this space" % _label_at(at))
 
 
 func _on_card_dragged(at: Dictionary) -> void:
@@ -942,106 +941,6 @@ func _arrange() -> void:
 	zoom.rect_position = Vector2.ZERO
 	_show_map()
 	_save_view()
-
-
-# A choice row was let go. Let go anywhere that is not another card - over its own
-# card, or the room around them - it is a reorder, and the rows' order becomes the
-# space's. Let go over another card, the choice is pointed at that card's space.
-# Either is written through set_options, the rule a place window writes by.
-func _on_choice_dropped(at: Dictionary, index: int, point: Vector2) -> void:
-	var card = _by_key.get(_key(at))
-	var space = _space_at(at)
-	if card == null or space.empty():
-		return
-	var id = str(space.get("id", ""))
-	if id == "":
-		_show_map()
-		_set_status(_label_at(at) + " - a space with no id cannot keep its choices")
-		return
-	var options = space.get("options", [])
-	if typeof(options) != TYPE_ARRAY:
-		options = []
-	var target = _card_under(point, card)
-	if target == null:
-		_keep_order(card, id, options)
-	else:
-		_keep_goto(id, index, options, target)
-
-
-# The card a point was let go on, if any: the topmost one drawn there, and never
-# the card the row came from - a row let go on its own card stays a reorder.
-func _card_under(point: Vector2, source) -> Control:
-	for i in range(_cards.size() - 1, -1, -1):
-		var card = _cards[i]
-		if card == source:
-			continue
-		if ZoomAndDrag.drawn_rect(card).has_point(point):
-			return card
-	return null
-
-
-# The rows as the author left them, written as the space's new order of options.
-func _keep_order(card, id: String, options: Array) -> void:
-	var rows = []
-	for index in card.row_order():
-		var i = int(index)
-		if i >= 0 and i < options.size():
-			rows.append(options[i])
-	if JSON.print(rows) == JSON.print(options):
-		_set_status("%s - the choices are in the order they were" % id)
-		return
-	_write_choices(id, rows, "%s - choices reordered" % id)
-
-
-# One choice pointed at the space of the card it was let go on, the space's other
-# choices as the document has them: a drop is not also a reorder, so however the
-# rows were pulled about on the way is let go of here. A row that started a
-# conversation is pointed at a space instead, so the talk it named is dropped:
-# a row leads one way or the other (RegionsDocument._destination_shape_errors).
-func _keep_goto(id: String, index: int, options: Array, target) -> void:
-	var to_id = str(_space_at(target.at).get("id", ""))
-	if to_id == "":
-		_show_map()
-		_set_status("%s - the space it was let go on has no id to point at" % id)
-		return
-	if index < 0 or index >= options.size() or typeof(options[index]) != TYPE_DICTIONARY:
-		_show_map()
-		return
-	var label = str(options[index].get("label", ""))
-	if str(options[index].get("goto", "")) == to_id:
-		_show_map()
-		_set_status("%s - \"%s\" already goes to %s" % [id, label, to_id])
-		return
-	var rows = _copied(options)
-	rows[index]["goto"] = to_id
-	rows[index].erase("conversation")
-	rows[index].erase("entry")
-	_write_choices(id, rows, "%s - \"%s\" now goes to %s" % [id, label, to_id])
-
-
-# A copy of a space's options deep enough to edit one without touching the tree.
-# An option that is not an object is kept as it is, for the document to refuse in
-# its own words rather than by a crash here.
-func _copied(options: Array) -> Array:
-	var rows = []
-	for option in options:
-		rows.append(option.duplicate(true) if typeof(option) == TYPE_DICTIONARY else option)
-	return rows
-
-
-# Write a space's choices through the document's own rule, then say so: the
-# session is marked and every window on the file is told the space moved, which
-# draws this map again from the tree. A refusal changes nothing in the tree, so
-# that redraw is what puts the rows back, and the bar carries the document's words.
-func _write_choices(id: String, rows: Array, said: String) -> void:
-	var kept = api.set_options(doc, id, rows)
-	if not bool(kept["ok"]):
-		_show_map()
-		_show_errors(kept["errors"], "Not kept: ", "Problems - not kept")
-		return
-	session.set_modified(true)
-	session.emit_signal("regions_changed", id)
-	_set_status(said)
 
 
 # ============================================================

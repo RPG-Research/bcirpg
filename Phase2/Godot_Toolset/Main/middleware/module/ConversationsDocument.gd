@@ -8,8 +8,9 @@
 #	here declares the conversations section, and a save from a stale revision
 #	merges when another writer changed another section meanwhile.
 #	A definition is `{id, entries}`: its id the dialogue's resref and its entries
-#	what the player hears. An entry is `{id, text, actions, options}`, its id
-#	`<resref>_eNN`, and what reading it does is the same ordered list of actions a
+#	what the player hears. An entry is `{id, text, actions, options}`, its id the
+#	conversation's own - `eNN`, unique among its entries and carrying no part of
+#	the resref - and what reading it does is the same ordered list of actions a
 #	space states - a line that says its words and nothing else being one ShowText
 #	(ModuleActions.list_of); an entry's option is `{label, goto?, requires?}`, its
 #	goto naming another entry of the same conversation and its absence ending the
@@ -17,14 +18,17 @@
 #	`conversation` and an optional `entry` naming which entry it opens on; a
 #	person carries one by the same resref, on the placement or the definition.
 #	The record is referred to by its resref everywhere, so renaming one rewrites
-#	every reference: a talk option's `conversation` and `entry`, and a person's
-#	`conversation` - the placements' and the creature definitions' alike.
+#	every reference: a talk option's `conversation` and a person's `conversation` -
+#	the placements' and the creature definitions' alike. An entry's id is not one
+#	of them: it is the conversation's own, it does not change when the resref does,
+#	and every reference to it - a reply's goto, a choice's `entry` - is already
+#	scoped to the conversation that holds it.
 #	What this class refuses is what the game's validator refuses
 #	(gamePlay/ModuleDocument.gd's conversation rules), rule for rule and message
 #	for message; that copy is deliberate, the two projects being separate. Beyond
-#	the game's rules it keeps what the editor needs: an entry id nothing else on
-#	the document uses, a removal nothing still points at, and a rename that leaves
-#	no reference behind.
+#	the game's rules it keeps what the editor needs: an entry id nothing else in
+#	its conversation uses, a removal nothing still points at, and a rename that
+#	leaves no reference behind.
 #	A mutation refuses what it cannot express - a wrong type, an empty id, an id
 #	already taken, an option row that is not a pair, a removal still pointed at -
 #	while a document as a whole is report()'s business, and save_path refuses to
@@ -59,7 +63,7 @@ var api = ItemDocument.new()
 #Notes: The id is the dialogue's name everywhere else - a talk option's
 #	`conversation`, a person's - so one another definition already uses is
 #	refused. The section is made when the document has none, and the entry's id is
-#	one nothing else on the document uses.
+#	one its own conversation does not use yet.
 func add_conversation(doc: Dictionary, resref: String) -> Dictionary:
 	if typeof(doc) != TYPE_DICTIONARY:
 		return _refusal("document is not an object")
@@ -115,11 +119,12 @@ func remove_conversation(doc: Dictionary, resref: String) -> Dictionary:
 #FUNCTION: Rename a conversation
 #Params: the document, the resref it is known by, and the one it is to be known by
 #Returns: {ok, errors}
-#Notes: Every entry id is built from the resref, so every one of them is renamed,
-#	and every reference follows: the replies inside the conversation, a space
-#	option's `conversation` and `entry`, and a person's `conversation`. A rename
-#	that would land an entry id on a space's or on another conversation's is
-#	refused whole rather than half written.
+#Notes: The entries' ids are their own and are left exactly as they were, so
+#	neither a reply's goto nor a talk option's `entry` is looked at: every one of
+#	them is already scoped to the conversation that holds it. What follows the
+#	resref is what names the conversation itself - a space option's `conversation`
+#	and a person's. A rename that would land an entry's played name on a space's or
+#	on another conversation's is refused whole rather than half written.
 func rename_conversation(doc: Dictionary, from: String, to: String) -> Dictionary:
 	if typeof(doc) != TYPE_DICTIONARY:
 		return _refusal("document is not an object")
@@ -133,11 +138,10 @@ func rename_conversation(doc: Dictionary, from: String, to: String) -> Dictionar
 		return {"ok": true, "errors": []}
 	if Conversations.holds(doc, name):
 		return _refusal("id: '" + name + "' is already used by another conversation")
-	var renamed = _renamed_entries(found, name)
-	var errors = _rename_clashes(doc, from, renamed)
+	var errors = _rename_clashes(doc, from, name)
 	if not errors.empty():
 		return {"ok": false, "errors": errors}
-	_rename_references(doc, from, name, renamed)
+	_rename_references(doc, from, name)
 	found["id"] = name
 	return {"ok": true, "errors": []}
 
@@ -154,8 +158,8 @@ func set_entries(doc: Dictionary, resref: String, entries: Array) -> Dictionary:
 	var found = Conversations.definition(doc, resref)
 	if found.empty():
 		return _refusal("no conversation '" + resref + "'")
-	var errors = _entries_errors(entries, "conversations.%s.entries" % resref,
-		_space_ids(doc), _other_entry_ids(doc, resref))
+	var errors = _entries_errors(entries, "conversations.%s.entries" % resref, resref,
+		_space_ids(doc), _other_entry_names(doc, resref))
 	if not errors.empty():
 		return {"ok": false, "errors": errors}
 	var gone = []
@@ -174,24 +178,27 @@ func set_entries(doc: Dictionary, resref: String, entries: Array) -> Dictionary:
 
 
 #FUNCTION: The next entry id a conversation may give out
-#Params: the document and the conversation's resref
-#Returns: `<resref>_e<NN>`, the first number the document does not already use
-#	as an entry id or a space id
-#Notes: The two digits are the converter's least, not its most: the walk goes on
-#	past ninety-nine. A space id is kept out of it as well, since an entry becomes
-#	a space when the game loads the module and two spaces in one location cannot
-#	share an id.
-func next_entry_id(doc: Dictionary, resref: String) -> String:
+#Params: the document, the conversation's resref, and any ids the caller holds
+#	that the document does not have yet (the window's draft)
+#Returns: `e<NN>`, the first number this conversation does not already use
+#Notes: An entry's id is its own, so another conversation's ids are not read:
+#	only this one's are, and the caller's `taken` on top of them. The two digits
+#	are the converter's least, not its most: the walk goes on past ninety-nine.
+#	The name the game builds from a candidate is kept out of the spaces' way as
+#	well, since an entry becomes a space when the module is loaded and two spaces
+#	in one location cannot share an id (Conversations.entry_space_name).
+func next_entry_id(doc: Dictionary, resref: String, taken := []) -> String:
 	var used = {}
-	for id in _space_ids(doc):
+	for id in taken:
+		used[str(id)] = true
+	for id in Conversations.entry_ids(doc, resref):
 		used[id] = true
-	for id in _all_entry_ids(doc):
-		used[id] = true
+	var space_ids = _space_ids(doc)
 	var n = 0
-	var id = "%s_e%02d" % [resref, n]
-	while used.has(id):
+	var id = "e%02d" % n
+	while used.has(id) or space_ids.has(Conversations.entry_space_name(resref, id)):
 		n += 1
-		id = "%s_e%02d" % [resref, n]
+		id = "e%02d" % n
 	return id
 
 
@@ -199,10 +206,11 @@ func next_entry_id(doc: Dictionary, resref: String) -> String:
 #Params: the document
 #Returns: the errors, in the game's words, in document order
 #Notes: The game's validator's rules for this section (ModuleDocument's
-#	_validate_conversations), and one rule the game keeps over the spaces: a
-#	conversation is offered from spaces in one location, because its entries are
-#	expanded there when the module is loaded and the engine resolves a choice
-#	against the location it is in.
+#	_validate_conversations). An entry is refused a name that is already a space's
+#	or another conversation's entry - the name the game builds for it, the
+#	conversation's resref and its own id together - which is what keeps its space
+#	apart from every other when the module is loaded, in whichever room offers the
+#	talk.
 func errors(doc: Dictionary) -> Array:
 	var errors = []
 	if typeof(doc) != TYPE_DICTIONARY:
@@ -235,8 +243,8 @@ func errors(doc: Dictionary) -> Array:
 		if typeof(entries) != TYPE_ARRAY:
 			errors.append(path + ".entries: missing or not an array")
 			continue
-		errors.append_array(_entries_errors(entries, path + ".entries", space_ids,
-			_other_entry_ids(doc, str(id))))
+		errors.append_array(_entries_errors(entries, path + ".entries", str(id), space_ids,
+			_other_entry_names(doc, str(id))))
 	return errors
 
 
@@ -312,42 +320,34 @@ func _space_ids(doc: Dictionary) -> Array:
 	return ids
 
 
-func _all_entry_ids(doc: Dictionary) -> Array:
-	var ids = []
+# The names the game builds for every other conversation's entries, which this
+# one's may not take. An entry's own id is a small thing inside its conversation;
+# what may not be shared is the name its id and its resref make together.
+func _other_entry_names(doc: Dictionary, resref: String) -> Array:
+	var names = []
 	for definition in _definitions(doc):
 		if typeof(definition) != TYPE_DICTIONARY:
+			continue
+		var other = str(definition.get("id", ""))
+		if other == resref:
 			continue
 		var listed = definition.get("entries")
 		if typeof(listed) != TYPE_ARRAY:
 			continue
 		for entry in listed:
 			if typeof(entry) == TYPE_DICTIONARY:
-				ids.append(str(entry.get("id", "")))
-	return ids
-
-
-# The entry ids every other conversation uses, which this one may not take.
-func _other_entry_ids(doc: Dictionary, resref: String) -> Array:
-	var ids = []
-	for definition in _definitions(doc):
-		if typeof(definition) != TYPE_DICTIONARY:
-			continue
-		if str(definition.get("id", "")) == resref:
-			continue
-		var listed = definition.get("entries")
-		if typeof(listed) != TYPE_ARRAY:
-			continue
-		for entry in listed:
-			if typeof(entry) == TYPE_DICTIONARY:
-				ids.append(str(entry.get("id", "")))
-	return ids
+				names.append(Conversations.entry_space_name(other, str(entry.get("id", ""))))
+	return names
 
 
 # The entries rules, over a list as it stands or as a window hands it over. The
 # `known` names the ids a reply may lead to: the ids of the list being checked,
-# which for a write is the list as it will stand rather than the one on file.
-func _entries_errors(entries: Array, path: String, space_ids: Array,
-		other_entry_ids: Array) -> Array:
+# which for a write is the list as it will stand rather than the one on file. Only
+# an id is stored here, so a duplicate is the bare id's business while the two
+# names an entry's id is played under - a space's and another conversation's
+# entry's - are compared as the game builds them.
+func _entries_errors(entries: Array, path: String, resref: String, space_ids: Array,
+		other_entry_names: Array) -> Array:
 	var errors = []
 	var ids = {}
 	var known = {}
@@ -367,12 +367,15 @@ func _entries_errors(entries: Array, path: String, space_ids: Array,
 			errors.append(epath + ".id: missing or not a non-empty string")
 		elif ids.has(id):
 			errors.append(epath + ".id: duplicate entry id '" + id + "'")
-		elif space_ids.has(id):
-			errors.append(epath + ".id: '" + id + "' is already a space id")
-		elif other_entry_ids.has(id):
-			errors.append(epath + ".id: '" + id + "' is already another conversation's entry")
 		else:
-			ids[id] = true
+			var name = Conversations.entry_space_name(resref, id)
+			if space_ids.has(name):
+				errors.append(epath + ".id: '" + name + "' is already a space id")
+			elif other_entry_names.has(name):
+				errors.append(epath + ".id: '" + name
+					+ "' is already another conversation's entry")
+			else:
+				ids[id] = true
 		if entry.has("text") and typeof(entry["text"]) != TYPE_STRING:
 			errors.append(epath + ".text: not a string")
 		var options = entry.get("options")
@@ -481,9 +484,10 @@ func _option_errors(option, path: String, known: Dictionary, errors: Array) -> v
 
 # A reply's condition, in the game's words (ModuleDocument._validate_requires),
 # the same rule RegionsDocument keeps for a space's choice: a person standing
-# here, the flags the play-through carries, and whether the place has been shown
-# before this arrival. Several questions are `flags`, one test for each, all of
-# which must hold; asking the same thing both ways at once is refused.
+# here, what the play-through is carrying, the flags its own words have set, and
+# whether the place has been shown before this arrival. Several questions are
+# `flags`, one test for each, all of which must hold; asking the same thing both
+# ways at once is refused.
 func _requires_errors(requires, path: String) -> Array:
 	var errors = []
 	if typeof(requires) != TYPE_DICTIONARY:
@@ -492,6 +496,9 @@ func _requires_errors(requires, path: String) -> Array:
 	if requires.has("occupant"):
 		if typeof(requires["occupant"]) != TYPE_STRING or requires["occupant"] == "":
 			errors.append(path + ".occupant: not a non-empty string")
+	if requires.has("carries"):
+		if typeof(requires["carries"]) != TYPE_STRING or requires["carries"] == "":
+			errors.append(path + ".carries: not a non-empty string")
 	if requires.has("visited") and typeof(requires["visited"]) != TYPE_BOOL:
 		errors.append(path + ".visited: not a bool")
 	if requires.has("flag") != requires.has("is"):
@@ -637,61 +644,28 @@ func _entry_referenced_by(doc: Dictionary, id: String) -> Array:
 	return out
 
 
-# The new ids a rename gives a conversation's entries, keyed by their old ones.
-func _renamed_entries(definition: Dictionary, resref: String) -> Dictionary:
-	var renamed = {}
-	var n = 0
-	var entries = definition.get("entries")
-	var listed = entries if typeof(entries) == TYPE_ARRAY else []
-	for entry in listed:
-		if typeof(entry) != TYPE_DICTIONARY:
-			continue
-		var old = str(entry.get("id", ""))
-		if old == "":
-			continue
-		renamed[old] = "%s_e%02d" % [resref, n]
-		n += 1
-	return renamed
-
-
-# A rename may not land an entry on a space or on another conversation's entry.
-func _rename_clashes(doc: Dictionary, from: String, renamed: Dictionary) -> Array:
+# A rename may not land the name an entry is played under on a space or on another
+# conversation's entry. The ids do not move with the resref, so nothing here can
+# collide with a duplicate of its own: the resref is half of every one of their
+# names, which is the one thing renaming a conversation moves.
+func _rename_clashes(doc: Dictionary, from: String, to: String) -> Array:
 	var errors = []
 	var space_ids = _space_ids(doc)
-	var others = _other_entry_ids(doc, from)
-	var put = {}
-	for old in renamed:
-		var id = str(renamed[old])
-		if space_ids.has(id):
-			errors.append("id: '" + id + "' is already a space id")
-		elif others.has(id):
-			errors.append("id: '" + id + "' is already another conversation's entry")
-		elif put.has(id):
-			errors.append("id: duplicate entry id '" + id + "'")
-		put[id] = true
+	var others = _other_entry_names(doc, from)
+	for id in Conversations.entry_ids(doc, from):
+		var id_name = Conversations.entry_space_name(to, id)
+		if space_ids.has(id_name):
+			errors.append("id: '" + id_name + "' is already a space id")
+		elif others.has(id_name):
+			errors.append("id: '" + id_name + "' is already another conversation's entry")
 	return errors
 
 
-# Every reference to the conversation and its entries, followed by the rename:
-# the replies inside it, a talk option's two fields, and a person's conversation.
-func _rename_references(doc: Dictionary, from: String, to: String, renamed: Dictionary) -> void:
-	for definition in _definitions(doc):
-		if typeof(definition) != TYPE_DICTIONARY:
-			continue
-		var listed = definition.get("entries")
-		if typeof(listed) != TYPE_ARRAY:
-			continue
-		for entry in listed:
-			if typeof(entry) != TYPE_DICTIONARY:
-				continue
-			if renamed.has(str(entry.get("id", ""))):
-				entry["id"] = renamed[str(entry["id"])]
-			var options = entry.get("options")
-			if typeof(options) != TYPE_ARRAY:
-				continue
-			for option in options:
-				if typeof(option) == TYPE_DICTIONARY and renamed.has(str(option.get("goto", ""))):
-					option["goto"] = renamed[str(option["goto"])]
+# Every reference to the conversation, followed by the rename: a talk option's
+# `conversation` and a person's. The entries are not followed - their ids stay what
+# they were - and neither is a reply's goto or a choice's entry, which name those
+# ids and so name nothing that moved.
+func _rename_references(doc: Dictionary, from: String, to: String) -> void:
 	var regions = doc.get("regions")
 	if typeof(regions) == TYPE_ARRAY:
 		for region in regions:
@@ -709,7 +683,7 @@ func _rename_references(doc: Dictionary, from: String, to: String, renamed: Dict
 				for space in spaces:
 					if typeof(space) != TYPE_DICTIONARY:
 						continue
-					_rename_in_options(space.get("options"), from, to, renamed)
+					_rename_in_options(space.get("options"), from, to)
 					_rename_in_people(space.get("occupants"), from, to)
 	var creatures = doc.get("creatures")
 	if typeof(creatures) == TYPE_DICTIONARY:
@@ -718,17 +692,12 @@ func _rename_references(doc: Dictionary, from: String, to: String, renamed: Dict
 			_rename_in_people(definitions, from, to)
 
 
-func _rename_in_options(options, from: String, to: String, renamed: Dictionary) -> void:
+func _rename_in_options(options, from: String, to: String) -> void:
 	if typeof(options) != TYPE_ARRAY:
 		return
 	for option in options:
-		if typeof(option) != TYPE_DICTIONARY:
-			continue
-		if str(option.get("conversation", "")) == from:
+		if typeof(option) == TYPE_DICTIONARY and str(option.get("conversation", "")) == from:
 			option["conversation"] = to
-		var entry = str(option.get("entry", ""))
-		if renamed.has(entry):
-			option["entry"] = renamed[entry]
 
 
 func _rename_in_people(people, from: String, to: String) -> void:

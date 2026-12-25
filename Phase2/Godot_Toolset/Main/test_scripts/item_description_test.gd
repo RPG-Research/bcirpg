@@ -436,6 +436,8 @@ func _ready() -> void:
 		and written_uses[0]["effect"]["amount"]["backend"] == 5,
 		"and the effect it draws written as the record's list and level")
 	_check(written_uses[0]["consumes"]["charges"] == 1, "and the charges it spends")
+	_check(written_uses[0]["requires"]["carries"] == "key",
+		"and the condition it asks before it happens")
 	_check(written_uses[0]["effect"]["duration"]["raw"] == "one scene"
 		and written_uses[0]["resolution"]["kind"] == "check",
 		"while the parts of the use the card does not draw are left as they were")
@@ -466,6 +468,18 @@ func _ready() -> void:
 		"and the part of the effect the card does not draw stays")
 	_check(stripped_use["description"]["success"]["default"] == "Sparkles.",
 		"and the use the form still draws keeps the rest")
+
+	# What a use asks before it happens is the same widget every other guarded row
+	#	draws, filled from the record and written back through it
+	#	(condition_field.gd, use_card.gd).
+	_check(uses[0].condition.summary() == "carrying key",
+		"a use's condition is read back in the widget's own words: "
+			+ uses[0].condition.summary())
+	uses[0].condition.carries_edit.text = ""
+	uses[0].condition.emit_signal("changed")
+	_check(not form.record([])["uses"][0].has("requires"),
+		"and a condition cleared to nothing comes out of the use")
+	uses[0].condition.carries_edit.text = "key"
 	uses[0].stat_edit.text = "Health"
 	uses[0].amount_edit.text = "1D6"
 	_check(form.record([])["uses"][0]["effect"]["amount"]["backend"] == null,
@@ -577,6 +591,7 @@ func _wand() -> Dictionary:
 			"effect": {"stats": ["Health"], "amount": {"raw": "+5", "backend": 5},
 				"duration": {"raw": "one scene", "backend": null}},
 			"consumes": {"charges": 1},
+			"requires": {"carries": "key"},
 		}],
 		"system": "OPEND6",
 		"gates": {"plot": ["wand_found"]},

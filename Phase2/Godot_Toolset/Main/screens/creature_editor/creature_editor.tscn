@@ -55,6 +55,18 @@ valign = 1
 [node name="NameEdit" type="LineEdit" parent="Scroll/VBox/Form/Rows/NameRow"]
 size_flags_horizontal = 3
 
+[node name="DescriptionRow" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
+
+[node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/DescriptionRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Description"
+valign = 1
+
+[node name="DescEdit" type="TextEdit" parent="Scroll/VBox/Form/Rows/DescriptionRow"]
+size_flags_horizontal = 3
+wrap_enabled = true
+hint_tooltip = "What a player is shown when they look at this person, where the module says anything about them"
+
 [node name="ConversationRow" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
 
 [node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/ConversationRow"]
@@ -87,6 +99,19 @@ valign = 1
 text = "Add override"
 
 [node name="OverridesContainer" type="VBoxContainer" parent="Scroll/VBox/Form/Rows"]
+size_flags_horizontal = 3
+
+[node name="FightRow" type="HBoxContainer" parent="Scroll/VBox/Form/Rows"]
+
+[node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/FightRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Fight"
+valign = 1
+
+[node name="FightButton" type="Button" parent="Scroll/VBox/Form/Rows/FightRow"]
+text = "Add fight"
+
+[node name="FightContainer" type="VBoxContainer" parent="Scroll/VBox/Form/Rows"]
 size_flags_horizontal = 3
 
 [node name="StatusBar" type="Panel" parent="."]

@@ -21,22 +21,41 @@ const PANEL = preload("res://user_interface/PersistentWindow.tscn")
 const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
 const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
+const GameCapabilities = preload("res://middleware/capabilities/GameCapabilities.gd")
 
 const CREATURE_SCENE := "res://screens/creature_editor/creature_editor.tscn"
 const TALK_SCENE := "res://screens/conversations_editor/conversation_editor.tscn"
 const ROWS := "Scroll/VBox/Form/Rows/"
 const ID_EDIT := ROWS + "IdRow/IdEdit"
 const NAME_EDIT := ROWS + "NameRow/NameEdit"
+const DESC_EDIT := ROWS + "DescriptionRow/DescEdit"
 const CONVERSATION_PICKER := ROWS + "ConversationRow/ConversationPicker"
 const CONVERSATION_MARK := ROWS + "ConversationRow/ConversationMark"
 const CONVERSATION_OPEN := ROWS + "ConversationRow/ConversationOpenButton"
 const OVERRIDES := ROWS + "OverridesContainer"
+const FIGHT_BUTTON := ROWS + "FightRow/FightButton"
+const FIGHT_BOX := ROWS + "FightContainer"
 const STATUS := "StatusBar/CommitRow/StatusLabel"
 const MODIFIED := "StatusBar/CommitRow/ModifiedLabel"
 const QUESTION := "CloseDialog"
 const LIST_ITEMS := "Master/CreaturesList"
 const LIST_STATUS := "StatusBar/CommitRow/StatusLabel"
 const LIST_MODIFIED := "StatusBar/CommitRow/ModifiedLabel"
+
+# The numbers the converter writes onto the demo module's one hostile creature
+# (Module_Demo_004_Tempestia.json, nw_commale): the play's thirteen capabilities
+# restated from Prospero's own abilities, the play's hit points, the point at
+# which he gives up, and the source's numbers kept beside them. Verbatim, because
+# what the window does with a block the converter wrote is the thing being
+# checked - a record typed by hand here would be a block of the test's own making.
+const DEMO_FIGHT := {
+	"caps": {"ST": 65, "CO": 65, "RE": 95, "ME": 95, "IN": 65, "EM": 65, "AG": 65,
+		"MD": 65, "QU": 65, "CH": 65, "PR": 65, "MX": 65, "SD": 65},
+	"hp": 18,
+	"yields_at": 1,
+	"as_written": {"hit_points": 288, "challenge_rating": 48.0,
+		"abilities": {"Str": 15, "Dex": 15, "Con": 15, "Int": 20, "Wis": 15, "Cha": 15}},
+}
 
 var failures = 0
 var api = ItemDocument.new()
@@ -233,6 +252,147 @@ func _ready() -> void:
 	ghost.get_parent().free()
 	_check(second.session.remove_creature("ghost"),
 		"and the record goes again once the window has shown it")
+
+	# A person's own prose. The schema's creature record carries a description - the
+	# converter writes one from the blueprint's own words where the blueprint has
+	# any - and the window draws it as a passage: the default in a box that wraps in
+	# the type the form is drawn with. The per-genre overrides the same text grammar
+	# carries stand behind it undrawn, and are kept as the file had them.
+	var writer = _open_window(host, second.session, "guard001")
+	_check(writer.get_node(DESC_EDIT).text == "A tall man in a sailor's coat.",
+		"the window shows the description the file states")
+	_check(writer.get_node(DESC_EDIT).rect_min_size.y > 0.0,
+		"in a box measured in the type it is drawn with: "
+		+ str(writer.get_node(DESC_EDIT).rect_min_size.y))
+	_type(writer, DESC_EDIT, "A sailor with a story to tell.")
+	_check(writer.keep_draft().empty()
+		and JSON.print(_description_of(second.session.doc, "guard001"))
+			== JSON.print({"default": "A sailor with a story to tell.",
+				"overrides": [{"genre": "MYSTERY", "value": "A man who will not say."}]}),
+		"what is typed is written as the text grammar states it, the genre override kept")
+	_type(writer, DESC_EDIT, "  ")
+	_check(writer.keep_draft().empty()
+		and JSON.print(_description_of(second.session.doc, "guard001"))
+			== JSON.print({"default": "",
+				"overrides": [{"genre": "MYSTERY", "value": "A man who will not say."}]}),
+		"and a box emptied leaves an override standing: the form drops what it draws, and no more")
+	writer.get_parent().free()
+
+	# A person the file says nothing about: an empty box, and no key until something
+	# is typed in it. A description of nothing is the schema's `absent`, not a
+	# description that says nothing.
+	var undescribed = _open_window(host, second.session, "crab")
+	_check(undescribed.get_node(DESC_EDIT).text == "",
+		"a person the file says nothing about shows an empty box")
+	_type(undescribed, DESC_EDIT, "")
+	_check(undescribed.keep_draft().empty() and not _record_of(second.session.doc, "crab").has("description"),
+		"which keeps no description at all rather than an empty one")
+	_type(undescribed, DESC_EDIT, "A crab, and a large one.")
+	_check(undescribed.keep_draft().empty()
+		and JSON.print(_description_of(second.session.doc, "crab"))
+			== JSON.print({"default": "A crab, and a large one."}),
+		"and one typed in is the default alone, with no override to write beside it")
+	undescribed.get_parent().free()
+
+	# The numbers a person is worth in a fight. What is drawn is what the file
+	# states, and nothing else: the capability rows the record carries in its own
+	# order, the hit points it is worth, and the point at which it gives up. The
+	# source's own numbers kept beside the play's (`as_written`) are drawn nowhere -
+	# they are a reader's to compare the restatement against - and are written back
+	# as the file had them.
+	second.session.merge_creature("prospero", {"id": "prospero",
+		"name": {"default": "Prospero"}, "fight": DEMO_FIGHT.duplicate(true)})
+	var fighter = _open_window(host, second.session, "prospero")
+	_check(fighter.get_node(FIGHT_BUTTON).text == "Remove",
+		"a person the module means a player to fight reads as one with numbers to lose: "
+		+ fighter.get_node(FIGHT_BUTTON).text)
+	_check(fighter.cap_rows.size() == 13 and _cap_ids(fighter) == GameCapabilities.IDS,
+		"with a row per capability the record states, in the record's own order: "
+		+ str(_cap_ids(fighter)))
+	_check(fighter.hit_points_box.value == 18.0, "the hit points the file gives them")
+	_check(fighter.gives_up_edit.text == "1", "and the point at which the file has them give up")
+	# An edit elsewhere in the form is what puts the block's writing to the test:
+	# a record the form has not been touched in writes nothing at all.
+	_type(fighter, DESC_EDIT, "Prospero, and no book with him.")
+	_check(fighter.keep_draft().empty()
+		and JSON.print(_fight_of(second.session.doc, "prospero")) == JSON.print(DEMO_FIGHT),
+		"a block left as it stands is written back as the converter wrote it")
+
+	# Editing the numbers the play reads off them.
+	fighter.hit_points_box.value = 24.0
+	fighter.hit_points_box.emit_signal("value_changed", 24.0)
+	fighter.gives_up_edit.text = "6"
+	fighter.gives_up_edit.emit_signal("text_changed", "6")
+	_score(fighter, 0, 95)
+	_check(fighter.has_draft(), "typing a score leaves the window holding a change")
+	_check(fighter.keep_draft().empty(), "which keeps")
+	var fight = _fight_of(second.session.doc, "prospero")
+	_check(int(fight["hp"]) == 24 and int(fight["yields_at"]) == 6 and int(fight["caps"]["ST"]) == 95,
+		"the hit points, the giving-up point and the score are the record's: " + JSON.print(fight))
+	_check(JSON.print(fight["as_written"]) == JSON.print(DEMO_FIGHT["as_written"]),
+		"with the source's own numbers left where the file had them")
+
+	# A capability the form adds, names, and takes away again. A row the author has
+	# added and not yet answered is written as nothing, which is what keeps a
+	# half-made row out of the file; one naming a capability the record already
+	# states is refused, the way two genre overrides of one genre are.
+	fighter._on_add_capability()
+	_check(fighter.cap_rows.size() == 14, "Add capability puts a row under the ones the record states")
+	_select_cap(fighter.cap_rows[13], "MX")
+	var refused = fighter.keep_draft()
+	_check(refused.has("two capability rows use MX"),
+		"one naming a capability the record already has is refused: " + str(refused))
+	fighter._on_remove_capability(fighter.cap_rows[13])
+	_check(fighter.cap_rows.size() == 13, "and Remove takes the row away again")
+	fighter._on_add_capability()
+	_check(fighter.keep_draft().empty()
+		and _fight_of(second.session.doc, "prospero")["caps"].size() == 13,
+		"while one left unanswered is written as nothing at all")
+	fighter._on_remove_capability(fighter.cap_rows[0])
+	_select_cap(fighter.cap_rows[0], "ST")
+	_score(fighter, 0, 30)
+	_check(fighter.keep_draft().empty(), "a capability taken out of the fight and put back keeps")
+	_check(int(_fight_of(second.session.doc, "prospero")["caps"]["ST"]) == 30,
+		"with the score it was given this time")
+
+	# The giving-up point is the one field of the block a file may state nothing for,
+	# so it is the one box that can hold something that is not a number.
+	fighter.gives_up_edit.text = "six"
+	fighter.gives_up_edit.emit_signal("text_changed", "six")
+	refused = fighter.keep_draft()
+	_check(refused.has("the gives-up point is a whole number of hit points, or blank"),
+		"a giving-up point that is not a number is refused: " + str(refused))
+	fighter.gives_up_edit.text = ""
+	fighter.gives_up_edit.emit_signal("text_changed", "")
+	_check(fighter.keep_draft().empty()
+		and not _fight_of(second.session.doc, "prospero").has("yields_at"),
+		"and a box left blank is a person who fights until they have none")
+	fighter.get_parent().free()
+
+	# A person the module says nothing about: no block at all, which is what the
+	# game reads as the demo opponent standing in for them. Add presses the block
+	# into being, and what it makes is refused until the author gives it a number.
+	var bare = _open_window(host, second.session, "crab")
+	_check(bare.get_node(FIGHT_BUTTON).text == "Add fight" and not bare._fight_drawn(),
+		"a person the module says nothing about is drawn with no numbers")
+	bare._on_fight_pressed()
+	_check(bare._fight_drawn() and bare.get_node(FIGHT_BUTTON).text == "Remove",
+		"and Add fight draws the block, with the button reading the other way")
+	refused = bare.keep_draft()
+	_check(refused.has("a fight needs at least one capability"),
+		"which a keep asks for a capability of: " + str(refused))
+	bare._on_add_capability()
+	_select_cap(bare.cap_rows[0], "ST")
+	_score(bare, 0, 40)
+	_check(bare.keep_draft().empty(), "and one named is kept with the hit points a fight starts from")
+	_check(int(_fight_of(second.session.doc, "crab")["hp"]) == 1,
+		"which is one, the least the schema states")
+	bare._on_fight_pressed()
+	_check(bare.keep_draft().empty() and not _record_of(second.session.doc, "crab").has("fight"),
+		"Remove takes the numbers away, and the key with them")
+	bare.get_parent().free()
+	_check(second.session.remove_creature("prospero"),
+		"and the record this section made goes again")
 
 	# Problems are refused by the form's own rules, and a refused keep says so
 	# without taking the window away.
@@ -668,19 +828,68 @@ func _has_creature(doc: Dictionary, id: String) -> bool:
 	return false
 
 
+func _record_of(doc: Dictionary, id: String) -> Dictionary:
+	for definition in api.creatures_of(doc):
+		if typeof(definition) == TYPE_DICTIONARY and str(definition.get("id", "")) == id:
+			return definition
+	return {}
+
+
+# The words the record states as the ones a player is shown, as they stand: {}
+# where it states none, which is how the schema spells "no description".
+func _description_of(doc: Dictionary, id: String):
+	var words = _record_of(doc, id).get("description", {})
+	return words if typeof(words) == TYPE_DICTIONARY else {}
+
+
+func _fight_of(doc: Dictionary, id: String) -> Dictionary:
+	var block = _record_of(doc, id).get("fight", {})
+	return block if typeof(block) == TYPE_DICTIONARY else {}
+
+
+# The capability each row of the block states, in the order the form drew them:
+# "" for a row the author has not answered, which is the menu's own first item.
+func _cap_ids(window) -> Array:
+	var ids = []
+	for row in window.cap_rows:
+		var option = row["cap"]
+		var at = option.get_selected()
+		ids.append("" if at <= 0 else option.get_item_text(at))
+	return ids
+
+
+# Picks a capability the way a hand does: the menu's own signal, which is what
+# the form reads as an edit.
+func _select_cap(row: Dictionary, cap: String) -> void:
+	var option = row["cap"]
+	for i in range(option.get_item_count()):
+		if option.get_item_text(i) == cap:
+			option.select(i)
+			option.emit_signal("item_selected", i)
+			return
+
+
+func _score(window, at: int, value: int) -> void:
+	var box = window.cap_rows[at]["score"]
+	box.value = value
+	box.emit_signal("value_changed", value)
+
+
 func _module() -> Dictionary:
 	var doc = api.empty_document()
 	doc["items"] = {"item_definitions": [{"id": "potion", "name": {"default": "Potion"}}]}
 	doc["creatures"] = {"creature_definitions": [
 		{"id": "guard001", "name": {"default": "Sebastian",
 			"overrides": [{"genre": "FANTASY", "value": "Sebastian the Bold"}]},
+			"description": {"default": "A tall man in a sailor's coat.",
+				"overrides": [{"genre": "MYSTERY", "value": "A man who will not say."}]},
 			"conversation": "seb_dialog", "level": 3},
 		{"id": "crab", "name": {"default": "Crab"}},
 		{"id": "seer", "name": {"default": "Seer"}},
 	]}
 	doc["conversations"] = {"conversation_definitions": [
 		{"id": "seb_dialog", "entries": [
-			{"id": "seb_dialog_e00", "text": "Well met, traveller.",
+			{"id": "e00", "text": "Well met, traveller.",
 				"options": [{"label": "Farewell."}]},
 		]},
 	]}

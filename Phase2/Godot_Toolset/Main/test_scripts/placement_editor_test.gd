@@ -516,7 +516,7 @@ func _placed_module() -> Dictionary:
 		"_notes": [],
 		"conversations": {"conversation_definitions": [
 			{"id": "guardtalk", "entries": [
-				{"id": "guardtalk_e00", "text": "The guard looks up.",
+				{"id": "e00", "text": "The guard looks up.",
 					"options": [{"label": "Farewell."}]},
 			]},
 		]},

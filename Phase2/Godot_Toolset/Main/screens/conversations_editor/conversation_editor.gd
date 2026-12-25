@@ -1,16 +1,18 @@
 #CONVERSATION EDITOR:
 #	The window on one conversation of the module document (ModuleSchemas.md §3):
-#	its entries on the left, and the entry picked on the right - the id the game
-#	addresses it by, the actions that run with it, the words the player hears, and
-#	the replies it offers. A reply either leads to another entry of the same
+#	its entries on the left, and the entry picked on the right - the id its own
+#	conversation knows it by, the actions that run with it, the words the player
+#	hears, and the replies it offers. A reply either leads to another entry of the same
 #	conversation or, with no destination, ends the talk, which returns the player
 #	to the space the talk was entered from.
 #	An entry's actions are a list, in the order they run, for the same reason a
 #	space's are (place_form's rule): one script's work may be two things. Each row
-#	draws the verb and its parameters and carries the rest of what it was filled
-#	from - a `requires` - through untouched; the form draws no condition for either
-#	an action or a reply, because what a condition says is the document's little
-#	language and the toolset has no widget for it yet.
+#	draws the verb, its parameters and the condition it runs under, and carries the
+#	rest of what it was filled from - anything the schema holds that this form has no
+#	field for - through untouched. A reply row is the same: what it says, where it
+#	leads, and what it asks before it is offered. Both are drawn by the one control
+#	that draws a condition wherever one is asked for (condition_field.gd), so a
+#	condition may ask the same things on an action, on a choice and on a reply.
 #	The entries are the document's whole list for this conversation, edited in the
 #	window and written to the tree at once through the session
 #	(ItemSession.set_entries -> ConversationsDocument). The window holds a draft:
@@ -20,11 +22,12 @@
 #	every window's typing; closing with a draft asks whether to keep it, discard
 #	it, or stay.
 #	The name the window is opened on is the resref every reference spells: a
-#	choice's `conversation`, a person's, and every entry id. Renaming here rewrites
-#	them all (ConversationsDocument.rename_conversation) and moves the window's own
-#	key with it. A name the document already holds is marked as it is typed and
-#	refused when Rename is pressed, with the document having the last word either
-#	way.
+#	choice's `conversation` and a person's. Renaming here follows them
+#	(ConversationsDocument.rename_conversation) and moves the window's own key with
+#	it. The entries are not among them: their ids are the conversation's own, so a
+#	rename does not touch one of them, nor a reply's goto, nor a choice's `entry`.
+#	A name the document already holds is marked as it is typed and refused when
+#	Rename is pressed, with the document having the last word either way.
 #	The window knows nothing of the file: it joins the session another window holds
 #	for the module - the conversations list, the module tree, or a place window's
 #	Open - and reads the file only when no window holds it. The tree is the one copy
@@ -36,7 +39,9 @@ extends Control
 const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const Conversations = preload("res://middleware/module/Conversations.gd")
 const Actions = preload("res://middleware/module/ModuleActions.gd")
+const ConditionField = preload("res://user_interface/condition_field.gd")
 const Ids = preload("res://middleware/module/Ids.gd")
+const PassageBox = preload("res://user_interface/passage_box.gd")
 const PlaceTable = preload("res://user_interface/place_table.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
@@ -58,7 +63,6 @@ const STATUS_BAR_MARGIN := 3.0
 const STATUS_BAR_GAP := 6.0
 const FIELD_WIDTH := 90.0
 const DESTINATION_WIDTH := 190.0
-const TEXT_HEIGHT := 72.0
 const LIST_WIDTH := 240.0
 
 # The document as the windows for this file hold it, and the conversation this
@@ -325,7 +329,8 @@ func _build_entries_table() -> void:
 
 
 func _build_form() -> void:
-	id_value = _value_row("Entry id", "The id the game addresses this entry by - every reply names it")
+	id_value = _value_row("Entry id",
+		"The conversation's own id for this entry - the name the game gives it")
 	var actions_header = HBoxContainer.new()
 	var actions_label = Label.new()
 	actions_label.text = "Actions"
@@ -358,11 +363,17 @@ func _build_form() -> void:
 	form.add_child(reply_box)
 
 
+# A hint is drawn for the control the pointer is over, and a Label lets the
+# pointer through unless it is told to take it, so a label that carries one takes
+# it - as the place form's rows and the creature editor's fight rows do. Without
+# that, every hint on this form, the name the game gives the entry included, is
+# written for nobody.
 func _value_row(text: String, hint: String) -> Label:
 	var label = Label.new()
 	label.autowrap = true
 	label.size_flags_horizontal = SIZE_EXPAND_FILL
 	label.hint_tooltip = hint
+	label.mouse_filter = Control.MOUSE_FILTER_STOP
 	_field_row(form, text, hint, label)
 	return label
 
@@ -377,6 +388,7 @@ func _field_row(parent: VBoxContainer, text: String, hint: String, control: Cont
 	label.text = text
 	label.rect_min_size = Vector2(FIELD_WIDTH, 0)
 	label.hint_tooltip = hint
+	label.mouse_filter = Control.MOUSE_FILTER_STOP
 	label.valign = Label.VALIGN_TOP
 	line.add_child(label)
 	control.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -391,13 +403,13 @@ func _passage_row(parent: VBoxContainer, text: String, hint: String) -> TextEdit
 	edit.size_flags_horizontal = SIZE_EXPAND_FILL
 	edit.connect("text_changed", self, "_on_changed")
 	_field_row(parent, text, hint, edit)
-	edit.rect_min_size = Vector2(0, TEXT_HEIGHT)
+	edit.rect_min_size = Vector2(0, PassageBox.height(edit))
 	return edit
 
 
 # The passage boxes measure their lines in the font they are drawn with, which a
 # theme change swaps underneath them; the text is put in again so the boxes
-# measure it in the new font (place_form._fill_passage says why).
+# measure it in the new font (PassageBox says why).
 func _fit_passages() -> void:
 	var boxes = [text_edit]
 	for entry in action_rows:
@@ -405,11 +417,7 @@ func _fit_passages() -> void:
 	for edit in boxes:
 		if edit == null or not is_instance_valid(edit):
 			continue
-		var line = edit.cursor_get_line()
-		var column = edit.cursor_get_column()
-		edit.text = edit.text
-		edit.cursor_set_line(line)
-		edit.cursor_set_column(column)
+		PassageBox.remeasure(edit)
 
 
 # ============================================================
@@ -498,18 +506,14 @@ func _on_remove_entry() -> void:
 	_fill_entry(selected)
 
 
-# The next id this conversation may give out: the document's next, bumped past
-# what this window's own draft already holds.
+# The next id this conversation may give out: the document's own mint, told what
+# this window's draft already holds - ids the draft carries but the document does
+# not have yet.
 func _next_entry_id() -> String:
-	var id = session.conversations_api.next_entry_id(session.doc, resref)
-	var taken = {}
+	var taken = []
 	for entry in working:
-		taken[str(entry.get("id", ""))] = true
-	var n = 0
-	while taken.has(id):
-		n += 1
-		id = "%s_e%02d" % [resref, n]
-	return id
+		taken.append(str(entry.get("id", "")))
+	return session.conversations_api.next_entry_id(session.doc, resref, taken)
 
 
 # ============================================================
@@ -523,6 +527,12 @@ func _fill_entry(index: int) -> void:
 	selected = index
 	var entry = working[index]
 	id_value.text = str(entry.get("id", ""))
+	# The id is the conversation's own and is written here as the replies write it,
+	#	scoped by the talk they are read in; the name the game gives the entry - the
+	#	two together, which is what a space of the module is called - is said in the
+	#	row's hint rather than spelled a second time beside it.
+	id_value.hint_tooltip = "The game addresses this entry as '"
+	id_value.hint_tooltip += Conversations.entry_space_name(resref, id_value.text) + "'"
 	text_edit.text = str(entry.get("text", ""))
 	# The replies first: an action's mark is the rule read against the entry as it
 	# stands, and the replies are part of what the rule reads.
@@ -531,8 +541,7 @@ func _fill_entry(index: int) -> void:
 	for option in options if typeof(options) == TYPE_ARRAY else []:
 		if typeof(option) != TYPE_DICTIONARY:
 			continue
-		_add_reply_row(str(option.get("label", "")), str(option.get("goto", "")),
-			option.get("requires"))
+		_add_reply_row(str(option.get("label", "")), str(option.get("goto", "")), option)
 	_update_reply_count()
 	_fill_actions(entry)
 
@@ -564,13 +573,13 @@ func _clear_actions() -> void:
 		child.queue_free()
 
 
-# One action row: what runs and what it is given, in a block of its own because the
-# parameters are a list and a list is a box of lines. The mark beside the picker is
-# what the action's own rule says about the entry as it stands, and the Remove
-# button takes the row out.
+# One action row: what runs, what it is given and what it asks before it runs, in a
+# block of its own because the parameters are a list and a list is a box of lines.
+# The mark beside the picker is what the action's own rule says about the entry as
+# it stands, and the Remove button takes the row out.
 #	`held` is the action this row was filled from, which the row keeps so that a key
-# it does not draw - `requires`, the condition the action runs under - goes back as
-# it came (_take_entry). A row the author adds holds nothing.
+# it draws no field for goes back as it came (_take_entry). A row the author adds
+# holds nothing.
 func _add_action_row(action: String, params, held = {}) -> Dictionary:
 	var block = VBoxContainer.new()
 	action_box.add_child(block)
@@ -588,8 +597,13 @@ func _add_action_row(action: String, params, held = {}) -> Dictionary:
 	_field_row(block, "Action", "What runs when the player hears this entry", line)
 	var edit = _passage_row(block, "Parameters", "What the action is given, one to a line")
 	edit.text = PoolStringArray(_texts(params)).join("\n")
+	var condition = ConditionField.new(ConditionField.condition_of(held), FIELD_WIDTH,
+		"Condition", "What the action asks of the play-through before it runs")
+	condition.connect("changed", self, "_on_changed")
+	block.add_child(condition)
 	var kept = held.duplicate(true) if typeof(held) == TYPE_DICTIONARY else {}
-	var entry = {"action": picker, "params": edit, "mark": mark, "line": block, "held": kept}
+	var entry = {"action": picker, "params": edit, "mark": mark, "condition": condition,
+		"line": block, "held": kept}
 	action_rows.append(entry)
 	_fill_action_picker(picker, action)
 	picker.connect("item_selected", self, "_on_action_picked", [entry])
@@ -651,10 +665,11 @@ func _update_action_count() -> void:
 			"action" if action_rows.size() == 1 else "actions"]
 
 
-# The reply rows: what they say, where they lead and whether they lead anywhere at
-# all. The destination's metadata is an entry id, "" for the end of the talk, and
-# the id the option already named when the entry holds a destination the draft no
-# longer does - kept and marked rather than rewritten.
+# The reply rows: what they say, where they lead, whether they lead anywhere at all
+# and what they ask before they are offered. The destination's metadata is an entry
+# id, "" for the end of the talk, and the id the option already named when the entry
+# holds a destination the draft no longer does - kept and marked rather than
+# rewritten.
 func _clear_replies() -> void:
 	reply_rows = []
 	for child in reply_box.get_children():
@@ -662,8 +677,19 @@ func _clear_replies() -> void:
 		child.queue_free()
 
 
-func _add_reply_row(label: String, goto: String, requires = null) -> void:
+# One reply row: what they may say, where it leads, and the condition it is offered
+# under. A block of its own rather than one line, for the same reason a choice row
+# is (place_form): what the reply asks stands under it, and the rows of a list are
+# read down rather than across. The condition is set in under the words, where the
+# reply's own line begins, so the list reads as its own column.
+#	`held` is the option this row was filled from, which the row keeps so that a key
+# it draws no field for goes back as it came (_read_replies). A row the author adds
+# holds nothing.
+func _add_reply_row(label: String, goto: String, held = {}) -> void:
+	var block = VBoxContainer.new()
+	reply_box.add_child(block)
 	var line = HBoxContainer.new()
+	block.add_child(line)
 	var edit = LineEdit.new()
 	edit.text = label
 	edit.placeholder_text = "What they may say"
@@ -679,10 +705,16 @@ func _add_reply_row(label: String, goto: String, requires = null) -> void:
 	var remove = Button.new()
 	remove.text = "Remove"
 	remove.hint_tooltip = "Take this reply out of the entry"
-	remove.connect("pressed", self, "_on_remove_reply", [line])
 	line.add_child(remove)
-	reply_box.add_child(line)
-	reply_rows.append({"label": edit, "destination": picker, "requires": requires})
+	var kept = held.duplicate(true) if typeof(held) == TYPE_DICTIONARY else {}
+	var condition = ConditionField.new(ConditionField.condition_of(kept), 0.0, "",
+		"What the reply asks of the play-through before it is offered")
+	condition.connect("changed", self, "_on_changed")
+	block.add_child(condition)
+	var row = {"label": edit, "destination": picker, "condition": condition,
+		"line": block, "held": kept}
+	reply_rows.append(row)
+	remove.connect("pressed", self, "_on_remove_reply", [row])
 
 
 func _fill_destinations(picker: OptionButton, goto: String) -> void:
@@ -705,22 +737,26 @@ func _fill_destinations(picker: OptionButton, goto: String) -> void:
 
 # The replies as the entry holds them: a row with no words is left out, the way
 # the place form leaves out a choice with no label, and a destination of nothing is
-# the end of the talk rather than a goto that leads nowhere.
+# the end of the talk rather than a goto that leads nowhere. What else the option
+# held rides through as it came, and what the reply asks is written from its own
+# row - last, which is the order the converter writes a condition in.
 func _read_replies() -> Array:
 	var options = []
 	for row in reply_rows:
 		var label = str(row["label"].text).strip_edges()
 		if label == "":
 			continue
-		var option = {"label": label}
+		var option = row["held"].duplicate(true)
+		option["label"] = label
+		option.erase("goto")
+		option.erase("requires")
 		var picker = row["destination"]
 		var goto = ""
 		if picker.selected >= 0:
 			goto = str(picker.get_item_metadata(picker.selected))
 		if goto != "":
 			option["goto"] = goto
-		if row["requires"] != null:
-			option["requires"] = row["requires"]
+		ConditionField.set_condition(option, row["condition"].value())
 		options.append(option)
 	return options
 
@@ -734,19 +770,15 @@ func _update_reply_count() -> void:
 func _on_add_reply() -> void:
 	if working.empty():
 		return
-	_add_reply_row("", "", null)
+	_add_reply_row("", "")
 	_update_reply_count()
 	_touch()
 
 
-func _on_remove_reply(line: Node) -> void:
-	for i in range(reply_rows.size()):
-		if reply_rows[i]["label"].get_parent() != line:
-			continue
-		reply_rows.remove(i)
-		break
-	reply_box.remove_child(line)
-	line.queue_free()
+func _on_remove_reply(row: Dictionary) -> void:
+	reply_rows.erase(row)
+	reply_box.remove_child(row["line"])
+	row["line"].queue_free()
 	_update_reply_count()
 	_touch()
 
@@ -763,11 +795,13 @@ func _take_entry() -> void:
 		var verb = _action_of(row)
 		if verb == "":
 			continue
-		# The rest of the action goes back as it came: a `requires` the form does not
-		# draw is not this form's to drop.
+		# The rest of the action goes back as it came: a key the form draws no field
+		# for is not this form's to drop. What the action asks is written from its own
+		# row, and left out of the record where it asks nothing.
 		var action = row["held"].duplicate(true)
 		action["action"] = verb
 		action["action_params"] = _lines_of(row["params"])
+		ConditionField.set_condition(action, row["condition"].value())
 		actions.append(action)
 	# An entry stating no action states no actions, and states it one way: the list.
 	entry["actions"] = actions
@@ -886,9 +920,10 @@ func _check_name() -> void:
 	rename_button.disabled = problem != "" or typed == resref
 
 
-# The rename follows every reference - the entries' own ids, the replies inside
-# them, a choice that offers it and a person that carries it - so the window keeps
-# the working list it held and reads the renamed record back from the tree.
+# The rename follows every reference to the conversation - a choice that offers it
+# and a person that carries it - so the window reads the renamed record back from
+# the tree. The entries are read back with it, their ids and their replies' gotos
+# being what they were.
 func _on_rename() -> void:
 	if session == null or resref == "":
 		return

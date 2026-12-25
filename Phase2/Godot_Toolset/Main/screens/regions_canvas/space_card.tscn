@@ -1,9 +1,7 @@
-[gd_scene load_steps=6 format=2]
+[gd_scene load_steps=4 format=2]
 
 [ext_resource path="res://screens/regions_canvas/space_card.gd" type="Script" id=1]
 [ext_resource path="res://screens/regions_canvas/space_object_scroll_container.gd" type="Script" id=2]
-[ext_resource path="res://screens/regions_canvas/sortable_list.gd" type="Script" id=3]
-[ext_resource path="res://user_interface/app_scale_tooltip.gd" type="Script" id=4]
 
 [sub_resource type="StyleBoxFlat" id=1]
 border_width_left = 3
@@ -35,39 +33,45 @@ mouse_filter = 2
 
 [node name="Head" type="HBoxContainer" parent="Margin/Body"]
 size_flags_horizontal = 3
+mouse_filter = 2
 
 [node name="IdLabel" type="Label" parent="Margin/Body/Head"]
 size_flags_horizontal = 3
 clip_text = true
+mouse_filter = 2
 
 [node name="StartBadge" type="Label" parent="Margin/Body/Head"]
 visible = false
+mouse_filter = 2
 custom_colors/font_color = Color( 0.13, 0.45, 0.13, 1 )
 text = "START"
 
 [node name="UnreachedBadge" type="Label" parent="Margin/Body/Head"]
 visible = false
+mouse_filter = 2
 custom_colors/font_color = Color( 0.62, 0.27, 0.04, 1 )
 text = "NOT REACHED"
 
 [node name="Where" type="Label" parent="Margin/Body"]
 clip_text = true
+mouse_filter = 2
 custom_colors/font_color = Color( 0.32, 0.32, 0.34, 1 )
 
 [node name="Action" type="Label" parent="Margin/Body"]
 clip_text = true
+mouse_filter = 2
 
 [node name="Text" type="Label" parent="Margin/Body"]
-mouse_filter = 1
+mouse_filter = 2
 rect_min_size = Vector2( 0, 46 )
 autowrap = true
 clip_text = true
 custom_colors/font_color = Color( 0.25, 0.25, 0.27, 1 )
-script = ExtResource( 4 )
 
 [node name="Counts" type="Label" parent="Margin/Body"]
 visible = false
 clip_text = true
+mouse_filter = 2
 custom_colors/font_color = Color( 0.32, 0.32, 0.34, 1 )
 
 [node name="Scroll" type="ScrollContainer" parent="Margin/Body"]
@@ -78,7 +82,7 @@ script = ExtResource( 2 )
 
 [node name="ChoiceList" type="VBoxContainer" parent="Margin/Body/Scroll"]
 size_flags_horizontal = 3
-script = ExtResource( 3 )
+mouse_filter = 2
 
 [node name="Highlight" type="Panel" parent="."]
 anchor_right = 1.0

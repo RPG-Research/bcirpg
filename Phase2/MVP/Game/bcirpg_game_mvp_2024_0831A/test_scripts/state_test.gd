@@ -1,8 +1,8 @@
 #STATE TEST:
 #	Headless test for the play-through's own state - what a module's actions set
-#	and move, and what an option asks before it is offered
-#	(Documentation/ScriptsAndState.md pieces 3 and 4): `requires` on an option,
-#	and the `SetFlag` and `MovePerson` actions.
+#	and move, and what a choice, an action and a use ask before they happen
+#	(Documentation/ScriptsAndState.md pieces 3 and 4): `requires` on a choice and
+#	on a use, and the `SetFlag`, `MovePerson`, `GiveThing` and `Speak` actions.
 #	Driven by playing a module written for the test, because the module is what
 #	states a condition and an action, and a play is what reads them.
 #	What it checks:
@@ -32,6 +32,16 @@
 #	  * and a move the module can no longer make - a person it does not place, a
 #	    place it does not have - is passed over with the person left standing,
 #	    because a play can go on without it
+#	  * a condition asking what the play carries is read the same way by a use as
+#	    by a choice: the chest's verb is offered whether or not the key is in hand,
+#	    and pressing it without the key is answered rather than done - which is
+#	    what the original's engine said about a lock and what a converted module's
+#	    guarded `open` use comes to
+#	  * GiveThing puts a thing definition in the character's hands, so the room
+#	    that gives it is followed by what the play now carries being offered
+#	  * Speak puts a line in the room's words, attributed to whoever said it, once
+#	    per arrival - the room shown again without being walked into does not say
+#	    it a second time
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    res://test_scripts/state_test.tscn
@@ -64,6 +74,23 @@ const CAMP_WITH_SENTRY = CAMP_TEXT + "\nSentry is here, and has nothing to say."
 const CAMP_HOLDS_BOTH = CAMP_HOLDS + "\nSentry is here, and has nothing to say."
 const CELL_TEXT = "A cell dug into the hillside."
 const CELL_HOLDS = CELL_TEXT + "\nSentry is here, and has nothing to say."
+
+# The room the packs are kept in, and the three things that happen there: a
+#	person who says a line as the play walks in, a chest the play cannot open
+#	without a key, and a room whose words give it the key. The line is said once
+#	per arrival - it is read on the screen the arrival draws and the record is
+#	emptied in the same breath (Game.said_here) - so the room shown again says
+#	its own words, who is here and what can be seen, and nothing more. That is
+#	PACKS_BARE against PACKS_HOLDS.
+const GUARD = "guard"
+const KEY = "key"
+const PACKS_TEXT = "Canvas packs are stacked against the wall."
+const PACKS_SAID = "Guard says, \"You'll not open that.\""
+const PACKS_HOLDS = PACKS_TEXT + "\nGuard is here, and has nothing to say." \
+	+ "\nYou can see: a sea chest." + "\n" + PACKS_SAID
+const PACKS_BARE = PACKS_TEXT + "\nGuard is here, and has nothing to say." \
+	+ "\nYou can see: a sea chest."
+const KEY_TEXT = "You dig through the bedding and come up with a key."
 
 var failures = 0
 
@@ -224,6 +251,57 @@ func _run() -> void:
 	_check(_labels(game).has(box),
 		"and it is offered once the second flag holds too, both of the condition's tests being met")
 
+	# -- what the play carries, asked by a use rather than by a choice: the same
+	#	condition read by the same reader, so a chest the module gated is answered
+	#	rather than opened whichever verb is pressed on it (ScriptsAndState.md §8)
+	#	- and the two actions whose effect is on the play rather than on the room,
+	#	a line somebody says as it walks in and a thing its words give it.
+	#	The room is walked into directly, because reaching it is not what is under
+	#	test here: what is under test is the condition and the two actions, and
+	#	the play above is left standing where its own assertions put it. Nothing
+	#	of the room is read out anywhere else in this test.
+	game.change_node("camp__packs")
+	yield(get_tree(), "idle_frame")
+	_check(str(game.current_space.locale_name) == "camp__packs" and \
+			_text_of(game) == PACKS_HOLDS,
+		"a room says what is here, what can be seen, and what somebody said as the play walked in")
+	_check(str(_labels(game)) == str(["Look under the bedding", "Go back to the ropes",
+			"Open a sea chest"]),
+		"and offers the room's own ways on, then the one verb its chest has")
+	# The line belongs to the arrival rather than to the room: the room shown
+	#	again without being walked into does not say it a second time.
+	game.show_space(game.current_space)
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == PACKS_BARE,
+		"showing the room again does not say it a second time")
+	_press(game, "Open a sea chest")
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == "You cannot open a sea chest." and \
+			str(_labels(game)) == str(["Back"]),
+		"a use asking for what the play is not carrying is answered rather than done")
+	_press(game, "Back")
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == PACKS_BARE,
+		"and the way back is the room, which has nothing new to say")
+	_press(game, "Look under the bedding")
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == KEY_TEXT and str(_labels(game)) == str(["[Take it]", "Inventory"]),
+		"the words of a room give the play the key, which is what the chest asks for")
+	# Walking back in is an arrival like any other, so the guard says it again -
+	#	and what the play carries is offered among the ways on rather than after
+	#	what stands in the room.
+	_press(game, "[Take it]")
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == PACKS_HOLDS and \
+			str(_labels(game)) == str(["Look under the bedding", "Go back to the ropes",
+				"Inventory", "Open a sea chest"]),
+		"and coming back says the line again, with what the play carries offered among the ways on")
+	_press(game, "Open a sea chest")
+	yield(get_tree(), "idle_frame")
+	_check(_text_of(game) == "You open a sea chest.\nYou can see: a silver coin." and \
+			str(_labels(game)) == str(["Back"]),
+		"with the key carried the same use opens the chest onto what it holds")
+
 	session.end_session()
 	_remove(autosave)
 	_remove(slot)
@@ -268,6 +346,9 @@ func _text_of(game) -> String:
 #	sides and for the sentry, who is not in the camp until the play puts them
 #	there, and one of them asks two things at once - the mark and a key - which
 #	is the shape a conversation with three openings needs.
+#	Off the talk's second line, which nothing else in the test reads, hangs a
+#	third room: a guard who says a line as the play walks in, a sea chest whose
+#	one verb asks for a key, and a room whose own words give the play that key.
 func _write_module() -> String:
 	Directory.new().make_dir_recursive(DIR)
 	var doc = {
@@ -313,7 +394,30 @@ func _write_module() -> String:
 						"text": "The ropes are old, and give at the third strand.",
 						"options": [
 							{"label": "[Set them free]", "goto": "camp__talk_e03"},
-							{"label": "[Leave them where they are]", "goto": "camp"}]},
+							{"label": "[Leave them where they are]", "goto": "camp"},
+							{"label": "Search the packs", "goto": "camp__packs"}]},
+					# The room the packs are kept in: somebody says a line as the
+					#	play walks in, and a chest stands there with a verb that
+					#	asks what the play is carrying. The chest's own definition
+					#	states the verb and the condition, the way a converted
+					#	module's locked chest does; the room states the chest.
+					{"id": "camp__packs", "actions": [
+							{"action": "Speak",
+								"action_params": [GUARD, "You'll not open that."]}],
+						"text": PACKS_TEXT,
+						"options": [
+							{"label": "Look under the bedding", "goto": "camp__key"},
+							{"label": "Go back to the ropes", "goto": "camp__talk_e01"}],
+						"occupants": [{"id": GUARD, "creature": "guardbody", "name": "Guard"}],
+						"provisions": [{"id": "seachest",
+							"contents": [{"id": "coin"}]}]},
+					# The room whose words give the play the key: the effect is an
+					#	action, so it is made as the play walks in and the room is
+					#	shown over it (ScriptsAndState.md §8).
+					{"id": "camp__key", "actions": [
+							{"action": "GiveThing", "action_params": [KEY]}],
+						"text": KEY_TEXT,
+						"options": [{"label": "[Take it]", "goto": "camp__packs"}]},
 					{"id": "camp__talk_e03", "action": "MovePerson",
 						"action_params": [PRISONER],
 						"text": "The prisoner is gone before you turn around.",
@@ -338,6 +442,16 @@ func _write_module() -> String:
 		"creatures": {"creature_definitions": [
 			{"id": "prisonerbody", "name": {"default": "a prisoner"}},
 			{"id": "sentrybody", "name": {"default": "a sentry"}},
+			{"id": "guardbody", "name": {"default": "a guard"}},
+		]},
+		# The chest states its own verb and what that verb asks for, which is
+		#	where a converted module's lock is written; the key and the coin are
+		#	things the room's words and the chest's contents name.
+		"items": {"item_definitions": [
+			{"id": "seachest", "name": {"default": "a sea chest"},
+				"uses": [{"id": "open", "requires": {"carries": KEY}}]},
+			{"id": KEY, "name": {"default": "a key"}},
+			{"id": "coin", "name": {"default": "a silver coin"}},
 		]},
 	}
 	var file = File.new()

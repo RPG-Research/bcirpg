@@ -27,6 +27,7 @@ const PANEL = preload("res://user_interface/PersistentWindow.tscn")
 const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const Regions = preload("res://middleware/module/RegionsDocument.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
+const ConditionField = preload("res://user_interface/condition_field.gd")
 
 const PLACE_SCENE := "res://screens/regions_editor/place_editor.tscn"
 const PLACEMENT_SCENE := "res://screens/regions_editor/placement_editor.tscn"
@@ -438,13 +439,32 @@ func _ready() -> void:
 	window.close_now()
 	yield(get_tree(), "idle_frame")
 
-	# A choice that asks before it is offered keeps what it asks when the author
-	# only reworks the row: the fields the form does not draw are not its to drop.
+	# A choice that asks before it is offered says what it asks on its own row. The
+	# condition is what tells three openings to one talk apart - a converted hub
+	# offers the same words three times - so it is read on the row, and the fields
+	# behind the words are a press away.
 	session.doc["regions"][0]["locations"][0]["spaces"][0]["options"] = [
 		{"label": "Look around", "goto": "Boat_001",
-			"requires": {"occupant": "guard_1", "flag": "took_the_seal", "is": 1}}]
+			"requires": {"occupant": "guard_1", "flag": "took_the_seal", "is": 1}},
+		{"label": "Look around", "goto": "Boat_001",
+			"requires": {"occupant": "guard_1", "flags": [
+				{"flag": "took_the_seal", "is": 1}, {"flag": "left_the_key", "is": 0}]}}]
 	window = _place(host, "space", {"region": 0, "location": 0, "space": 0}, session)
 	form = window.form
+	var asking = form.choice_rows[0]["condition"]
+	_check(asking.summary() == "while guard_1 is here, if took_the_seal is 1",
+		"a choice that asks something says what it asks on its own row")
+	_check(asking.summary_button.text == asking.summary(),
+		"which is the word the author reads there")
+	_check(not asking.editor.visible, "with the fields behind the words until they are pressed")
+	asking.summary_button.emit_signal("pressed")
+	_check(asking.editor.visible, "and shown when the row is pressed")
+	asking.summary_button.emit_signal("pressed")
+	_check(form.choice_rows[1]["condition"].summary()
+		== "while guard_1 is here, if took_the_seal is 1 and left_the_key is 0",
+		"several tests read as the list they are, one row told from another by its own words")
+	# Rewording the row leaves what it asks alone: the condition goes back as it came,
+	# and the words that say it stay on the row.
 	var reworded = form.choice_rows[0]["label"]
 	reworded.text = "Sail on"
 	reworded.emit_signal("text_changed", "Sail on")
@@ -454,7 +474,112 @@ func _ready() -> void:
 	_check(str(kept_choice["goto"]) == "Boat_001", "and the destination it goes to")
 	_check(_json(kept_choice.get("requires", {}))
 		== _json({"occupant": "guard_1", "flag": "took_the_seal", "is": 1}),
-		"and the condition the choice asks, which the form does not draw, going back as it came")
+		"and the condition the choice asks, put back in the spelling the file writes it in")
+	_check(_json(session.doc["regions"][0]["locations"][0]["spaces"][0]["options"][1]["requires"])
+		== _json({"occupant": "guard_1", "flags": [
+			{"flag": "took_the_seal", "is": 1}, {"flag": "left_the_key", "is": 0}]}),
+		"with the second row's several tests kept as the list they were read from")
+	window.close_now()
+	yield(get_tree(), "idle_frame")
+
+	# What the author asks through the fields is what the record is given, and asking
+	# nothing takes the condition out of the record rather than writing it empty.
+	window = _place(host, "space", {"region": 0, "location": 0, "space": 0}, session)
+	form = window.form
+	asking = form.choice_rows[0]["condition"]
+	_ask(asking, "harbourmaster", ConditionField.VISITED_FIRST,
+		[{"flag": "took_the_seal", "is": 1}])
+	_check(window.has_draft(), "asking something of a choice is a change the window holds")
+	_check(asking.summary() == "on a first arrival, while harbourmaster is here, if took_the_seal is 1",
+		"and the row says what is now asked, in the order the fields are read")
+	_check(window.keep_draft().empty(), "keeping it takes what was asked")
+	_check(_json(session.doc["regions"][0]["locations"][0]["spaces"][0]["options"][0]["requires"])
+		== _json({"occupant": "harbourmaster", "flag": "took_the_seal", "is": 1, "visited": false}),
+		"and the record states the person, the one test and the first arrival")
+	window.close_now()
+	yield(get_tree(), "idle_frame")
+
+	window = _place(host, "space", {"region": 0, "location": 0, "space": 0}, session)
+	form = window.form
+	_ask(form.choice_rows[0]["condition"], "", ConditionField.VISITED_ANY, [])
+	_check(window.keep_draft().empty(), "a choice asked nothing again is kept as it stands")
+	_check(not session.doc["regions"][0]["locations"][0]["spaces"][0]["options"][0].has("requires"),
+		"and the key is gone from the record rather than left asking nothing")
+	window.close_now()
+	yield(get_tree(), "idle_frame")
+
+	# An action's condition is the same row in the same words: a converted room's
+	# arrival is three openings, each asking something the one before it did not.
+	var arrival = [
+		{"action": "StartConversation",
+			"action_params": ["p1d10seb_dialog1", "e18"],
+			"requires": {"occupant": "p1D10Sebastian", "flag": "iGoneToBoat", "is": 1,
+				"visited": false}},
+		{"action": "StartConversation",
+			"action_params": ["p1d10seb_dialog1", "e17"],
+			"requires": {"occupant": "p1D10Sebastian", "flags": [
+				{"flag": "iTalkedToSebastian", "is": 1}, {"flag": "iGoneToBoat", "is": 0}],
+				"visited": false}},
+		{"action": "StartConversation",
+			"action_params": ["p1d10seb_dialog1", "e00"],
+			"requires": {"occupant": "p1D10Sebastian", "flags": [
+				{"flag": "iGoneToBoat", "is": 0}, {"flag": "iTalkedToSebastian", "is": 0}],
+				"visited": false}},
+	]
+	var camp = session.doc["regions"][0]["locations"][0]["spaces"][0]
+	var was_running = camp["actions"]
+	camp["actions"] = arrival.duplicate(true)
+	window = _place(host, "space", {"region": 0, "location": 0, "space": 0}, session)
+	form = window.form
+	_check(form.action_rows.size() == 3, "a room's arrival is a row to an action")
+	_check(form.action_rows[0]["condition"].summary()
+		== "on a first arrival, while p1D10Sebastian is here, if iGoneToBoat is 1",
+		"each row saying what its action asks before it runs")
+	_check(form.action_rows[2]["condition"].summary()
+		== "on a first arrival, while p1D10Sebastian is here,"
+		+ " if iGoneToBoat is 0 and iTalkedToSebastian is 0",
+		"so the three openings to one talk are told apart on the rows themselves")
+	# Kept as they stand, the rows go back as the file wrote them, in the file's
+	# order: one test as `flag` with `is`, several as `flags`.
+	_check(_json(form._actions_value()) == _json(arrival),
+		"and going back as the file wrote them, in the order the game runs them")
+	# What is asked on one row is written for that row alone: the others keep theirs.
+	_ask(form.action_rows[1]["condition"], "p1D10Sebastian", ConditionField.VISITED_LATER,
+		[{"flag": "iTalkedToSebastian", "is": 1}, {"flag": "iGoneToBoat", "is": 1}])
+	_check(window.has_draft(), "asking something else of one action is a change the window holds")
+	_check(window.keep_draft().empty(), "keeping the arrival takes the rows in order")
+	_check(str(camp["actions"][0]["action_params"][1]) == "e18",
+		"with the first action where it stood")
+	_check(_json(camp["actions"][1]["requires"])
+		== _json({"occupant": "p1D10Sebastian", "flags": [
+			{"flag": "iTalkedToSebastian", "is": 1}, {"flag": "iGoneToBoat", "is": 1}],
+			"visited": true}),
+		"the second asked what the author asked of it")
+	_check(_json(camp["actions"][2]["requires"]) == _json(arrival[2]["requires"]),
+		"and the third left as it was read")
+	window.close_now()
+	yield(get_tree(), "idle_frame")
+
+	# A row taken out and put back takes a condition of its own: the natural way to
+	# change an action is not the way to lose what it asks.
+	window = _place(host, "space", {"region": 0, "location": 0, "space": 0}, session)
+	form = window.form
+	_button(form.action_rows[1]["line"], "Remove").emit_signal("pressed")
+	_check(form.action_rows.size() == 2, "an action row taken out leaves the others")
+	_button(form, "Add action").emit_signal("pressed")
+	_check(form.action_rows.size() == 3, "and one put back joins them")
+	_pick_verb(form.action_rows[2], "SetFlag")
+	_ask(form.action_rows[2]["condition"], "", ConditionField.VISITED_ANY,
+		[{"flag": "the_boat_left", "is": 1}])
+	_check(window.keep_draft().empty(), "the arrival as it now stands is kept")
+	_check(camp["actions"].size() == 3, "with a row to an action still")
+	_check(_json(camp["actions"][2])
+		== _json({"action": "SetFlag", "action_params": [], "requires":
+			{"flag": "the_boat_left", "is": 1}}),
+		"the row put back stating the action and the condition it was given")
+	_check(_json(camp["actions"][0]["requires"]) == _json(arrival[0]["requires"]),
+		"the row that was not touched keeping what it asked")
+	camp["actions"] = was_running
 	window.close_now()
 	yield(get_tree(), "idle_frame")
 
@@ -553,6 +678,76 @@ func _ready() -> void:
 	yield(get_tree(), "idle_frame")
 	_check(is_instance_valid(window), "and closing it keeping the refusal leaves it up to be corrected")
 	_check(window.status_label.text.find("Not kept:") == 0, "with the bar saying it was not kept")
+	window.close_now()
+	yield(get_tree(), "idle_frame")
+
+	# ============================================================
+	# Moving a space to another location
+	# ============================================================
+	# A space's place in the tree is the document's, not the record's: the schema
+	# gives a space no such field. The window reads where the space stands and opens
+	# the document's own locations, and what the author picks is taken when the
+	# window is kept, through the document's rule for it (RegionsDocument.move_space).
+	# Nothing else has to follow - a choice names a space by id and a goto resolves
+	# across the document - so the window's own work is to stand where the space now
+	# stands, which is what lets it be edited on afterwards.
+	window = _place(host, "space", {"region": 0, "location": 0, "space": 1}, session)
+	form = window.form
+	_check(form.location_label.text == "Realm / Island",
+		"a space's window says where the space stands: " + form.location_label.text)
+	_check(form.location_button.text == "Move...",
+		"with the button that moves it beside the answer")
+	_check(form.edited()["move"].empty(), "a window nothing was picked in asks for no move")
+	var move_menu = form.location_button.get_popup()
+	var places = []
+	for index in range(move_menu.get_item_count()):
+		places.append(move_menu.get_item_text(index))
+	_check(places == ["Realm / Island", "Realm / Sea", "Harbour / Dock"],
+		"the list is every location the document holds, named by its region and its own name: "
+		+ str(places))
+	_check(move_menu.is_item_checked(0) and move_menu.is_item_disabled(0),
+		"the one the space stands in is ticked, and is not somewhere to move to")
+	_check(not move_menu.is_item_checked(2) and not move_menu.is_item_disabled(2),
+		"and another can be picked")
+	_check(not window.has_draft(), "reading where a space stands is not an edit")
+	move_menu.emit_signal("id_pressed", 2)
+	_check(form.location_label.text == "Harbour / Dock",
+		"picking a location reads back on the row")
+	_check(JSON.print(form.edited()["move"]) == JSON.print({"region": 1, "location": 0}),
+		"and the row hands the location over with the rest of what the form holds")
+	_check(window.has_draft(), "which is a change the window holds until it is kept")
+	_check(window.keep_draft().empty(), "and keeping takes")
+	var docked = session.doc["regions"][1]["locations"][0]["spaces"]
+	_check(docked.size() == 2 and str(docked[1]["id"]) == "Boat_001",
+		"the space is in the location it was moved to, with what it holds")
+	_check(str(docked[1]["text"]) == "The boat rocks."
+		and str(docked[1]["options"][0]["label"]) == "Back",
+		"the prose and the choices it held going with it")
+	_check(session.doc["regions"][0]["locations"][0]["spaces"].size() == 2,
+		"and is not in the one it came from any more")
+	_check(JSON.print(window.at) == JSON.print({"region": 1, "location": 0, "space": 1}),
+		"the window stands where the space now stands: " + str(window.at))
+	_check(window.get_parent().window_title() == "Space - Boat_001",
+		"still titled for the space rather than for the place")
+	_check(window_key_of(window) == "space:Harbour/Dock/Boat_001",
+		"so that a row in its new home asks for this window rather than a second one")
+	_check(form.location_label.text == "Harbour / Dock", "and the row reads where it stands now")
+	_check(str(api.links_of(session.doc, "Boat_001")["incoming"][0]["id"]) == "Boat_010",
+		"the choice that names it names it still: a goto names a space wherever it stands")
+
+	# And home again: the list read a second time ticks where the space stands now,
+	# and the location it came from holds it at the end of its spaces.
+	move_menu = form.location_button.get_popup()
+	_check(move_menu.is_item_checked(2) and move_menu.is_item_disabled(2),
+		"the list read again ticks the location the space is in")
+	_check(not move_menu.is_item_checked(0), "and not the one it came from")
+	move_menu.emit_signal("id_pressed", 0)
+	_check(window.keep_draft().empty(), "and it goes back to where it came from")
+	_check(_space_ids(session.doc["regions"][0]["locations"][0]["spaces"])
+		== ["Boat_010", "Boat_orphan", "Boat_001"], "at the end of that location's spaces")
+	_check(session.doc["regions"][1]["locations"][0]["spaces"].size() == 1,
+		"leaving the location it was moved to as it was")
+	_check(window.status_label.text == "Editing Boat_001", "with the bar saying what it is on")
 	window.close_now()
 	yield(get_tree(), "idle_frame")
 
@@ -965,9 +1160,9 @@ func _ready() -> void:
 	_check(not talk_row.has("entry"), "with no entry named, so the talk opens on its first")
 	yield(get_tree(), "idle_frame")
 	placed = placed_window.form
-	_pick(placed.choice_rows[0]["entry_picker"], "guardtalk_e00")
+	_pick(placed.choice_rows[0]["entry_picker"], "e00")
 	_check(placed_window.keep_draft().empty(), "picking an entry is kept as well")
-	_check(str(held_space["options"][0].get("entry", "")) == "guardtalk_e00",
+	_check(str(held_space["options"][0].get("entry", "")) == "e00",
 		"the record naming the entry the talk opens on")
 	yield(get_tree(), "idle_frame")
 	placed = placed_window.form
@@ -1068,6 +1263,38 @@ func _default_choice(form: Node, id: String) -> void:
 	if form.choice_rows.empty():
 		return
 	_pick(form.choice_rows[0]["destination"], id)
+
+
+# A condition asked of a row the way the author asks it (condition_field.gd): who
+# has to be here, whether the row is asked of a first arrival or a later one, and a
+# test for each flag the play-through must be carrying. Each field is set the way
+# its own signal sets it, so what is read back is what the fields say.
+func _ask(condition, occupant: String, visited: int, tests: Array) -> void:
+	condition.occupant_edit.text = occupant
+	condition.occupant_edit.emit_signal("text_changed", occupant)
+	condition.visited_picker.select(visited)
+	condition.visited_picker.emit_signal("item_selected", visited)
+	while condition.test_rows.size() > tests.size():
+		var last = condition.test_rows[condition.test_rows.size() - 1]
+		_button(last["line"], "Remove").emit_signal("pressed")
+	while condition.test_rows.size() < tests.size():
+		_button(condition, "Add test").emit_signal("pressed")
+	for index in range(tests.size()):
+		var row = condition.test_rows[index]
+		row["flag"].text = tests[index]["flag"]
+		row["flag"].emit_signal("text_changed", tests[index]["flag"])
+		row["holds"].value = tests[index]["is"]
+
+
+# A verb picked on an action row's menu, the way the menu picks one.
+func _pick_verb(row: Dictionary, verb: String) -> void:
+	var picker = row["action"]
+	for index in range(picker.get_item_count()):
+		if str(picker.get_item_metadata(index)) != verb:
+			continue
+		picker.select(index)
+		picker.emit_signal("item_selected", index)
+		return
 
 
 # A definition picked in a placement's menu, the way its own menu picks one. The
@@ -1178,6 +1405,14 @@ func _child_row(form: Node, index: int):
 		at += 1
 		row = row.get_next()
 	return null
+
+
+# The ids of a list of spaces, in document order.
+func _space_ids(spaces: Array) -> Array:
+	var ids = []
+	for space in spaces:
+		ids.append(str(space.get("id", "")))
+	return ids
 
 
 # The form rows whose first child is the field's own label: the ones that hold a
@@ -1340,11 +1575,11 @@ func _placed_module() -> Dictionary:
 	# section, and these are the two the placement fixture holds.
 	doc["conversations"] = {"conversation_definitions": [
 		{"id": "guardtalk", "entries": [
-			{"id": "guardtalk_e00", "text": "The guard looks up.",
+			{"id": "e00", "text": "The guard looks up.",
 				"options": [{"label": "Farewell."}]},
 		]},
 		{"id": "othertalk", "entries": [
-			{"id": "othertalk_e00", "text": "The harbourmaster nods.",
+			{"id": "e00", "text": "The harbourmaster nods.",
 				"options": [{"label": "Farewell."}]},
 		]},
 	]}

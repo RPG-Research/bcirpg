@@ -14,8 +14,18 @@
 #	ticked writes `consumes` as true and the spinner is left as it stands but
 #	unread, and unticking it writes the charges back, or the held quantity where
 #	the use had one and no charges are drawn.
+#
+#	The condition is the other half of what a use is: what the play-through has to
+#	be carrying before it happens. A locked chest is written this way - its open
+#	use asks for the key's own id - and the card draws the same widget every other
+#	guarded row in the toolset draws (condition_field.gd), so a condition that came
+#	out of a converted module goes back into the file unchanged. The widget is made
+#	in code rather than laid out in the scene, because it is built from a record
+#	the card has not read yet when the scene is instanced.
 
 extends PanelContainer
+
+const ConditionField = preload("res://user_interface/condition_field.gd")
 
 signal remove_requested(card)
 
@@ -27,13 +37,25 @@ onready var amount_backend_spin = get_node("VBox/AmountRow/AmountBackendSpin")
 onready var charges_spent_spin = get_node("VBox/ChargesRow/ChargesSpentSpin")
 onready var itself_check = get_node("VBox/ChargesRow/ItselfCheck")
 onready var remove_button = get_node("VBox/VerbRow/RemoveButton")
+onready var vbox = get_node("VBox")
 
+var condition = null
 var preserved = {}
 
 
 func _ready() -> void:
 	remove_button.connect("pressed", self, "_on_remove_pressed")
 	itself_check.connect("toggled", self, "_on_itself_toggled")
+	#Made here and not in the scene: the widget is built from the record it is
+	#	filled with, which this card has not been handed when the scene is
+	#	instanced. Its name column is the form's own 120, so the words stand in
+	#	the same column as the verb and the charges above them.
+	condition = ConditionField.new(null, 120.0, "Condition")
+	vbox.add_child(condition)
+	#Filled from what the card holds rather than from what it was last handed,
+	#	so a card loaded before the tree ran its _ready is still drawn with its
+	#	condition.
+	condition.fill(ConditionField.condition_of(preserved))
 
 
 func load_use(use: Dictionary) -> void:
@@ -77,6 +99,8 @@ func load_use(use: Dictionary) -> void:
 	#Called rather than signalled, so the spinner follows the box whether or not
 	#	the tree has run this card's _ready yet.
 	_on_itself_toggled(itself_check.pressed)
+	if condition != null:
+		condition.fill(ConditionField.condition_of(preserved))
 
 
 func record() -> Dictionary:
@@ -87,6 +111,8 @@ func record() -> Dictionary:
 	_write_description(use)
 	_write_effect(use)
 	_write_consumes(use)
+	if condition != null:
+		ConditionField.set_condition(use, condition.value())
 	return use
 
 

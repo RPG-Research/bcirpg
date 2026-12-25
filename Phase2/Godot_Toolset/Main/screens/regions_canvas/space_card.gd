@@ -2,15 +2,16 @@
 #	One space of a module's regions as the map draws it: what the space calls
 #	itself and where it sits in the document, the action it runs, its prose, what
 #	it holds counted, and the choices it offers, one row each.
-#	The card is the box and nothing else: the fields are not typed here. A doubled
-#	click on the card, or Enter while it has the focus, opens the space's own
-#	window - the one the Regions list and the module tree open, under the same key
-#	- so every door to a space raises one window. Any press picks the card, a
-#	choice row's included; what the press then moves is the row when it landed on
-#	one and the box otherwise. The choices' order is the one
-#	thing a gesture on the card edits: a row dragged up or down changes the order,
-#	and a row dragged onto another card names that card's space (canvas).
-#	It draws what RegionsMap cards say and reads its rows back for the canvas; it
+#	The card is a thing and nothing else: nothing on it is typed or picked but the
+#	card itself. A doubled click on the card, or Enter while it has the focus,
+#	opens the space's own window - the one the Regions list and the module tree
+#	open, under the same key - and every change to the space is made there. Any
+#	press picks the card and starts moving it, a press on a choice row included,
+#	and the card is kept where it is let go.
+#	It has one hovertext, the card's own: what space this is and how to open it,
+#	with the whole of the prose under it when the card's few lines cut the prose
+#	short. Nothing inside the card answers a hover with words of its own.
+#	It draws what RegionsMap cards say and tells the canvas where its rows are; it
 #	holds no document of its own, so a redraw is the canvas handing it new content
 #	rather than the card reading the tree.
 #	The port of the XML editor's space_object, rebound: no XML field pairs and no
@@ -32,9 +33,6 @@ signal dragged(at)
 # The drag ended, and the card is where it will stay: the canvas keeps the place
 # as its own, so the map opens again with the cards where they were left.
 signal moved(at)
-# One of the card's choice rows was let go, at a point on the screen. Whether
-# that was a reorder or a drop onto another card is the canvas's to tell.
-signal choice_dropped(at, index, point)
 
 # Where the space sits, as the rest of the toolset hands addresses around.
 var at := {}
@@ -47,15 +45,19 @@ onready var action_label = get_node("Margin/Body/Action")
 onready var text_label = get_node("Margin/Body/Text")
 onready var counts_label = get_node("Margin/Body/Counts")
 onready var choice_list = get_node("Margin/Body/Scroll/ChoiceList")
+onready var scroll = get_node("Margin/Body/Scroll")
 onready var highlight = get_node("Highlight")
 
 # Set between a press on the card and the button coming up, while the card is
 # dragged. The motion is read through _input rather than from the card's own
 # gui_input, since the pointer outruns a card being dragged under it.
 var _dragging := false
-# The space's prose, whole: the card shows the excerpt that fits, and this keeps
-# the rest for the tooltip.
+# The space's prose, whole: the card shows the excerpt that fits, and the rest
+# rides in the card's hovertext (_fit_text).
 var _text := ""
+# The card's hovertext as it stands before the prose is added to it: what space
+# this is and how to open it.
+var _hint := ""
 # Set while the excerpt is being fitted: filling the label can size it again, and
 # the resize must not start a second fitting inside the first.
 var _fitting := false
@@ -63,8 +65,6 @@ var _fitting := false
 
 func _ready() -> void:
 	connect("focus_entered", self, "_on_focus_entered")
-	choice_list.connect("row_dropped", self, "_on_row_dropped")
-	choice_list.connect("row_pressed", self, "_on_row_pressed")
 	# A card filled as it is laid out has not been given its width yet, so the
 	# excerpt is fitted again when the label is sized.
 	text_label.connect("resized", self, "_fit_text")
@@ -86,10 +86,9 @@ func show_card(card: Dictionary) -> void:
 	action_label.text = action if action != "" else "(no action)"
 	var prose = str(card["text"])
 	_text = prose
-	# The card's own hint is written before the prose is fitted: a prose the
-	# card's lines hold answers with this hint where the prose stands, and a cut
-	# one answers with the whole of itself instead (_fit_text).
-	hint_tooltip = "%s - double-click it, or press Enter, to edit it" % id_label.text
+	# The card's one hovertext is written before the prose is fitted, since a card
+	# filled as it is laid out is fitted again as it is sized.
+	_hint = "%s - double-click it, or press Enter, to edit this space" % id_label.text
 	_fit_text()
 	text_label.visible = prose != ""
 	counts_label.text = _counts_text(int(card["people"]), int(card["things"]))
@@ -100,8 +99,7 @@ func show_card(card: Dictionary) -> void:
 		row.clip_text = true
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.set_meta("option", int(choice["index"]))
-		row.hint_tooltip = "Drag to reorder, or onto another space to point there"
-		choice_list.add_row(row)
+		choice_list.add_child(row)
 
 
 #FUNCTION: Draw the card as picked or not
@@ -121,13 +119,6 @@ func row_rect(option_index: int) -> Rect2:
 		if int(row.get_meta("option", -1)) == option_index:
 			return ZoomAndDrag.drawn_rect(row)
 	return Rect2()
-
-
-#FUNCTION: The option indexes of the rows, top to bottom
-#Returns: the order the author left the rows in
-#Notes: What the canvas reads after a reorder to rebuild the space's options.
-func row_order() -> Array:
-	return choice_list.row_order()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -164,16 +155,6 @@ func _on_focus_entered() -> void:
 	emit_signal("selected", at)
 
 
-# A press on a choice row is the list's and never reaches the card - what it moves
-# is the row - but it is still a press on this card, so the card picks itself.
-func _on_row_pressed(_row) -> void:
-	emit_signal("selected", at)
-
-
-func _on_row_dropped(row, point: Vector2) -> void:
-	emit_signal("choice_dropped", at, int(row.get_meta("option", -1)), point)
-
-
 # The card is inside the canvas's zoom, and the engine would draw the card's
 # tooltip at whatever the map is zoomed to; it is handed one drawn at the app's
 # scale instead (user_interface/app_scale_tooltip.gd).
@@ -194,11 +175,12 @@ func _fit_text() -> void:
 	var shown = _excerpt(_text)
 	if text_label.text != shown:
 		text_label.text = shown
-	# The prose is the label's tooltip only as far as the excerpt stops short: the
-	# text the card holds is then the useful thing to read over it. A prose that
-	# fits answers with the card's own hint instead, so the spot says what the rest
-	# of the card says rather than nothing.
-	text_label.hint_tooltip = _text if shown != _text else hint_tooltip
+	# The card's one hovertext: what space this is and how to open it, with the
+	# whole of the prose under it when the card's few lines cut the prose short.
+	# The choice list answers with the same words - it is the control a hover over
+	# the rows finds - so a pointer anywhere on the card reads the same.
+	hint_tooltip = _hint if shown == _text else _hint + "\n\n" + _text
+	scroll.hint_tooltip = hint_tooltip
 	_fitting = false
 
 

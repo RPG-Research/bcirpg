@@ -133,6 +133,10 @@ run_lint() {
 	fi
 	for path in $paths; do
 		rel=${path#$prefix}
+		# A script this work deleted is nothing left to lint: it is in the diff
+		# but not in the tree, and asking gdlint to read it reports the missing
+		# file as a problem with the work.
+		[ -e "$MAIN/$rel" ] || continue
 		found=$((found + 1))
 		local keep said
 		if (cd "$MAIN" && git ls-files --error-unmatch -- "$rel" >/dev/null 2>&1); then

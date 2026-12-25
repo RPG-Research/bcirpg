@@ -2,7 +2,8 @@
 #	The conversations a module document holds (Documentation/ModuleSchemas.md
 #	§3): a `conversations` section beside `items` and `creatures`, one definition
 #	per dialogue. A definition is `{id, entries}`, its id the dialogue's resref; an
-#	entry is `{id, text, actions, options}`, its id `<resref>_eNN`, and what
+#	entry is `{id, text, actions, options}`, its id the conversation's own - `eNN`,
+#	unique among that conversation's entries - and what
 #	reading it does is the same ordered list of actions a space states
 #	(ModuleActions.list_of);
 #	an entry's option is `{label, goto?, requires?}`, its `goto` naming another
@@ -13,10 +14,25 @@
 #	offer it, the section's editor checks a name against it, and both validators -
 #	the game's and RegionsDocument's - ask it what the document holds. The game
 #	expands a definition into the spaces the engine plays when it loads the module
-#	(gamePlay/ModuleDocument.gd), which is why nothing here knows about spaces.
+#	(gamePlay/ModuleDocument.gd), which is why nothing here knows about spaces -
+#	except the one name it builds for them (entry_space_name).
 #	Read only. The document is the caller's, and nothing here writes to it.
 
 extends Reference
+
+
+#FUNCTION: The name the game gives one entry of a talk
+#Params: the conversation's resref and the entry's own id
+#Returns: the name of the space the entry is played as - `boat_talk_e00`
+#Notes: An entry's stored id is the conversation's own and carries no part of it,
+#	so the game builds the name of the space it plays the entry as out of the two
+#	(the game's own copy of this rule is gamePlay/ModuleDocument.entry_space_name,
+#	which also qualifies it where a room holds a second copy of the talk). The
+#	toolset needs the same name to keep it off a space's id and to say what an
+#	entry will be called; the copy is deliberate, the two projects being separate
+#	(the class note above says the same of the game's validators).
+static func entry_space_name(resref: String, id: String) -> String:
+	return resref + "_" + id
 
 
 #FUNCTION: The conversation definitions a document holds

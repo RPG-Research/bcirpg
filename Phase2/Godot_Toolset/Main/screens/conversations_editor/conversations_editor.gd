@@ -1,7 +1,8 @@
 #CONVERSATIONS EDITOR:
 #	The window that lists the conversations a module defines (ModuleSchemas.md
-#	§3) - one row per conversation, by the resref every choice, person and entry
-#	id is spelled from, with what it holds - and the door to each one's own window.
+#	§3) - one row per conversation, by the resref a choice and a person spell and
+#	an entry's played name is built from, with what it holds - and the door to each
+#	one's own window.
 #	The module tree's Conversations section opens this list, and a row here opens
 #	the conversation (conversation_editor.gd) by double-click or by Edit, which is
 #	the one place its entries and replies are typed. Add makes a record that is

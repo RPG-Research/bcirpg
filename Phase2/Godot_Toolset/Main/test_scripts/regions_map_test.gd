@@ -248,7 +248,7 @@ func _conversation_choices() -> void:
 	var doc = _module()
 	doc["conversations"] = {"conversation_definitions": [
 		{"id": "boat_talk", "entries": [
-			{"id": "boat_talk_e00", "text": "The boat speaks.",
+			{"id": "e00", "text": "The boat speaks.",
 				"options": [{"label": "Goodbye."}]}]}]}
 	doc["regions"][0]["locations"][0]["spaces"][0]["options"] = [
 		{"label": "Speak", "conversation": "boat_talk"}]
@@ -273,8 +273,8 @@ func _conversation_choices() -> void:
 	var on_entry = _module()
 	on_entry["conversations"] = doc["conversations"]
 	on_entry["regions"][0]["locations"][0]["spaces"][0]["options"] = [
-		{"label": "Ask", "conversation": "boat_talk", "entry": "boat_talk_e00"}]
-	_check(_card(map.cards(on_entry), "Boat_000")["choices"][0]["entry"] == "boat_talk_e00",
+		{"label": "Ask", "conversation": "boat_talk", "entry": "e00"}]
+	_check(_card(map.cards(on_entry), "Boat_000")["choices"][0]["entry"] == "e00",
 		"a choice naming the entry it opens on carries it")
 
 
