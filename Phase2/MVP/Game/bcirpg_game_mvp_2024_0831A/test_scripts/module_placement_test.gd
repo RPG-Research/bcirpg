@@ -64,6 +64,12 @@
 #	    of the module: the dog in the scrub, Stephano on the line his offer of the
 #	    walk back leads on to, and Caliban, whose own escape scripts the module
 #	    ships and carries nowhere
+#	  * and the author's key chain, which the source never wired: the lock the
+#	    placement states read as a condition on the verb that opens the chest, the
+#	    four replies the journal's own script guards, the one guard whose script
+#	    does not compile left unguarded and reported, the scene no resource names
+#	    placed by its own words and the key those words hand the play, and the two
+#	    lines the source's notice scripts have somebody say on arrival
 #	The records are read at play: this is pieces 1 and 2 of
 #	Documentation/ScriptsAndState.md, and the first half of piece 5 - the module
 #	records what the original placed, and the words about it are built when a
@@ -982,6 +988,88 @@ func _run() -> void:
 			marks.has("trinculoQuest") and marks.has("iGoneToBoat"),
 		"the five flags the module's conditions turn on being the five its own scripts set")
 
+	# -- the author's key chain: a lock read as a condition, and the words that
+	#	hand the play the key
+	#
+	# The Great Hall's chest is locked with `castleKey` in the source, and what it
+	#	holds is `b11PlotJournal` - the thing five of the source's own dialogue
+	#	links ask the player to be carrying (`b11journalscript`) before they are
+	#	offered. None of it is a script this tool can read as a statement, and the
+	#	key is placed nowhere and given by no script, so every joint of the chain is
+	#	a reading of this tool's rather than the engine's word: the lock becomes a
+	#	condition on the verb that opens it, and the words of the scene the author
+	#	wrote and no resource names - the trees where the figure was - hand the play
+	#	the key. The run reports each of the three apart from anything the engine
+	#	asked for, and the module's own `_notes` name them (nwn_to_module.py's
+	#	`GIVEN_BY_THE_WORDS`, `CONVERSATIONS_THE_WORDS_PLACE`, and the lock read
+	#	from the placement's own fields).
+	var chest = _definition(_definitions(doc), "dinnerchest")
+	var chest_uses = chest.get("uses", []) if chest != null else []
+	_check(chest_uses.size() == 2 and _condition(chest_uses[0]) == "carries=castlekey" and \
+			not chest_uses[1].has("requires"),
+		"the chest the source locked opens only for a player carrying its key, and its bash asks nothing: the lock is the placement's own field, read as a condition on the verb that opens it")
+	var journal_guards = {"b11convokingal": ["e00", "e05"], "fixed_alanso": ["e01", "e05"]}
+	var guarded_replies = 0
+	for resref in journal_guards:
+		for entry_id in journal_guards[resref]:
+			for option in _entry_of(doc, resref, entry_id).get("options", []):
+				if _condition(option) == "carries=b11plotjournal":
+					guarded_replies += 1
+	_check(guarded_replies == 4,
+		"and the replies the source's journal script guards are offered only to a player carrying the journal (%d of the four links it guards, two of them the same reply asked from both sides)" % guarded_replies)
+	var caliban_gated = 0
+	for entry in _conversation(doc, "calibanf6").get("entries", []):
+		for option in entry.get("options", []):
+			if option.has("requires"):
+				caliban_gated += 1
+	_check(caliban_gated == 0,
+		"while the one guard whose script does not compile leaves its line offered and unguarded, which is what the run names rather than dropping the reply")
+	_check(str(_carries_asked(doc)) == str(["b11convokingal/e00's option: b11plotjournal",
+			"b11convokingal/e05's option: b11plotjournal",
+			"fixed_alanso/e01's option: b11plotjournal",
+			"fixed_alanso/e05's option: b11plotjournal",
+			"the thing dinnerchest's use: castlekey"]),
+		"and nothing else in the module asks what the play carries: four replies and one use, the whole of what the key and the journal were written for")
+
+	# The scene, placed where its own words put it. `figure2` is the four-entry
+	#	dialogue the author wrote about digging a key out of the mud, and no area
+	#	field, blueprint or script in the source names it - so it is the words that
+	#	place it, in the woods where the figure was, and the room offers it by its
+	#	opening line, which is the label the bucket of dialogues nothing starts used
+	#	to list it under.
+	var woods = _space_of_id(doc, "The_woods_hub")
+	var dug = _options_labelled(woods,
+		"You approach the trees where the figure was. You decide to look...")
+	_check(dug.size() == 1 and str(dug[0].get("conversation", "")) == "figure2" and \
+			not dug[0].has("requires"),
+		"the scene the author wrote and no resource names is placed where its own words put it - the trees where the figure was - and offered there by its opening line")
+	_check(_does(_entry_of(doc, "figure2", "e01"), "GiveThing", "castlekey"),
+		"and its line about digging a key out of the mud is what hands the play the key the chest opens for")
+	var still_unplaced = 0
+	for option in _space_of_id(doc, "Unplaced_conversations_hub").get("options", []):
+		if str(option.get("conversation", "")) == "figure2":
+			still_unplaced += 1
+	_check(still_unplaced == 0,
+		"and it is no longer one of the conversations nothing places, having somewhere to be")
+
+	# And the two lines the source has a person say as the player arrives, which
+	#	the engine fired from a notice script and a document states as an arrival
+	#	action: the ship's Trinculo and the kelp shore's sailor, each written on the
+	#	room the script stood on, said by the person it was on, and unguarded
+	#	because noticing the player is every arrival (ScriptsAndState.md §9).
+	_check(_does(_space_of_id(doc, "The_ship_hub"), "Speak", "Trinculo,Come talk to me!") and \
+			_does(_space_of_id(doc, "The_kelp_shore_hub"), "Speak",
+				"SAILOR,Choose your next words wisely, Trinculo.."),
+		"the two lines the source's own notice scripts have somebody say are spoken where they were said, by the person each script stood on")
+	var her_talk = []
+	for action in _actions_of(woods):
+		if action["action"] == "StartConversation":
+			her_talk.append(action)
+	_check(her_talk.size() == 1 and her_talk[0]["params"] == "figure1,e00" and \
+			str(her_talk[0]["requires"].get("occupant", "")) == "ARIEL_E9" and \
+			her_talk[0]["requires"].get("visited", null) == false,
+		"and the woman the source made invisible is spoken to before she is seen: her own talk opens as the player first walks into the woods, where the room does not name her")
+
 	_finish()
 
 
@@ -1352,6 +1440,50 @@ func _flags_said(tests) -> String:
 		if typeof(test) == TYPE_DICTIONARY:
 			said.append("%s=%s" % [str(test.get("flag", "")), str(test.get("is", 0))])
 	return PoolStringArray(said).join(";")
+
+
+#FUNCTION: Every condition in the document that asks what the play carries
+#Params: the module document
+#Returns: ["<where>: <what>"], one per option, action or use that asks it
+#Notes: The one test that is about the player's own inventory rather than about
+#	the room they are in or the flags the play-through has set
+#	(`requires.carries`, ModuleSchemas.md §2) - walked over the same three
+#	records a condition is written on, so what it finds is every place the
+#	converted module asks the play to be carrying something, and nothing is left
+#	out by looking in only one of them.
+func _carries_asked(doc) -> Array:
+	var out = []
+	for whose in _holdings(doc):
+		_note_carries(whose["space"], str(whose["space"].get("id", "")), out)
+	for definition in _conversations(doc):
+		if typeof(definition) != TYPE_DICTIONARY:
+			continue
+		for entry in definition.get("entries", []):
+			if typeof(entry) == TYPE_DICTIONARY:
+				_note_carries(entry, "%s/%s" % [definition.get("id"), entry.get("id")], out)
+	for definition in _definitions(doc):
+		if typeof(definition) == TYPE_DICTIONARY:
+			_note_carries(definition, "the thing %s" % definition.get("id"), out)
+	return out
+
+
+#FUNCTION: Add what one record's own choices, actions and uses ask to be carried
+func _note_carries(record, where: String, out: Array) -> void:
+	for option in record.get("options", []):
+		_note_carries_one(option, where + "'s option", out)
+	for action in _actions_of(record):
+		_note_carries_one(action, where + "'s action", out)
+	for use in record.get("uses", []):
+		_note_carries_one(use, where + "'s use", out)
+
+
+#FUNCTION: Add one record's own condition to the list, where it asks what is carried
+func _note_carries_one(record, where: String, out: Array) -> void:
+	if typeof(record) != TYPE_DICTIONARY:
+		return
+	var requires = record.get("requires", {})
+	if typeof(requires) == TYPE_DICTIONARY and requires.has("carries"):
+		out.append("%s: %s" % [where, str(requires["carries"])])
 
 
 #FUNCTION: Whether a space holds a person by that id, brings them in, or is sent them
