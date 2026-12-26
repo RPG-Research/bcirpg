@@ -150,15 +150,15 @@
                   }
                 },
                 {
-                  "label": "Go north-east to the beach",
+                  "label": "Go east to the beach",
                   "goto": "The_beach_hub"
                 },
                 {
-                  "label": "Go east to the southern woods",
+                  "label": "Go to the southern woods",
                   "goto": "The_southern_woods_hub"
                 },
                 {
-                  "label": "Go north to the western woods",
+                  "label": "Go to the western woods",
                   "goto": "The_western_woods_hub"
                 }
               ],
@@ -271,7 +271,7 @@
                   "goto": "The_Great_Hall_hub"
                 },
                 {
-                  "label": "Go to the beach",
+                  "label": "Go west to the beach",
                   "goto": "The_beach_hub"
                 }
               ],
@@ -294,11 +294,11 @@
               "text": "You are in the western woods.\nIn the forest.\nWays on: the woods and a camp in the woods.",
               "options": [
                 {
-                  "label": "Go east to the woods",
+                  "label": "Go south to the woods",
                   "goto": "The_woods_hub"
                 },
                 {
-                  "label": "Go south to a camp in the woods",
+                  "label": "Go east to a camp in the woods",
                   "goto": "a_camp_in_the_woods_hub"
                 }
               ],
@@ -321,11 +321,11 @@
               "text": "You are in the southern woods.\nIn the forest.\nWays on: the woods and a camp in the woods.",
               "options": [
                 {
-                  "label": "Go north to the woods",
+                  "label": "Go west to the woods",
                   "goto": "The_woods_hub"
                 },
                 {
-                  "label": "Go west to a camp in the woods",
+                  "label": "Go north to a camp in the woods",
                   "goto": "a_camp_in_the_woods_hub"
                 }
               ],
@@ -348,15 +348,15 @@
               "text": "You are in the beach.\nWhere the boat lands, at the head of the bay, and the island's paths begin. One path leads towards the castle; others lead inland.\nWays on: the green shade, the headland, the outer castle and the scrub.",
               "options": [
                 {
-                  "label": "Go west to the green shade",
+                  "label": "Go east to the green shade",
                   "goto": "The_green_shade_hub"
                 },
                 {
-                  "label": "Go north-east to the headland",
+                  "label": "Go north to the headland",
                   "goto": "The_headland_hub"
                 },
                 {
-                  "label": "Go to the outer castle",
+                  "label": "Go south to the outer castle",
                   "goto": "The_outer_castle_hub"
                 },
                 {
@@ -429,11 +429,11 @@
               "text": "You are in the cove.\nOpen ground at the island's north, with a cove cut in beside it. The open sea is past the cove, and the land ends here.\nWays on: the long grass and the north shore.",
               "options": [
                 {
-                  "label": "Go east to the long grass",
+                  "label": "Go south to the long grass",
                   "goto": "The_long_grass_hub"
                 },
                 {
-                  "label": "Go south to the north shore",
+                  "label": "Go east to the north shore",
                   "goto": "The_north_shore_hub"
                 }
               ],
@@ -579,11 +579,11 @@
                   }
                 },
                 {
-                  "label": "Go to Prospero's abode",
+                  "label": "Go west to Prospero's abode",
                   "goto": "Prospero's_abode_hub"
                 },
                 {
-                  "label": "Go to the outer castle",
+                  "label": "Go east to the outer castle",
                   "goto": "The_outer_castle_hub"
                 }
               ],
@@ -698,11 +698,11 @@
               "text": "You are in the green shade.\nThe edge of the wood, where the trees begin. The light comes through green here, and the ground is still half sand.\nWays on: the beach and the woods.",
               "options": [
                 {
-                  "label": "Go east to the beach",
+                  "label": "Go south to the beach",
                   "goto": "The_beach_hub"
                 },
                 {
-                  "label": "Go south to the woods",
+                  "label": "Go east to the woods",
                   "goto": "The_woods_hub"
                 }
               ],
@@ -733,11 +733,11 @@
                   }
                 },
                 {
-                  "label": "Go north to the dry bed",
+                  "label": "Go west to the dry bed",
                   "goto": "The_dry_bed_hub"
                 },
                 {
-                  "label": "Go south to the scrub",
+                  "label": "Go east to the scrub",
                   "goto": "The_scrub_hub"
                 }
               ],
@@ -772,11 +772,11 @@
               "text": "You are in the north shore.\nOpen ground at the bay's north end. Short grass, and the sound of water never far off.\nWays on: the cove and the headland.",
               "options": [
                 {
-                  "label": "Go north to the cove",
+                  "label": "Go west to the cove",
                   "goto": "The_cove_hub"
                 },
                 {
-                  "label": "Go south to the headland",
+                  "label": "Go north to the headland",
                   "goto": "The_headland_hub"
                 }
               ],
@@ -799,11 +799,11 @@
               "text": "You are in the headland.\nA rise of open ground where the trees give out. Short grass, bare rock, and the sky overhead.\nWays on: the beach and the north shore.",
               "options": [
                 {
-                  "label": "Go south-west to the beach",
+                  "label": "Go north to the beach",
                   "goto": "The_beach_hub"
                 },
                 {
-                  "label": "Go to the north shore",
+                  "label": "Go south to the north shore",
                   "goto": "The_north_shore_hub"
                 }
               ],
@@ -853,11 +853,11 @@
                   }
                 },
                 {
-                  "label": "Go south-west to the beach",
+                  "label": "Go north-east to the beach",
                   "goto": "The_beach_hub"
                 },
                 {
-                  "label": "Go south to the hay field",
+                  "label": "Go east to the hay field",
                   "goto": "The_hay_field_hub"
                 }
               ],
@@ -911,15 +911,15 @@
                   }
                 },
                 {
-                  "label": "Go north to the green shade",
+                  "label": "Go west to the green shade",
                   "goto": "The_green_shade_hub"
                 },
                 {
-                  "label": "Go to the southern woods",
+                  "label": "Go east to the southern woods",
                   "goto": "The_southern_woods_hub"
                 },
                 {
-                  "label": "Go to the western woods",
+                  "label": "Go north to the western woods",
                   "goto": "The_western_woods_hub"
                 },
                 {
@@ -963,11 +963,11 @@
                   }
                 },
                 {
-                  "label": "Go south to the beach",
+                  "label": "Go east to the beach",
                   "goto": "The_beach_hub"
                 },
                 {
-                  "label": "Go south to the dry bed",
+                  "label": "Go east to the dry bed",
                   "goto": "The_dry_bed_hub"
                 }
               ],
@@ -1008,7 +1008,7 @@
               "text": "You are in the dry bed.\nA watercourse the rain has left dry. Stones and cracked mud underfoot, and nothing growing in it.\nWays on: Caliban's ground and Stephano's camp.",
               "options": [
                 {
-                  "label": "Go south to Caliban's ground",
+                  "label": "Go east to Caliban's ground",
                   "goto": "Caliban's_ground_hub"
                 },
                 {
@@ -1055,11 +1055,11 @@
                   }
                 },
                 {
-                  "label": "Go north to Caliban's ground",
+                  "label": "Go south to Caliban's ground",
                   "goto": "Caliban's_ground_hub"
                 },
                 {
-                  "label": "Go south to the beach",
+                  "label": "Go north to the beach",
                   "goto": "The_beach_hub"
                 }
               ],
@@ -1106,11 +1106,11 @@
               "text": "You are in the mushroom grove.\nIn tropical ground, in wind: mushrooms, butterflies, boulders and fungus.\nWays on: the hay field and the long grass.",
               "options": [
                 {
-                  "label": "Go east to the hay field",
+                  "label": "Go south to the hay field",
                   "goto": "The_hay_field_hub"
                 },
                 {
-                  "label": "Go south to the long grass",
+                  "label": "Go east to the long grass",
                   "goto": "The_long_grass_hub"
                 }
               ],
@@ -1144,11 +1144,11 @@
               "text": "You are in the long grass.\nOpen grass, waist high. Somebody's bag lies in among the stalks, where it was dropped.\nWays on: the cove and the mushroom grove.",
               "options": [
                 {
-                  "label": "Go west to the cove",
+                  "label": "Go north to the cove",
                   "goto": "The_cove_hub"
                 },
                 {
-                  "label": "Go north to the mushroom grove",
+                  "label": "Go west to the mushroom grove",
                   "goto": "The_mushroom_grove_hub"
                 }
               ],
@@ -1182,11 +1182,11 @@
               "text": "You are in the hay field.\nIn tropical ground: trees, a rail fence, hay and boulders.\nWays on: the kelp shore and the mushroom grove.",
               "options": [
                 {
-                  "label": "Go north to the kelp shore",
+                  "label": "Go west to the kelp shore",
                   "goto": "The_kelp_shore_hub"
                 },
                 {
-                  "label": "Go west to the mushroom grove",
+                  "label": "Go north to the mushroom grove",
                   "goto": "The_mushroom_grove_hub"
                 }
               ],
