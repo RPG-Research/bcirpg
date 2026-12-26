@@ -74,12 +74,15 @@ const ACTION_GENRE_SUBSTITUTION := 12
 const ACTION_MODULE_CREATION := 13
 const ACTION_VIEW_MAP := 14
 const ACTION_VIEW_CONVERSATIONS := 15
+const ACTION_FIND := 16
 const APP_ACTIONS := [
 	{"menu": "File", "id": ACTION_NEW_MODULE, "label": "New module...", "accel": 0},
 	{"menu": "File", "id": ACTION_OPEN_MODULE, "label": "Open module...", "accel": 0},
 	{"menu": "File", "id": ACTION_SAVE, "label": "Save", "accel": KEY_MASK_CTRL | KEY_S},
 	{"menu": "File", "id": ACTION_RELOAD, "label": "Reload", "accel": 0},
 	{"menu": "File", "id": ACTION_QUIT, "label": "Quit", "accel": KEY_MASK_CTRL | KEY_Q},
+	{"menu": "Edit", "id": ACTION_FIND, "label": "Find in Module Tree...",
+		"accel": KEY_MASK_CTRL | KEY_F},
 	{"menu": "View", "id": ACTION_VIEW_MODULE_TREE, "label": "Module Tree", "accel": 0},
 	{"menu": "View", "id": ACTION_VIEW_MODULE, "label": "Module", "accel": 0},
 	{"menu": "View", "id": ACTION_VIEW_ITEMS, "label": "Items", "accel": 0},
@@ -96,6 +99,9 @@ const APP_ACTIONS := [
 # Ctrl+Q have to work with no menu in sight.
 const SAVE_ACTION := "app_save"
 const QUIT_ACTION := "app_quit"
+# Find is one too, for the same reason: the Edit menu's item shows Ctrl+F, and
+# the key has to answer wherever the author is in the app.
+const FIND_ACTION := "app_find"
 # What the app is called, what it is shown as, and which version of itself this
 # build is. All three are the project file's, kept beside each other there, so a
 # name is changed in the file the engine already reads rather than in the app.
@@ -243,6 +249,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().set_input_as_handled()
 		_save_module()
 		return
+	if event.is_action_pressed(FIND_ACTION):
+		get_tree().set_input_as_handled()
+		_find_in_module_tree()
+		return
 	if not (event is InputEventKey):
 		return
 	var key = event as InputEventKey
@@ -329,6 +339,8 @@ func _on_app_action(id: int) -> void:
 			quit_if_clear()
 		ACTION_VIEW_MODULE_TREE:
 			_show_module_tree()
+		ACTION_FIND:
+			_find_in_module_tree()
 		ACTION_VIEW_ITEMS:
 			WindowOpener.open_or_raise(self, ITEMS_SCENE, ITEMS_TITLE)
 		ACTION_VIEW_MODULE:
@@ -363,6 +375,7 @@ func _on_app_action(id: int) -> void:
 func _ensure_shortcuts() -> void:
 	_add_shortcut(SAVE_ACTION, KEY_S)
 	_add_shortcut(QUIT_ACTION, KEY_Q)
+	_add_shortcut(FIND_ACTION, KEY_F)
 
 
 # Ctrl and a key, the way a desktop app spells its own actions. A key already
@@ -609,6 +622,18 @@ func _show_module_tree() -> Control:
 	module_tree_window = WindowOpener.open(self, module_tree, "Module Tree")
 	module_tree_window.connect("tree_exited", self, "_on_module_tree_closed")
 	return module_tree_window
+
+
+#FUNCTION: Find in the module tree
+#Notes: Ctrl+F and Edit > Find in Module Tree. Finding is the tree's own row, so
+#	this is only the way to it from anywhere in the app: the window is brought up
+#	as View > Module Tree brings it up, and the panel puts the cursor in its field.
+#	With no module open the panel has no field to come to and says so in place of
+#	the tree, so the window is raised and the find row stays shut with it.
+func _find_in_module_tree() -> void:
+	_show_module_tree()
+	if is_instance_valid(module_tree):
+		module_tree.focus_find()
 
 
 #FUNCTION: The tree the app was started with

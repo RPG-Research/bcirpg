@@ -3,8 +3,9 @@
 #	remembers the one that is opened, refuses a module that is not there, and
 #	does not ask at all when it is a menu held inside another scene. The row
 #	carries the app's actions, and no button of its own: the wizards the app
-#	opens are items of the row, under View and Tools. The View menu opens the
-#	module tree, the module window, the items editor, the creatures editor,
+#	opens are items of the row, under View and Tools, and Find - Ctrl+F, which
+#	puts the cursor in the module tree's find field - under Edit. The View menu
+#	opens the module tree, the module window, the items editor, the creatures editor,
 #	the regions list and the conversations list, raising the window that is
 #	there; Tools opens genre
 #	substitution and the older module editor. A module the app remembers at
@@ -142,13 +143,18 @@ func _ready() -> void:
 	# rather than buttons inside it: they take the keyboard, and their ids are
 	# what a test presses.
 	var file_menu = menu.get_node_or_null("MenuBar/MenuRow/File")
+	var edit_menu = menu.get_node_or_null("MenuBar/MenuRow/Edit")
 	var view_menu = menu.get_node_or_null("MenuBar/MenuRow/View")
 	var tools_menu = menu.get_node_or_null("MenuBar/MenuRow/Tools")
 	var help_menu = menu.get_node_or_null("MenuBar/MenuRow/Help")
-	_check(file_menu is MenuButton and view_menu is MenuButton and tools_menu is MenuButton
-		and help_menu is MenuButton, "the app has a menu row")
-	_check(file_menu.text == "File" and view_menu.text == "View" and tools_menu.text == "Tools"
-		and help_menu.text == "Help", "with the app's own menus on it, File, View, Tools and Help in that order")
+	_check(file_menu is MenuButton and edit_menu is MenuButton and view_menu is MenuButton
+		and tools_menu is MenuButton and help_menu is MenuButton, "the app has a menu row")
+	_check(file_menu.text == "File" and edit_menu.text == "Edit" and view_menu.text == "View"
+		and tools_menu.text == "Tools" and help_menu.text == "Help",
+		"with the app's own menus on it, File, Edit, View, Tools and Help in that order")
+	_check(file_menu.get_index() < edit_menu.get_index() and
+		edit_menu.get_index() < view_menu.get_index(),
+		"Edit standing between File and View")
 	var file_items = file_menu.get_popup()
 	_check(file_items.get_item_count() == 5, "the File menu holds the actions declared for it")
 	_check(file_items.get_item_text(0) == "New module..." and
@@ -164,6 +170,13 @@ func _ready() -> void:
 	_check(file_items.get_item_accelerator(2) == (KEY_MASK_CTRL | KEY_S),
 		"Save shows the key that answers for it")
 	_check(file_items.get_item_accelerator(4) == (KEY_MASK_CTRL | KEY_Q), "Quit shows the key that answers for it")
+	var edit_items = edit_menu.get_popup()
+	_check(edit_items.get_item_count() == 1, "the Edit menu holds the actions declared for it")
+	_check(edit_items.get_item_text(0) == "Find in Module Tree...",
+		"and says what its one action does")
+	_check(edit_items.get_item_id(0) == menu.ACTION_FIND, "answering with the id it was given")
+	_check(edit_items.get_item_accelerator(0) == (KEY_MASK_CTRL | KEY_F),
+		"and shows the key that answers for it")
 	var view_items = view_menu.get_popup()
 	_check(view_items.get_item_count() == 7, "the View menu holds the windows it opens")
 	_check(view_items.get_item_text(0) == "Module Tree" and
@@ -235,6 +248,18 @@ func _ready() -> void:
 	var tree_panel = WindowOpener.find_scene(menu, MODULE_TREE_SCENE)
 	_check(tree_panel != null and tree_panel.window_title() == "Module Tree",
 		"View > Module Tree brings up the module tree")
+
+	# Find is the tree's own row, reached from anywhere in the app: Ctrl+F brings
+	# the tree up and puts the cursor in its field.
+	_check(InputMap.has_action(menu.FIND_ACTION), "and Ctrl+F is an input action like Ctrl+S")
+	var find_key = InputEventKey.new()
+	find_key.scancode = KEY_F
+	find_key.control = true
+	find_key.pressed = true
+	Input.parse_input_event(find_key)
+	yield(get_tree(), "idle_frame")
+	var find_field = tree_panel.get_node("module_tree/Master/FindRow/FindField")
+	_check(find_field.has_focus(), "so Ctrl+F puts the cursor in the module tree's find field")
 	tools_items.emit_signal("id_pressed", menu.ACTION_GENRE_SUBSTITUTION)
 	var genre_panel = WindowOpener.find_scene(menu, GENRE_SCENE)
 	_check(genre_panel != null and genre_panel.window_title() == "Genre Substitution",
@@ -450,20 +475,30 @@ func _ready() -> void:
 	yield(get_tree(), "idle_frame")
 	_check(not file_menu.get_popup().visible, "and the same letter puts it away again")
 
+	menu._unhandled_input(_key_event(KEY_E, true))
+	yield(get_tree(), "idle_frame")
+	_check(edit_items.visible and not file_items.visible, "and Edit answers to its own letter")
+	menu._unhandled_input(_key_event(KEY_E, true))
+	yield(get_tree(), "idle_frame")
+
 	menu._unhandled_input(_key_event(KEY_F, true))
 	yield(get_tree(), "idle_frame")
 	menu._unhandled_input(_key_event(KEY_RIGHT))
 	yield(get_tree(), "idle_frame")
-	_check(not file_items.visible and view_items.visible,
+	_check(not file_items.visible and edit_items.visible,
 		"with a menu open, the next one along takes over")
 
 	menu._unhandled_input(_key_event(KEY_RIGHT))
 	yield(get_tree(), "idle_frame")
-	_check(not view_items.visible and tools_items.visible, "and the one after that")
+	_check(not edit_items.visible and view_items.visible, "and the one after that")
 
 	menu._unhandled_input(_key_event(KEY_RIGHT))
 	yield(get_tree(), "idle_frame")
-	_check(not tools_items.visible and help_items.visible, "and the next one along")
+	_check(not view_items.visible and tools_items.visible, "and the next one along")
+
+	menu._unhandled_input(_key_event(KEY_RIGHT))
+	yield(get_tree(), "idle_frame")
+	_check(not tools_items.visible and help_items.visible, "and the one after that")
 
 	menu._unhandled_input(_key_event(KEY_RIGHT))
 	yield(get_tree(), "idle_frame")

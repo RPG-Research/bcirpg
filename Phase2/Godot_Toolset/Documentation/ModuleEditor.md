@@ -374,6 +374,31 @@ for what a space holds — a person, their kit, a thing and what it holds — ar
 placement windows the space's own lists open, by the same key, so a placement is typed in one
 window whichever door the author came through.
 
+**The tree opens one level deep, and Find stands on a row.** A `TreeItem` in Godot 3.5 starts
+expanded, so the panel used to open on the whole document at once; now the module row and its four
+sections are open and everything under them is closed, and a redraw — a window committing a change
+— puts back the rows the author had opened and the row they had selected, both kept by row path
+(the child indices from the root, `""` for the root), so a commit no longer shuts the row being
+worked from; a row the redraw makes new is closed. Above the tree a find row (`Master/FindRow` in
+`module_tree.tscn`, the house pane pattern: the row fixed, the tree taking the height left and
+scrolling inside itself) searches the **document**, not the text the rows draw. Each row stands for
+the strings of the record it draws — an item's or a creature's whole definition, a conversation's
+whole definition (so a line in one of its entries is the conversation's hit, entries having no rows
+of their own), a region's own fields but not its locations, a location's but not its spaces, a
+space's but not its occupants or provisions, a person's placement record but not their kit, a
+thing's own record but not its contents — because ids live only in tooltips and an entry's lines
+are not drawn at all. Matching is a case-insensitive substring of any of those strings, one hit per
+row however many matched, and the hits are the rows in tree order, so stepping reads down the map.
+Typing reveals the first hit; Enter and Shift+Enter step to the next and the previous and wrap at
+the ends (the shift key is read as Enter arrives, since 3.5's `text_entered` cannot tell the two
+apart); Escape clears the field and leaves the selection where it was; the count reads `2 of 7`,
+`no match`, or nothing while the field is empty. Revealing opens every row above the hit, selects
+it and scrolls to it, and leaves the hit row itself closed, so the author lands on the record that
+holds the match rather than inside it. Ctrl+F and Edit > Find in Module Tree (`ACTION_FIND`, its
+shortcut `FIND_ACTION` in the InputMap like Ctrl+S) raise the panel and put the cursor in the
+field. With no module, or one that cannot be read, the tree and the find row both stand aside
+behind the status text.
+
 **A space's window lists the people and the things; each row is their window** (q5, q8). Under
 the choices, `place_form.gd` draws the people standing in the space (`occupants`) and the things
 placed in it (`provisions`) as two lists in the same table a region's locations or a location's
@@ -919,7 +944,14 @@ that placement's window under the key the space's lists use, a place committed i
 redrawing the tree's row, a module opened on the app's own
 screen bringing the tree up, and the module the app remembers at the start putting the tree up when
 the screen opens — its title bar below the menu row, not over it, even when the type is drawn at a
-larger step — 137 checks. The Regions row
+larger step — and, since Find, the one-level opening, the find row (a field no row draws, a tag
+only a tooltip shows, a line only a conversation's entries hold, a person's tag finding the person
+and not the space, four hits stepped and wrapped with the count, Escape leaving the selection,
+`no match`) and a redraw keeping the open rows, the selected row and the search it was on, the find
+row above the tree in the pane that takes the height left — 165
+checks; `main_menu_test` checks the row it now is — File, Edit, View, Tools, Help in that order,
+Edit's one item, Alt+E opening it, and Ctrl+F raising the tree and putting the cursor in its find
+field — 127 checks. The Regions row
 opens the new list; the XML editor is opened by Tools > Module Creation, until the canvas is ported
 and it is retired.
 

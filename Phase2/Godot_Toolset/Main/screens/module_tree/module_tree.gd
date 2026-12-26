@@ -39,6 +39,19 @@
 #	It opens with the module: the frame shows it when a module is opened, and
 #	View > Module Tree brings it back. With no module, or a document that cannot
 #	be read, the window says so in place of a tree of contents.
+#	The tree opens one level deep - the module and its four sections - and the
+#	author opens what they want under them. A redraw (a window committing a
+#	change to the module) keeps the place the author is standing in: the rows
+#	they opened and the row they selected, both kept by row path, while a row
+#	the redraw makes new stays closed.
+#	The find row above the tree searches the document, not the text the rows
+#	show: a row stands for the strings of the record it draws - an item's or a
+#	creature's whole definition, a conversation's entries, a space's own fields
+#	but not what it holds, and so on - because ids live in tooltips and an
+#	entry's lines are not drawn at all. A hit is a row. Typing reveals the
+#	first, Enter and Shift+Enter step to the next and the previous one (wrapping
+#	at the ends) and the count says where the author stands; revealing opens the
+#	rows above the hit and selects it, leaving the hit row's own children closed.
 
 extends Control
 
@@ -116,6 +129,15 @@ const LEFT_GUTTER := 24.0
 # which the title bar has to stay below.
 const TOP_GUTTER := 64.0
 
+# The strings each drawn row stands for, keyed by the row: what Find searches.
+# Built as the rows are, from the records they draw, so it cannot drift from the
+# tree - the tree is the document, and the haystack is the document.
+var haystacks := {}
+# The rows that hold what is typed in the find field, in tree order, and which of
+# them the author is standing on (-1 for none).
+var hits := []
+var hit_at := -1
+
 var api = ItemDocument.new()
 # The module document as the app's windows hold it in memory, when one is held:
 # every editor for the module is a window on this one tree (ItemSession), so the
@@ -126,12 +148,24 @@ var held = null
 # what a place row's door reads the place at, without reading the file again.
 var drawn = {}
 
-onready var contents = get_node("Contents")
+onready var contents = get_node("Master/Contents")
+onready var find_row = get_node("Master/FindRow")
+onready var find_field = get_node("Master/FindRow/FindField")
+onready var find_count = get_node("Master/FindRow/FindCount")
 onready var status = get_node("Status")
 
 
 func _ready() -> void:
 	contents.connect("item_activated", self, "_on_item_activated")
+	find_field.placeholder_text = "Find in the module..."
+	find_field.connect("text_changed", self, "_on_find_typed")
+	# Enter steps to the next hit. 3.5's `text_entered` cannot tell Enter and
+	# Shift+Enter apart, so the shift key is read while Enter is arriving; a
+	# gui_input filter would mean accepting the event the LineEdit handles.
+	find_field.connect("text_entered", self, "_on_find_entered")
+	find_field.connect("gui_input", self, "_on_find_key")
+	get_node("Master/FindRow/FindPrevious").connect("pressed", self, "_on_find_previous")
+	get_node("Master/FindRow/FindNext").connect("pressed", self, "_on_find_next")
 	_set_window_title(TITLE)
 	_size_window()
 	refresh()
@@ -154,6 +188,7 @@ func refresh() -> void:
 	if held != null:
 		status.visible = false
 		contents.visible = true
+		find_row.visible = true
 		_fill(held.doc)
 		return
 	var loaded = api.load_path(CurrentModule.path)
@@ -162,6 +197,7 @@ func refresh() -> void:
 		return
 	status.visible = false
 	contents.visible = true
+	find_row.visible = true
 	_fill(loaded.doc)
 
 
@@ -170,9 +206,10 @@ func refresh() -> void:
 #Notes: A window opened from the tree may be the one that makes or joins the
 #	module's session - a creature's window does when the section window is not
 #	open - so the door calls this after showing it. Connecting does not redraw:
-#	a session just read from the file is the tree that is already drawn, and
-#	redrawing would collapse the rows the author is standing in. The redraw
-#	comes when a window commits a change (the signals below).
+#	a session just read from the file is the tree that is already drawn. The
+#	redraw comes when a window commits a change (the signals below), and it puts
+#	back the rows the author had opened and the row they had selected, so a
+#	commit no longer shuts the row they are working from.
 func follow_session() -> void:
 	var next = ItemSession.find(_host(), CurrentModule.path)
 	if next == held:
@@ -224,6 +261,13 @@ func _unreadable_text(loaded: Dictionary) -> String:
 func _show_status(text: String) -> void:
 	contents.clear()
 	contents.visible = false
+	# No tree, nothing to find in: the row goes with the tree, and the search with
+	# it, so a needle typed at one module is not left standing for the next.
+	find_row.visible = false
+	find_field.text = ""
+	hits = []
+	hit_at = -1
+	haystacks = {}
 	drawn = {}
 	status.text = text
 	status.visible = true
@@ -237,19 +281,35 @@ func _show_status(text: String) -> void:
 #	under. Sections carry their count, so an empty one is visible as empty. The
 #	regions walk guards every level: tolerant loading lets a hand-edited file
 #	through, and the tree is not the place a malformed region should crash.
+#	The rows it finds were there before the redraw are put back as they were, and
+#	the find row's needle - if one is typed - searched again, landing on the hit
+#	the author was on: a commit in a window is not a reason to lose one's place.
+#	It opens one level deep, so a redraw with nothing kept (the first draw) is
+#	the module and its four sections and nothing under them.
 func _fill(doc: Dictionary) -> void:
+	var place = _saved_place()
 	drawn = doc
 	contents.clear()
+	haystacks = {}
+	hits = []
+	hit_at = -1
 	var root = contents.create_item()
 	root.set_text(0, CurrentModule.name())
 	# The module itself is the root row's one door: the window on the file's own
 	# fields, which in turn opens the three section editors.
 	root.set_metadata(0, SECTION_MODULE)
+	# The module's own fields are its row's strings; what the sections draw is
+	# their rows' business.
+	_set_haystack(root, _owned_strings(doc,
+		["items", "creatures", "regions", "conversations"]))
 	var catalogue = _catalogue(doc)
 	_fill_items(root, api.definitions_of(doc))
 	_fill_creatures(root, _creatures_of(doc))
 	_fill_regions(root, _regions_of(doc), catalogue)
 	_fill_conversations(root, doc, Conversations.resrefs(doc))
+	root.set_collapsed(false)
+	_restore_place(place)
+	_search(find_field.text, place["hit"])
 
 
 func _fill_items(parent: TreeItem, definitions: Array) -> void:
@@ -259,10 +319,12 @@ func _fill_items(parent: TreeItem, definitions: Array) -> void:
 			continue
 		var tag = _text_of(definition, "id", "")
 		var named = _definition_name(definition)
-		var row = contents.create_item(section)
+		var row = _row(section)
 		# A definition reads as the name a player is shown; when it has none, the
 		# tag is all there is to read. The tag the record is addressed by - which
-		# the row no longer says - is the row's tooltip.
+		# the row no longer says - is the row's tooltip. The whole definition is
+		# the row's to find: an item is one record, drawn as one row.
+		_set_haystack(row, _owned_strings(definition, []))
 		row.set_text(0, named if named != "" else (tag if tag != "" else "(no tag)"))
 		row.set_tooltip(0, "item definition: " + (tag if tag != "" else "(no tag)"))
 		# The one kind of row that is a door to a record of its own: an item's row
@@ -285,9 +347,10 @@ func _fill_creatures(parent: TreeItem, definitions: Array) -> void:
 			continue
 		var tag = _text_of(definition, "id", "(no tag)")
 		var named = _definition_name(definition)
-		var row = contents.create_item(section)
+		var row = _row(section)
 		row.set_text(0, named if named != "" else tag)
 		row.set_tooltip(0, "creature definition: " + tag)
+		_set_haystack(row, _owned_strings(definition, []))
 		if tag != "(no tag)":
 			row.set_metadata(0, {CREATURE_META: tag})
 
@@ -302,12 +365,15 @@ func _fill_conversations(parent: TreeItem, doc: Dictionary, resrefs: Array) -> v
 		SECTION_CONVERSATIONS)
 	for resref in resrefs:
 		var entries = Conversations.entries(doc, str(resref))
-		var row = contents.create_item(section)
+		var row = _row(section)
 		row.set_text(0, "%s (%d %s)" % [resref, entries.size(),
 			"entry" if entries.size() == 1 else "entries"])
 		row.set_tooltip(0, Conversations.opening_line(
 			Conversations.first_entry(doc, str(resref)), 80))
 		row.set_metadata(0, {CONVERSATION_META: str(resref)})
+		# A conversation's entries have no rows of their own, so the dialogue is
+		# one row to find: what its entries say is the conversation's.
+		_set_haystack(row, _owned_strings(Conversations.definition(doc, str(resref)), []))
 
 
 func _fill_regions(parent: TreeItem, regions: Array, catalogue: Dictionary) -> void:
@@ -315,36 +381,41 @@ func _fill_regions(parent: TreeItem, regions: Array, catalogue: Dictionary) -> v
 	for r in range(regions.size()):
 		if typeof(regions[r]) != TYPE_DICTIONARY:
 			continue
-		var region_row = contents.create_item(section)
+		var region_row = _row(section)
 		var region_name = _named(regions[r], "(unnamed region)")
 		region_row.set_text(0, region_name)
 		# The tooltip names the kind of record and the name the document addresses
 		# it by, so a row that reads as a name still says what it is.
 		region_row.set_tooltip(0, "region: " + region_name)
 		region_row.set_metadata(0, _place_meta("region", {"region": r}))
+		# A place row carries its own fields; the places under it are their rows'.
+		_set_haystack(region_row, _owned_strings(regions[r], ["locations"]))
 		var locations = regions[r].get("locations")
 		if typeof(locations) != TYPE_ARRAY:
 			continue
 		for l in range(locations.size()):
 			if typeof(locations[l]) != TYPE_DICTIONARY:
 				continue
-			var location_row = contents.create_item(region_row)
+			var location_row = _row(region_row)
 			var location_name = _named(locations[l], "(unnamed location)")
 			location_row.set_text(0, location_name)
 			location_row.set_tooltip(0, "location: " + location_name)
 			location_row.set_metadata(0, _place_meta("location", {"region": r, "location": l}))
+			_set_haystack(location_row, _owned_strings(locations[l], ["spaces"]))
 			var spaces = locations[l].get("spaces")
 			if typeof(spaces) != TYPE_ARRAY:
 				continue
 			for s in range(spaces.size()):
 				if typeof(spaces[s]) != TYPE_DICTIONARY:
 					continue
-				var space_row = contents.create_item(location_row)
+				var space_row = _row(location_row)
 				var tag = _text_of(spaces[s], "id", "(no id)")
 				space_row.set_text(0, _holder_text(spaces[s], tag))
 				space_row.set_tooltip(0, "space: " + tag)
 				space_row.set_metadata(0, _place_meta("space",
 					{"region": r, "location": l, "space": s}))
+				_set_haystack(space_row, _owned_strings(spaces[s], ["occupants",
+					"provisions"]))
 				_fill_holdings(space_row, spaces[s], catalogue,
 					{"region": r, "location": l, "space": s})
 
@@ -372,11 +443,13 @@ func _fill_holdings(parent: TreeItem, holder: Dictionary, catalogue: Dictionary,
 		at: Dictionary) -> void:
 	for entry in _placed_records(holder, "occupants"):
 		var person = entry["record"]
-		var person_row = contents.create_item(parent)
+		var person_row = _row(parent)
 		person_row.set_text(0, _person_text(person, catalogue))
 		person_row.set_tooltip(0, "person: " + _text_of(person, "id", "(no id)"))
 		person_row.set_metadata(0, _placement_meta("person",
 			_with_path(at, ["occupants", entry["index"]])))
+		# The person's own record, not the kit drawn under them.
+		_set_haystack(person_row, _owned_strings(person, ["provisions"]))
 		for kit in _placed_records(person, "provisions"):
 			_fill_thing(person_row, kit["record"], catalogue,
 				_with_path(at, ["occupants", entry["index"], "provisions", kit["index"]]))
@@ -396,10 +469,12 @@ func _fill_holdings(parent: TreeItem, holder: Dictionary, catalogue: Dictionary,
 #	thing's own window, as a person's row is.
 func _fill_thing(parent: TreeItem, thing: Dictionary, catalogue: Dictionary,
 		at: Dictionary) -> void:
-	var thing_row = contents.create_item(parent)
+	var thing_row = _row(parent)
 	thing_row.set_text(0, _thing_text(thing, catalogue))
 	thing_row.set_tooltip(0, "thing: " + _text_of(thing, "id", "(no id)"))
 	thing_row.set_metadata(0, _placement_meta("thing", at))
+	# The thing's own record, not what it holds: its contents are rows below.
+	_set_haystack(thing_row, _owned_strings(thing, ["contents"]))
 	for entry in _placed_records(thing, "contents"):
 		_fill_thing(thing_row, entry["record"], catalogue,
 			_with_path(at, ["contents", entry["index"]]))
@@ -478,9 +553,18 @@ func _definition_name(definition) -> String:
 
 
 func _section(parent: TreeItem, text: String, section: String) -> TreeItem:
-	var row = contents.create_item(parent)
+	var row = _row(parent)
 	row.set_text(0, text)
 	row.set_metadata(0, section)
+	return row
+
+
+# A row under another, closed. Godot 3.5's TreeItem opens itself unless it is
+# told not to, and the tree opens one level deep with the module, so every row
+# the author has not opened is closed as it is made.
+func _row(parent: TreeItem) -> TreeItem:
+	var row = contents.create_item(parent)
+	row.set_collapsed(true)
 	return row
 
 
@@ -570,6 +654,228 @@ func _placed_records(record: Dictionary, key: String) -> Array:
 		if typeof(value[index]) == TYPE_DICTIONARY:
 			entries.append({"index": index, "record": value[index]})
 	return entries
+
+
+#FUNCTION: The strings a record stands for
+#Params: the record, and the keys whose records are drawn as rows beneath it
+#Returns: every string field the record holds, to whatever depth
+#Notes: A row is the unit of a hit, so a record's nested records are not its own
+#	strings when they have rows of their own: the `skip` keys are where this
+#	walk stops and a row below starts. Numbers and flags are not searchable - an
+#	id, a name, a line and a reference are strings, and the rest is not something
+#	an author types into a find field.
+func _owned_strings(record: Dictionary, skip: Array) -> Array:
+	var found = []
+	for key in record:
+		if not skip.has(key):
+			_collect_strings(record[key], found)
+	return found
+
+
+func _collect_strings(value, found: Array) -> void:
+	if typeof(value) == TYPE_STRING:
+		if value != "":
+			found.append(value)
+	elif typeof(value) == TYPE_ARRAY:
+		for entry in value:
+			_collect_strings(entry, found)
+	elif typeof(value) == TYPE_DICTIONARY:
+		for key in value:
+			_collect_strings(value[key], found)
+
+
+func _set_haystack(row: TreeItem, strings: Array) -> void:
+	haystacks[row] = strings
+
+
+#FUNCTION: What the field says, searched
+#Params: the needle, and the row path to stand on when a redraw searches again
+#Returns: nothing
+#Notes: Matching is a case-insensitive substring of any string the row stands
+#	for, one hit per row however many of its strings match. The hits are the rows
+#	in tree order - a depth-first walk, so stepping reads down the map - and the
+#	first is revealed as the author types. An empty field clears the hits and the
+#	count and leaves the selection where the author put it.
+func _search(needle: String, wanted := "") -> void:
+	hits = []
+	hit_at = -1
+	var text = needle.strip_edges().to_lower()
+	var root = contents.get_root()
+	if text == "" or root == null:
+		find_count.text = ""
+		return
+	hits = _hits_under(root, text)
+	if hits.empty():
+		find_count.text = "no match"
+		return
+	var index = 0
+	if wanted != "":
+		var rows = _rows_by_path()
+		if rows.has(wanted) and hits.has(rows[wanted]):
+			index = hits.find(rows[wanted])
+	_stand_on(index)
+
+
+func _hits_under(row: TreeItem, needle: String) -> Array:
+	var found = [] if not _row_matches(row, needle) else [row]
+	var child = row.get_children()
+	while child != null:
+		found += _hits_under(child, needle)
+		child = child.get_next()
+	return found
+
+
+func _row_matches(row: TreeItem, needle: String) -> bool:
+	if not haystacks.has(row):
+		return false
+	for text in haystacks[row]:
+		if str(text).to_lower().find(needle) != -1:
+			return true
+	return false
+
+
+# Stand on a hit: say where it sits in the count, and reveal it.
+func _stand_on(index: int) -> void:
+	hit_at = index
+	find_count.text = "%d of %d" % [hit_at + 1, hits.size()]
+	_reveal(hits[hit_at])
+
+
+# Show a row: every row above it is opened, the row is selected and scrolled to,
+# and the row itself is left as it was - what it holds stays shut until the
+# author opens it.
+func _reveal(row: TreeItem) -> void:
+	var above = row.get_parent()
+	while above != null:
+		above.set_collapsed(false)
+		above = above.get_parent()
+	row.select(0)
+	contents.scroll_to_item(row)
+
+
+func _on_find_typed(text: String) -> void:
+	_search(text)
+
+
+# Enter steps to the next hit and Shift+Enter to the previous one. The focus
+# stays in the field while stepping, so Enter here steps rather than opening the
+# selected row's record; that is still the tree's own Enter or double-click.
+func _on_find_entered(_text: String) -> void:
+	_step_find(-1 if Input.is_key_pressed(KEY_SHIFT) else 1)
+
+
+# Escape clears the search and leaves the selection where it is. The LineEdit
+# does nothing with Escape itself, so the key is read here rather than taken.
+func _on_find_key(event: InputEvent) -> void:
+	if not (event is InputEventKey):
+		return
+	if event.pressed and not event.echo and event.scancode == KEY_ESCAPE:
+		_clear_find()
+
+
+func _on_find_previous() -> void:
+	_step_find(-1)
+
+
+func _on_find_next() -> void:
+	_step_find(1)
+
+
+# Wrap at the ends: after the last hit is the first, and before the first the
+# last, so stepping never comes to a stop the author has to get out of.
+func _step_find(direction: int) -> void:
+	if hits.empty():
+		return
+	_stand_on(posmod(hit_at + direction, hits.size()))
+
+
+func _clear_find() -> void:
+	find_field.text = ""
+	_search("")
+
+
+#FUNCTION: Where the tree stands
+#Returns: {expanded: {path: true}, selected: path, hit: path}
+#Notes: Kept by row path - the child indices from the root, "" for the root -
+#	because a redraw makes new rows and the old ones are gone. Godot 3.5's
+#	TreeItem has no index of its own, so the paths are built by a walk carrying
+#	them down rather than asked of each row. A row added above another shifts a
+#	path, which is taken as it is: the alternative is a second address vocabulary
+#	for a document this file already draws.
+func _saved_place() -> Dictionary:
+	var place = {"expanded": {}, "selected": "", "hit": ""}
+	var rows = _rows_by_path()
+	for path in rows:
+		if not rows[path].is_collapsed():
+			place["expanded"][path] = true
+	place["selected"] = _path_in(rows, contents.get_selected())
+	place["hit"] = _path_in(rows, _hit_row())
+	return place
+
+
+# Every drawn row by its path: "" is the root, "2/0/1" the third section's first
+# location's second space. Godot 3.5's TreeItem.get_children() hands back the
+# first child rather than a list, so a row's children are walked by get_next().
+func _rows_by_path() -> Dictionary:
+	var rows = {}
+	var root = contents.get_root()
+	if root == null:
+		return rows
+	var pending = [{"row": root, "path": ""}]
+	while not pending.empty():
+		var step = pending.pop_back()
+		var row = step["row"]
+		rows[step["path"]] = row
+		var child = row.get_children()
+		var index = 0
+		while child != null:
+			var path = str(index) if step["path"] == "" else "%s/%d" % [step["path"], index]
+			pending.append({"row": child, "path": path})
+			child = child.get_next()
+			index += 1
+	return rows
+
+
+# The path of a row in that map, or "" for no row - and for the root, which is
+# the row under nothing.
+func _path_in(rows: Dictionary, row: TreeItem) -> String:
+	if row == null:
+		return ""
+	for path in rows:
+		if rows[path] == row:
+			return path
+	return ""
+
+
+func _hit_row() -> TreeItem:
+	if hit_at < 0 or hit_at >= hits.size():
+		return null
+	return hits[hit_at]
+
+
+# Put the tree back where it stood: the rows that were open open again and the
+# selected row is selected. A row the redraw did not draw is not there to open,
+# and a row the redraw made new was made closed.
+func _restore_place(place: Dictionary) -> void:
+	var rows = _rows_by_path()
+	for path in place["expanded"]:
+		if rows.has(path):
+			rows[path].set_collapsed(false)
+	var selected = place["selected"]
+	if selected != "" and rows.has(selected):
+		rows[selected].select(0)
+
+
+#FUNCTION: Come to the find field
+#Returns: nothing
+#Notes: The frame's Edit > Find in Module Tree, and Ctrl+F, raise this window and
+#	put the cursor in the field with what is typed there selected, so the author
+#	types over it or presses Enter to step through what it found.
+func focus_find() -> void:
+	if not find_row.visible:
+		return
+	find_field.grab_focus()
+	find_field.select(0, find_field.text.length())
 
 
 #FUNCTION: A row was opened

@@ -15,7 +15,11 @@
 #	region, a location or a space - opens that place's own window, the one the
 #	Regions list opens, so both doors raise one window; a row for what a space holds
 #	- a person, a thing, or a container's contents nested under it - opens that
-#	placement's own window, again the one the space's lists open. The frame half -
+#	placement's own window, again the one the space's lists open. The tree opens
+#	one level deep and the find row above it searches the document - a tag only
+#	a tooltip shows, a line only a conversation's entries hold - revealing the
+#	rows above a hit and leaving the hit row closed; a redraw keeps the rows the
+#	author opened and the row they stood on. The frame half -
 #	the window opening with the module and following a change - is checked here on
 #	the app's own screen, and the View menu itself in main_menu_test.
 #	Run: godot3 --no-window --path Main res://test_scripts/module_tree_test.tscn
@@ -84,7 +88,7 @@ func _ready() -> void:
 	yield(get_tree(), "idle_frame")
 
 	# Contents: the module at the root, then the three sections and what they hold.
-	var contents = tree.get_node("Contents")
+	var contents = tree.get_node("Master/Contents")
 	var root = contents.get_root()
 	_check(root != null and root.get_text(0) == "Module_A", "the root is the module's name")
 	_check(not contents.hide_root, "the root is shown")
@@ -197,11 +201,126 @@ func _ready() -> void:
 	_check(talks[1].get_tooltip(0) == "The dog wags its tail.",
 		"its own first line on its tooltip")
 
+	# The tree opens one level deep - the module row and its four sections - and
+	# everything under them is closed until the author opens it.
+	_check(not root.is_collapsed(), "the tree opens with the module's row open")
+	_check(sections[0].is_collapsed() and sections[1].is_collapsed()
+		and sections[2].is_collapsed() and sections[3].is_collapsed(),
+		"and its four sections closed under it")
+	_check(spaces[0].is_collapsed() and boat[0].is_collapsed(),
+		"and a space and what it holds closed until the author opens them")
+
+	# The find row above the tree searches the document, not the text the rows
+	# show: ids live in tooltips and an entry's lines are not drawn at all.
+	var find_row = tree.get_node("Master/FindRow")
+	var field = tree.get_node("Master/FindRow/FindField")
+	var count = tree.get_node("Master/FindRow/FindCount")
+	_check(find_row.visible and count.text == "",
+		"the find row is drawn over the tree, saying nothing while its field is empty")
+
+	field.text = "opend6"
+	field.emit_signal("text_changed", "opend6")
+	_check(count.text == "1 of 1", "a field no row draws is found, matched whatever its case")
+	_check(contents.get_selected() == root, "and the row that holds it is selected")
+
+	# A conversation's entries have no rows of their own, so a line only an entry
+	# holds is the dialogue's hit, and its row reads as a resref and a count.
+	field.text = "night watch"
+	field.emit_signal("text_changed", "night watch")
+	_check(count.text == "1 of 1" and contents.get_selected() == talks[0],
+		"a line only an entry holds finds the conversation's row")
+	_check(not sections[3].is_collapsed() and talks[0].is_collapsed(),
+		"revealing opens the rows above the hit and leaves the hit row itself closed")
+
+	# A hit deep in the document opens the rows above it, one by one.
+	field.text = "boat_001"
+	field.emit_signal("text_changed", "boat_001")
+	_check(contents.get_selected() == spaces[1]
+		and not sections[2].is_collapsed() and not regions[0].is_collapsed()
+		and not locations[0].is_collapsed(),
+		"a hit deep in the regions opens every row above it")
+	_check(spaces[1].is_collapsed(),
+		"and leaves the hit row closed, with what it holds still where it was")
+
+	# A person's row is the placement's own record, not the space holding them.
+	field.text = "stowaway"
+	field.emit_signal("text_changed", "stowaway")
+	_check(count.text == "1 of 1" and contents.get_selected() == stowaways[1],
+		"a person's tag finds the person's row, not the space they stand in")
+
+	# One needle may be held by several rows: the count says where the author
+	# stands, Enter steps down the tree's own order and wraps at its ends.
+	field.text = "gem"
+	field.emit_signal("text_changed", "gem")
+	_check(count.text == "1 of 4" and contents.get_selected() == items[3],
+		"a needle four rows hold says how many, starting at the first")
+	tree._on_find_entered("gem")
+	_check(count.text == "2 of 4" and contents.get_selected() == _rows(stowaways[0])[0],
+		"Enter steps to the next row holding it")
+	tree._on_find_entered("gem")
+	_check(count.text == "3 of 4" and contents.get_selected() == chest_rows[0],
+		"and then to the gem inside the chest")
+	tree._on_find_entered("gem")
+	_check(count.text == "4 of 4" and contents.get_selected() == _rows(chest_rows[2])[0],
+		"and to the one inside the chest inside it")
+	tree._on_find_entered("gem")
+	_check(count.text == "1 of 4" and contents.get_selected() == items[3],
+		"after the last hit is the first again")
+	tree._step_find(-1)
+	_check(count.text == "4 of 4" and contents.get_selected() == _rows(chest_rows[2])[0],
+		"and before the first is the last")
+	tree._on_find_key(_key_event(KEY_ESCAPE))
+	_check(field.text == "" and count.text == "", "Escape clears the field and the count")
+	_check(contents.get_selected() == _rows(chest_rows[2])[0],
+		"and leaves the selection where the author stood")
+	field.text = "zebra"
+	field.emit_signal("text_changed", "zebra")
+	_check(count.text == "no match", "a needle nothing holds says so")
+	field.text = ""
+	field.emit_signal("text_changed", "")
+
+	# A redraw keeps the author's place: the rows they opened and the row they
+	# stood on, which the redraw makes afresh.
+	tree.refresh()
+	var kept_sections = _rows(contents.get_root())
+	_check(not kept_sections[0].is_collapsed() and not kept_sections[2].is_collapsed()
+		and not kept_sections[3].is_collapsed(),
+		"a redraw keeps the sections the author had open")
+	_check(kept_sections[1].is_collapsed(), "and leaves the one nothing opened shut")
+	var kept_chest = _rows(_rows(_rows(_rows(kept_sections[2])[1])[0])[0])[0]
+	var kept_gem = _rows(_rows(kept_chest)[2])[0]
+	_check(contents.get_selected() == kept_gem,
+		"and selects the row the author stood on again")
+
+	# A search still typed is a search the redraw makes again, landing where it
+	# was rather than back at the first hit.
+	field.text = "gem"
+	field.emit_signal("text_changed", "gem")
+	tree._on_find_entered("gem")
+	tree.refresh()
+	_check(count.text == "2 of 4", "a redraw searches the needle again")
+	_check(contents.get_selected() != null
+		and contents.get_selected().get_tooltip(0) == "thing: gem",
+		"and lands on the hit the author was on rather than the first")
+	field.text = ""
+	field.emit_signal("text_changed", "")
+
 	# The window opens at the size the content asks for, with its own floor.
 	_check(panel.rect_min_size == tree.MIN_SIZE, "the window keeps a minimum size")
 	_check(panel.rect_size.x == tree.OPEN_SIZE.x, "and opens at the width the tree wants")
 	_check(panel.anchor_left == 0.0 and panel.rect_position.x < 100,
 		"down the left side, beside the work rather than over it")
+	# The find row is fixed above the tree, and the tree takes the height that is
+	# left and scrolls inside itself - the pane pattern the other editors use.
+	var find_box = tree.get_node("Master/FindRow")
+	_check(find_box.rect_size.y > 0 and
+		find_box.rect_position.y < contents.rect_position.y,
+		"the find row sits above the tree")
+	_check(contents.rect_size.y > find_box.rect_size.y * 2,
+		"and the tree takes the height left below it")
+	_check(contents.get_parent() == find_box.get_parent() and
+		contents.size_flags_vertical == Control.SIZE_EXPAND | Control.SIZE_FILL,
+		"both inside one pane, so the two share the window's height")
 	UiScale.set_scale(1.5)
 	var wide_panel = PANEL.instance()
 	host.add_child(wide_panel)
@@ -303,7 +422,7 @@ func _ready() -> void:
 	var place_tree = TREE.instance()
 	place_panel.add_child(place_tree)
 	yield(get_tree(), "idle_frame")
-	var realm_row = _rows(_rows(place_tree.get_node("Contents").get_root())[2])[0]
+	var realm_row = _rows(_rows(place_tree.get_node("Master/Contents").get_root())[2])[0]
 	var realm_meta = realm_row.get_metadata(0)
 	_check(realm_meta["place"] == "region" and realm_meta["at"]["region"] == 0,
 		"a region's row says it is a place and where it sits")
@@ -394,7 +513,7 @@ func _ready() -> void:
 		{"occupants": [], "provisions": []})
 	boat_session.emit_signal("regions_changed", "Boat_000")
 	var boat_row_again = _rows(_rows(_rows(_rows(
-		place_tree.get_node("Contents").get_root())[2])[0])[0])[0]
+		place_tree.get_node("Master/Contents").get_root())[2])[0])[0])[0]
 	_check(boat_row_again.get_text(0) == "Boat_000",
 		"a place committed in a window redraws its row here")
 	var empty_form = boat_window.get_node("place_editor").form
@@ -587,7 +706,7 @@ func _ready() -> void:
 	_check(tree_panel != null and tree_panel.window_title() == "Module Tree",
 		"a module the app already has puts the tree up when the screen opens")
 	_check(tree_panel != null and
-		tree_panel.get_node("module_tree/Contents").get_root().get_text(0) == "Module_A",
+		tree_panel.get_node("module_tree/Master/Contents").get_root().get_text(0) == "Module_A",
 		"showing the module that is open")
 	var app_bar = app_menu.get_node("MenuBar")
 	_check(tree_panel != null and
@@ -600,10 +719,10 @@ func _ready() -> void:
 	CurrentModule.open(module_b)
 	_check(is_instance_valid(app_menu.module_tree_window) and
 		app_menu.module_tree_window == tree_panel, "another module refreshes the same window")
-	_check(tree_panel.get_node("module_tree/Contents").get_root().get_text(0) == "Module_B" and
-		_rows(tree_panel.get_node("module_tree/Contents").get_root())[0].get_text(0) == "Items (3)",
+	_check(tree_panel.get_node("module_tree/Master/Contents").get_root().get_text(0) == "Module_B" and
+		_rows(tree_panel.get_node("module_tree/Master/Contents").get_root())[0].get_text(0) == "Items (3)",
 		"with the new module's contents")
-	var b_sections = _rows(tree_panel.get_node("module_tree/Contents").get_root())
+	var b_sections = _rows(tree_panel.get_node("module_tree/Master/Contents").get_root())
 	_check(b_sections.size() == 4 and b_sections[1].get_text(0) == "Creatures (0)",
 		"a module written before the creatures section says it defines none")
 	_check(b_sections[3].get_text(0) == "Conversations (0)",
@@ -647,6 +766,14 @@ func _rows(parent: TreeItem) -> Array:
 		rows.append(row)
 		row = row.get_next()
 	return rows
+
+
+# A key pressed, the way the field's gui_input reads one.
+func _key_event(scancode: int) -> InputEventKey:
+	var event = InputEventKey.new()
+	event.scancode = scancode
+	event.pressed = true
+	return event
 
 
 # The session a window's content holds, as the content sets it when it reads or
