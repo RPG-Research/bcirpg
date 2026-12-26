@@ -109,6 +109,12 @@ def read_module():
 # the source rather than asserting its own.
 AXES = ("letter", "number")
 
+# The reading the drawing uses: numbers west to east, letters north to south.
+DRAWN = ("number", 1, -1)
+# And the reading the author's own names describe: letters west to east,
+# numbers north to south.
+NAMED = ("letter", 1, -1)
+
 
 def _frame(ew_axis, ew_sign, ns_sign):
     """One reading of the author's two axes, as a function of two squares.
@@ -171,14 +177,11 @@ def score_frames(info, ways):
                 scores.append({"ew_axis": ew_axis, "ew_sign": ew_sign,
                                "ns_sign": ns_sign, "fit": fit})
     scores.sort(key=lambda score: -score["fit"])
-    # the reading the drawing uses: numbers west to east, letters north to south
-    drawn = next(s for s in scores
-                 if s["ew_axis"] == "number" and s["ew_sign"] == 1 and s["ns_sign"] == -1)
-    # and the reading the author's own names describe: letters west to east,
-    # numbers north to south
-    named = next(s for s in scores
-                 if s["ew_axis"] == "letter" and s["ew_sign"] == 1 and s["ns_sign"] == -1)
-    return {"scores": scores, "total": len(facing), "drawn": drawn, "named": named}
+    def at(frame):
+        return next(s for s in scores
+                    if (s["ew_axis"], s["ew_sign"], s["ns_sign"]) == frame)
+    return {"scores": scores, "total": len(facing),
+            "drawn": at(DRAWN), "named": at(NAMED)}
 
 
 def score_readings(info, ways):
@@ -200,8 +203,8 @@ def score_readings(info, ways):
     Returns each count for the drawing's reading first and the reading the
     author's names describe second.
     """
-    drawn = _frame("number", 1, -1)
-    named = _frame("letter", 1, -1)
+    drawn = _frame(*DRAWN)
+    named = _frame(*NAMED)
     counts = {"steps": 0, "edge": [0, 0], "landing": [0, 0],
               "agreed": 0, "agreed_edge": [0, 0], "agreed_landing": [0, 0]}
     for way in ways:
@@ -228,6 +231,61 @@ def score_readings(info, ways):
                 counts["agreed_edge"][i] += 1 if edge in said else 0
                 counts["agreed_landing"][i] += 1 if N.OPPOSITE_EDGE[landing] in said else 0
     return counts
+
+
+def ways_the_names_call_otherwise(info, ways):
+    """The ways out the author's own squares call the other way round.
+
+    A way out states its own direction twice: on the edge of its room the author
+    put it, and in the step between the two rooms' own square names. Where the
+    second says something the first does not, the drawing follows the first -
+    the way out is what a player walks - so the arrow drawn here runs against
+    the direction the squares it stands between imply. Rows are (room, tag, the
+    edge it leaves by, the next room, what the squares say), both rooms by
+    resref, for the run to name and print.
+    """
+    read = _frame(*DRAWN)
+    rows = []
+    for way in ways:
+        here, there = info.get(way["area"]), info.get(way["to"])
+        if not here or not there or not way.get("at"):
+            continue
+        squares = (N._map_square(way["area"], here["tag"], here["name"]),
+                   N._map_square(way["to"], there["tag"], there["name"]))
+        if not squares[0][0] or not squares[1][0]:
+            continue
+        edge = N._the_edge_a_way_out_stands_on(way["at"], here)
+        if not edge:
+            continue
+        step = read(*squares)
+        if edge not in step.split("-"):
+            rows.append((way["area"], way["tag"], edge, way["to"],
+                         step or "no way at all"))
+    return rows
+
+
+def ways_that_do_not_line_up(info, ways):
+    """The ways out whose two ends disagree about which way the step runs.
+
+    Each end states the direction: the edge of its own room the way out stands
+    on, and the edge of the next room it sets a player down on - which should be
+    the opposite one, since a step that leaves by a room's north edge arrives on
+    the next room's south edge. Where the author put the two ends somewhere else,
+    the module contradicts itself about that step, and no single reading of it
+    can be right. That is his placement, not this drawing's reading, and neither
+    end is corrected for the other. Rows are (room, tag, the edge it leaves by,
+    the next room, the edge it lands on), both rooms by resref.
+    """
+    rows = []
+    for way in ways:
+        here, there = info.get(way["area"]), info.get(way["to"])
+        if not here or not there or not way.get("at") or not way.get("lands"):
+            continue
+        edge = N._the_edge_a_way_out_stands_on(way["at"], here)
+        landing = N._the_edge_a_way_out_stands_on(way["lands"], there)
+        if edge and landing and landing != N.OPPOSITE_EDGE[edge]:
+            rows.append((way["area"], way["tag"], edge, way["to"], landing))
+    return rows
 
 
 def twoda(data):
@@ -784,6 +842,13 @@ def build():
                 len(ways_in.get(place["name"], ())),
                 from_here))
 
+    # The ways out the author's own squares call the other way round, and the
+    # ones that state no direction at all. The note quotes a count of each and
+    # the run prints both in full; both are the source's doing, not the
+    # drawing's - the arrows here follow the ways out, as a player must.
+    called_otherwise = ways_the_names_call_otherwise(areas, ways)
+    not_lined_up = ways_that_do_not_line_up(areas, ways)
+
     facts = {
         "one_way": ["%s &rarr; %s" % (html.escape(a), html.escape(b)) for a, b in one_way],
         "round_trips": round_trips,
@@ -795,6 +860,9 @@ def build():
         "tool_links": counts.get("tool", 0),
         "frames": score_frames(areas, ways),
         "readings": score_readings(areas, ways),
+        # The two lists the note quotes a count of and the run prints in full.
+        "call_otherwise": len(called_otherwise),
+        "not_lined_up": len(not_lined_up),
         "unreached": unreached,
         "n_places": len(places),
         "n_grid": sum(1 for p in places if p["square"][0]),
@@ -826,6 +894,35 @@ def build():
             ",".join(o["tag"] for o in t["objects"]), t["label"]))
     for w in dead:
         print("  dead: %-18s %-8s %-24s" % (w["area"], w["kind"], w["tag"]))
+    # The ways out, and both readings measured against the author's own
+    # placement, in full. The names here are the ones
+    # Documentation/ScriptsAndState.md §2 quotes, so the report and that passage
+    # can be read against each other.
+    ways_out = [w for w in ways if w.get("to") and w["to"] != w["area"]]
+    without_edge = [w for w in ways_out
+                    if not N._the_edge_a_way_out_stands_on(w["at"], areas[w["area"]])]
+    print("exits_with_a_way_out_on_an_edge: %d of the module's %d ways out"
+          % (len(ways_out) - len(without_edge), len(ways_out)))
+    print("exits_without_a_direction: %d" % len(without_edge))
+    for w in without_edge:
+        print("  %-22s %-24s -> %s" % (name_of.get(w["area"], w["area"]), w["tag"],
+                                       name_of.get(w["to"], w["to"])))
+    frames = facts["frames"]
+    print("MAP_SQUARE, the reading this drawing uses (numbers west to east, letters "
+          "north to south): of the %d ways out standing on an edge whose two ends both "
+          "have a square, %d fit it, %d fit the reading the author's own names describe, "
+          "and %d fit neither"
+          % (frames["total"], frames["drawn"]["fit"], frames["named"]["fit"],
+             frames["total"] - frames["drawn"]["fit"] - frames["named"]["fit"]))
+    print("exits_the_names_call_otherwise: %d" % len(called_otherwise))
+    for here, tag, edge, there, step in called_otherwise:
+        print("  %-22s %-24s leaves by %-7s -> %-22s the squares say %s"
+              % (name_of.get(here, here), tag, edge, name_of.get(there, there), step))
+    print("  read as: numbers west to east, letters north to south")
+    print("ways_that_do_not_line_up: %d" % len(not_lined_up))
+    for here, tag, edge, there, landing in not_lined_up:
+        print("  %-22s %-24s leaves by %-7s -> %-22s lands on its %s"
+              % (name_of.get(here, here), tag, edge, name_of.get(there, there), landing))
     return map_svg, place_rows, trans_rows, facts
 
 
@@ -1039,11 +1136,13 @@ def page(map_svg, place_rows, trans_rows, facts):
          "naming opposite sides of the two rooms, so the author's own two ends say the same "
          "thing &mdash; %d fit this drawing and %d fit his names. Where a square "
          "and a room's own way out "
-         "disagree, the game takes the direction from the way out, which is what a player "
-         "walks, so a handful of arrows here run against the direction their option says "
-         "(the run names every one: <code>exits_the_names_call_otherwise</code>), and a few "
-         "of the author's ways do not line up at all &mdash; one end against a wall and the "
-         "other out in the open (<code>ways_that_do_not_line_up</code>). "
+         "disagree, the direction is taken from the way out, which is what a player walks: "
+         "%d of his ways out disagree with the squares they stand between (the run lists "
+         "every one under <code>exits_the_names_call_otherwise</code>), and on %d of them "
+         "his own two ends disagree with each other &mdash; the way out of one room not "
+         "leading to the edge facing it in the next, which is his placement and not this "
+         "drawing's reading (the run's "
+         "<code>ways_that_do_not_line_up</code>). "
          "The beach's own three ways out are the module disagreeing with itself at its "
          "worst: two of them stand on the beach's north edge while the room each leads to "
          "lands a player on <em>its</em> north edge, which cannot both be true, and the "
@@ -1056,7 +1155,8 @@ def page(map_svg, place_rows, trans_rows, facts):
             facts["frames"]["named"]["fit"], facts["readings"]["landing"][0],
             facts["readings"]["steps"], facts["readings"]["landing"][1],
             facts["readings"]["agreed"], facts["readings"]["agreed_edge"][0],
-            facts["readings"]["agreed_edge"][1])),
+            facts["readings"]["agreed_edge"][1], facts["call_otherwise"],
+            facts["not_lined_up"])),
         ("Two rooms off the map",
          "The outer castle and the Great Hall carry no square in their names, so the game "
          "never names a compass direction for them: their way out reads &ldquo;Go to the "

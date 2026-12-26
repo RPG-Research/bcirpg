@@ -48,7 +48,24 @@ the author himself put things:
   count that settles it: wherever the module is not contradicting itself, the
   names read the ordinary way are simply wrong, and the drawing is right.
 
-The page's first note says all of this, the walk from the beach to every place
-in the game's own words is the places table's last column, the run names every
-exit where the name and the way out disagree, and
-`Documentation/ScriptsAndState.md` §2 has the measurement behind it.
+The page's first note says all of this, and the walk from the beach to every
+place in the game's own words is the places table's last column.
+
+The run names every way out that either reading has trouble with, under the keys
+`Documentation/ScriptsAndState.md` §2 quotes — the page's own counts are its
+counts, so the two can be read against each other:
+
+- `exits_with_a_way_out_on_an_edge`, and `exits_without_a_direction` for the few
+  ways out standing nowhere near an edge of the room they leave, which state no
+  direction at all and are left out of the counts below.
+- `MAP_SQUARE` — the eight readings scored against the edges, and how many ways
+  out each one fits.
+- `exits_the_names_call_otherwise` — the ways out the author's square names call
+  the other way round. The direction is taken from the way out, which is what a
+  player walks, not from the squares it stands between.
+- `ways_that_do_not_line_up` — the ways out whose own two ends disagree about the
+  direction: a way out on one room's north edge that sets a player down on the
+  next room's north edge, when it should be the south one. His placement, not
+  this drawing's reading, and neither end is corrected for the other.
+
+`Documentation/ScriptsAndState.md` §2 is the same measurement written out.
