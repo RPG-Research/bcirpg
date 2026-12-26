@@ -980,21 +980,25 @@ def _opening_line(dialogue, limit=64):
 # west of E9, e10SebastianSouth one he called south of it, g5BoatNorth north of
 # G9. So a direction can be told from two names where the module states none.
 #
-# But his letters and his rows do not run the way his words do. Read against the
-# areas themselves - where each door and trigger stands, and which edge of the
-# next area it puts a player down on - his grid comes out transposed: the numbers
-# run west to east and the letters north to south. Of the 39 ways between two
-# areas that both stand on his map and whose end in the room left behind stands
-# against an edge, 29 fit that reading, 5 fit the one his words suggest, and 5
-# fit neither, because the two ends of those ways disagree with each other as
-# well (the run names them: "ways that do not line up").
+# Read as his words read them - letters west to east, rows counting southward -
+# all three of those names are true, and so is every name the recreation gave a
+# place. The recreation follows his words, which is all a direction here can be:
+# what a player is being told is where the next place lies.
 #
-# Read this way, the squares are what the option says: where the next place lies
-# is what a player is being told, and the wall of the room the way out is in says
-# nothing about where the place behind it is. The way out's own edge is the
-# fallback, answering only where the map cannot - a room off it at either end,
-# or two areas standing on one square - and the run names every way out
-# where the two disagree.
+# His rooms say something else, and by his rooms the grid comes out transposed.
+# The only bearings NWN itself holds are inside a room - the wall a doorway or a
+# step stands against, and the edge of the next area the object it links to
+# stands against, an area being a box of its own with no place on any map - and
+# of the 39 ways between two areas that both stand on his map and whose end in
+# the room left behind stands against an edge, 29 fit that transposed reading
+# and 5 fit the one his words describe; on the 27 of them whose two ends agree
+# with each other it is 25 to none. His written map and his rooms contradict
+# each other by a quarter turn, and a doorway in a room's north wall cannot say
+# where the place behind it is.
+#
+# So the way out's own edge is the fallback, answering only where the map cannot
+# - a room off it at either end, or two areas standing on one square - and the
+# run names every way out where the wall and the squares disagree.
 #
 # The letter range is the island's own: nothing here is named past I.
 MAP_SQUARE = re.compile(r"(?i)(?:^|_|p1)([a-i])(\d{1,2})")
@@ -1003,15 +1007,19 @@ MAP_SQUARE = re.compile(r"(?i)(?:^|_|p1)([a-i])(\d{1,2})")
 OPPOSITE_EDGE = {"north": "south", "south": "north", "east": "west", "west": "east"}
 
 # How near an edge a way out has to stand to be read as being on it: one tile.
-# A way out of a room is a doorway or a step, and both sit against a wall: 43 of
-# this module's 47 ways out stand within ten metres of an edge of the room left
-# behind, and the four that do not are the castle grounds' door into the Great
-# Hall and three paths the author left out in the open - the ship's, the kelp
-# shore's and Stephano's camp's, all three of them onto the beach. Arrival is the
-# same reading from the other end: 39 of the 47 places a player lands stand
-# against an edge, the beach taking five of the eight ways into it on open
-# ground. It is not where a direction is read from: which wall of its room a
-# doorway is in says nothing about where the place behind it is (_compass).
+# A way out of a room is a doorway or a step, and both sit against a wall: of
+# this module's 43 ways out - the source's own doors and triggers, counted once
+# for each pair of areas - 39 stand within ten metres of an edge of the room
+# left behind, and
+# the four that do not are the castle grounds' door into the Great Hall and
+# three paths the author left out in the open - the ship's, the kelp shore's and
+# Stephano's camp's, all three of them onto the beach. The map page counts the
+# same doors and triggers one by one rather than one per pair of areas, and gets
+# 43 of 47. Arrival is the same reading from the other end: 39 of the 47 places
+# a player lands stand against an edge, the beach taking five of the eight ways
+# into it on open ground. It is not where a direction is read from: which wall
+# of its room a doorway is in says nothing about where the place behind it is
+# (_compass).
 EDGE_MARGIN = TILE_METRES
 
 
@@ -1034,10 +1042,12 @@ def _map_square(*names):
 def _compass(here, there):
     """Which way one square lies from another: "north", "south-east", "".
 
-    The letter is the north-south axis and the row is the east-west one, which
-    is the transposition of the author's own words and the way his areas are
-    laid out: E9 lies east of E8 (its row is one higher) and D9 lies north of E9
-    (its letter is one lower). See MAP_SQUARE above for the measurement.
+    The letter is the east-west axis and the row is the north-south one: the
+    reading the author's own words describe, in which E9 lies east of D9 (its
+    letter is one higher) and E10 lies south of E9 (its row is one higher), so
+    that d9SebastianWest, e10SebastianSouth and g5BoatNorth all come out true.
+    See MAP_SQUARE above: his rooms lie the other way round, and it is his words
+    this follows.
 
     Empty when either area is off the map, and empty when the two are the same
     square, which the author did use: two entrances to one place, one square
@@ -1045,8 +1055,8 @@ def _compass(here, there):
     """
     if not here[0] or not there[0]:
         return ""
-    north_south = "south" if there[0] > here[0] else "north" if there[0] < here[0] else ""
-    east_west = "east" if there[1] > here[1] else "west" if there[1] < here[1] else ""
+    east_west = "east" if there[0] > here[0] else "west" if there[0] < here[0] else ""
+    north_south = "south" if there[1] > here[1] else "north" if there[1] < here[1] else ""
     return "-".join(part for part in (north_south, east_west) if part)
 
 
@@ -1076,18 +1086,15 @@ def _says_direction(name, way):
     """Whether a place's own name already gives the direction to it.
 
     A name written by hand may carry the compass itself - "The southern woods",
-    "The western woods" - and an option saying "Go south to the southern woods"
-    says it twice over. The direction is dropped when any word of the name
-    begins with a word of it, as "southern" begins with "south".
+    "The western woods", "The north shore" - and an option saying "Go south to
+    the southern woods" says it twice over. The direction is dropped when any
+    word of the name begins with a word of it, as "southern" begins with "south".
 
-    Those two names are the author's own words for his squares, though, and his
-    words do not run the way his areas lie (MAP_SQUARE): the woods he called
-    southern stands east of The woods and south of the camp, so "south" is not
-    the direction a step to it takes. The direction the option carries is the
-    map's, so where a name's own compass word is not that one the option reads
-    both at once - "Go east to the southern woods" is a true direction to a room
-    the author called southern - and that is what the module says about the
-    place.
+    Those names are the author's own words for his squares, and the squares are
+    the island's own layout (MAP_SQUARE), so a name's compass word is the
+    direction a step takes exactly when the two places really do lie that way: a
+    step to the southern woods from the west still reads west, and only a step
+    that runs south has its direction dropped as already said.
     """
     words = [word.lower() for word in str(name).split()]
     return any(word.startswith(part) for part in way.split("-") for word in words)
@@ -5549,8 +5556,10 @@ def main(argv=None):
         print("  exits where the edge the way out stands on calls the way something else "
               "than the author's own map does, and the map is what wins: %s"
               % "; ".join(report["exits_the_edge_calls_otherwise"]))
-        print("      his letters and rows are read as they were laid out, his numbers running "
-              "west to east and his letters north to south (MAP_SQUARE)")
+        print("      his letters and rows are read as his own names read them, his letters "
+              "running west to east and his numbers counting south (MAP_SQUARE); the walls "
+              "of his rooms run a quarter turn from that, which is the whole of why the two "
+              "disagree on so many")
     if report["ways_that_do_not_line_up"]:
         print("  ways whose two ends disagree with each other, the way out of one room not "
               "leading to the edge facing it in the next: %s"

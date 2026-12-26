@@ -132,7 +132,7 @@ func _run() -> void:
 	yield(get_tree(), "idle_frame")
 	_check(str(game.current_space.locale_name) == "The_beach_hub",
 		"the way on takes the player to the beach")
-	_press(game, "Go west to the scrub")
+	_press(game, "Go north to the scrub")
 	yield(get_tree(), "idle_frame")
 	_check(str(game.current_space.locale_name) == "The_scrub_hub",
 		"and on again to the scrub, where the tracks lead")

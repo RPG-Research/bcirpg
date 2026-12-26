@@ -109,11 +109,15 @@ def read_module():
 # the source rather than asserting its own.
 AXES = ("letter", "number")
 
-# The reading the drawing uses: numbers west to east, letters north to south.
-DRAWN = ("number", 1, -1)
-# And the reading the author's own names describe: letters west to east,
-# numbers north to south.
-NAMED = ("letter", 1, -1)
+# The reading the drawing uses, and the one the game's options say: the author's
+# own words for his squares, his letters running west to east and his numbers
+# counting south. Every compass word he wrote is true under it, and so is every
+# name the recreation gives a place.
+BY_THE_WORDS = ("letter", 1, -1)
+# And the reading his own rooms are laid out by: numbers west to east, letters
+# north to south, a quarter turn from his words. It is measured below and not
+# asserted; where the two disagree, the drawing follows his words.
+BY_THE_ROOMS = ("number", 1, -1)
 
 
 def _frame(ew_axis, ew_sign, ns_sign):
@@ -154,7 +158,9 @@ def score_frames(info, ways):
     Ways out with no edge, or an end with no square, are left out of the count
     rather than counted against any reading.
 
-    Returns the scores, best first, and the reading the drawing uses.
+    Returns the scores, best first, and the two readings this page has a name for:
+    the one the drawing uses, which is the one the author's own compass words
+    describe, and the one his rooms are laid out by.
     """
     squares = {resref: N._map_square(resref, area["tag"], area["name"])
                for resref, area in info.items()}
@@ -181,7 +187,7 @@ def score_frames(info, ways):
         return next(s for s in scores
                     if (s["ew_axis"], s["ew_sign"], s["ns_sign"]) == frame)
     return {"scores": scores, "total": len(facing),
-            "drawn": at(DRAWN), "named": at(NAMED)}
+            "words": at(BY_THE_WORDS), "rooms": at(BY_THE_ROOMS)}
 
 
 def score_readings(info, ways):
@@ -200,11 +206,12 @@ def score_readings(info, ways):
     edge. So a reading fits the landing spot when the reading gives the side the
     player came from, which is the opposite of the edge they are set down on.
 
-    Returns each count for the drawing's reading first and the reading the
-    author's names describe second.
+    Returns each count for the reading the drawing uses, which is the one the
+    author's own names describe, first, and the reading his rooms are laid out by
+    second.
     """
-    drawn = _frame(*DRAWN)
-    named = _frame(*NAMED)
+    words = _frame(*BY_THE_WORDS)
+    rooms = _frame(*BY_THE_ROOMS)
     counts = {"steps": 0, "edge": [0, 0], "landing": [0, 0],
               "agreed": 0, "agreed_edge": [0, 0], "agreed_landing": [0, 0]}
     for way in ways:
@@ -223,7 +230,7 @@ def score_readings(info, ways):
         agree = landing == N.OPPOSITE_EDGE[edge]
         if agree:
             counts["agreed"] += 1
-        for i, read in enumerate((drawn, named)):
+        for i, read in enumerate((words, rooms)):
             said = read(*squares).split("-")
             counts["edge"][i] += 1 if edge in said else 0
             counts["landing"][i] += 1 if N.OPPOSITE_EDGE[landing] in said else 0
@@ -245,7 +252,7 @@ def ways_the_edge_calls_otherwise(info, ways):
     the edge it leaves by, the next room, what the squares say), both rooms by
     resref, for the run to name and print.
     """
-    read = _frame(*DRAWN)
+    read = _frame(*BY_THE_WORDS)
     rows = []
     for way in ways:
         here, there = info.get(way["area"]), info.get(way["to"])
@@ -360,27 +367,28 @@ def read_document():
 
 # ---------------------------------------------------------------- the drawing
 
-# The author's squares, drawn the way his areas lie: north at the top, west at
-# the left. His names carry a letter and a number, and read against the areas
-# themselves (nwn_to_module.py, MAP_SQUARE) the numbers run west to east and the
-# letters north to south - the transpose of what his own words say - so the
-# numbers are this drawing's x axis and the letters its y axis. NWN's own map is
-# a normal map: it opens facing north, and this one faces the same way.
-NUMS = list(range(3, 13))                   # west to east
-LETTERS = "BCDEFGHI"                        # north to south
-GRID_X, GRID_Y, GRID_W, GRID_H = 110, 100, 1155, 800
-CELL_W = GRID_W / float(len(NUMS))
-CELL_H = GRID_H / float(len(LETTERS))
-COLX = {n: GRID_X + i * CELL_W for i, n in enumerate(NUMS)}
-ROWY = {l: GRID_Y + i * CELL_H for i, l in enumerate(LETTERS)}
-NW, NH = 112, 58
+# The author's squares, drawn the way his own names read them and the way the
+# game's options say a direction: north at the top, west at the left, the letters
+# running west to east and the numbers counting south (nwn_to_module.py,
+# MAP_SQUARE). It is the same grid the other way up, so his own rooms - whose
+# doorways stand a quarter turn from it - are what the page measures against it
+# rather than the other way round. NWN's own map is a normal map: it opens facing
+# north, and this one faces the same way.
+LETTERS = "BCDEFGHI"                        # west to east: this drawing's x axis
+NUMS = list(range(3, 13))                   # north to south: its y axis
+GRID_X, GRID_Y, GRID_W, GRID_H = 110, 100, 1155, 1040
+CELL_W = GRID_W / float(len(LETTERS))
+CELL_H = GRID_H / float(len(NUMS))
+COLX = {l: GRID_X + i * CELL_W for i, l in enumerate(LETTERS)}
+ROWY = {n: GRID_Y + i * CELL_H for i, n in enumerate(NUMS)}
+NW, NH = 128, 58
 OFF_W = 190
 PANEL = (110, GRID_Y + GRID_H + 25, GRID_W, 130)
-VIEW_W, VIEW_H = 1320, 1090
+VIEW_W, VIEW_H = 1320, 1340
 EAST_CHANNEL, WEST_CHANNEL = 1290, 72
 NORTH_CHANNEL, SOUTH_CHANNEL = 66, GRID_Y + GRID_H + 8
 
-NAME_FIT, OFF_FIT = 16, 24   # characters a drawn name fits on one line, by box width
+NAME_FIT, OFF_FIT = 18, 24   # characters a drawn name fits on one line, by box width
 OFF_Y = GRID_Y + GRID_H + 64  # the row of boxes that stand off the author's grid
 
 
@@ -636,8 +644,8 @@ def build():
                 "ref": "the tool's own room" if place["resref"] is None else key,
                 "h": node_height(lines, False)}
         if not wide:
-            number, letter = place["square"][1], place["square"][0]
-            node["x"], node["y"] = float(COLX[number]), float(ROWY[letter])
+            letter, number = place["square"]
+            node["x"], node["y"] = float(COLX[letter]), float(ROWY[number])
         else:
             node["x"], node["y"] = 0.0, OFF_Y
         if node["cls"] == "tool":
@@ -683,22 +691,22 @@ def build():
     svg = []
     svg.append('<rect class="grid-bg" x="%d" y="%d" width="%d" height="%d"/>'
                % (GRID_X, GRID_Y, GRID_W, GRID_H))
-    for number in NUMS:
+    for letter in LETTERS:
         svg.append('<line class="grid-line" x1="%.1f" y1="%d" x2="%.1f" y2="%d"/>'
-                   % (COLX[number], GRID_Y, COLX[number], GRID_Y + GRID_H))
-        svg.append('<text class="axis" x="%.1f" y="86" text-anchor="middle">%d</text>'
-                   % (COLX[number] + NW / 2.0, number))
+                   % (COLX[letter], GRID_Y, COLX[letter], GRID_Y + GRID_H))
+        svg.append('<text class="axis" x="%.1f" y="86" text-anchor="middle">%s</text>'
+                   % (COLX[letter] + NW / 2.0, letter))
     svg.append('<line class="grid-line" x1="%.1f" y1="%d" x2="%.1f" y2="%d"/>'
                % (GRID_X + GRID_W, GRID_Y, GRID_X + GRID_W, GRID_Y + GRID_H))
-    for letter in LETTERS:
+    for number in NUMS:
         svg.append('<line class="grid-line" x1="%d" y1="%.1f" x2="%.1f" y2="%.1f"/>'
-                   % (GRID_X, ROWY[letter], GRID_X + GRID_W, ROWY[letter]))
-        svg.append('<text class="axis" x="96" y="%.1f" text-anchor="end">%s</text>'
-                   % (ROWY[letter] + NH / 2.0 + 4, letter))
+                   % (GRID_X, ROWY[number], GRID_X + GRID_W, ROWY[number]))
+        svg.append('<text class="axis" x="96" y="%.1f" text-anchor="end">%d</text>'
+                   % (ROWY[number] + NH / 2.0 + 4, number))
     svg.append('<line class="grid-line" x1="%d" y1="%.1f" x2="%.1f" y2="%.1f"/>'
                % (GRID_X, GRID_Y + GRID_H, GRID_X + GRID_W, GRID_Y + GRID_H))
     svg.append('<text class="cap" x="110" y="62">The author\'s own squares, drawn the way '
-               'his areas lie: numbers run west to east, letters north to south. '
+               'his own names read them: letters run west to east, numbers count south. '
                'Every resref in the module carries its square.</text>')
 
     for edge in edges:
@@ -730,7 +738,8 @@ def build():
 
     map_svg = ('<svg class="map-svg" viewBox="0 0 %d %d" role="img" '
                'aria-label="Map of the 22 places in the Ilmatar module, north at the '
-               'top: 19 on the author\'s own letter-and-number squares, read transposed, '
+               'top: 19 on the author\'s own letter-and-number squares, read the way his '
+               'own names read them, '
                'and the castle grounds, the Great '
                'Hall and the tool\'s own room off the map. Each place is named three ways '
                'in its box: the name the recreation gives it, the Name field the author '
@@ -743,11 +752,11 @@ def build():
 
     # ---- the tables ------------------------------------------------------
     def square_key(place):
-        """Map order: down the letters first, then along the numbers, so the table
+        """Map order: down the numbers first, then along the letters, so the table
         reads the way the drawing does - north to south, and west to east within a
-        letter."""
+        number."""
         letter, number = place["square"]
-        return (letter or "Z", number if number is not None else 99)
+        return (number if number is not None else 99, letter or "Z")
 
     ways_on, ways_in = {}, {}
     for t in transitions:
@@ -886,11 +895,12 @@ def build():
     }
 
     print("counts by kind:", counts)
-    print("the drawing's reading against the module's own statements, the author's names "
-          "in brackets: the way out's edge %d of %d (%d), the landing spot %d of %d (%d), "
+    print("the drawing's reading, which is the author's own words for his squares, against "
+          "the module's own statements, and the reading his rooms are laid out by in "
+          "brackets: the way out's edge %d of %d (%d), the landing spot %d of %d (%d), "
           "and %d of the %d steps the module agrees with itself about (%d)"
-          % (facts["frames"]["drawn"]["fit"], facts["frames"]["total"],
-             facts["frames"]["named"]["fit"],
+          % (facts["frames"]["words"]["fit"], facts["frames"]["total"],
+             facts["frames"]["rooms"]["fit"],
              facts["readings"]["landing"][0], facts["readings"]["steps"],
              facts["readings"]["landing"][1], facts["readings"]["agreed_edge"][0],
              facts["readings"]["agreed"], facts["readings"]["agreed_edge"][1]))
@@ -939,17 +949,17 @@ def build():
         print("    %-22s %-24s -> %s" % (name_of.get(w["area"], w["area"]), w["tag"],
                                          name_of.get(w["to"], w["to"])))
     frames = facts["frames"]
-    print("MAP_SQUARE, the reading this drawing uses (numbers west to east, letters "
-          "north to south): of the %d ways out standing on an edge whose two ends both "
-          "have a square, %d fit it, %d fit the reading the author's own names describe, "
-          "and %d fit neither"
-          % (frames["total"], frames["drawn"]["fit"], frames["named"]["fit"],
-             frames["total"] - frames["drawn"]["fit"] - frames["named"]["fit"]))
+    print("MAP_SQUARE, the reading this drawing uses and the author's own names describe "
+          "(letters west to east, numbers counting south): of the %d ways out standing on "
+          "an edge whose two ends both have a square, %d fit it, %d fit the reading his "
+          "rooms are laid out by, and %d fit neither"
+          % (frames["total"], frames["words"]["fit"], frames["rooms"]["fit"],
+             frames["total"] - frames["words"]["fit"] - frames["rooms"]["fit"]))
     print("exits_the_edge_calls_otherwise: %d" % len(called_otherwise))
     for here, tag, edge, there, step in called_otherwise:
         print("  %-22s %-24s leaves by %-7s -> %-22s the squares say %s"
               % (name_of.get(here, here), tag, edge, name_of.get(there, there), step))
-    print("  read as: numbers west to east, letters north to south, and the squares are "
+    print("  read as: letters west to east, numbers counting south, and the squares are "
           "what the game's option says")
     print("ways_that_do_not_line_up: %d" % len(not_lined_up))
     for here, tag, edge, there, landing in not_lined_up:
@@ -1149,33 +1159,36 @@ def page(map_svg, place_rows, trans_rows, facts):
     one_way_steps = ", ".join(html.escape(n) for n, _p in facts["round_trips"])
 
     notes = [
-        ("North is up, and the author's own two axes are swapped",
-         "He named his areas as squares as if his letters ran west to east and his numbers "
-         "north to south; read against the areas themselves &mdash; where each door and "
-         "trigger stands, and which edge of the next area it puts a player down on &mdash; "
-         "his grid comes out the other way round: numbers west to east, letters north to "
-         "south, which is how this drawing has them. Read the <em>ordinary</em> way, his "
-         "names put the hay field (<code>p1I4area</code>) three squares east and four north "
-         "of where the module opens (<code>F8_homebase</code>) &mdash; north-east, the way "
-         "anyone would read a letter and a number. His own placement puts it south-west, and "
-         "the walk the game offers reads: south-west to the headland, west to the north "
-         "shore, west to the cove, south to the long grass, west to the mushroom grove, "
-         "south to the hay field. Three "
-         "counts against the module itself back the drawing's reading over the one the names "
-         "look like, each over the steps it can be made over. The edge he put each way out "
-         "on: %d of the %d ways out fit this drawing, %d fit his names. The spot the step "
-         "puts a player down on: %d of the %d steps fit, %d fit his names. And the %d steps "
-         "the module agrees with itself about &mdash; the way out's edge and the landing spot "
-         "naming opposite sides of the two rooms, so the author's own two ends say the same "
-         "thing &mdash; %d fit this drawing and %d fit his names. This drawing is therefore "
-         "the island the game's options describe: an option's direction is read from the two "
-         "places' own squares on it, so a step says north when the room it leads to stands "
-         "north here, whatever wall of its own room the door or trigger happens to be in. "
-         "Where the wall and the map disagree, the map is what the option says, because "
-         "where a place is is the thing a player is being told; the run names every way out "
-         "it happens on under <code>exits_the_edge_calls_otherwise</code>, %d of the %d that "
-         "stand against an edge. His own way out still answers where the map cannot: a room "
-         "off it, or two areas standing on one square. On %d of his ways out his own "
+        ("North is up, and the drawing is the map his own words describe",
+         "Every compass word the author wrote describes this drawing. His cove "
+         "<code>g5BoatNorth</code> lies north of the ship <code>G9</code>, his "
+         "<code>d9SebastianWest</code> west of the woods <code>E9</code>, his "
+         "<code>e10SebastianSouth</code> south of it, and so does every name the recreation "
+         "gave a place: the north shore north of the headland, the western woods west of "
+         "the woods and the southern woods south of it, the cove north of the beach. His "
+         "letters run west to east along the top and his numbers count south down the side, "
+         "and every step the game offers is read off the same grid: the walk from the beach "
+         "to the hay field (<code>F8_homebase</code> to <code>p1I4area</code>) is three "
+         "squares east and four north and never a step the other way &mdash; north-east to "
+         "the headland, north to the north shore and to the cove, east to the long grass, "
+         "north to the mushroom grove, east to the hay field. "
+         "His rooms say the other quarter, and this drawing says so rather than hiding it. "
+         "Three counts against the module itself. The edge he put each way out on: %d of "
+         "the %d ways whose two ends both have a square fit this drawing, %d fit the "
+         "reading his rooms are laid out by. The spot a step puts a player down on: %d of "
+         "the %d fit this drawing, %d fit his rooms. And of the %d steps the module agrees "
+         "with itself about &mdash; the way out's edge and the landing spot naming opposite "
+         "sides of the two rooms, so the author's own two ends say the same thing &mdash; "
+         "%d fit his rooms and %d fit this drawing. NWN itself cannot settle it: the engine "
+         "holds no map of a module at all, one area at a time over its own tiles, and the "
+         "only bearings in it are the walls of a single room. So his written map and his "
+         "built rooms contradict each other by a quarter turn, and the recreation follows "
+         "his words, because where a place lies is the thing a player is being told and a "
+         "doorway in a room's north wall says nothing about where the place behind it is. "
+         "The run names every way out the wall and the squares disagree on under "
+         "<code>exits_the_edge_calls_otherwise</code>: %d of the %d that stand against an "
+         "edge. Where the map cannot answer &mdash; a room off it, or two areas standing on "
+         "one square &mdash; his own way out still answers. On %d of his ways out his own "
          "two ends disagree with each other as well &mdash; the way out of one room not "
          "leading to the edge facing it in the next, which is his placement and not this "
          "drawing's reading (the run's "
@@ -1183,17 +1196,18 @@ def page(map_svg, place_rows, trans_rows, facts):
          "The beach's own three ways out are the module disagreeing with itself at its "
          "worst: two of them stand on the beach's north edge while the room each leads to "
          "lands a player on <em>its</em> north edge, which cannot both be true, and the "
-         "third leaves by the east edge to put a player down on the green shade's south. "
+         "third leaves by the east edge to put a player down on the green shade's south "
+         "&mdash; a step this drawing reads west, which is where the green shade lies. "
          "So the first step out of the homebase is one the author's own two ends can be "
          "read twice about, and no redrawing settles what he meant. The arrows run between "
          "the squares the author's own names claim &mdash; the same squares the options' "
          "words are read from &mdash; and nothing is drawn where the tool would have put a "
          "place."
-         % (facts["frames"]["drawn"]["fit"], facts["frames"]["total"],
-            facts["frames"]["named"]["fit"], facts["readings"]["landing"][0],
+         % (facts["frames"]["words"]["fit"], facts["frames"]["total"],
+            facts["frames"]["rooms"]["fit"], facts["readings"]["landing"][0],
             facts["readings"]["steps"], facts["readings"]["landing"][1],
-            facts["readings"]["agreed"], facts["readings"]["agreed_edge"][0],
-            facts["readings"]["agreed_edge"][1], facts["call_otherwise"],
+            facts["readings"]["agreed"], facts["readings"]["agreed_edge"][1],
+            facts["readings"]["agreed_edge"][0], facts["call_otherwise"],
             facts["on_an_edge"], facts["not_lined_up"])),
         ("Two rooms off the map",
          "The castle grounds and the Great Hall carry no square in their names, so the map "
@@ -1272,12 +1286,13 @@ def page(map_svg, place_rows, trans_rows, facts):
   <figcaption>North is up. Every box names its place three ways: what the recreation
   calls it in bold, then the <code>Name</code> the author typed on the area in the
   original, then the resref the module files it under. The author's squares run
-  3&ndash;12 west to east along the top and B&ndash;I north to south down the side
-  &mdash; the transpose of what his own names say, which is how his areas are laid out
+  B&ndash;I west to east along the top and 3&ndash;12 counting south down the side
+  &mdash; how his own names read them, and how every compass word he wrote comes true
   &mdash; and every resref carries its own square, so the game's directions (&ldquo;Go
-  west to the green shade&rdquo;) are true of the drawing. Two of the module's areas have
-  no square and sit off the grid along the bottom, beside the room the tool keeps for
-  itself.</figcaption>
+  west to the green shade&rdquo;) are true of the drawing. His rooms are built the other
+  way round, a quarter turn from this, which the note below measures. Two of the module's
+  areas have no square and sit off the grid along the bottom, beside the room the tool
+  keeps for itself.</figcaption>
 </figure>
 
 <section class="legend">
