@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ilmatar Island map</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="claude:search" content="A map of Ilmatar, the island of the Phase 1 Neverwinter Nights module that the BCI-RPG project's Phase 2 recreation brings to Godot. Every place is drawn on the author's own letter-and-number map squares and labelled twice: the name the recreation gives it, and the resref the module files it under. Arrows show every way on between places, in four line styles - a door you can see, a transition door the engine draws nothing for, a trigger on the ground, and a way the tool itself read out of a script. Tables below list the 22 places and the 48 transitions.">
+<meta name="claude:search" content="A map of Ilmatar, the island of the Phase 1 Neverwinter Nights module that the BCI-RPG project's Phase 2 recreation brings to Godot. Every place is drawn on the author's own letter-and-number map squares and named three ways: what the recreation calls it, the Name field the author typed on the area in the original, and the resref the module files it under. Arrows show every way on between places, in four line styles - a door you can see, a transition door the engine draws nothing for, a trigger on the ground, and a way the tool itself read out of a script. Tables below list the 22 places and the 48 transitions.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500&display=swap">
 <style>
 /* The palette is a survey sheet: cool paper, ink for what the source states,
@@ -35,6 +35,7 @@
   --accent: #6cc3b7; --tool-fill: #1e1a19; --shadow: 0 1px 2px rgba(0, 0, 0, .4);
   color-scheme: dark;
 }
+
 body {
   background: var(--paper); color: var(--ink);
   font-family: var(--body); font-size: 16px; line-height: 1.6;
@@ -63,6 +64,7 @@ figure { margin: 0; display: flex; flex-direction: column; gap: .9rem; min-width
 .map-svg { display: block; width: 100%; min-width: 900px; height: auto; }
 figcaption { font-size: .82rem; color: var(--ink-2); max-width: 60ch; }
 /* the drawing */
+.map-svg { background: var(--surface); }
 .grid-bg { fill: var(--grid-bg); }
 .grid-line { stroke: var(--grid); stroke-width: 1; }
 .panel { fill: none; stroke: var(--rule); stroke-width: 1.5; stroke-dasharray: 7 5; }
@@ -75,8 +77,12 @@ figcaption { font-size: .82rem; color: var(--ink-2); max-width: 60ch; }
 .node.offmap rect { stroke-dasharray: 6 4; }
 .node .nm { font: 600 13.5px var(--display); fill: var(--ink); text-anchor: middle; }
 .node .rf { font: 400 10px var(--mono); fill: var(--ink-2); text-anchor: middle; }
+/* the source's own two names: the `Name` the author typed, louder than the resref
+   the module files the area under */
+.node .nwn { font: 400 10px var(--mono); fill: var(--ink); text-anchor: middle; }
 .node .nt { font: 500 10.5px var(--mono); fill: var(--accent); text-anchor: middle; }
 .node.tool .rf, .node.offmap .rf { font-size: 10.5px; }
+.node.tool .nwn, .node.offmap .nwn { font-size: 10.5px; }
 .edge { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .e-seen { stroke: var(--seen); stroke-width: 2; }
 .e-hidden { stroke: var(--hidden); stroke-width: 2; stroke-dasharray: 8 5; }
@@ -86,6 +92,7 @@ figcaption { font-size: .82rem; color: var(--ink-2); max-width: 60ch; }
 .mk-seen { fill: var(--seen); } .mk-hidden { fill: var(--hidden); }
 .mk-ground { fill: var(--ground); } .mk-reading { fill: var(--reading); }
 .mk-tool { fill: var(--reading); }
+
 /* legend */
 .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
           gap: 1rem 2rem; }
@@ -99,6 +106,7 @@ figcaption { font-size: .82rem; color: var(--ink-2); max-width: 60ch; }
 .notes dt { font-family: var(--display); font-weight: 600; font-size: .95rem; }
 .notes dd { margin: 0; font-size: .92rem; color: var(--ink); max-width: 72ch; }
 .notes code, .tables code { font-family: var(--mono); font-size: .86em; }
+.lede code, figcaption code { font-family: var(--mono); font-size: .95em; }
 @media (max-width: 30rem) { .notes dl { grid-template-columns: 1fr; gap: .2rem 0; }
                             .notes dd { margin-bottom: .8rem; } }
 .tables { display: flex; flex-direction: column; gap: 2rem; min-width: 0; }
@@ -115,6 +123,7 @@ td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; color: va
 td.nm { font-family: var(--display); font-weight: 600; }
 td.rf, span.rf { font-family: var(--mono); font-size: .76rem; color: var(--ink-2);
                  font-weight: 400; }
+td.nwn { font-family: var(--mono); font-size: .76rem; color: var(--ink); font-weight: 400; }
 td.said { color: var(--ink-2); font-style: italic; max-width: 22rem; }
 .chip { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .74rem;
         font-family: var(--mono); white-space: nowrap; border: 1px solid currentColor; }
@@ -135,8 +144,9 @@ a { color: var(--accent); }
   <p class="eyebrow">BCI-RPG &middot; Phase 2 &middot; the Phase 1 module read back</p>
   <h1>Ilmatar island</h1>
   <p class="lede">Every place in the Phase 1 module <em>P1_Ilmatar_Masterv5c</em>, drawn on
-  the author's own map squares and labelled twice: the name the recreation gives it, and the
-  resref the module files it under. The arrows are every way the game offers from one place
+  the author's own map squares and labelled three ways: what the recreation calls it, the
+  <code>Name</code> the author typed on the area, and the resref the module files it under.
+  The arrows are every way the game offers from one place
   to the next, and the line style says what the module has behind each one.</p>
   <ul class="facts">
 <li><b>22</b> places</li>
@@ -150,7 +160,7 @@ a { color: var(--accent); }
 
 <figure>
   <div class="scroll">
-<svg class="map-svg" viewBox="0 0 1320 1090" role="img" aria-label="Map of the 22 places in the Ilmatar module, north at the top: 19 on the author's own letter-and-number squares, read transposed, and the outer castle, the Great Hall and the tool's own room off the map. Arrows show every way the recreation offers from one place to the next; the line styles tell a door you can see from a door that draws nothing, a trigger on the ground, the tool's own reading, and the links to its own room.">
+<svg class="map-svg" viewBox="0 0 1320 1090" role="img" aria-label="Map of the 22 places in the Ilmatar module, north at the top: 19 on the author's own letter-and-number squares, read transposed, and the outer castle, the Great Hall and the tool's own room off the map. Each place is named three ways in its box: the name the recreation gives it, the Name field the author typed on the area, and the resref the module files it under. Arrows show every way the recreation offers from one place to the next; the line styles tell a door you can see from a door that draws nothing, a trigger on the ground, the tool's own reading, and the links to its own room.">
 <defs>
 <marker id="ar-seen" viewBox="0 0 11 8" refX="10" refY="4" markerWidth="11" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path class="mk-seen" d="M0,0 L11,4 L0,8 z"/></marker>
 <marker id="ar-hidden" viewBox="0 0 11 8" refX="10" refY="4" markerWidth="11" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path class="mk-hidden" d="M0,0 L11,4 L0,8 z"/></marker>
@@ -198,167 +208,188 @@ a { color: var(--accent); }
 <text class="axis" x="96" y="833.0" text-anchor="end">I</text>
 <line class="grid-line" x1="110" y1="900.0" x2="1265.0" y2="900.0"/>
 <text class="cap" x="110" y="62">The author's own squares, drawn the way his areas lie: numbers run west to east, letters north to south. Every resref in the module carries its square.</text>
-<path class="edge e-ground" d="M 918.5 343.0 L 915.0 343.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 981.5 372.0 L 981.5 400.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-hidden" d="M 1030.5 336.0 L 1290.0 336.0 L 1290.0 537.0 L 799.5 537.0" marker-end="url(#ar-hidden)"/>
-<path class="edge e-reading" d="M 1149.5 129.0 L 72.0 129.0 L 72.0 993.0 L 140.0 993.0" marker-end="url(#ar-reading)"/>
-<path class="edge e-ground" d="M 455.0 1022.0 L 455.0 908.0 L 743.5 908.0 L 743.5 574.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-seen" d="M 360.0 1000.0 L 330.0 1000.0" marker-end="url(#ar-seen)"/>
-<path class="edge e-ground" d="M 915.0 329.0 L 918.5 329.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 866.0 372.0 L 866.0 400.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 967.5 400.0 L 967.5 372.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-hidden" d="M 918.1 439.6 L 914.6 439.4" marker-end="url(#ar-hidden)"/>
-<path class="edge e-seen" d="M 743.5 574.0 L 743.5 908.0 L 455.0 908.0 L 455.0 1022.0" marker-end="url(#ar-seen)"/>
-<path class="edge e-ground" d="M 736.5 500.0 L 736.5 458.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 701.4 579.5 L 668.8 605.5" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 687.0 540.1 L 683.5 539.9" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 453.0 622.0 L 456.5 622.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 404.0 658.0 L 404.0 700.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-seen" d="M 816.3 600.0 L 786.2 574.0" marker-end="url(#ar-seen)"/>
-<path class="edge e-tool" d="M 846.1 677.2 L 696.2 967.2" marker-end="url(#ar-tool)"/>
-<path class="edge e-seen" d="M 140.0 993.0 L 72.0 993.0 L 72.0 129.0 L 1149.5 129.0" marker-end="url(#ar-seen)"/>
-<path class="edge e-seen" d="M 330.0 986.0 L 360.0 986.0" marker-end="url(#ar-seen)"/>
-<path class="edge e-ground" d="M 750.5 458.0 L 750.5 500.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 799.5 422.0 L 803.0 422.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-seen" d="M 456.5 536.0 L 453.0 536.0" marker-end="url(#ar-seen)"/>
-<path class="edge e-hidden" d="M 568.5 522.0 L 572.0 522.0" marker-end="url(#ar-hidden)"/>
-<path class="edge e-ground" d="M 456.5 636.0 L 453.0 636.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 568.5 622.0 L 572.0 622.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 660.0 594.5 L 692.7 568.5" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 572.0 636.0 L 568.5 636.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-seen" d="M 166.0 858.0 L 166.0 908.0 L 743.5 908.0 L 743.5 574.0" marker-end="url(#ar-seen)"/>
-<path class="edge e-ground" d="M 222.0 822.0 L 225.5 822.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 852.0 400.0 L 852.0 372.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-seen" d="M 915.4 425.4 L 918.9 425.6" marker-end="url(#ar-seen)"/>
-<path class="edge e-hidden" d="M 803.0 436.0 L 799.5 436.0" marker-end="url(#ar-hidden)"/>
-<path class="edge e-seen" d="M 337.5 530.0 L 687.5 536.0" marker-end="url(#ar-seen)"/>
-<path class="edge e-ground" d="M 337.5 522.0 L 341.0 522.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 453.0 522.0 L 456.5 522.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 341.0 536.0 L 337.5 536.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-seen" d="M 684.5 525.9 L 688.0 526.1" marker-end="url(#ar-seen)"/>
-<path class="edge e-seen" d="M 572.0 536.0 L 568.5 536.0" marker-end="url(#ar-seen)"/>
-<path class="edge e-ground" d="M 337.1 725.6 L 340.6 725.4" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 288.5 772.0 L 288.5 800.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 390.0 700.0 L 390.0 658.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 341.4 739.4 L 337.9 739.6" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 225.5 836.0 L 222.0 836.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-ground" d="M 274.5 800.0 L 274.5 772.0" marker-end="url(#ar-ground)"/>
-<path class="edge e-tool" d="M 683.8 960.8 L 833.7 670.8" marker-end="url(#ar-tool)"/>
+<path class="edge e-ground" d="M 918.5 349.0 L 915.0 349.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 981.5 384.0 L 981.5 400.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-hidden" d="M 1030.5 342.0 L 1290.0 342.0 L 1290.0 543.0 L 799.5 543.0" marker-end="url(#ar-hidden)"/>
+<path class="edge e-reading" d="M 1149.5 135.0 L 72.0 135.0 L 72.0 999.0 L 140.0 999.0" marker-end="url(#ar-reading)"/>
+<path class="edge e-ground" d="M 455.0 1034.0 L 455.0 908.0 L 743.5 908.0 L 743.5 586.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-seen" d="M 360.0 1006.0 L 330.0 1006.0" marker-end="url(#ar-seen)"/>
+<path class="edge e-ground" d="M 915.0 335.0 L 918.5 335.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 866.0 384.0 L 866.0 400.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 967.5 400.0 L 967.5 384.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-hidden" d="M 918.1 445.6 L 914.6 445.4" marker-end="url(#ar-hidden)"/>
+<path class="edge e-seen" d="M 743.5 586.0 L 743.5 908.0 L 455.0 908.0 L 455.0 1034.0" marker-end="url(#ar-seen)"/>
+<path class="edge e-ground" d="M 736.5 500.0 L 736.5 470.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 693.9 591.5 L 676.3 605.5" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 687.0 546.1 L 683.5 545.9" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 453.0 628.0 L 456.5 628.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 404.0 670.0 L 404.0 700.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-seen" d="M 809.3 600.0 L 793.2 586.0" marker-end="url(#ar-seen)"/>
+<path class="edge e-tool" d="M 843.0 689.2 L 699.3 967.2" marker-end="url(#ar-tool)"/>
+<path class="edge e-seen" d="M 140.0 999.0 L 72.0 999.0 L 72.0 135.0 L 1149.5 135.0" marker-end="url(#ar-seen)"/>
+<path class="edge e-seen" d="M 330.0 992.0 L 360.0 992.0" marker-end="url(#ar-seen)"/>
+<path class="edge e-ground" d="M 750.5 470.0 L 750.5 500.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 799.5 428.0 L 803.0 428.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-seen" d="M 456.5 542.0 L 453.0 542.0" marker-end="url(#ar-seen)"/>
+<path class="edge e-hidden" d="M 568.5 528.0 L 572.0 528.0" marker-end="url(#ar-hidden)"/>
+<path class="edge e-ground" d="M 456.5 642.0 L 453.0 642.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 568.5 628.0 L 572.0 628.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 667.6 594.5 L 685.2 580.5" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 572.0 642.0 L 568.5 642.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-seen" d="M 166.0 870.0 L 166.0 908.0 L 743.5 908.0 L 743.5 586.0" marker-end="url(#ar-seen)"/>
+<path class="edge e-ground" d="M 222.0 828.0 L 225.5 828.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 852.0 400.0 L 852.0 384.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-seen" d="M 915.4 431.4 L 918.9 431.6" marker-end="url(#ar-seen)"/>
+<path class="edge e-hidden" d="M 803.0 442.0 L 799.5 442.0" marker-end="url(#ar-hidden)"/>
+<path class="edge e-seen" d="M 337.5 536.0 L 687.5 542.0" marker-end="url(#ar-seen)"/>
+<path class="edge e-ground" d="M 337.5 528.0 L 341.0 528.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 453.0 528.0 L 456.5 528.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 341.0 542.0 L 337.5 542.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-seen" d="M 684.5 531.9 L 688.0 532.1" marker-end="url(#ar-seen)"/>
+<path class="edge e-seen" d="M 572.0 542.0 L 568.5 542.0" marker-end="url(#ar-seen)"/>
+<path class="edge e-ground" d="M 337.1 731.6 L 340.6 731.4" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 288.5 784.0 L 288.5 800.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 390.0 700.0 L 390.0 670.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 341.4 745.4 L 337.9 745.6" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 225.5 842.0 L 222.0 842.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-ground" d="M 274.5 800.0 L 274.5 784.0" marker-end="url(#ar-ground)"/>
+<path class="edge e-tool" d="M 686.9 960.8 L 830.6 682.8" marker-end="url(#ar-tool)"/>
 <g class="node">
-<rect x="918.5" y="300.0" width="112.0" height="72.0" rx="4"/>
+<rect x="918.5" y="300.0" width="112.0" height="84.0" rx="4"/>
 <text class="nm" x="974.5" y="324.0">a camp in the</text>
 <text class="nm" x="974.5" y="338.0">woods</text>
-<text class="rf" x="974.5" y="357.0">area001</text>
+<text class="nwn" x="974.5" y="356.0">d10Sebastian</text>
+<text class="rf" x="974.5" y="369.0">area001</text>
 </g>
 <g class="node">
-<rect x="1149.5" y="100.0" width="112.0" height="58.0" rx="4"/>
+<rect x="1149.5" y="100.0" width="112.0" height="70.0" rx="4"/>
 <text class="nm" x="1205.5" y="124.0">Prospero&#x27;s abode</text>
-<text class="rf" x="1205.5" y="143.0">b12_final_boss</text>
+<text class="nwn" x="1205.5" y="142.0" font-size="12.1" textLength="102.0" lengthAdjust="spacingAndGlyphs">B12_Final_Boss</text>
+<text class="rf" x="1205.5" y="155.0" font-size="12.1" textLength="102.0" lengthAdjust="spacingAndGlyphs">b12_final_boss</text>
 </g>
 <g class="node offmap">
-<rect x="360.0" y="964.0" width="190.0" height="58.0" rx="4"/>
+<rect x="360.0" y="964.0" width="190.0" height="70.0" rx="4"/>
 <text class="nm" x="455.0" y="988.0">The outer castle</text>
-<text class="rf" x="455.0" y="1007.0">castleexterior2</text>
+<text class="nwn" x="455.0" y="1006.0">Castle Exterior</text>
+<text class="rf" x="455.0" y="1019.0">castleexterior2</text>
 </g>
 <g class="node">
-<rect x="803.0" y="300.0" width="112.0" height="72.0" rx="4"/>
+<rect x="803.0" y="300.0" width="112.0" height="84.0" rx="4"/>
 <text class="nm" x="859.0" y="324.0">The western</text>
 <text class="nm" x="859.0" y="338.0">woods</text>
-<text class="rf" x="859.0" y="357.0">d9sebastianwest</text>
+<text class="nwn" x="859.0" y="356.0" font-size="11.3" textLength="102.0" lengthAdjust="spacingAndGlyphs">d9SebastianWest</text>
+<text class="rf" x="859.0" y="369.0" font-size="11.3" textLength="102.0" lengthAdjust="spacingAndGlyphs">d9sebastianwest</text>
 </g>
 <g class="node">
-<rect x="918.5" y="400.0" width="112.0" height="72.0" rx="4"/>
+<rect x="918.5" y="400.0" width="112.0" height="84.0" rx="4"/>
 <text class="nm" x="974.5" y="424.0">The southern</text>
 <text class="nm" x="974.5" y="438.0">woods</text>
-<text class="rf" x="974.5" y="457.0">e10sebastiansout</text>
+<text class="nwn" x="974.5" y="456.0" font-size="10.0" textLength="102.0" lengthAdjust="spacingAndGlyphs">e10SebastianSouth</text>
+<text class="rf" x="974.5" y="469.0" font-size="10.6" textLength="102.0" lengthAdjust="spacingAndGlyphs">e10sebastiansout</text>
 </g>
 <g class="node">
-<rect x="687.5" y="500.0" width="112.0" height="74.0" rx="4"/>
+<rect x="687.5" y="500.0" width="112.0" height="86.0" rx="4"/>
 <text class="nm" x="743.5" y="524.0">The beach</text>
-<text class="rf" x="743.5" y="543.0">f8_homebase</text>
-<text class="nt" x="743.5" y="558.0">the paths meet here</text>
+<text class="nwn" x="743.5" y="542.0">F8_homebase</text>
+<text class="rf" x="743.5" y="555.0">f8_homebase</text>
+<text class="nt" x="743.5" y="570.0">the paths meet here</text>
 </g>
 <g class="node">
-<rect x="341.0" y="600.0" width="112.0" height="58.0" rx="4"/>
+<rect x="341.0" y="600.0" width="112.0" height="70.0" rx="4"/>
 <text class="nm" x="397.0" y="624.0">The cove</text>
-<text class="rf" x="397.0" y="643.0">g5boatnorth</text>
+<text class="nwn" x="397.0" y="642.0">g5BoatNorth</text>
+<text class="rf" x="397.0" y="655.0">g5boatnorth</text>
 </g>
 <g class="node">
-<rect x="803.0" y="600.0" width="112.0" height="74.0" rx="4"/>
+<rect x="803.0" y="600.0" width="112.0" height="86.0" rx="4"/>
 <text class="nm" x="859.0" y="624.0">The ship</text>
-<text class="rf" x="859.0" y="643.0">g9_tutorialship</text>
-<text class="nt" x="859.0" y="658.0">the module opens here</text>
+<text class="nwn" x="859.0" y="642.0" font-size="11.3" textLength="102.0" lengthAdjust="spacingAndGlyphs">G9_tutorialShip</text>
+<text class="rf" x="859.0" y="655.0" font-size="11.3" textLength="102.0" lengthAdjust="spacingAndGlyphs">g9_tutorialship</text>
+<text class="nt" x="859.0" y="670.0">the module opens here</text>
 </g>
 <g class="node offmap">
-<rect x="140.0" y="964.0" width="190.0" height="58.0" rx="4"/>
+<rect x="140.0" y="964.0" width="190.0" height="70.0" rx="4"/>
 <text class="nm" x="235.0" y="988.0">The Great Hall</text>
-<text class="rf" x="235.0" y="1007.0">greathallcastle</text>
+<text class="nwn" x="235.0" y="1006.0">greatHallCastle</text>
+<text class="rf" x="235.0" y="1019.0">greathallcastle</text>
 </g>
 <g class="node">
-<rect x="687.5" y="400.0" width="112.0" height="58.0" rx="4"/>
+<rect x="687.5" y="400.0" width="112.0" height="70.0" rx="4"/>
 <text class="nm" x="743.5" y="424.0">The green shade</text>
-<text class="rf" x="743.5" y="443.0">p1_e8</text>
+<text class="nwn" x="743.5" y="442.0">p1_E8</text>
+<text class="rf" x="743.5" y="455.0">p1_e8</text>
 </g>
 <g class="node">
-<rect x="456.5" y="500.0" width="112.0" height="58.0" rx="4"/>
+<rect x="456.5" y="500.0" width="112.0" height="70.0" rx="4"/>
 <text class="nm" x="512.5" y="524.0">Caliban&#x27;s ground</text>
-<text class="rf" x="512.5" y="543.0">p1_f6caliban</text>
+<text class="nwn" x="512.5" y="542.0">F6</text>
+<text class="rf" x="512.5" y="555.0">p1_f6caliban</text>
 </g>
 <g class="node">
-<rect x="456.5" y="600.0" width="112.0" height="58.0" rx="4"/>
+<rect x="456.5" y="600.0" width="112.0" height="70.0" rx="4"/>
 <text class="nm" x="512.5" y="624.0">The north shore</text>
-<text class="rf" x="512.5" y="643.0">p1_g6_subarea</text>
+<text class="nwn" x="512.5" y="642.0">p1_G6_subArea</text>
+<text class="rf" x="512.5" y="655.0">p1_g6_subarea</text>
 </g>
 <g class="node">
-<rect x="572.0" y="600.0" width="112.0" height="58.0" rx="4"/>
+<rect x="572.0" y="600.0" width="112.0" height="70.0" rx="4"/>
 <text class="nm" x="628.0" y="624.0">The headland</text>
-<text class="rf" x="628.0" y="643.0">p1_g7</text>
+<text class="nwn" x="628.0" y="642.0">p1_G7</text>
+<text class="rf" x="628.0" y="655.0">p1_g7</text>
 </g>
 <g class="node">
-<rect x="110.0" y="800.0" width="112.0" height="58.0" rx="4"/>
+<rect x="110.0" y="800.0" width="112.0" height="70.0" rx="4"/>
 <text class="nm" x="166.0" y="824.0">The kelp shore</text>
-<text class="rf" x="166.0" y="843.0">p1_i3_area</text>
+<text class="nwn" x="166.0" y="842.0">p1I3area</text>
+<text class="rf" x="166.0" y="855.0">p1_i3_area</text>
 </g>
 <g class="node">
-<rect x="803.0" y="400.0" width="112.0" height="58.0" rx="4"/>
+<rect x="803.0" y="400.0" width="112.0" height="70.0" rx="4"/>
 <text class="nm" x="859.0" y="424.0">The woods</text>
-<text class="rf" x="859.0" y="443.0">p1e9v2</text>
+<text class="nwn" x="859.0" y="442.0">E9</text>
+<text class="rf" x="859.0" y="455.0">p1e9v2</text>
 </g>
 <g class="node">
-<rect x="225.5" y="500.0" width="112.0" height="58.0" rx="4"/>
+<rect x="225.5" y="500.0" width="112.0" height="70.0" rx="4"/>
 <text class="nm" x="281.5" y="524.0">Stephano&#x27;s camp</text>
-<text class="rf" x="281.5" y="543.0">p1f4area</text>
+<text class="nwn" x="281.5" y="542.0">p1F4Area</text>
+<text class="rf" x="281.5" y="555.0">p1f4area</text>
 </g>
 <g class="node">
-<rect x="341.0" y="500.0" width="112.0" height="58.0" rx="4"/>
+<rect x="341.0" y="500.0" width="112.0" height="70.0" rx="4"/>
 <text class="nm" x="397.0" y="524.0">The dry bed</text>
-<text class="rf" x="397.0" y="543.0">p1f5area</text>
+<text class="nwn" x="397.0" y="542.0">p1F5Area</text>
+<text class="rf" x="397.0" y="555.0">p1f5area</text>
 </g>
 <g class="node">
-<rect x="572.0" y="500.0" width="112.0" height="58.0" rx="4"/>
+<rect x="572.0" y="500.0" width="112.0" height="70.0" rx="4"/>
 <text class="nm" x="628.0" y="524.0">The scrub</text>
-<text class="rf" x="628.0" y="543.0">p1f7</text>
+<text class="nwn" x="628.0" y="542.0">P1F7 Animal</text>
+<text class="rf" x="628.0" y="555.0">p1f7</text>
 </g>
 <g class="node">
-<rect x="225.5" y="700.0" width="112.0" height="72.0" rx="4"/>
+<rect x="225.5" y="700.0" width="112.0" height="84.0" rx="4"/>
 <text class="nm" x="281.5" y="724.0">The mushroom</text>
 <text class="nm" x="281.5" y="738.0">grove</text>
-<text class="rf" x="281.5" y="757.0">p1h4area</text>
+<text class="nwn" x="281.5" y="756.0">p1H4area</text>
+<text class="rf" x="281.5" y="769.0">p1h4area</text>
 </g>
 <g class="node">
-<rect x="341.0" y="700.0" width="112.0" height="58.0" rx="4"/>
+<rect x="341.0" y="700.0" width="112.0" height="70.0" rx="4"/>
 <text class="nm" x="397.0" y="724.0">The long grass</text>
-<text class="rf" x="397.0" y="743.0">p1h5area</text>
+<text class="nwn" x="397.0" y="742.0">p1H5Area</text>
+<text class="rf" x="397.0" y="755.0">p1h5area</text>
 </g>
 <g class="node">
-<rect x="225.5" y="800.0" width="112.0" height="58.0" rx="4"/>
+<rect x="225.5" y="800.0" width="112.0" height="70.0" rx="4"/>
 <text class="nm" x="281.5" y="824.0">The hay field</text>
-<text class="rf" x="281.5" y="843.0">p1i4area</text>
+<text class="nwn" x="281.5" y="842.0">p1I4area</text>
+<text class="rf" x="281.5" y="855.0">p1i4area</text>
 </g>
 <g class="node tool">
-<rect x="580.0" y="964.0" width="190.0" height="58.0" rx="4"/>
+<rect x="580.0" y="964.0" width="190.0" height="70.0" rx="4"/>
 <text class="nm" x="675.0" y="988.0">Unplaced conversations</text>
-<text class="rf" x="675.0" y="1007.0">the tool&#x27;s own room</text>
+<text class="rf" x="675.0" y="1019.0">the tool&#x27;s own room</text>
 </g>
 <rect class="panel" x="110" y="925" width="1155" height="130" rx="6"/>
 <text class="panel-h" x="830" y="958">Off the author's map</text>
@@ -367,12 +398,15 @@ a { color: var(--accent); }
 <text class="panel-t" x="830" y="1020">it keeps the conversations nothing in the module starts.</text>
 </svg>
   </div>
-  <figcaption>North is up. The author's squares run 3&ndash;12 west to east along the
-  top and B&ndash;I north to south down the side &mdash; the transpose of what his own
-  names say, which is how his areas are laid out &mdash; and every resref carries its
-  own square, so the game's directions (&ldquo;Go west to the green shade&rdquo;) are true
-  of the drawing. Two of the module's areas have no square and sit off the grid along the
-  bottom, beside the room the tool keeps for itself.</figcaption>
+  <figcaption>North is up. Every box names its place three ways: what the recreation
+  calls it in bold, then the <code>Name</code> the author typed on the area in the
+  original, then the resref the module files it under. The author's squares run
+  3&ndash;12 west to east along the top and B&ndash;I north to south down the side
+  &mdash; the transpose of what his own names say, which is how his areas are laid out
+  &mdash; and every resref carries its own square, so the game's directions (&ldquo;Go
+  west to the green shade&rdquo;) are true of the drawing. Two of the module's areas have
+  no square and sit off the grid along the bottom, beside the room the tool keeps for
+  itself.</figcaption>
 </figure>
 
 <section class="legend">
@@ -387,7 +421,7 @@ a { color: var(--accent); }
 <section class="notes">
   <h2>What the drawing says about the source</h2>
   <dl>
-<dt>North is up, and the author&#x27;s own two axes are swapped</dt><dd>He named his areas as squares as if his letters ran west to east and his numbers north to south; read against the areas themselves &mdash; where each door and trigger stands, and which edge of the next area it puts a player down on &mdash; his grid comes out the other way round: numbers west to east, letters north to south, which is how this drawing has them. Where a square and a room's own way out disagree, the game takes the direction from the way out, which is what a player walks, so a handful of arrows here run against the direction their option says (the run names every one: <code>exits_the_names_call_otherwise</code>), and a few of the author's ways do not line up at all &mdash; one end against a wall and the other out in the open (<code>ways_that_do_not_line_up</code>). The arrows follow the author's placement; nothing is drawn where the tool would have put it.</dd>
+<dt>North is up, and the author&#x27;s own two axes are swapped</dt><dd>He named his areas as squares as if his letters ran west to east and his numbers north to south; read against the areas themselves &mdash; where each door and trigger stands, and which edge of the next area it puts a player down on &mdash; his grid comes out the other way round: numbers west to east, letters north to south, which is how this drawing has them. Two counts back it. Scored against the author's own placement, this reading fits 29 of the 39 ways out that stand on an edge of their room and join a second room with a square; the next-best reading of the same two axes fits 20 of them, and the reading his own names describe fits 5. And drawn this way, the compass agrees with the direction the game itself says on 26 of the 37 ways that state one, the rest being the author's own two ends disagreeing. Where a square and a room's own way out disagree, the game takes the direction from the way out, which is what a player walks, so a handful of arrows here run against the direction their option says (the run names every one: <code>exits_the_names_call_otherwise</code>), and a few of the author's ways do not line up at all &mdash; one end against a wall and the other out in the open (<code>ways_that_do_not_line_up</code>). The arrows follow the author's placement; nothing is drawn where the tool would have put it.</dd>
 <dt>Two rooms off the map</dt><dd>The outer castle and the Great Hall carry no square in their names, so the game never names a compass direction for them: their way out reads &ldquo;Go to the outer castle&rdquo; where an island step reads &ldquo;Go north to the scrub&rdquo;. Their doorway also names a door on each side rather than the waypoint an island step uses &mdash; <code>frontCastleDoor</code> links to <code>enterCastle</code>, and <code>enterCastle</code> back to it. Both ask for appearance 0, the doortypes.2da <code>Generic</code> row, which has no model of its own, so what stands there is the generic door named beside it: the install's <code>Wood_strong</code>.</dd>
 <dt>The doors the engine never draws</dt><dd>Six of the module's 22 doors carry an appearance nothing is drawn for: <code>D10ToBeach</code> in a camp in the woods, <code>E10ToE9</code> in The southern woods, <code>ENTERF6</code> in Caliban's ground, <code>E9EXIT</code> in The woods, and the beach's two <code>RuralExit</code> doors. Four of the six are ways on, so four steps of the island are taken through a doorway you cannot see.</dd>
 <dt>Doors and triggers that point at nothing</dt><dd>7 doors (<code>Wall1Gate</code>, <code>RuralExit</code>, <code>RuralExit</code>, <code>bathWall</code>, <code>bathDoorFront</code>, <code>prosperoBedDoor</code>, <code>corriDoor</code>) and 2 triggers (<code>B12_stay</code> in Prospero's abode, <code>AreaTransition</code> in The cove) have no <code>LinkedTo</code> and no target. They are placed furniture: they draw, and they open onto nothing. The four inside the Great Hall are the room's own dressing.</dd>
@@ -468,34 +502,36 @@ a { color: var(--accent); }
     <h2>The places</h2>
     <div class="scroll">
       <table>
-        <caption>Every place the document holds, in map order. A place's tile count is the
-        size of its area in the module, which is how big it is on the ground rather than on
-        the map.</caption>
-        <thead><tr><th>#</th><th>Place</th><th>Resref</th><th>Square</th><th>Tiles</th>
-        <th>Ways on</th><th>Ways in</th></tr></thead>
+        <caption>Every place the document holds, in map order, named the three ways it is
+        named anywhere: what the recreation calls it, the <code>Name</code> field the author
+        typed on the area in the original, and the resref the module files it under. A
+        place's tile count is the size of its area in the module, which is how big it is on
+        the ground rather than on the map.</caption>
+        <thead><tr><th>#</th><th>Place</th><th>NWN name</th><th>Resref</th><th>Square</th>
+        <th>Tiles</th><th>Ways on</th><th>Ways in</th></tr></thead>
         <tbody>
-<tr><td class="num">1</td><td class="nm">Prospero&#x27;s abode</td><td class="rf">b12_final_boss</td><td class="rf">B12</td><td class="rf">8×8</td><td class="num">1</td><td class="num">1</td></tr>
-<tr><td class="num">2</td><td class="nm">The western woods</td><td class="rf">d9sebastianwest</td><td class="rf">D9</td><td class="rf">4×4</td><td class="num">2</td><td class="num">2</td></tr>
-<tr><td class="num">3</td><td class="nm">a camp in the woods</td><td class="rf">area001</td><td class="rf">D10</td><td class="rf">16×16</td><td class="num">3</td><td class="num">2</td></tr>
-<tr><td class="num">4</td><td class="nm">The green shade</td><td class="rf">p1_e8</td><td class="rf">E8</td><td class="rf">4×4</td><td class="num">2</td><td class="num">2</td></tr>
-<tr><td class="num">5</td><td class="nm">The woods</td><td class="rf">p1e9v2</td><td class="rf">E9</td><td class="rf">8×8</td><td class="num">3</td><td class="num">3</td></tr>
-<tr><td class="num">6</td><td class="nm">The southern woods</td><td class="rf">e10sebastiansout</td><td class="rf">E10</td><td class="rf">4×4</td><td class="num">2</td><td class="num">2</td></tr>
-<tr><td class="num">7</td><td class="nm">Stephano&#x27;s camp</td><td class="rf">p1f4area</td><td class="rf">F4</td><td class="rf">16×16</td><td class="num">2</td><td class="num">1</td></tr>
-<tr><td class="num">8</td><td class="nm">The dry bed</td><td class="rf">p1f5area</td><td class="rf">F5</td><td class="rf">4×4</td><td class="num">2</td><td class="num">2</td></tr>
-<tr><td class="num">9</td><td class="nm">Caliban&#x27;s ground</td><td class="rf">p1_f6caliban</td><td class="rf">F6</td><td class="rf">8×8</td><td class="num">2</td><td class="num">2</td></tr>
-<tr><td class="num">10</td><td class="nm">The scrub</td><td class="rf">p1f7</td><td class="rf">F7</td><td class="rf">8×8</td><td class="num">2</td><td class="num">2</td></tr>
-<tr><td class="num">11</td><td class="nm">The beach</td><td class="rf">f8_homebase</td><td class="rf">F8</td><td class="rf">16×16</td><td class="num">4</td><td class="num">8</td></tr>
-<tr><td class="num">12</td><td class="nm">The cove</td><td class="rf">g5boatnorth</td><td class="rf">G5</td><td class="rf">4×4</td><td class="num">2</td><td class="num">2</td></tr>
-<tr><td class="num">13</td><td class="nm">The north shore</td><td class="rf">p1_g6_subarea</td><td class="rf">G6</td><td class="rf">4×4</td><td class="num">2</td><td class="num">2</td></tr>
-<tr><td class="num">14</td><td class="nm">The headland</td><td class="rf">p1_g7</td><td class="rf">G7</td><td class="rf">4×4</td><td class="num">2</td><td class="num">2</td></tr>
-<tr><td class="num">15</td><td class="nm">The ship</td><td class="rf">g9_tutorialship</td><td class="rf">G9</td><td class="rf">8×8</td><td class="num">2</td><td class="num">1</td></tr>
-<tr><td class="num">16</td><td class="nm">The mushroom grove</td><td class="rf">p1h4area</td><td class="rf">H4</td><td class="rf">8×8</td><td class="num">2</td><td class="num">2</td></tr>
-<tr><td class="num">17</td><td class="nm">The long grass</td><td class="rf">p1h5area</td><td class="rf">H5</td><td class="rf">8×8</td><td class="num">2</td><td class="num">2</td></tr>
-<tr><td class="num">18</td><td class="nm">The kelp shore</td><td class="rf">p1_i3_area</td><td class="rf">I3</td><td class="rf">16×16</td><td class="num">2</td><td class="num">1</td></tr>
-<tr><td class="num">19</td><td class="nm">The hay field</td><td class="rf">p1i4area</td><td class="rf">I4</td><td class="rf">8×8</td><td class="num">2</td><td class="num">2</td></tr>
-<tr><td class="num">20</td><td class="nm">The outer castle</td><td class="rf">castleexterior2</td><td class="rf">—</td><td class="rf">9×6</td><td class="num">2</td><td class="num">2</td></tr>
-<tr><td class="num">21</td><td class="nm">The Great Hall</td><td class="rf">greathallcastle</td><td class="rf">—</td><td class="rf">16×16</td><td class="num">2</td><td class="num">2</td></tr>
-<tr><td class="num">22</td><td class="nm">Unplaced conversations</td><td class="rf">—</td><td class="rf">—</td><td class="rf">—</td><td class="num">1</td><td class="num">1</td></tr>
+<tr><td class="num">1</td><td class="nm">Prospero&#x27;s abode</td><td class="nwn">B12_Final_Boss</td><td class="rf">b12_final_boss</td><td class="rf">B12</td><td class="rf">8×8</td><td class="num">1</td><td class="num">1</td></tr>
+<tr><td class="num">2</td><td class="nm">The western woods</td><td class="nwn">d9SebastianWest</td><td class="rf">d9sebastianwest</td><td class="rf">D9</td><td class="rf">4×4</td><td class="num">2</td><td class="num">2</td></tr>
+<tr><td class="num">3</td><td class="nm">a camp in the woods</td><td class="nwn">d10Sebastian</td><td class="rf">area001</td><td class="rf">D10</td><td class="rf">16×16</td><td class="num">3</td><td class="num">2</td></tr>
+<tr><td class="num">4</td><td class="nm">The green shade</td><td class="nwn">p1_E8</td><td class="rf">p1_e8</td><td class="rf">E8</td><td class="rf">4×4</td><td class="num">2</td><td class="num">2</td></tr>
+<tr><td class="num">5</td><td class="nm">The woods</td><td class="nwn">E9</td><td class="rf">p1e9v2</td><td class="rf">E9</td><td class="rf">8×8</td><td class="num">3</td><td class="num">3</td></tr>
+<tr><td class="num">6</td><td class="nm">The southern woods</td><td class="nwn">e10SebastianSouth</td><td class="rf">e10sebastiansout</td><td class="rf">E10</td><td class="rf">4×4</td><td class="num">2</td><td class="num">2</td></tr>
+<tr><td class="num">7</td><td class="nm">Stephano&#x27;s camp</td><td class="nwn">p1F4Area</td><td class="rf">p1f4area</td><td class="rf">F4</td><td class="rf">16×16</td><td class="num">2</td><td class="num">1</td></tr>
+<tr><td class="num">8</td><td class="nm">The dry bed</td><td class="nwn">p1F5Area</td><td class="rf">p1f5area</td><td class="rf">F5</td><td class="rf">4×4</td><td class="num">2</td><td class="num">2</td></tr>
+<tr><td class="num">9</td><td class="nm">Caliban&#x27;s ground</td><td class="nwn">F6</td><td class="rf">p1_f6caliban</td><td class="rf">F6</td><td class="rf">8×8</td><td class="num">2</td><td class="num">2</td></tr>
+<tr><td class="num">10</td><td class="nm">The scrub</td><td class="nwn">P1F7 Animal</td><td class="rf">p1f7</td><td class="rf">F7</td><td class="rf">8×8</td><td class="num">2</td><td class="num">2</td></tr>
+<tr><td class="num">11</td><td class="nm">The beach</td><td class="nwn">F8_homebase</td><td class="rf">f8_homebase</td><td class="rf">F8</td><td class="rf">16×16</td><td class="num">4</td><td class="num">8</td></tr>
+<tr><td class="num">12</td><td class="nm">The cove</td><td class="nwn">g5BoatNorth</td><td class="rf">g5boatnorth</td><td class="rf">G5</td><td class="rf">4×4</td><td class="num">2</td><td class="num">2</td></tr>
+<tr><td class="num">13</td><td class="nm">The north shore</td><td class="nwn">p1_G6_subArea</td><td class="rf">p1_g6_subarea</td><td class="rf">G6</td><td class="rf">4×4</td><td class="num">2</td><td class="num">2</td></tr>
+<tr><td class="num">14</td><td class="nm">The headland</td><td class="nwn">p1_G7</td><td class="rf">p1_g7</td><td class="rf">G7</td><td class="rf">4×4</td><td class="num">2</td><td class="num">2</td></tr>
+<tr><td class="num">15</td><td class="nm">The ship</td><td class="nwn">G9_tutorialShip</td><td class="rf">g9_tutorialship</td><td class="rf">G9</td><td class="rf">8×8</td><td class="num">2</td><td class="num">1</td></tr>
+<tr><td class="num">16</td><td class="nm">The mushroom grove</td><td class="nwn">p1H4area</td><td class="rf">p1h4area</td><td class="rf">H4</td><td class="rf">8×8</td><td class="num">2</td><td class="num">2</td></tr>
+<tr><td class="num">17</td><td class="nm">The long grass</td><td class="nwn">p1H5Area</td><td class="rf">p1h5area</td><td class="rf">H5</td><td class="rf">8×8</td><td class="num">2</td><td class="num">2</td></tr>
+<tr><td class="num">18</td><td class="nm">The kelp shore</td><td class="nwn">p1I3area</td><td class="rf">p1_i3_area</td><td class="rf">I3</td><td class="rf">16×16</td><td class="num">2</td><td class="num">1</td></tr>
+<tr><td class="num">19</td><td class="nm">The hay field</td><td class="nwn">p1I4area</td><td class="rf">p1i4area</td><td class="rf">I4</td><td class="rf">8×8</td><td class="num">2</td><td class="num">2</td></tr>
+<tr><td class="num">20</td><td class="nm">The outer castle</td><td class="nwn">Castle Exterior</td><td class="rf">castleexterior2</td><td class="rf">—</td><td class="rf">9×6</td><td class="num">2</td><td class="num">2</td></tr>
+<tr><td class="num">21</td><td class="nm">The Great Hall</td><td class="nwn">greatHallCastle</td><td class="rf">greathallcastle</td><td class="rf">—</td><td class="rf">16×16</td><td class="num">2</td><td class="num">2</td></tr>
+<tr><td class="num">22</td><td class="nm">Unplaced conversations</td><td class="nwn">—</td><td class="rf">—</td><td class="rf">—</td><td class="rf">—</td><td class="num">1</td><td class="num">1</td></tr>
         </tbody>
       </table>
     </div>

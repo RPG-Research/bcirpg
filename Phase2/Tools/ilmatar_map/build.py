@@ -62,6 +62,11 @@ def read_module():
             "area": area, "kind": kind, "tag": tag, "linked": linked,
             "to": targets[0] if len(targets) == 1 else None,
             "targets": targets,
+            # Where in its own area the way out stands, in metres: a door states
+            # X and Y and a trigger XPosition and YPosition. It is what the
+            # drawing's own compass is measured against below.
+            "at": N._where(obj, "X", "Y") if kind == "door"
+                  else N._where(obj, "XPosition", "YPosition"),
             "appearance": obj.get("Appearance", 0) if kind == "door" else None,
             "generic": obj.get("GenericType_New", 0) if kind == "door" else None,
         })
@@ -71,8 +76,89 @@ def read_module():
         top = gff.struct(0)
         info[resref] = {"tag": str(top.get("Tag")), "name": str(top.get("Name")),
                         "tileset": str(top.get("Tileset")),
-                        "w": top.get("Width"), "h": top.get("Height")}
+                        "w": top.get("Width"), "h": top.get("Height"),
+                        # the area's own box again, in metres, for the same reading
+                        "width": float(top.get("Width") or 0) * N.TILE_METRES,
+                        "height": float(top.get("Height") or 0) * N.TILE_METRES}
     return info, ways
+
+
+# The two axes of the author's squares, and the eight ways to read them against
+# the areas themselves: which of the two runs east-west, and which way each
+# counts. The drawing uses one of these, and the page measures all eight against
+# the source rather than asserting its own.
+AXES = ("letter", "number")
+
+
+def _frame(ew_axis, ew_sign, ns_sign):
+    """One reading of the author's two axes, as a function of two squares.
+
+    Squares are (letter, number). The reading says which axis runs east-west
+    (the other runs north-south) and which way each counts, and comes back as
+    the compass words _compass builds: &ldquo;north-east&rdquo; for a step
+    north and east, &ldquo;&rdquo; for a step on neither axis.
+    """
+    ns_axis = "number" if ew_axis == "letter" else "letter"
+
+    def read(here, there):
+        step = {"letter": ord(there[0]) - ord(here[0]),
+                "number": there[1] - here[1]}
+        ew, ns = step[ew_axis] * ew_sign, step[ns_axis] * ns_sign
+        parts = []
+        if ns > 0:
+            parts.append("north")
+        elif ns < 0:
+            parts.append("south")
+        if ew > 0:
+            parts.append("east")
+        elif ew < 0:
+            parts.append("west")
+        return "-".join(parts)
+
+    return read
+
+
+def score_frames(info, ways):
+    """Score all eight readings of the author's axes against his own placement.
+
+    For every way out the module places, two things are known: which edge of the
+    room it stands on (where the author put it) and the square each end's area
+    names. A reading is a reading of squares, so a reading fits a way out when
+    the square step it gives is the direction the door or trigger actually faces.
+    Ways out with no edge, or an end with no square, are left out of the count
+    rather than counted against any reading.
+
+    Returns the scores, best first, and the reading the drawing uses.
+    """
+    squares = {resref: N._map_square(resref, area["tag"], area["name"])
+               for resref, area in info.items()}
+    facing = []
+    for way in ways:
+        here, there = squares.get(way["area"]), squares.get(way["to"])
+        if not way.get("at") or not here or not there or not here[0] or not there[0]:
+            continue
+        edge = N._the_edge_a_way_out_stands_on(way["at"], info[way["area"]])
+        if edge:
+            facing.append((here, there, edge))
+
+    scores = []
+    for ew_axis in AXES:
+        for ew_sign in (1, -1):
+            for ns_sign in (1, -1):
+                read = _frame(ew_axis, ew_sign, ns_sign)
+                fit = sum(1 for here, there, edge in facing
+                          if edge in read(here, there).split("-"))
+                scores.append({"ew_axis": ew_axis, "ew_sign": ew_sign,
+                               "ns_sign": ns_sign, "fit": fit})
+    scores.sort(key=lambda score: -score["fit"])
+    # the reading the drawing uses: numbers west to east, letters north to south
+    drawn = next(s for s in scores
+                 if s["ew_axis"] == "number" and s["ew_sign"] == 1 and s["ns_sign"] == -1)
+    # and the reading the author's own names describe: letters west to east,
+    # numbers north to south
+    named = next(s for s in scores
+                 if s["ew_axis"] == "letter" and s["ew_sign"] == 1 and s["ns_sign"] == -1)
+    return {"scores": scores, "total": len(facing), "drawn": drawn, "named": named}
 
 
 def twoda(data):
@@ -189,8 +275,15 @@ def name_lines(name, limit):
 
 
 def node_height(lines, note):
-    """How tall a box has to be: its name's lines, its resref, its note."""
-    ref = 24 + 14 * (len(lines) - 1) + 19
+    """How tall a box has to be: its name's lines, the original's own two lines
+    of names, and its note.
+
+    Every box is labelled three ways, because the three do not agree: the name
+    the recreation gives the place, the area's own `Name` field in the source,
+    and the resref the module files the area under - the camp is "a camp in the
+    woods", `d10Sebastian` and `area001`, one name each.
+    """
+    ref = 24 + 14 * (len(lines) - 1) + 18 + 13      # the resref's own baseline
     return ref + 15 + (16 if note else 0)
 
 
@@ -295,18 +388,43 @@ def polyline(points, kind):
     return '<path class="edge e-%s" d="%s" marker-end="url(#ar-%s)"/>' % (kind, d, kind)
 
 
+MONO_ADVANCE = 0.6      # IBM Plex Mono's advance width, in em - it is a monospace
+NAMED_PX = 12.16        # the size of a name line: 0.76rem at the page's 16px
+
+
+def named_line(text, cx, y, room, cls="rf"):
+    """One line of a place's own names in the original, shrunk to sit in the box.
+
+    The source's names run longer than a grid cell - `e10SebastianSouth` is
+    seventeen characters in a hundred-and-twelve-pixel box - so the size is
+    worked out from the glyphs' own advance rather than guessed at, and stated
+    as a `textLength` as well, so the line cannot run out over its neighbours
+    whatever font the viewer's machine settles on.
+    """
+    text = str(text)
+    natural = len(text) * MONO_ADVANCE * NAMED_PX
+    fit = ""
+    if natural > room:
+        fit = (' font-size="%.1f" textLength="%.1f" lengthAdjust="spacingAndGlyphs"'
+               % (NAMED_PX * room / natural, room))
+    return '<text class="%s" x="%.1f" y="%.1f"%s>%s</text>' % (
+        cls, cx, y, fit, svg_escape(text))
+
+
 def node_svg(node, cls=""):
     x, y, w, h = rect_of(node)
     cx = x + w / 2.0
-    ref = svg_escape(node["ref"])
     kind = " " + cls if cls else ""
     out = ['<g class="node%s">' % kind,
            '<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="4"/>' % (x, y, w, h)]
     for i, line in enumerate(node["lines"]):
         out.append('<text class="nm" x="%.1f" y="%.1f">%s</text>'
                    % (cx, y + 24 + 14 * i, svg_escape(line)))
-    ref_y = y + 24 + 14 * (len(node["lines"]) - 1) + 19
-    out.append('<text class="rf" x="%.1f" y="%.1f">%s</text>' % (cx, ref_y, ref))
+    named_y = y + 24 + 14 * (len(node["lines"]) - 1) + 18
+    ref_y = named_y + 13
+    if node.get("nwn"):
+        out.append(named_line(node["nwn"], cx, named_y, w - 10, "nwn"))
+    out.append(named_line(node["ref"], cx, ref_y, w - 10))
     if node.get("note"):
         out.append('<text class="nt" x="%.1f" y="%.1f">%s</text>'
                    % (cx, ref_y + 15, svg_escape(node["note"])))
@@ -349,6 +467,10 @@ def build():
         square = (N._map_square(resref, info.get("tag", ""), info.get("name", ""))
                   if resref else (None, None))
         places.append({"name": loc["name"], "resref": resref, "square": square,
+                       # The area's own two names in the source: the `Name` field
+                       # the author typed (`d10Sebastian`, `E9`) and the resref it
+                       # is filed under (`area001`, `p1e9v2`).
+                       "nwn": info.get("name", ""), "tag": info.get("tag", ""),
                        "tiles": (areas[resref]["w"], areas[resref]["h"]) if resref else None})
     by_name = {p["name"]: p for p in places}
 
@@ -382,6 +504,7 @@ def build():
         lines = name_lines(place["name"], NAME_FIT if not wide else OFF_FIT)
         node = {"id": key, "name": place["name"], "lines": lines, "w": OFF_W if wide else NW,
                 "cls": "tool" if place["resref"] is None else ("offmap" if wide else ""),
+                "nwn": place["nwn"],
                 "ref": "the tool's own room" if place["resref"] is None else key,
                 "h": node_height(lines, False)}
         if not wide:
@@ -479,7 +602,10 @@ def build():
                'aria-label="Map of the 22 places in the Ilmatar module, north at the '
                'top: 19 on the author\'s own letter-and-number squares, read transposed, '
                'and the outer castle, the Great '
-               'Hall and the tool\'s own room off the map. Arrows show every way the '
+               'Hall and the tool\'s own room off the map. Each place is named three ways '
+               'in its box: the name the recreation gives it, the Name field the author '
+               'typed on the area, and the resref the module files it under. Arrows show '
+               'every way the '
                'recreation offers from one place to the next; the line styles tell a door '
                'you can see from a door that draws nothing, a trigger on the ground, the '
                'tool\'s own reading, and the links to its own room.">\n%s\n%s\n</svg>'
@@ -505,9 +631,11 @@ def build():
         letter, number = place["square"]
         place_rows.append(
             "<tr><td class=\"num\">%d</td><td class=\"nm\">%s</td>"
+            "<td class=\"nwn\">%s</td>"
             "<td class=\"rf\">%s</td><td class=\"rf\">%s</td><td class=\"rf\">%s</td>"
             "<td class=\"num\">%d</td><td class=\"num\">%d</td></tr>" % (
                 i, html.escape(place["name"]),
+                html.escape(place["nwn"] or "—"),
                 html.escape(place["resref"] or "—"),
                 (letter + str(number)) if letter else "—",
                 ("%s×%s" % place["tiles"]) if place["tiles"] else "—",
@@ -570,6 +698,25 @@ def build():
 
     round_trips = [(a, path_from("The beach", a)) for a, b in one_way if b == "The beach"]
 
+    # How the drawing's own compass answers to the module's own directions: for
+    # every way drawn from one box on the grid to another, does the box the way
+    # ends in lie the way the option says? Worked out rather than asserted,
+    # because this is the claim the whole drawing rests on.
+    compass_fit, compass_total = 0, 0
+    for t in trans_sorted:
+        if t["kind"] == "inside" or not t["label"].startswith("Go "):
+            continue
+        said = t["label"][len("Go "):].split(" to ")[0]
+        a, b = by_name[t["from"]]["square"], by_name[t["to"]]["square"]
+        if None in a or None in b:
+            continue
+        ns = "north" if b[0] < a[0] else "south" if b[0] > a[0] else ""
+        ew = "east" if b[1] > a[1] else "west" if b[1] < a[1] else ""
+        drawn = [part for part in (ns, ew) if part]
+        compass_total += 1
+        if all(part in drawn for part in said.split("-")):
+            compass_fit += 1
+
     facts = {
         "one_way": ["%s &rarr; %s" % (html.escape(a), html.escape(b)) for a, b in one_way],
         "round_trips": round_trips,
@@ -579,6 +726,9 @@ def build():
         "dead_triggers": ["<code>%s</code> in %s" % (w["tag"], name_of.get(w["area"], w["area"]))
                           for w in dead if w["kind"] == "trigger"],
         "tool_links": counts.get("tool", 0),
+        "compass_fit": compass_fit,
+        "compass_total": compass_total,
+        "frames": score_frames(areas, ways),
         "unreached": unreached,
         "n_places": len(places),
         "n_grid": sum(1 for p in places if p["square"][0]),
@@ -605,12 +755,7 @@ def build():
     return map_svg, place_rows, trans_rows, facts
 
 
-HEAD = """<title>Ilmatar Island map</title>
-<meta name="claude:viewport-fit-sides" content="cover">
-<meta name="claude:search" content="A map of Ilmatar, the island of the Phase 1 Neverwinter Nights module that the BCI-RPG project's Phase 2 recreation brings to Godot. Every place is drawn on the author's own letter-and-number map squares and labelled twice: the name the recreation gives it, and the resref the module files it under. Arrows show every way on between places, in four line styles - a door you can see, a transition door the engine draws nothing for, a trigger on the ground, and a way the tool itself read out of a script. Tables below list the 22 places and the 48 transitions.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500&display=swap">
-<style>
-/* The palette is a survey sheet: cool paper, ink for what the source states,
+PALETTE = """/* The palette is a survey sheet: cool paper, ink for what the source states,
    and a red pencil for the one thing the tool read rather than the module. */
 :root {
   --paper: #e8edec; --surface: #fcfdfd; --ink: #14201f; --ink-2: #566a68;
@@ -637,6 +782,48 @@ HEAD = """<title>Ilmatar Island map</title>
   --accent: #6cc3b7; --tool-fill: #1e1a19; --shadow: 0 1px 2px rgba(0, 0, 0, .4);
   color-scheme: dark;
 }
+"""
+
+# The drawing's own rules. They are one string because they are needed twice:
+# once by the page, and once inside map.svg, which is written as a file a reader
+# may open or embed on its own, with the page's stylesheet nowhere near it.
+DRAWING = """/* the drawing */
+.map-svg { background: var(--surface); }
+.grid-bg { fill: var(--grid-bg); }
+.grid-line { stroke: var(--grid); stroke-width: 1; }
+.panel { fill: none; stroke: var(--rule); stroke-width: 1.5; stroke-dasharray: 7 5; }
+.axis { font: 500 12px var(--mono); fill: var(--ink-2); }
+.cap { font: 400 11.5px var(--body); fill: var(--ink-2); letter-spacing: .01em; }
+.panel-h { font: 600 15px var(--display); fill: var(--ink); }
+.panel-t { font: 400 12px var(--body); fill: var(--ink-2); }
+.node rect { fill: var(--surface); stroke: var(--rule); stroke-width: 1.5; }
+.node.tool rect { fill: var(--tool-fill); stroke: var(--reading); stroke-dasharray: 6 4; }
+.node.offmap rect { stroke-dasharray: 6 4; }
+.node .nm { font: 600 13.5px var(--display); fill: var(--ink); text-anchor: middle; }
+.node .rf { font: 400 10px var(--mono); fill: var(--ink-2); text-anchor: middle; }
+/* the source's own two names: the `Name` the author typed, louder than the resref
+   the module files the area under */
+.node .nwn { font: 400 10px var(--mono); fill: var(--ink); text-anchor: middle; }
+.node .nt { font: 500 10.5px var(--mono); fill: var(--accent); text-anchor: middle; }
+.node.tool .rf, .node.offmap .rf { font-size: 10.5px; }
+.node.tool .nwn, .node.offmap .nwn { font-size: 10.5px; }
+.edge { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.e-seen { stroke: var(--seen); stroke-width: 2; }
+.e-hidden { stroke: var(--hidden); stroke-width: 2; stroke-dasharray: 8 5; }
+.e-ground { stroke: var(--ground); stroke-width: 1.9; stroke-dasharray: 2 5; }
+.e-reading { stroke: var(--reading); stroke-width: 2.1; stroke-dasharray: 10 3 2 3; }
+.e-tool { stroke: var(--reading); stroke-width: 1.8; stroke-dasharray: 3 4; }
+.mk-seen { fill: var(--seen); } .mk-hidden { fill: var(--hidden); }
+.mk-ground { fill: var(--ground); } .mk-reading { fill: var(--reading); }
+.mk-tool { fill: var(--reading); }
+"""
+
+HEAD = ("""<title>Ilmatar Island map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A map of Ilmatar, the island of the Phase 1 Neverwinter Nights module that the BCI-RPG project's Phase 2 recreation brings to Godot. Every place is drawn on the author's own letter-and-number map squares and named three ways: what the recreation calls it, the Name field the author typed on the area in the original, and the resref the module files it under. Arrows show every way on between places, in four line styles - a door you can see, a transition door the engine draws nothing for, a trigger on the ground, and a way the tool itself read out of a script. Tables below list the 22 places and the 48 transitions.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500&display=swap">
+<style>
+""" + PALETTE + """
 body {
   background: var(--paper); color: var(--ink);
   font-family: var(--body); font-size: 16px; line-height: 1.6;
@@ -664,30 +851,7 @@ figure { margin: 0; display: flex; flex-direction: column; gap: .9rem; min-width
           background: var(--surface); box-shadow: var(--shadow); }
 .map-svg { display: block; width: 100%; min-width: 900px; height: auto; }
 figcaption { font-size: .82rem; color: var(--ink-2); max-width: 60ch; }
-/* the drawing */
-.grid-bg { fill: var(--grid-bg); }
-.grid-line { stroke: var(--grid); stroke-width: 1; }
-.panel { fill: none; stroke: var(--rule); stroke-width: 1.5; stroke-dasharray: 7 5; }
-.axis { font: 500 12px var(--mono); fill: var(--ink-2); }
-.cap { font: 400 11.5px var(--body); fill: var(--ink-2); letter-spacing: .01em; }
-.panel-h { font: 600 15px var(--display); fill: var(--ink); }
-.panel-t { font: 400 12px var(--body); fill: var(--ink-2); }
-.node rect { fill: var(--surface); stroke: var(--rule); stroke-width: 1.5; }
-.node.tool rect { fill: var(--tool-fill); stroke: var(--reading); stroke-dasharray: 6 4; }
-.node.offmap rect { stroke-dasharray: 6 4; }
-.node .nm { font: 600 13.5px var(--display); fill: var(--ink); text-anchor: middle; }
-.node .rf { font: 400 10px var(--mono); fill: var(--ink-2); text-anchor: middle; }
-.node .nt { font: 500 10.5px var(--mono); fill: var(--accent); text-anchor: middle; }
-.node.tool .rf, .node.offmap .rf { font-size: 10.5px; }
-.edge { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.e-seen { stroke: var(--seen); stroke-width: 2; }
-.e-hidden { stroke: var(--hidden); stroke-width: 2; stroke-dasharray: 8 5; }
-.e-ground { stroke: var(--ground); stroke-width: 1.9; stroke-dasharray: 2 5; }
-.e-reading { stroke: var(--reading); stroke-width: 2.1; stroke-dasharray: 10 3 2 3; }
-.e-tool { stroke: var(--reading); stroke-width: 1.8; stroke-dasharray: 3 4; }
-.mk-seen { fill: var(--seen); } .mk-hidden { fill: var(--hidden); }
-.mk-ground { fill: var(--ground); } .mk-reading { fill: var(--reading); }
-.mk-tool { fill: var(--reading); }
+""" + DRAWING + """
 /* legend */
 .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
           gap: 1rem 2rem; }
@@ -701,6 +865,7 @@ figcaption { font-size: .82rem; color: var(--ink-2); max-width: 60ch; }
 .notes dt { font-family: var(--display); font-weight: 600; font-size: .95rem; }
 .notes dd { margin: 0; font-size: .92rem; color: var(--ink); max-width: 72ch; }
 .notes code, .tables code { font-family: var(--mono); font-size: .86em; }
+.lede code, figcaption code { font-family: var(--mono); font-size: .95em; }
 @media (max-width: 30rem) { .notes dl { grid-template-columns: 1fr; gap: .2rem 0; }
                             .notes dd { margin-bottom: .8rem; } }
 .tables { display: flex; flex-direction: column; gap: 2rem; min-width: 0; }
@@ -717,6 +882,7 @@ td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; color: va
 td.nm { font-family: var(--display); font-weight: 600; }
 td.rf, span.rf { font-family: var(--mono); font-size: .76rem; color: var(--ink-2);
                  font-weight: 400; }
+td.nwn { font-family: var(--mono); font-size: .76rem; color: var(--ink); font-weight: 400; }
 td.said { color: var(--ink-2); font-style: italic; max-width: 22rem; }
 .chip { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .74rem;
         font-family: var(--mono); white-space: nowrap; border: 1px solid currentColor; }
@@ -729,7 +895,7 @@ footer p + p { margin-top: .5rem; }
 a { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
-</style>"""
+</style>""")
 
 
 def legend_swatch(kind):
@@ -785,13 +951,23 @@ def page(map_svg, place_rows, trans_rows, facts):
          "north to south; read against the areas themselves &mdash; where each door and "
          "trigger stands, and which edge of the next area it puts a player down on &mdash; "
          "his grid comes out the other way round: numbers west to east, letters north to "
-         "south, which is how this drawing has them. Where a square and a room's own way out "
+         "south, which is how this drawing has them. Two counts back it. Scored against the "
+         "author's own placement, this reading fits %d of the %d ways out that stand on an "
+         "edge of their room and join a second room with a square; the next-best reading of "
+         "the same two axes fits %d of them, and the reading his own names describe fits %d. "
+         "And drawn this way, the compass agrees with the direction the game itself says on "
+         "%d of the %d ways that state one, the rest being the author's own two ends "
+         "disagreeing. Where a square "
+         "and a room's own way out "
          "disagree, the game takes the direction from the way out, which is what a player "
          "walks, so a handful of arrows here run against the direction their option says "
          "(the run names every one: <code>exits_the_names_call_otherwise</code>), and a few "
          "of the author's ways do not line up at all &mdash; one end against a wall and the "
          "other out in the open (<code>ways_that_do_not_line_up</code>). The arrows follow "
-         "the author's placement; nothing is drawn where the tool would have put it."),
+         "the author's placement; nothing is drawn where the tool would have put it."
+         % (facts["frames"]["drawn"]["fit"], facts["frames"]["total"],
+            facts["frames"]["scores"][1]["fit"], facts["frames"]["named"]["fit"],
+            facts["compass_fit"], facts["compass_total"])),
         ("Two rooms off the map",
          "The outer castle and the Great Hall carry no square in their names, so the game "
          "never names a compass direction for them: their way out reads &ldquo;Go to the "
@@ -850,8 +1026,9 @@ def page(map_svg, place_rows, trans_rows, facts):
   <p class="eyebrow">BCI-RPG &middot; Phase 2 &middot; the Phase 1 module read back</p>
   <h1>Ilmatar island</h1>
   <p class="lede">Every place in the Phase 1 module <em>P1_Ilmatar_Masterv5c</em>, drawn on
-  the author's own map squares and labelled twice: the name the recreation gives it, and the
-  resref the module files it under. The arrows are every way the game offers from one place
+  the author's own map squares and labelled three ways: what the recreation calls it, the
+  <code>Name</code> the author typed on the area, and the resref the module files it under.
+  The arrows are every way the game offers from one place
   to the next, and the line style says what the module has behind each one.</p>
   <ul class="facts">
 {fact_html}
@@ -862,12 +1039,15 @@ def page(map_svg, place_rows, trans_rows, facts):
   <div class="scroll">
 {map_svg}
   </div>
-  <figcaption>North is up. The author's squares run 3&ndash;12 west to east along the
-  top and B&ndash;I north to south down the side &mdash; the transpose of what his own
-  names say, which is how his areas are laid out &mdash; and every resref carries its
-  own square, so the game's directions (&ldquo;Go west to the green shade&rdquo;) are true
-  of the drawing. Two of the module's areas have no square and sit off the grid along the
-  bottom, beside the room the tool keeps for itself.</figcaption>
+  <figcaption>North is up. Every box names its place three ways: what the recreation
+  calls it in bold, then the <code>Name</code> the author typed on the area in the
+  original, then the resref the module files it under. The author's squares run
+  3&ndash;12 west to east along the top and B&ndash;I north to south down the side
+  &mdash; the transpose of what his own names say, which is how his areas are laid out
+  &mdash; and every resref carries its own square, so the game's directions (&ldquo;Go
+  west to the green shade&rdquo;) are true of the drawing. Two of the module's areas have
+  no square and sit off the grid along the bottom, beside the room the tool keeps for
+  itself.</figcaption>
 </figure>
 
 <section class="legend">
@@ -905,11 +1085,13 @@ def page(map_svg, place_rows, trans_rows, facts):
     <h2>The places</h2>
     <div class="scroll">
       <table>
-        <caption>Every place the document holds, in map order. A place's tile count is the
-        size of its area in the module, which is how big it is on the ground rather than on
-        the map.</caption>
-        <thead><tr><th>#</th><th>Place</th><th>Resref</th><th>Square</th><th>Tiles</th>
-        <th>Ways on</th><th>Ways in</th></tr></thead>
+        <caption>Every place the document holds, in map order, named the three ways it is
+        named anywhere: what the recreation calls it, the <code>Name</code> field the author
+        typed on the area in the original, and the resref the module files it under. A
+        place's tile count is the size of its area in the module, which is how big it is on
+        the ground rather than on the map.</caption>
+        <thead><tr><th>#</th><th>Place</th><th>NWN name</th><th>Resref</th><th>Square</th>
+        <th>Tiles</th><th>Ways on</th><th>Ways in</th></tr></thead>
         <tbody>
 {chr(10).join(place_rows)}
         </tbody>
@@ -945,6 +1127,22 @@ if __name__ == "__main__":
             '<meta name="viewport" content="width=device-width, initial-scale=1, '
             'viewport-fit=cover">\n'
             + HEAD + "\n</head>\n<body>\n" + body + "\n</body>\n</html>\n")
+    # The drawing again as a file of its own, with the palette and the drawing's
+    # own rules inside it: a reader may open or embed map.svg where the page's
+    # stylesheet is nowhere near, and three names in one box are told apart by
+    # weight and colour. The same two strings the page uses, so they cannot
+    # drift apart. The faces come in by @import rather than the page's <link>,
+    # because an SVG opened as a file is parsed as XML: nothing may stand
+    # outside its one root element, and a stylesheet there would be just that.
+    open_tag, drawing = map_svg.split(">", 1)
     with open(SVGOUT, "w") as handle:
-        handle.write(map_svg)
+        # xmlns is what makes the file an SVG rather than an XML tree: the page
+        # needs none, because there the HTML parser puts the elements in the
+        # SVG namespace itself, but a browser opening this file does not.
+        handle.write(open_tag + ' xmlns="http://www.w3.org/2000/svg">\n<style>\n'
+                     '@import url("https://fonts.googleapis.com/css2?'
+                     'family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans'
+                     '+Condensed:wght@500;600;700&amp;family=IBM+Plex+Sans:wght@400;500'
+                     '&amp;display=swap");\n'
+                     + PALETTE + DRAWING + "</style>" + drawing)
     print("wrote %s (%d bytes)" % (OUT, os.path.getsize(OUT)))
