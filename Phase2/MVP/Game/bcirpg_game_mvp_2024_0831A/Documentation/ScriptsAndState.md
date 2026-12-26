@@ -1310,6 +1310,28 @@ has none of, so the fight simply ends and he is where he was — and nothing is 
 no flag either), so drawing on him again starts him fresh, as re-entering any conflict space does
 today.
 
+**And the arena nobody can leave.** The room Prospero is fought in — the source's `b12_final_boss`,
+announced by the game on arrival under its own name, `B12_Final_Boss`, and titled **"Prospero's
+abode"** in this document — has **no way out of it** in the original. ccady walked it on 2026-12-26,
+came in through the great hall's corner door, and could not get back out; the data says why. It is a
+separate area from the hall, not a room of it, and the way in is one-way: the hall's `doorToProspero`
+at (10, 35), an `x2_door_tib_01`, states `LinkedToFlags` 2 and names the *waypoint* `WP_B12_stay` at
+(40.2, 34.2) rather than a door, so the engine puts the player beside the waypoint and there is no
+door on the far side to walk back through. The area then holds no second door, no placeable and one
+creature, and its only other transition is the stock `newtransition` trigger `B12_stay` at
+(36.6, 35.6) — which is exactly where the player lands — whose `LinkedTo` is empty and which carries
+no scripts, as does the stock blueprint it was copied from. Nor does a script move anybody: the module
+ships its own scripts' source, and the two the author wrote for this fight are
+`p1_b12_final_ft` = `BeginConversation("p1_b12_final_ft")` and `p1_b12_final_tn` =
+`SurrenderToEnemies()` and nothing else. The way out was placed and never wired, the same unfinished
+joint the `castleKey`'s chain has, so a player who saved in that room in the original had nothing to
+walk to and no way back to the hall they came from.
+The document offers the way back the player came in by — `Leave`, on Prospero's abode, to the Great
+Hall — and the run names it as the converter's link rather than the module's (`nwn_to_module.py`,
+`no_way_out`, reported as "Prospero's abode -> The Great Hall"). This is the one place the recreation
+is deliberately kinder than the original: a document runs no scripts, so the author's own script is
+not here to move a player, and one who could not leave would be stuck in a save.
+
 **A wound a room's own words deal.** Sebastian's camp has a space whose text is "You tense up and get
 ready for the blow…", and the script behind that line, `p1d10seb_hit`, is
 `EffectDamage(1, DAMAGE_TYPE_BLUDGEONING)` on `GetPCSpeaker()`. A document carries the number and not

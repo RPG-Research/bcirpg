@@ -3644,7 +3644,10 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "sent_nowhere_to_be_met": [],
         "departures_a_death_replaced": set(),
         "end_effects_with_nowhere_to_go": [],
-        "left_by_script": [], "written_area_text": [], "text_for_no_area": [],
+        # The areas the module gives a player no way out of - the boss arena is
+        # one - which the converter gives one back to: the way in, recorded
+        # because it is the converter's link and not the module's.
+        "no_way_out": [], "written_area_text": [], "text_for_no_area": [],
         "silent_creatures": [], "nameless_creatures": [], "spawned_creatures": [],
         "conversations_with_things": [],
         "conversations_nothing_starts": [],
@@ -4292,10 +4295,23 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             "%s in %s (sent by %s)" % (who["label"], loc["name"], script))
 
     # -- an area with no door out of it
-    # The original can still leave such a place: its script moves the player
-    # (the boss arena ends its fight that way). A module document runs no
-    # scripts, so the way back the player came in by is offered instead, and
-    # recorded, because it is the converter's link and not the module's.
+    # Two ways this happens in the source, and this module has the second. An
+    # author may move the player himself - a room whose script sends them on is
+    # common - or he may simply never finish the way out, which is what the boss
+    # arena here is: it was reached through an `x2_door_tib_01` in the great hall
+    # that targets a waypoint and not a door, so the way in is one-way, and the
+    # only other transition the area holds is a stock `newtransition` trigger
+    # with no destination and no script, standing exactly where the player lands.
+    # The two scripts the author wrote for the fight, read out of the module's own
+    # `.nss` (`p1_b12_final_ft` is `BeginConversation`, `p1_b12_final_tn` is
+    # `SurrenderToEnemies` and nothing else), move nobody. ccady walked it on
+    # 2026-12-26 and found no way out, which is what the data says.
+    #
+    # A module document runs no scripts, so a player who could not leave would be
+    # stuck in a save. The way back the player came in by is offered instead, and
+    # recorded, because it is the converter's link and not the module's - and the
+    # offer stands in the first case too, where the source's own script would have
+    # moved them somewhere else, since that script is not here to run.
     for resref in sorted(areas):
         loc = locations_by_name[names[resref]]
         if linked_out.get(resref):
@@ -4309,7 +4325,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         leads_on = "Ways on: %s." % _inline(names[back])
         loc["spaces"][0]["text"] = "%s\n%s" % (loc["spaces"][0]["text"], leads_on)
         loc["description"] = "%s %s" % (loc["description"], leads_on)
-        report["left_by_script"].append("%s -> %s" % (loc["name"], names[back]))
+        report["no_way_out"].append("%s -> %s" % (loc["name"], names[back]))
 
     # -- each conversation, as a record of its own: every dialogue this module
     #    holds, in the section the game expands into spaces where one is offered
@@ -5329,9 +5345,12 @@ def main(argv=None):
     if report["exits_without_a_direction"]:
         print("  exits with no direction to give (an area off the author's map): %d"
               % report["exits_without_a_direction"])
-    if report["left_by_script"]:
-        print("  areas the original leaves by script, given a way back: %s"
-              % ", ".join(report["left_by_script"]))
+    if report["no_way_out"]:
+        print("  areas the source gives no way out of, so given one back the way the player "
+              "came in: %s" % ", ".join(report["no_way_out"]))
+        print("      the source's own exit is a script, and a document runs none: either the "
+              "author moved the player himself or, as in the boss arena here, he never wired "
+              "the way out at all (a trigger with no destination)")
     if report["flags_from_the_source"]:
         print("  flags a conversation's script sets, written as a SetFlag action: %s"
               % ", ".join("%s = %d" % (name, report["flags_from_the_source"][name])
