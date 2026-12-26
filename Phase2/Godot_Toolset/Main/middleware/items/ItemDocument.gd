@@ -35,7 +35,7 @@ const VERSION = "module-schema-draft-1"
 
 const SECTIONS = ["version", "module", "system", "_notes", "regions", "items", "creatures"]
 
-const ASPECTS = ["weapon", "equip", "container", "charges", "plot", "scripts"]
+const ASPECTS = ["weapon", "equip", "container", "charges", "plot", "scripts", "breakable"]
 
 const RESOLUTIONS = ["auto", "check", "contested"]
 
@@ -660,6 +660,13 @@ func _validate_gate(gate, path: String) -> Array:
 	return errors
 
 
+# What a definition says it is, checked against the aspects this tool knows
+# (ASPECTS): a key that is not one of them is refused, so an aspect no form draws
+# is news to the author rather than a field silently kept until a window writes
+# over it. The game has no list of its own - it reads the aspects it knows through
+# ItemProjection and Game and rides the rest along - so this is the toolset holding
+# the document to the schema it writes rather than a rule the two sides share, and
+# a name added here is one the game ignores.
 func _validate_aspects(aspects, path: String) -> Array:
 	var errors = []
 	if typeof(aspects) != TYPE_DICTIONARY:
@@ -719,6 +726,26 @@ func _validate_aspects(aspects, path: String) -> Array:
 			errors.append(path + ".charges: not an object")
 		elif not charges.has("max") or not _is_int(charges["max"]):
 			errors.append(path + ".charges.max: missing or not an int")
+	# What a bash works through: the hit points, and the hardness a blow is
+	# blunted by first. Only the numbers are here - whether a thing can be bashed
+	# at all is said by having a `bash` use, and `plot` means something else
+	# (cannot be sold or dropped), so neither is a field of this block.
+	if aspects.has("breakable"):
+		var breakable = aspects["breakable"]
+		if typeof(breakable) != TYPE_DICTIONARY:
+			errors.append(path + ".breakable: not an object")
+		else:
+			if not _is_int(breakable.get("hp")):
+				errors.append(path + ".breakable.hp: missing or not an int")
+			elif int(breakable["hp"]) < 1:
+				errors.append(path + ".breakable.hp: a thing has 1 hit point or more")
+			# Optional: a thing that states none is one whose damage is not
+			# blunted, so the field is left out rather than written as 0.
+			if breakable.has("hardness"):
+				if not _is_int(breakable["hardness"]):
+					errors.append(path + ".breakable.hardness: not an int")
+				elif int(breakable["hardness"]) < 0:
+					errors.append(path + ".breakable.hardness: not a hardness (0 or more)")
 	if aspects.has("plot") and typeof(aspects["plot"]) != TYPE_BOOL:
 		errors.append(path + ".plot: not a bool")
 	if aspects.has("scripts") and typeof(aspects["scripts"]) != TYPE_ARRAY:

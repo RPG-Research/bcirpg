@@ -59,6 +59,12 @@
 #	    the tracks themselves: those words are the definition's own, so a room
 #	    offers looking at the tracks and no verb at all (the converter's
 #	    READ_AS_WORDS)
+#	  * and the numbers a bash works through, which the area states on the same
+#	    placement as the box: the thing's hit points, and the hardness a blow is
+#	    blunted by first, carried onto its definition as the source wrote them
+#	    (the converter's breakable_from_the_source) - on the eleven things that
+#	    offer a bash, and on the tracks as well, which state theirs and offer
+#	    none, being a plot no bash is offered on (ScriptsAndState.md §5, #128)
 #	  * and what the source's conversation scripts did, which a document holds as
 #	    state rather than as scripts: the flag a talk sets, the option a later one
 #	    guards - Sebastian's boat line, and the second meetings the Great Hall's
@@ -690,6 +696,32 @@ func _run() -> void:
 			str(offered.get("x3_plc_treel017")) == str(["examine", "bash"]) and \
 			str(offered.get("tracks")) == str(["examine"]),
 		"each with the verbs the original offered on it: opened or bashed as the toolset's boxes say, and looked at where words were written - the author's on the doors, the containers and the two trees, and the converter's on the tracks")
+
+	# The numbers a bash works through are stated by the same area, on the same
+	# placement, as the boxes: the thing's `HP`, and the `Hardness` a blow is
+	# blunted by before any of it comes off, carried onto the definition beside the
+	# verbs as the source wrote them (nwn_to_module.py, breakable_from_the_source).
+	# Eleven of the twelve things that state them offer a bash; the tracks state
+	# theirs and offer none, being a plot - which is how a plot is read, as no bash
+	# rather than as a number. They are the author's to change, and read by nothing
+	# at play yet (#128, ScriptsAndState.md §5).
+	var toughness = []
+	for definition in definitions:
+		var aspects = definition.get("aspects", {})
+		if typeof(aspects) == TYPE_DICTIONARY and aspects.has("breakable"):
+			toughness.append("%s %d/%d" % [str(definition.get("id", "")),
+				int(aspects["breakable"].get("hp", 0)),
+				int(aspects["breakable"].get("hardness", 0))])
+	toughness.sort()
+	_check(str(toughness) == str([
+			"bathchest 15/5", "dinnerchest 15/5", "jailchest 15/5", "nw_door_stone 60/8",
+			"p1d10seb_loot 15/5", "p1h5lootbag 15/0", "tracks 15/5", "x0_tres_goldlow 15/5",
+			"x3_plc_barrel1 15/5", "x3_plc_jars001 15/5", "x3_plc_treel017 15/5",
+			"x3_plc_treem017 15/5"]),
+		"hit points and hardness on every thing the source states them for, and on nothing else: "
+			+ str(toughness))
+	_check(toughness.has("tracks 15/5") and str(offered.get("tracks")) == str(["examine"]),
+		"the tracks stating their numbers beside it and offering no bash: a plot the original kept whole")
 
 	# The source's script for the tracks is not in the module to say what using
 	# them comes to, so the converter says it from its words table instead

@@ -842,6 +842,17 @@ to do, so the same work says how any of the rest is offered and where each of th
   three chests, both loot bags, the gold heap, the barrel, the jars) states `HP` 15 with `Hardness`
   5 — one loot bag's hardness is 0 — the two orange trees the same, and the doors `HP` 60 with
   `Hardness` 8 (`nw_door_stone`) or 15 (`x3_door_stn001`, `x2_doormed2`).
+  Those numbers are the document's now and not only the source's: the converter carries them onto
+  the definition as `aspects.breakable` — `hp`, and the `hardness` a blow is blunted by first — on
+  the twelve kinds it reads them for (the eight containers, the two orange trees, the tracks, and
+  `nw_door_stone`, the one door resref this module defines a kind for; the other two doors' numbers
+  reach no definition at all), so the author reads and changes them in the item window beside the
+  verbs (`ItemSchemas.md` §3, §4, where the group is the tool's own and not the wireframe's — the
+  questionnaire has no such field). A kind whose placements disagreed would be reported and left
+  without the aspect rather than given one of the two, and the aspect says no more than the
+  numbers: whether a thing can be bashed is its `bash` use, which is why the tracks carry their 15
+  and 5 and offer none. Nothing reads either number at play — the damage coming off them is #128,
+  as this bullet's own ending below says.
   Three things happen when the HP runs out, and this module means all three.
   **It opens what it breaks.** A destroyed container drops everything it held on the ground where it
   stood — the engine's own behaviour, and what the `BodyBag` column of `placeables.2da` is for, the

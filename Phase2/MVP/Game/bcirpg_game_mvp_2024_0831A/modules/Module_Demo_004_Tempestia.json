@@ -1286,6 +1286,10 @@
         "aspects": {
           "container": {
             "slots": 4
+          },
+          "breakable": {
+            "hp": 15,
+            "hardness": 5
           }
         },
         "uses": [
@@ -1302,6 +1306,10 @@
         "aspects": {
           "container": {
             "slots": 1
+          },
+          "breakable": {
+            "hp": 15,
+            "hardness": 5
           }
         },
         "uses": [
@@ -1324,6 +1332,10 @@
         "aspects": {
           "container": {
             "slots": 1
+          },
+          "breakable": {
+            "hp": 15,
+            "hardness": 5
           }
         },
         "uses": [
@@ -1343,6 +1355,10 @@
         "aspects": {
           "container": {
             "slots": 5
+          },
+          "breakable": {
+            "hp": 15,
+            "hardness": 5
           }
         },
         "uses": [
@@ -1362,6 +1378,10 @@
         "aspects": {
           "container": {
             "slots": 1
+          },
+          "breakable": {
+            "hp": 15,
+            "hardness": 5
           }
         },
         "uses": [
@@ -1381,6 +1401,10 @@
         "aspects": {
           "container": {
             "slots": 7
+          },
+          "breakable": {
+            "hp": 15,
+            "hardness": 5
           }
         },
         "uses": [
@@ -1400,6 +1424,10 @@
         "aspects": {
           "container": {
             "slots": 1
+          },
+          "breakable": {
+            "hp": 15,
+            "hardness": 5
           }
         },
         "uses": [
@@ -1422,6 +1450,10 @@
         "aspects": {
           "container": {
             "slots": 1
+          },
+          "breakable": {
+            "hp": 15,
+            "hardness": 0
           }
         },
         "uses": [
@@ -1441,6 +1473,12 @@
         "description": {
           "default": "Bound in iron strips, this stone door hangs heavily upon its stout hinges."
         },
+        "aspects": {
+          "breakable": {
+            "hp": 60,
+            "hardness": 8
+          }
+        },
         "uses": [
           {
             "id": "open"
@@ -1455,6 +1493,12 @@
       },
       {
         "id": "tracks",
+        "aspects": {
+          "breakable": {
+            "hp": 15,
+            "hardness": 5
+          }
+        },
         "description": {
           "default": "The tracks are fresh, and small: a dog's, and a rope has dragged beside them. They run between here and the camp."
         },
@@ -1466,6 +1510,12 @@
         "id": "x3_plc_treel017",
         "description": {
           "default": "There is fruit growing on the tree... Are those oranges?"
+        },
+        "aspects": {
+          "breakable": {
+            "hp": 15,
+            "hardness": 5
+          }
         },
         "uses": [
           {
@@ -1480,6 +1530,12 @@
         "id": "x3_plc_treem017",
         "description": {
           "default": "Birds play in the branches above you, chirping merrily."
+        },
+        "aspects": {
+          "breakable": {
+            "hp": 15,
+            "hardness": 5
+          }
         },
         "uses": [
           {

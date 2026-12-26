@@ -128,7 +128,8 @@ module document
             │   ├── container        slots
             │   ├── charges          max, recharge, reload
             │   ├── plot             (flag)
-            │   └── scripts          [ids]
+            │   ├── scripts          [ids]
+            │   └── breakable        hp, hardness
 ```
 
 This is the wireframe's own layout: each conditional field sits beside the toggle it belongs
@@ -137,6 +138,13 @@ to — `Is Weapon?` → *Damage Dice* + *Damage Modifier*, `Is Equippable?` → 
 Inventory Slots*. The wireframe draws those toggles as radio circles, but they must be
 independent checkboxes: a shield is weapon **and** equip, a rifle is weapon **and** ranged, a
 backpack is container **and** wearable.
+
+One group is the toolset's own rather than the wireframe's: `breakable`, drawn as a `Breakable?`
+checkbox with *Hit points* and *Hardness* beside it. The wireframe has no such field, because the
+questionnaire it came from describes items rather than the scenery a bash works on, and the pair
+the source states on a placeable is the pair that was missing from the format. It sits with the
+other toggles because it is the same kind of fact — what the thing *is* — and is its own group
+rather than a field of the `bash` use for the same reason `equip` is not a field of a verb.
 
 Dependency rules:
 
@@ -147,6 +155,7 @@ Dependency rules:
 | `equip.defense`, `equip.slot` | aspect `equip` |
 | `container.slots` | aspect `container` |
 | `charges.max`, `recharge`, `reload` | aspect `charges` |
+| `breakable.hp`, `breakable.hardness` | aspect `breakable` |
 | `uses[].description`, `uses[].effect` | a `uses` entry |
 | `uses[].resolution.skill`, `modifier` | `resolution.kind` is `check` |
 | `uses[].description.failure` | `resolution.kind` is `check` or `contested` |
@@ -195,6 +204,19 @@ and a record that carries one of them anyway keeps it — see §6.
 | `charges.max` | [Use(s)] | the pool all uses draw on; `uses_current` is instance state, not part of the definition |
 | `aspects.plot` | [Is Plot Item?] | cannot be sold or dropped; no runtime support |
 | `aspects.scripts` | [Script(s) To Attach] | undefined; nothing in the repo uses the phrase |
+| `breakable.hp` | what a bash takes off it, [Hit Points] | the source's own number, in the units a bash already works in, so nothing is restated — unlike a creature's `fight.hp`, which is the play's number with the source's kept beside it in `as_written` (ModuleSchemas.md §3, the creatures subschema) |
+| `breakable.hardness` | what every blow is blunted by before its hit points are, [Hardness] | optional, and a thing that states none is a thing whose damage is not blunted — which is what a stated 0 means too, so the converter carries the source's own 0 rather than dropping it |
+
+**Hit points and hardness** are the one pair of numbers an object carries in the source and no
+one invents. NWN states `HP` and `Hardness` on the placement itself, so the converter copies
+them onto the definition as they stand (`nwn_to_module.py`'s `breakable_from_the_source`),
+reading them off the placement the way it reads the verbs. Where a kind's placements disagree it
+writes no aspect and reports the disagreement rather than picking one of them. The aspect states
+no more than the two numbers: whether a thing can be bashed is said by a `bash` use on the
+definition, so the tracks — a plot the author ticked — carry their 15 and 5 and offer no bash,
+and `aspects.plot` keeps its own meaning (cannot be sold or dropped) rather than doubling as
+bashedness. Damage comes off the hardness first and the hit points after. Nothing reads either
+number at play yet; the bash that would is #128.
 
 ## 5. Definition, provision, instance, placement, projection
 

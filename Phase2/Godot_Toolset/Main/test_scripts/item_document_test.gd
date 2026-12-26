@@ -272,6 +272,81 @@ func _run() -> void:
 		["items.item_definitions[0].aspects.equip.defense.raw: missing or not a string"]),
 		"and a defence with the number and no notation is refused")
 
+	# What a bash works through, in the source's own numbers: the hit points, and
+	# the hardness a blow is blunted by first. The block is the toolset's own rule -
+	# the game has no list of aspects and rides an unknown key along - so it is
+	# refused here the way the four aspects beside it are, and a name the tool has
+	# never heard of is still refused, which is what makes adding "breakable" to
+	# ASPECTS the one thing that had to change.
+	var breakable_ok = api.empty_document()
+	var chest = _wand()
+	chest["id"] = "chest"
+	chest["aspects"]["breakable"] = {"hp": 15, "hardness": 5}
+	api.definitions_of(breakable_ok).append(chest)
+	_check(api.validate(breakable_ok, true).empty(),
+		"a thing stating its hit points and hardness validates")
+
+	var unblunted = api.empty_document()
+	var bag = _wand()
+	bag["id"] = "bag"
+	bag["aspects"]["breakable"] = {"hp": 3}
+	api.definitions_of(unblunted).append(bag)
+	_check(api.validate(unblunted, true).empty(),
+		"and one whose damage is not blunted states no hardness rather than a 0")
+
+	var no_hit_points = api.empty_document()
+	var hollow = _wand()
+	hollow["id"] = "hollow"
+	hollow["aspects"]["breakable"] = {"hardness": 5}
+	api.definitions_of(no_hit_points).append(hollow)
+	_check(_same(api.validate(no_hit_points, true),
+		["items.item_definitions[0].aspects.breakable.hp: missing or not an int"]),
+		"a breakable thing with no hit points is refused")
+
+	var none_left = api.empty_document()
+	var worn_away = _wand()
+	worn_away["id"] = "worn"
+	worn_away["aspects"]["breakable"] = {"hp": 0, "hardness": 5}
+	api.definitions_of(none_left).append(worn_away)
+	_check(_same(api.validate(none_left, true),
+		["items.item_definitions[0].aspects.breakable.hp: a thing has 1 hit point or more"]),
+		"and one starting at none")
+
+	var soft = api.empty_document()
+	var sponge = _wand()
+	sponge["id"] = "sponge"
+	sponge["aspects"]["breakable"] = {"hp": 15, "hardness": "some"}
+	api.definitions_of(soft).append(sponge)
+	_check(_same(api.validate(soft, true),
+		["items.item_definitions[0].aspects.breakable.hardness: not an int"]),
+		"a hardness that is not a number is refused")
+
+	var negative = api.empty_document()
+	var springy = _wand()
+	springy["id"] = "springy"
+	springy["aspects"]["breakable"] = {"hp": 15, "hardness": -1}
+	api.definitions_of(negative).append(springy)
+	_check(_same(api.validate(negative, true),
+		["items.item_definitions[0].aspects.breakable.hardness: not a hardness (0 or more)"]),
+		"and one below none")
+
+	var bare = api.empty_document()
+	var tough_wand = _wand()
+	tough_wand["id"] = "tough"
+	tough_wand["aspects"]["breakable"] = 15
+	api.definitions_of(bare).append(tough_wand)
+	_check(_same(api.validate(bare, true),
+		["items.item_definitions[0].aspects.breakable: not an object"]),
+		"a breakable written as a bare number is refused")
+
+	var strange = api.empty_document()
+	var odd_wand = _wand()
+	odd_wand["id"] = "odd"
+	odd_wand["aspects"]["bendy"] = {"hp": 15}
+	api.definitions_of(strange).append(odd_wand)
+	_check(_contains(api.validate(strange, true), "aspects: unknown aspect bendy"),
+		"and an aspect the tool has no rule for is still refused")
+
 	# A genre is one genre: the shape the design note writes, and the only one
 	# the wizard can author. A list of them is refused rather than half read.
 	var listed = api.empty_document()

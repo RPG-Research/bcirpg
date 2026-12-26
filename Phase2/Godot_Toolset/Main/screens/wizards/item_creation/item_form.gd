@@ -81,6 +81,11 @@ onready var charges_check = get_node("Rows/ChargesCheck")
 onready var charges_fields = get_node("Rows/ChargesFields")
 onready var charges_spin = get_node("Rows/ChargesFields/ChargesSpin")
 
+onready var breakable_check = get_node("Rows/BreakableCheck")
+onready var breakable_fields = get_node("Rows/BreakableFields")
+onready var hit_points_spin = get_node("Rows/BreakableFields/HitPointsSpin")
+onready var hardness_spin = get_node("Rows/BreakableFields/HardnessSpin")
+
 onready var uses_container = get_node("Rows/UsesContainer")
 onready var add_use_button = get_node("Rows/UsesHeader/AddUseButton")
 
@@ -107,7 +112,10 @@ func _ready() -> void:
 	slot_option.connect("item_selected", self, "_on_changed")
 	slots_spin.connect("value_changed", self, "_on_changed")
 	charges_spin.connect("value_changed", self, "_on_changed")
-	for switch in [weapon_check, equip_check, container_check, charges_check, ranged_check]:
+	hit_points_spin.connect("value_changed", self, "_on_changed")
+	hardness_spin.connect("value_changed", self, "_on_changed")
+	for switch in [weapon_check, equip_check, container_check, charges_check, breakable_check,
+			ranged_check]:
 		switch.connect("toggled", self, "_on_switch_toggled")
 	_refresh_aspect_rows()
 
@@ -251,6 +259,13 @@ func populate(definition: Dictionary, taken := []) -> void:
 	if aspects.has("charges"):
 		charges_spin.value = int(aspects["charges"].get("max", 1))
 
+	breakable_check.pressed = aspects.has("breakable")
+	hit_points_spin.value = 1
+	hardness_spin.value = 0
+	if aspects.has("breakable"):
+		hit_points_spin.value = int(aspects["breakable"].get("hp", 1))
+		hardness_spin.value = int(aspects["breakable"].get("hardness", 0))
+
 	_refresh_aspect_rows()
 	_check_id()
 	populating = false
@@ -280,6 +295,9 @@ func clear() -> void:
 	slots_spin.value = 1
 	charges_check.pressed = false
 	charges_spin.value = 1
+	breakable_check.pressed = false
+	hit_points_spin.value = 1
+	hardness_spin.value = 0
 	_refresh_aspect_rows()
 	if id_mark != null:
 		id_mark.text = ""
@@ -427,7 +445,7 @@ func record(errors: Array) -> Dictionary:
 #Returns: the record to keep in the file
 #Notes: The form draws part of a definition, so an edit is merged onto the record
 #	it was filled from rather than built from the widgets. The tag, the default
-#	name and description, the four aspects the form owns and the use groups are
+#	name and description, the five aspects the form owns and the use groups are
 #	written onto it; inside an owned aspect the merge is by key, so the parts of
 #	it the form does not draw - a damage backend, a recharge - stay as they were.
 #	Every key the form does not draw is left alone, a file's own
@@ -464,7 +482,7 @@ func _build_definition(id, display_name, overrides, uses, max_range, slots, char
 		# Cleared in the form, so it does not stay behind in the record.
 		definition.erase("description")
 
-	# The form owns these four aspects, and only part of each: a weapon's damage
+	# The form owns these five aspects, and only part of each: a weapon's damage
 	# and its flat modifier are drawn, but its backend is not, the range type is
 	# chosen only by the Ranged? switch, and an equip's defence gets its own row
 	# below the slot. Each owned aspect is merged key by key onto the record, so
@@ -533,6 +551,20 @@ func _build_definition(id, display_name, overrides, uses, max_range, slots, char
 		aspects["charges"] = charges_aspect
 	else:
 		aspects.erase("charges")
+	if breakable_check.pressed:
+		var breakable = _object_at(aspects, "breakable")
+		breakable["hp"] = int(hit_points_spin.value)
+		# 0 is the form's "none", the way a 0 damage modifier is: a thing whose
+		# damage is not blunted states no hardness rather than a 0 the author did
+		# not write, and the document reads the two the same.
+		var hardness = int(hardness_spin.value)
+		if hardness != 0:
+			breakable["hardness"] = hardness
+		else:
+			breakable.erase("hardness")
+		aspects["breakable"] = breakable
+	else:
+		aspects.erase("breakable")
 	if aspects.empty():
 		definition.erase("aspects")
 	else:
@@ -575,6 +607,7 @@ func _refresh_aspect_rows() -> void:
 	_set_row_enabled(defense_row, equip_check.pressed)
 	_set_row_enabled(container_fields, container_check.pressed)
 	_set_row_enabled(charges_fields, charges_check.pressed)
+	_set_row_enabled(breakable_fields, breakable_check.pressed)
 	# Max range is a second-level switch: it waits for Ranged? the way the
 	# weapon fields wait for Weapon?. The row's own fade already covers the
 	# weapon being off, so the range controls dim on their own only while the

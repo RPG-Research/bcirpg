@@ -374,6 +374,33 @@ func _ready() -> void:
 		"the form shows how many things a container holds")
 	_check(form.charges_check.pressed and form.charges_spin.value == 3,
 		"and how many charges it carries")
+	_check(form.breakable_check.pressed and form.hit_points_spin.value == 15
+		and form.hardness_spin.value == 5,
+		"and what a bash takes off it, and what is blunted by first")
+	_check(form.record([])["aspects"]["breakable"]["cracked"] == true,
+		"with the part of the aspect the form does not draw left as it was")
+	form.hit_points_spin.value = 20
+	form.hardness_spin.value = 8
+	var tougher = form.record([])["aspects"]["breakable"]
+	_check(tougher["hp"] == 20 and tougher["hardness"] == 8,
+		"an edit to either number is written onto the record")
+	form.hardness_spin.value = 0
+	_check(not form.record([])["aspects"]["breakable"].has("hardness"),
+		"a hardness cleared to none comes out, the damage not being blunted")
+	form.hardness_spin.value = 5
+	form.breakable_check.pressed = false
+	_check(form.breakable_fields.visible and form.breakable_fields.modulate.a < 1.0
+		and not form.hit_points_spin.editable,
+		"turning Breakable? off greys its row rather than taking it away")
+	var unbreakable = form.record([])
+	_check(not unbreakable["aspects"].has("breakable"),
+		"and the whole aspect comes out of the record")
+	form.breakable_check.pressed = true
+	_check(form.hit_points_spin.value == 20 and form.hardness_spin.value == 5,
+		"ticking it again brings the numbers back, held while the box was off")
+	changes = 0
+	form.breakable_check.emit_signal("toggled", true)
+	_check(changes == 1, "and the switch says the form changed")
 
 	var cards = form.override_cards.cards()
 	_check(cards.size() == 2, "one card per genre the record overrides: " + str(cards.size()))
@@ -582,6 +609,7 @@ func _wand() -> Dictionary:
 			"equip": {"slot": "hand", "defense": {"raw": "+2", "backend": 2}},
 			"container": {"slots": 4},
 			"charges": {"max": 3, "recharge": "dawn"},
+			"breakable": {"hp": 15, "hardness": 5, "cracked": true},
 			"plot": true,
 		},
 		"uses": [{

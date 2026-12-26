@@ -187,6 +187,37 @@ min_value = 1.0
 max_value = 1000.0
 step = 1.0
 
+[node name="BreakableCheck" type="CheckBox" parent="Rows"]
+text = "Breakable?"
+hint_tooltip = "Wears down under a bash, in the source's own numbers\nWhether a thing can be bashed at all is said by its Bash use, not here\nAuthored here; nothing reads them at play yet (#128)"
+
+[node name="BreakableFields" type="HBoxContainer" parent="Rows"]
+size_flags_horizontal = 3
+
+[node name="HitPointsLabel" type="Label" parent="Rows/BreakableFields"]
+rect_min_size = Vector2( 180, 0 )
+text = "Hit points"
+hint_tooltip = "What a bash takes off it, hardness first\nThe source's own number, and the one a bash already works in"
+mouse_filter = 0
+
+[node name="HitPointsSpin" type="SpinBox" parent="Rows/BreakableFields"]
+rect_min_size = Vector2( 78, 0 )
+min_value = 1.0
+max_value = 9999.0
+step = 1.0
+
+[node name="HardnessLabel" type="Label" parent="Rows/BreakableFields"]
+rect_min_size = Vector2( 100, 0 )
+text = "Hardness"
+hint_tooltip = "Taken off every blow before the hit points are\n0 means the damage is not blunted at all"
+mouse_filter = 0
+
+[node name="HardnessSpin" type="SpinBox" parent="Rows/BreakableFields"]
+rect_min_size = Vector2( 78, 0 )
+min_value = 0.0
+max_value = 9999.0
+step = 1.0
+
 [node name="UsesHeader" type="HBoxContainer" parent="Rows"]
 size_flags_horizontal = 3
 

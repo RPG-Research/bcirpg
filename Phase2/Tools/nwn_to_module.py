@@ -708,7 +708,13 @@ def read_area_contents(data):
         #data rather than bytecode, which is what makes a lock the one thing on a
         #placed object this tool can read straight off it
         #(_the_key_a_lock_asks_for).
-        entry.update(numbers(p, ("Locked",)))
+        #
+        #HP and Hardness are read beside them for the same reason: what a bash
+        #takes off the thing is a number the area states, not one this tool could
+        #derive, and the play has no other place to keep it (the definition's
+        #aspects.breakable, _catalogue). `Plot` - whether the thing may be bashed
+        #at all - is not a number and is already read as a box by _toolset_boxes.
+        entry.update(numbers(p, ("Locked", "HP", "Hardness")))
         entry["contents"] = contents(p)
         #HasInventory is the source's own word for a container, kept whether or
         #not the module put anything in it: an empty chest is still a chest. The
@@ -745,7 +751,7 @@ def read_area_contents(data):
                            "Description", "LocName", "GenericType_New", "Conversation",
                            "KeyName")
                           + STARTER_EVENTS) | {"contents": contents(d)}
-                  | numbers(d, ("Locked",))
+                  | numbers(d, ("Locked", "HP", "Hardness"))
                   | _toolset_boxes(d)
                   for d in items("Door List")],
         "triggers": [pick(t, ("Tag", "LinkedTo", "LinkedToModule", "TransitionDestin"))
@@ -2776,7 +2782,7 @@ def _catalogue(blueprints, contents, report):
         if tag and resref in by_resref:
             by_tag.setdefault(tag, by_resref[resref])
 
-    offered, locks = {}, {}
+    offered, locks, toughness = {}, {}, {}
     for resref in sorted(contents):
         for kind in ("placeables", "doors"):
             for thing in contents[resref].get(kind, []):
@@ -2787,9 +2793,44 @@ def _catalogue(blueprints, contents, report):
                     continue
                 offered.setdefault(identifier, set()).add(
                     tuple(_verbs_the_source_offers(thing, kind)))
+                if thing.get("HP") is not None:
+                    toughness.setdefault(identifier, set()).add(
+                        (thing.get("HP"), thing.get("Hardness")))
                 if int(thing.get("Locked") or 0) and str(thing.get("KeyName") or "").strip():
                     locks.setdefault(identifier, set()).add(
                         str(thing.get("KeyName")).strip())
+
+    # What a bash takes off each thing: the hit points and the hardness the area
+    # placed it with, read off the placements a space holds - the same gate the
+    # verbs are read through - and written on the definition as its
+    # `aspects.breakable`.
+    #
+    # The numbers are the source's and the document states them as they are: an
+    # object's hit points are the object's, in the units a bash already works in,
+    # and this play has no scale of its own to restate them into - which is what
+    # separates them from a creature's, whose source hit points are a party's
+    # fight and are restated in the converter's own table (FIGHTS). So there is
+    # no `as_written` here: there is nothing to keep beside them.
+    #
+    # A definition describes a kind, so placements that disagree about how hard
+    # the thing is have no one answer to put there: the definition states nothing
+    # and the run reports them, the same rule the verbs and the names follow. A
+    # thing whose hardness is not stated is written with hit points alone - the
+    # damage is then not blunted first - and a thing stating neither is written
+    # with no block at all. `Plot` needs no field: a thing that may not be bashed
+    # has no bash among its verbs, which is where the source's own box is read
+    # (_toolset_boxes).
+    for identifier in sorted(toughness):
+        stated = toughness[identifier]
+        if len(stated) > 1:
+            report["breakable_two_ways"].add(identifier)
+            continue
+        hit_points, hardness = next(iter(stated))
+        breakable = {"hp": int(hit_points)}
+        if hardness is not None:
+            breakable["hardness"] = int(hardness)
+        definitions[identifier].setdefault("aspects", {})["breakable"] = breakable
+        report["breakable_from_the_source"].add(identifier)
 
     for identifier in sorted(offered):
         agreed_on = offered[identifier]
@@ -3672,6 +3713,10 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # for the place of, and every property number it has no reading for.
         "equip_from_the_source": set(), "equip_two_ways": set(),
         "no_word_for_where_it_is_worn": set(), "properties_not_read": set(),
+        # What a bash would take off a placed thing, where the area stated it
+        # (see _catalogue): the definitions written with `aspects.breakable`, and
+        # the things placed more than once whose numbers disagree.
+        "breakable_from_the_source": set(), "breakable_two_ways": set(),
         # Scenery an author made something of, which the document therefore
         # places as a thing a space holds (see _catalogue): each is listed when
         # the resref is placed more than once, since the words and the verbs then
@@ -5517,6 +5562,17 @@ def main(argv=None):
         print("  things placed more than once whose armour bonuses disagree, so defined "
               "without the aspect rather than with one of them: %s"
               % ", ".join(sorted(report["equip_two_ways"])))
+    if report["breakable_from_the_source"]:
+        print("  things the area states hit points and hardness for, carried as the "
+              "definition's breakable aspect: %s"
+              % ", ".join(sorted(report["breakable_from_the_source"])))
+        print("      the source's own numbers, which a bash takes the damage off - "
+              "hardness first, then hit points - and the author's to change; nothing "
+              "reads them at play yet (#128)")
+    if report["breakable_two_ways"]:
+        print("  things placed more than once whose hit points or hardness disagree, so "
+              "defined without the aspect rather than with one of them: %s"
+              % ", ".join(sorted(report["breakable_two_ways"])))
     if report["properties_not_read"]:
         print("  item properties this tool has no reading for, so not carried: %s"
               % "; ".join(sorted(report["properties_not_read"])))
