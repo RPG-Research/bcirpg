@@ -27,10 +27,13 @@ It needs, all of them already in the tree:
 
 North is up. Each place stands on the square its own name claims, drawn with the
 numbers running west to east along the top and the letters north to south down
-the side. The arrows, though, follow where the author actually put the ways out,
-and his compass words do not run the way his areas lie — the woods he called
-southern stands east of one place and south of another — so an option can read
-"Go east to the southern woods".
+the side. That transposed reading is what the game's options say too: an
+option's direction is read from the two places' own squares, so a step says
+north when the room it leads to stands north here, whatever wall of its own room
+the author put the door or trigger in. His way out answers only where the map
+cannot — a room off it, which is the castle grounds, the Great Hall and the
+tool's own room — and one step, the castle grounds' door sixteen metres into its
+room, states no direction at all.
 
 The page measures that rather than asserting it, three ways, all against where
 the author himself put things:
@@ -53,19 +56,34 @@ place in the game's own words is the places table's last column.
 
 The run names every way out that either reading has trouble with, under the keys
 `Documentation/ScriptsAndState.md` §2 quotes — the page's own counts are its
-counts, so the two can be read against each other:
+counts, so the two can be read against each other. One difference to read them
+by: the page counts the source's own ways out, one per door or trigger, **47**,
+where the converter counts one option for each pair of rooms, **43**, because
+three triggers run between the hay field and the kelp shore in each direction.
+So a key can print a different number in either run, and each is its own.
 
-- `exits_with_a_way_out_on_an_edge`, and `exits_without_a_direction` for the few
-  ways out standing nowhere near an edge of the room they leave, which state no
-  direction at all and are left out of the counts below.
+- `exits_with_a_way_out_on_an_edge` — 43 of the module's 47 ways out stand
+  against an edge of the room they leave; the four that do not are the castle
+  grounds' door into the Great Hall and three paths left out in the open, the
+  ship's, the kelp shore's and Stephano's camp's.
+- `exits_without_a_direction` — the one step with nothing to say: the castle
+  grounds' door into the Great Hall stands near no edge of its room and joins no
+  square, so its option reads "Go to the Great Hall" and no further.
 - `MAP_SQUARE` — the eight readings scored against the edges, and how many ways
   out each one fits.
-- `exits_the_names_call_otherwise` — the ways out the author's square names call
-  the other way round. The direction is taken from the way out, which is what a
-  player walks, not from the squares it stands between.
+- `exits_the_edge_calls_otherwise` — the ways out whose own wall and the
+  author's map put the step in different directions: the map is what the option
+  says, because where a place lies is the thing a player is being told, and a
+  doorway in a room's south wall says nothing about where the place behind it
+  is.
 - `ways_that_do_not_line_up` — the ways out whose own two ends disagree about the
   direction: a way out on one room's north edge that sets a player down on the
   next room's north edge, when it should be the south one. His placement, not
   this drawing's reading, and neither end is corrected for the other.
+
+The four steps the author's own way out answers, the map having nothing to say
+about either room — between the beach and the castle grounds, and the Great
+Hall's two doors — the run names under its count of the ways out that stand on an
+edge.
 
 `Documentation/ScriptsAndState.md` §2 is the same measurement written out.

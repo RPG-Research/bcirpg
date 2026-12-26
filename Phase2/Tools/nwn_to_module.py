@@ -778,9 +778,11 @@ def read_area_contents(data):
                           + STARTER_EVENTS) | {"contents": contents(d)}
                   | numbers(d, ("Locked", "HP", "Hardness"))
                   | _toolset_boxes(d)
-                  #Where the door stands, which is where a player walks to and
-                  #what this tool reads the way out's direction from
-                  #(_the_way_out_is_on_an_edge).
+                  #Where the door stands, in metres. This is the room's own
+                  #geometry, and it is the fallback statement of direction: where
+                  #the author's own map squares cannot say where the way leads,
+                  #which wall the door is in is all there is
+                  #(_the_edge_a_way_out_stands_on).
                   | {"at": _where(d, "X", "Y")}
                   for d in items("Door List")],
         "triggers": [pick(t, ("Tag", "LinkedTo", "LinkedToModule", "TransitionDestin"))
@@ -981,14 +983,18 @@ def _opening_line(dialogue, limit=64):
 # But his letters and his rows do not run the way his words do. Read against the
 # areas themselves - where each door and trigger stands, and which edge of the
 # next area it puts a player down on - his grid comes out transposed: the numbers
-# run west to east and the letters north to south. Of the 32 ways between two
+# run west to east and the letters north to south. Of the 39 ways between two
 # areas that both stand on his map and whose end in the room left behind stands
-# against an edge, 25 fit that reading, 1 fits the one his words suggest, and 6
+# against an edge, 29 fit that reading, 5 fit the one his words suggest, and 5
 # fit neither, because the two ends of those ways disagree with each other as
-# well (the run names them: "ways that do not line up"). Neither reading is
-# preferred over where the way out stands, which is what a player walks; this is
-# what answers where no way out stands against an edge, and what the run
-# reports the disagreement against.
+# well (the run names them: "ways that do not line up").
+#
+# Read this way, the squares are what the option says: where the next place lies
+# is what a player is being told, and the wall of the room the way out is in says
+# nothing about where the place behind it is. The way out's own edge is the
+# fallback, answering only where the map cannot - a room off it at either end,
+# or two areas standing on one square - and the run names every way out
+# where the two disagree.
 #
 # The letter range is the island's own: nothing here is named past I.
 MAP_SQUARE = re.compile(r"(?i)(?:^|_|p1)([a-i])(\d{1,2})")
@@ -997,14 +1003,15 @@ MAP_SQUARE = re.compile(r"(?i)(?:^|_|p1)([a-i])(\d{1,2})")
 OPPOSITE_EDGE = {"north": "south", "south": "north", "east": "west", "west": "east"}
 
 # How near an edge a way out has to stand to be read as being on it: one tile.
-# A way out of a room is a doorway or a step, and both sit against a wall: 39 of
-# this module's 43 ways out stand within ten metres of an edge of the room left
-# behind, and the four that do not are the outer castle's door into the Great
+# A way out of a room is a doorway or a step, and both sit against a wall: 43 of
+# this module's 47 ways out stand within ten metres of an edge of the room left
+# behind, and the four that do not are the castle grounds' door into the Great
 # Hall and three paths the author left out in the open - the ship's, the kelp
 # shore's and Stephano's camp's, all three of them onto the beach. Arrival is the
-# same reading from the other end and looser still: 35 of the 43 places a player
-# lands stand against an edge, the beach taking five of the eight ways into it on
-# open ground.
+# same reading from the other end: 39 of the 47 places a player lands stand
+# against an edge, the beach taking five of the eight ways into it on open
+# ground. It is not where a direction is read from: which wall of its room a
+# doorway is in says nothing about where the place behind it is (_compass).
 EDGE_MARGIN = TILE_METRES
 
 
@@ -1046,12 +1053,13 @@ def _compass(here, there):
 def _the_edge_a_way_out_stands_on(at, area):
     """Which edge of its own area a way out stands on, or "" for none.
 
-    This is the direction a player walks, and it is read from where the author
-    put the way out rather than from what he called the area: the module states
-    where every door and trigger is, and the room it stands in states which way
-    that is. A way out standing out in the middle of its area stands on no edge,
-    so it is offered with no direction rather than with a made-up one, and the
-    author's own squares answer instead where they can (_compass).
+    The statement of direction a room makes about itself, and the fallback one:
+    the author's own map squares say where a place is (_compass), while this says
+    only which wall of the room a doorway or a step is in, which is the room's
+    own geometry and not the island's. It answers where no square does - an area
+    off the map at either end, or two areas standing on one square - and a
+    way out standing out in the middle of its area stands on no edge, so the way
+    is offered with no direction rather than with a made-up one.
     """
     if not at or not area:
         return ""
@@ -1074,11 +1082,12 @@ def _says_direction(name, way):
 
     Those two names are the author's own words for his squares, though, and his
     words do not run the way his areas lie (MAP_SQUARE): the woods he called
-    southern stands east of one place and south of another. So the drop happens
-    only where the name and the way out agree, and where they do not, a way out
-    named with a compass of its own reads both at once - "Go east to the
-    southern woods" - which is what the module itself says about the place. The
-    run names every such exit rather than choosing between them.
+    southern stands east of The woods and south of the camp, so "south" is not
+    the direction a step to it takes. The direction the option carries is the
+    map's, so where a name's own compass word is not that one the option reads
+    both at once - "Go east to the southern woods" is a true direction to a room
+    the author called southern - and that is what the module says about the
+    place.
     """
     words = [word.lower() for word in str(name).split()]
     return any(word.startswith(part) for part in way.split("-") for word in words)
@@ -3790,11 +3799,11 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "exits_without_a_direction": 0, "exits_through_a_door": 0,
         # Which way each way out leads, and from what it was read: the ways out
         # that stand against an edge of the room they are in (see
-        # _the_edge_a_way_out_stands_on), the ones the author's own map squares
-        # call something else, and the ways whose two ends disagree with each
-        # other about which way they go.
+        # _the_edge_a_way_out_stands_on), the ones where that edge calls the way
+        # something else than the author's own map does, and the ways whose two
+        # ends disagree with each other about which way they go.
         "exits_with_a_way_out_on_an_edge": 0,
-        "exits_the_names_call_otherwise": [], "ways_that_do_not_line_up": [],
+        "exits_the_edge_calls_otherwise": [], "ways_that_do_not_line_up": [],
         "areas_with_sounds": [],
         "reachable_areas": 0, "unreachable_areas": [],
         # What the conversion of a placement found (see _catalogue): the things
@@ -3931,9 +3940,10 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     # A door or trigger names the waypoint or door it leads to, so index those
     # tags before resolving a link: the target names an object, not an area.
     # Where each of them stands is indexed beside it, because a way is read from
-    # both of its ends: the end in the room a player leaves names the direction
-    # they walk (_the_edge_a_way_out_stands_on), and the end it puts them down on
-    # in the next room names whether the two areas agree with each other at all.
+    # both of its ends: the end in the room a player leaves names which wall of
+    # that room the way is in (_the_edge_a_way_out_stands_on), and the end it
+    # puts them down on in the next room names whether the two areas agree with
+    # each other at all.
     tag_owner = {}
     tag_at = {}
     for resref, c in contents.items():
@@ -4308,25 +4318,29 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             # between is needed to hold a ChangeLocation.
             destination = hub_of(target)
             kind_of_the_way, way_out_at, landing_at = targets[target]
-            # Which way it lies, read from where the way out stands in this area
-            # - which is the direction a player walks - and, where no way out
-            # stands against an edge, from the original's own map squares.
+            # Which way it lies: where the original's own map puts the next
+            # place, and only where no square answers, the edge of this room the
+            # way out stands on. The map is the island's own layout, which is what
+            # a player is being told about; the edge is the room's geometry, and
+            # a doorway in a room's south wall says nothing about where the place
+            # behind it lies.
+            noted = _compass(squares[resref], squares[target])
             edge = _the_edge_a_way_out_stands_on(way_out_at, areas[resref])
-            named = _compass(squares[resref], squares[target])
-            way = edge or named
+            way = noted or edge
             if not way:
                 # Counted when there was no direction to give at all; a name
                 # that says the way itself is not a gap.
                 report["exits_without_a_direction"] += 1
             elif edge:
                 report["exits_with_a_way_out_on_an_edge"] += 1
-                if named and named != edge:
-                    # The author's own level and his own squares disagree about
-                    # which way this way goes. The way out is what a player
-                    # walks, so it wins; the disagreement is his, and is named.
-                    report["exits_the_names_call_otherwise"].append(
-                        "%s -> %s: out by the %s, the author's squares say %s"
-                        % (loc_name, to_name, edge, named))
+                if noted and noted != edge:
+                    # The author's own level and his own map disagree about which
+                    # way this way goes. The map is where the place is, so the map
+                    # wins and the room's own wall is what is wrong; the
+                    # disagreement is his either way, and is named.
+                    report["exits_the_edge_calls_otherwise"].append(
+                        "%s -> %s: out by the %s, the author's map says %s"
+                        % (loc_name, to_name, edge, noted))
             # The two ends of one way, read against each other: a way out on one
             # area's north edge should put a player down on the other's south
             # edge. Where the author's own two ends disagree the way is still
@@ -5526,14 +5540,15 @@ def main(argv=None):
     print("  exits offered as a door, where the module's own words name one: %d of %d"
           % (report["exits_through_a_door"], report["door_links"]))
     if report["exits_with_a_way_out_on_an_edge"]:
-        print("  exits whose direction is read from where the way out stands in the room "
-              "left behind: %d" % report["exits_with_a_way_out_on_an_edge"])
+        print("  exits whose way out stands against an edge of the room left behind: %d"
+              % report["exits_with_a_way_out_on_an_edge"])
     if report["exits_without_a_direction"]:
         print("  exits with no direction to give (a way out in the middle of its room, and "
               "an area off the author's map): %d" % report["exits_without_a_direction"])
-    if report["exits_the_names_call_otherwise"]:
-        print("  exits the author's own map squares call another way, where the way out is "
-              "what wins: %s" % "; ".join(report["exits_the_names_call_otherwise"]))
+    if report["exits_the_edge_calls_otherwise"]:
+        print("  exits where the edge the way out stands on calls the way something else "
+              "than the author's own map does, and the map is what wins: %s"
+              % "; ".join(report["exits_the_edge_calls_otherwise"]))
         print("      his letters and rows are read as they were laid out, his numbers running "
               "west to east and his letters north to south (MAP_SQUARE)")
     if report["ways_that_do_not_line_up"]:

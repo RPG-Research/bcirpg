@@ -45,7 +45,8 @@
       "title": "The Great Hall"
     },
     "castleexterior2": {
-      "title": "The outer castle"
+      "title": "The castle grounds",
+      "description": "The ground outside the castle: a wall with a gate in it, a door into the Great Hall, and rain and wind."
     },
     "area001": {
       "title": "a camp in the woods",

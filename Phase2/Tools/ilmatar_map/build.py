@@ -233,15 +233,16 @@ def score_readings(info, ways):
     return counts
 
 
-def ways_the_names_call_otherwise(info, ways):
-    """The ways out the author's own squares call the other way round.
+def ways_the_edge_calls_otherwise(info, ways):
+    """The ways out the edge they stand on calls the other way round.
 
     A way out states its own direction twice: on the edge of its room the author
-    put it, and in the step between the two rooms' own square names. Where the
-    second says something the first does not, the drawing follows the first -
-    the way out is what a player walks - so the arrow drawn here runs against
-    the direction the squares it stands between imply. Rows are (room, tag, the
-    edge it leaves by, the next room, what the squares say), both rooms by
+    put the door or trigger, and in the step between the two rooms' own square
+    names. The squares are where the two places actually lie, so they are what
+    the option in the game says and what the arrow here runs; where the wall and
+    the map disagree, it is the wall that is wrong - a doorway in a room's north
+    wall says nothing about where the place behind it is. Rows are (room, tag,
+    the edge it leaves by, the next room, what the squares say), both rooms by
     resref, for the run to name and print.
     """
     read = _frame(*DRAWN)
@@ -710,12 +711,14 @@ def build():
                % (panel_x, panel_y, panel_w, panel_h))
     svg.append('<text class="panel-h" x="830" y="%d">Off the author\'s map</text>'
                % (panel_y + 33))
-    svg.append('<text class="panel-t" x="830" y="%d">The outer castle and the Great Hall '
-               'carry no square in their names, so the game</text>' % (panel_y + 59))
-    svg.append('<text class="panel-t" x="830" y="%d">never names a compass direction for '
-               'them. The third room belongs to the tool:</text>' % (panel_y + 77))
-    svg.append('<text class="panel-t" x="830" y="%d">it keeps the conversations nothing in '
-               'the module starts.</text>' % (panel_y + 95))
+    svg.append('<text class="panel-t" x="830" y="%d">The castle grounds and the Great Hall '
+               'carry no square in their names, so the map</text>' % (panel_y + 59))
+    svg.append('<text class="panel-t" x="830" y="%d">says nothing about where they are and '
+               'the author&#x27;s own way out answers</text>' % (panel_y + 77))
+    svg.append('<text class="panel-t" x="830" y="%d">instead. The third room belongs to the '
+               'tool: it keeps the conversations</text>' % (panel_y + 95))
+    svg.append('<text class="panel-t" x="830" y="%d">nothing in the module starts.</text>'
+               % (panel_y + 113))
 
     defs = ['<defs>']
     for kind in ("seen", "hidden", "ground", "reading", "tool"):
@@ -728,7 +731,7 @@ def build():
     map_svg = ('<svg class="map-svg" viewBox="0 0 %d %d" role="img" '
                'aria-label="Map of the 22 places in the Ilmatar module, north at the '
                'top: 19 on the author\'s own letter-and-number squares, read transposed, '
-               'and the outer castle, the Great '
+               'and the castle grounds, the Great '
                'Hall and the tool\'s own room off the map. Each place is named three ways '
                'in its box: the name the recreation gives it, the Name field the author '
                'typed on the area, and the resref the module files it under. Arrows show '
@@ -842,12 +845,19 @@ def build():
                 len(ways_in.get(place["name"], ())),
                 from_here))
 
-    # The ways out the author's own squares call the other way round, and the
-    # ones that state no direction at all. The note quotes a count of each and
-    # the run prints both in full; both are the source's doing, not the
-    # drawing's - the arrows here follow the ways out, as a player must.
-    called_otherwise = ways_the_names_call_otherwise(areas, ways)
+    # The ways out the edge they stand on calls the other way round, and the ones
+    # whose own two ends disagree with each other. The note quotes a count of
+    # each and the run prints both in full; both are the source's doing, not the
+    # drawing's - the arrows here follow where the author's map puts the places,
+    # as the game's options do.
+    called_otherwise = ways_the_edge_calls_otherwise(areas, ways)
     not_lined_up = ways_that_do_not_line_up(areas, ways)
+
+    # The ways out, and how many of them stand against an edge of the room left
+    # behind - the fallback that answers where the author's own map cannot.
+    ways_out = [w for w in ways if w.get("to") and w["to"] != w["area"]]
+    on_an_edge = [w for w in ways_out
+                  if N._the_edge_a_way_out_stands_on(w["at"], areas[w["area"]])]
 
     facts = {
         "one_way": ["%s &rarr; %s" % (html.escape(a), html.escape(b)) for a, b in one_way],
@@ -863,6 +873,7 @@ def build():
         # The two lists the note quotes a count of and the run prints in full.
         "call_otherwise": len(called_otherwise),
         "not_lined_up": len(not_lined_up),
+        "on_an_edge": len(on_an_edge),
         "unreached": unreached,
         "n_places": len(places),
         "n_grid": sum(1 for p in places if p["square"][0]),
@@ -894,19 +905,39 @@ def build():
             ",".join(o["tag"] for o in t["objects"]), t["label"]))
     for w in dead:
         print("  dead: %-18s %-8s %-24s" % (w["area"], w["kind"], w["tag"]))
-    # The ways out, and both readings measured against the author's own
-    # placement, in full. The names here are the ones
-    # Documentation/ScriptsAndState.md §2 quotes, so the report and that passage
-    # can be read against each other.
-    ways_out = [w for w in ways if w.get("to") and w["to"] != w["area"]]
-    without_edge = [w for w in ways_out
-                    if not N._the_edge_a_way_out_stands_on(w["at"], areas[w["area"]])]
+    # The ways out, where each one's direction is read from, and both readings
+    # measured against the author's own placement, in full. The names here are
+    # the ones Documentation/ScriptsAndState.md §2 quotes, so the report and that
+    # passage can be read against each other - the counts are this run's own,
+    # over the source's ways out where the converter counts one option apiece.
+    def _read_from(w):
+        here, there = areas.get(w["area"]), areas.get(w["to"])
+        if not here or not there:
+            return "", ""
+        return (N._compass(N._map_square(w["area"], here["tag"], here["name"]),
+                           N._map_square(w["to"], there["tag"], there["name"])),
+                N._the_edge_a_way_out_stands_on(w["at"], here))
+
+    read_from = [(w,) + _read_from(w) for w in ways_out]
+    from_map = [w for w, noted, _e in read_from if noted]
+    from_edge = [w for w, noted, edge in read_from if not noted and edge]
+    from_neither = [w for w, noted, edge in read_from if not noted and not edge]
     print("exits_with_a_way_out_on_an_edge: %d of the module's %d ways out"
-          % (len(ways_out) - len(without_edge), len(ways_out)))
-    print("exits_without_a_direction: %d" % len(without_edge))
-    for w in without_edge:
-        print("  %-22s %-24s -> %s" % (name_of.get(w["area"], w["area"]), w["tag"],
-                                       name_of.get(w["to"], w["to"])))
+          % (len(on_an_edge), len(ways_out)))
+    print("  the option's direction is read from the author's own map on %d of them, the "
+          "two places' square names against each other (%d whose way out also stands on "
+          "an edge, and the map wins there)"
+          % (len(from_map), len([1 for _w, n, e in read_from if n and e])))
+    print("  from the way out's own edge where the map cannot answer - a room off it, or "
+          "two areas standing on one square - on %d:" % len(from_edge))
+    for w in from_edge:
+        print("    %-22s %-24s -> %s" % (name_of.get(w["area"], w["area"]), w["tag"],
+                                         name_of.get(w["to"], w["to"])))
+    print("exits_without_a_direction: %d, standing on no edge and with no square at the "
+          "other end:" % len(from_neither))
+    for w in from_neither:
+        print("    %-22s %-24s -> %s" % (name_of.get(w["area"], w["area"]), w["tag"],
+                                         name_of.get(w["to"], w["to"])))
     frames = facts["frames"]
     print("MAP_SQUARE, the reading this drawing uses (numbers west to east, letters "
           "north to south): of the %d ways out standing on an edge whose two ends both "
@@ -914,11 +945,12 @@ def build():
           "and %d fit neither"
           % (frames["total"], frames["drawn"]["fit"], frames["named"]["fit"],
              frames["total"] - frames["drawn"]["fit"] - frames["named"]["fit"]))
-    print("exits_the_names_call_otherwise: %d" % len(called_otherwise))
+    print("exits_the_edge_calls_otherwise: %d" % len(called_otherwise))
     for here, tag, edge, there, step in called_otherwise:
         print("  %-22s %-24s leaves by %-7s -> %-22s the squares say %s"
               % (name_of.get(here, here), tag, edge, name_of.get(there, there), step))
-    print("  read as: numbers west to east, letters north to south")
+    print("  read as: numbers west to east, letters north to south, and the squares are "
+          "what the game's option says")
     print("ways_that_do_not_line_up: %d" % len(not_lined_up))
     for here, tag, edge, there, landing in not_lined_up:
         print("  %-22s %-24s leaves by %-7s -> %-22s lands on its %s"
@@ -1126,20 +1158,25 @@ def page(map_svg, place_rows, trans_rows, facts):
          "names put the hay field (<code>p1I4area</code>) three squares east and four north "
          "of where the module opens (<code>F8_homebase</code>) &mdash; north-east, the way "
          "anyone would read a letter and a number. His own placement puts it south-west, and "
-         "the walk is: north to the headland, south to the north shore, west to the cove, "
-         "south to the long grass, west to the mushroom grove, south to the hay field. Three "
+         "the walk the game offers reads: south-west to the headland, west to the north "
+         "shore, west to the cove, south to the long grass, west to the mushroom grove, "
+         "south to the hay field. Three "
          "counts against the module itself back the drawing's reading over the one the names "
          "look like, each over the steps it can be made over. The edge he put each way out "
          "on: %d of the %d ways out fit this drawing, %d fit his names. The spot the step "
          "puts a player down on: %d of the %d steps fit, %d fit his names. And the %d steps "
          "the module agrees with itself about &mdash; the way out's edge and the landing spot "
          "naming opposite sides of the two rooms, so the author's own two ends say the same "
-         "thing &mdash; %d fit this drawing and %d fit his names. Where a square "
-         "and a room's own way out "
-         "disagree, the direction is taken from the way out, which is what a player walks: "
-         "%d of his ways out disagree with the squares they stand between (the run lists "
-         "every one under <code>exits_the_names_call_otherwise</code>), and on %d of them "
-         "his own two ends disagree with each other &mdash; the way out of one room not "
+         "thing &mdash; %d fit this drawing and %d fit his names. This drawing is therefore "
+         "the island the game's options describe: an option's direction is read from the two "
+         "places' own squares on it, so a step says north when the room it leads to stands "
+         "north here, whatever wall of its own room the door or trigger happens to be in. "
+         "Where the wall and the map disagree, the map is what the option says, because "
+         "where a place is is the thing a player is being told; the run names every way out "
+         "it happens on under <code>exits_the_edge_calls_otherwise</code>, %d of the %d that "
+         "stand against an edge. His own way out still answers where the map cannot: a room "
+         "off it, or two areas standing on one square. On %d of his ways out his own "
+         "two ends disagree with each other as well &mdash; the way out of one room not "
          "leading to the edge facing it in the next, which is his placement and not this "
          "drawing's reading (the run's "
          "<code>ways_that_do_not_line_up</code>). "
@@ -1147,25 +1184,29 @@ def page(map_svg, place_rows, trans_rows, facts):
          "worst: two of them stand on the beach's north edge while the room each leads to "
          "lands a player on <em>its</em> north edge, which cannot both be true, and the "
          "third leaves by the east edge to put a player down on the green shade's south. "
-         "So the first step out of the homebase is one the option's word and the box it "
-         "lands in can disagree about, and the drawing cannot settle it by itself. The "
-         "arrows follow "
-         "the author's placement; nothing is drawn where the tool would have put it."
+         "So the first step out of the homebase is one the author's own two ends can be "
+         "read twice about, and no redrawing settles what he meant. The arrows run between "
+         "the squares the author's own names claim &mdash; the same squares the options' "
+         "words are read from &mdash; and nothing is drawn where the tool would have put a "
+         "place."
          % (facts["frames"]["drawn"]["fit"], facts["frames"]["total"],
             facts["frames"]["named"]["fit"], facts["readings"]["landing"][0],
             facts["readings"]["steps"], facts["readings"]["landing"][1],
             facts["readings"]["agreed"], facts["readings"]["agreed_edge"][0],
             facts["readings"]["agreed_edge"][1], facts["call_otherwise"],
-            facts["not_lined_up"])),
+            facts["on_an_edge"], facts["not_lined_up"])),
         ("Two rooms off the map",
-         "The outer castle and the Great Hall carry no square in their names, so the game "
-         "never names a compass direction for them: their way out reads &ldquo;Go to the "
-         "outer castle&rdquo; where an island step reads &ldquo;Go north to the "
-         "scrub&rdquo;. Their doorway also names a door on each side rather than the "
-         "waypoint an island step uses &mdash; <code>frontCastleDoor</code> links to "
-         "<code>enterCastle</code>, and <code>enterCastle</code> back to it. Both ask for "
-         "appearance 0, the doortypes.2da <code>Generic</code> row, which has no model of "
-         "its own, so what stands there is the generic door named beside it: the "
+         "The castle grounds and the Great Hall carry no square in their names, so the map "
+         "says nothing about where they lie and the author's own way out answers for them "
+         "instead: the castle grounds' door into the Great Hall stands sixteen metres into "
+         "its room, on no edge at all, so that step reads &ldquo;Go to the Great "
+         "Hall&rdquo; where an island step reads &ldquo;Go north to the scrub&rdquo;, and "
+         "the hall's door back stands on its east edge, so that step reads &ldquo;Go east "
+         "to the castle grounds&rdquo;. Their doorway also names a door on each side rather "
+         "than the waypoint an island step uses &mdash; <code>frontCastleDoor</code> links "
+         "to <code>enterCastle</code>, and <code>enterCastle</code> back to it. Both ask "
+         "for appearance 0, the doortypes.2da <code>Generic</code> row, which has no model "
+         "of its own, so what stands there is the generic door named beside it: the "
          "install's <code>Wood_strong</code>."),
         ("The doors the engine never draws",
          "Six of the module's %d doors carry an appearance nothing is drawn for: %s, and "

@@ -153,12 +153,12 @@ later pieces have something to act on. A space now carries two records beside it
 
 ```json
 { "id": "The_Great_Hall_hub", "actions": [ { "action": "ShowText", "action_params": [] } ],
-  "text": "You are in the Great Hall.\nIn the castle at night: …\nWays on: Prospero's abode and the outer castle.",
+  "text": "You are in the Great Hall.\nIn the castle at night: …\nWays on: Prospero's abode and the castle grounds.",
   "options": [ { "label": "Talk to King", "goto": "The_Great_Hall__fixed_alanso_e04",
                  "requires": { "occupant": "KingAlanso" } },
                { "label": "Talk to Katana", "goto": "The_Great_Hall__fixed_katana_e02",
                  "requires": { "occupant": "plotMirror" } },
-               { "label": "Go east to the outer castle", "goto": "The_Great_Hall_to_The_outer_castle" } ],
+               { "label": "Go east to the castle grounds", "goto": "The_castle_grounds_hub" } ],
   "provisions": [ { "id": "jailchest",
                     "contents": [ { "id": "nw_it_mpotion021" },
                                   { "id": "nw_it_mbracer007" } ] } ],
@@ -466,33 +466,44 @@ arrives** is `lines_said_on_arrival`. And every **creature script** the table ha
 is not one of NWN's own handlers, is named in `creature_scripts_not_read` — which is what makes the
 next one visible instead of silent.
 
-**A direction is read from where the way out stands, not from what the author called the place.**
-Every door and trigger states where in its area it is, in metres, and every area states its box, in
-tiles of ten — so the direction a player walks is answerable from the module's own placement rather
-than guessed at: **43** of the module's 47 ways out — a door or trigger leading to another room —
-stand within one tile of an edge of the room left behind, and the four that do not are the outer
-castle's door into the Great Hall and three paths left out in the open, the ship's, the kelp shore's
-and Stephano's camp's, all three of them onto the beach (`exits_with_a_way_out_on_an_edge`). NWN's map is a normal map — the area editor opens facing north
-and its origin is the south-west tile — which is what makes "the edge it stands on" the way a player
-would say it; ccady walking out of the beach's **east** edge and arriving at the green shade's
-**south** edge is that reading, twice over, and the one of those four that is a doorway rather than a
-path onto the beach is the outer castle's door into the Great Hall, which stands sixteen metres into
-its room (`exits_without_a_direction`).
-Where the way out is out in the open, the author's own map squares answer instead (`_compass`) — and
-they have to be read transposed: his letters run north to south and his numbers west to east, which
-is not the way his own words run. He named `d9SebastianWest` a square west of `E9` and `e10SebastianSouth`
-one south of it; read against the areas themselves, the first lies north of the woods and the second
-east of it. Of the 39 ways out on an edge whose two ends both stand on his map, 29 fit the transposed
-reading, 5 fit the one his words suggest, and 5 fit neither (`MAP_SQUARE`). The option's direction is therefore the geometry's and the place's name is the author's, and where
-the two disagree the option says both — "Go east to the southern woods" is a true direction to a room
-the author called southern. `exits_the_names_call_otherwise` names all ten such ways out, and the
-line after the list repeats the reading, so a reader can check it against the areas themselves.
+**A direction is read from the author's own map, not from the wall the way out stands against.**
+Nineteen of the twenty-two areas carry their square in the name the module files them under or in the
+`Name` field the author typed on them — the beach is `F8_homebase`, the hay field `p1I4area` — and a
+step between two of them says where the next place lies on the island, which is what a player is
+being told; a doorway in a room's south wall says nothing about where the place behind the door is.
+Two of the author's own axes are swapped, and his own placement proves it: read the ordinary way his
+names put the hay field `p1I4area` three squares east and four north of where the module opens
+(`F8_homebase`) — north-east — where his own door and trigger placement puts it south-west, and the
+walk the game offers reads *south-west to the headland, west to the north shore, west to the cove,
+south to the long grass, west to the mushroom grove, south to the hay field*. Three counts against the
+module itself back the transposed reading over the one the names look like, each over the steps it
+can be made over: the edge he put each way out on fits it 29 of 39 where it fits his names 5, the spot
+the step puts a player down on 30 of 36 where his names fit 2, and of the 27 steps the module agrees
+with itself about — the way out's edge and the landing spot naming opposite sides of the two rooms —
+25 fit the transposed reading and none fit his names (`MAP_SQUARE`). So the option's compass word is
+read from the two places' squares, and the author's own way out answers only where the map cannot —
+a room off it at either end, which is the castle grounds, the Great Hall and the recreation's own
+room.
+
+**Where the two disagree, the map wins, and the run says so.** The way out of a room also states a
+direction of its own: **43** of the module's 47 ways out — a door or trigger leading to another room
+— stand within one tile of an edge of the room left behind, so each could be read from its wall
+instead, and on **10** of them the two readings disagree (`exits_the_edge_calls_otherwise` names every
+one, with the edge it leaves by beside what the squares say). The map is what the option says. NWN's
+map being a normal map — the area editor opens facing north, its origin the south-west tile — is what
+makes an edge readable as a direction at all; it is simply not the thing a player is asking about.
+The four ways out that stand near no edge are unchanged by this: the castle grounds' door into the
+Great Hall and three paths left out in the open, the ship's, the kelp shore's and Stephano's camp's,
+all three of them onto the beach (`exits_with_a_way_out_on_an_edge`), and the one of the four that is
+a doorway rather than a path onto the beach stands sixteen metres into its room, on no edge and
+joining no square at the other end, so it is the one step offered with no direction at all
+(`exits_without_a_direction`).
 
 **Where the two ends of one way disagree with each other, that is the author's placement and not
 this tool's reading.** `ways_that_do_not_line_up` names the eleven ways it happens on — "the way out of
 one room not leading to the edge facing it in the next" — and neither end is corrected for the other:
-the direction offered is the one of the way out the player walks through, and the ground they are put
-down on is where the author put it. The same placement is what the map of the island draws (§4 q12).
+the direction offered is the one the author's own map gives the step, and the ground the player is put
+down on is where he put it. The same placement is what the map of the island draws (§4 q12).
 
 **Where the reading is the tool's, it says so.** `given_by_the_words` names a `GiveThing` the author's
 prose asks for and no script performs; `conversations_placed_by_the_words` names a conversation the

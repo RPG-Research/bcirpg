@@ -150,7 +150,7 @@
                   }
                 },
                 {
-                  "label": "Go east to the beach",
+                  "label": "Go south-west to the beach",
                   "goto": "The_beach_hub"
                 },
                 {
@@ -253,18 +253,18 @@
           ]
         },
         {
-          "name": "The outer castle",
-          "description": "In the castle grounds, in occasional rain and wind. Ways on: the Great Hall and the beach.",
+          "name": "The castle grounds",
+          "description": "The ground outside the castle: a wall with a gate in it, a door into the Great Hall, and rain and wind. Ways on: the Great Hall and the beach.",
           "spaces": [
             {
-              "id": "The_outer_castle_hub",
+              "id": "The_castle_grounds_hub",
               "actions": [
                 {
                   "action": "ShowText",
                   "action_params": []
                 }
               ],
-              "text": "You are in the outer castle.\nIn the castle grounds, in occasional rain and wind.\nWays on: the Great Hall and the beach.",
+              "text": "You are in the castle grounds.\nThe ground outside the castle: a wall with a gate in it, a door into the Great Hall, and rain and wind.\nWays on: the Great Hall and the beach.",
               "options": [
                 {
                   "label": "Go to the Great Hall",
@@ -335,7 +335,7 @@
         },
         {
           "name": "The beach",
-          "description": "Where the boat lands, at the head of the bay, and the island's paths begin. One path leads towards the castle; others lead inland. Ways on: the green shade, the headland, the outer castle and the scrub.",
+          "description": "Where the boat lands, at the head of the bay, and the island's paths begin. One path leads towards the castle; others lead inland. Ways on: the castle grounds, the green shade, the headland and the scrub.",
           "spaces": [
             {
               "id": "The_beach_hub",
@@ -345,22 +345,22 @@
                   "action_params": []
                 }
               ],
-              "text": "You are in the beach.\nWhere the boat lands, at the head of the bay, and the island's paths begin. One path leads towards the castle; others lead inland.\nWays on: the green shade, the headland, the outer castle and the scrub.",
+              "text": "You are in the beach.\nWhere the boat lands, at the head of the bay, and the island's paths begin. One path leads towards the castle; others lead inland.\nWays on: the castle grounds, the green shade, the headland and the scrub.",
               "options": [
                 {
-                  "label": "Go east to the green shade",
+                  "label": "Go south to the castle grounds",
+                  "goto": "The_castle_grounds_hub"
+                },
+                {
+                  "label": "Go north to the green shade",
                   "goto": "The_green_shade_hub"
                 },
                 {
-                  "label": "Go north to the headland",
+                  "label": "Go south-west to the headland",
                   "goto": "The_headland_hub"
                 },
                 {
-                  "label": "Go south to the outer castle",
-                  "goto": "The_outer_castle_hub"
-                },
-                {
-                  "label": "Go north to the scrub",
+                  "label": "Go west to the scrub",
                   "goto": "The_scrub_hub"
                 },
                 {
@@ -526,7 +526,7 @@
         },
         {
           "name": "The Great Hall",
-          "description": "In the castle at night: treasure, broken furniture, hay and rubble. You can hear water and steam. Ways on: Prospero's abode and the outer castle.",
+          "description": "In the castle at night: treasure, broken furniture, hay and rubble. You can hear water and steam. Ways on: Prospero's abode and the castle grounds.",
           "spaces": [
             {
               "id": "The_Great_Hall_hub",
@@ -536,7 +536,7 @@
                   "action_params": []
                 }
               ],
-              "text": "You are in the Great Hall.\nIn the castle at night: treasure, broken furniture, hay and rubble.\nYou can hear water and steam.\nWays on: Prospero's abode and the outer castle.",
+              "text": "You are in the Great Hall.\nIn the castle at night: treasure, broken furniture, hay and rubble.\nYou can hear water and steam.\nWays on: Prospero's abode and the castle grounds.",
               "options": [
                 {
                   "label": "Talk to King",
@@ -583,8 +583,8 @@
                   "goto": "Prospero's_abode_hub"
                 },
                 {
-                  "label": "Go east to the outer castle",
-                  "goto": "The_outer_castle_hub"
+                  "label": "Go east to the castle grounds",
+                  "goto": "The_castle_grounds_hub"
                 }
               ],
               "provisions": [
@@ -776,7 +776,7 @@
                   "goto": "The_cove_hub"
                 },
                 {
-                  "label": "Go north to the headland",
+                  "label": "Go east to the headland",
                   "goto": "The_headland_hub"
                 }
               ],
@@ -799,11 +799,11 @@
               "text": "You are in the headland.\nA rise of open ground where the trees give out. Short grass, bare rock, and the sky overhead.\nWays on: the beach and the north shore.",
               "options": [
                 {
-                  "label": "Go north to the beach",
+                  "label": "Go north-east to the beach",
                   "goto": "The_beach_hub"
                 },
                 {
-                  "label": "Go south to the north shore",
+                  "label": "Go west to the north shore",
                   "goto": "The_north_shore_hub"
                 }
               ],
@@ -1012,7 +1012,7 @@
                   "goto": "Caliban's_ground_hub"
                 },
                 {
-                  "label": "Go north to Stephano's camp",
+                  "label": "Go west to Stephano's camp",
                   "goto": "Stephano's_camp_hub"
                 }
               ],
@@ -1055,11 +1055,11 @@
                   }
                 },
                 {
-                  "label": "Go south to Caliban's ground",
+                  "label": "Go west to Caliban's ground",
                   "goto": "Caliban's_ground_hub"
                 },
                 {
-                  "label": "Go north to the beach",
+                  "label": "Go east to the beach",
                   "goto": "The_beach_hub"
                 }
               ],

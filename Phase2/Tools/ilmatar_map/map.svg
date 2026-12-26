@@ -1,4 +1,4 @@
-<svg class="map-svg" viewBox="0 0 1320 1090" role="img" aria-label="Map of the 22 places in the Ilmatar module, north at the top: 19 on the author's own letter-and-number squares, read transposed, and the outer castle, the Great Hall and the tool's own room off the map. Each place is named three ways in its box: the name the recreation gives it, the Name field the author typed on the area, and the resref the module files it under. Arrows show every way the recreation offers from one place to the next; the line styles tell a door you can see from a door that draws nothing, a trigger on the ground, the tool's own reading, and the links to its own room." xmlns="http://www.w3.org/2000/svg">
+<svg class="map-svg" viewBox="0 0 1320 1090" role="img" aria-label="Map of the 22 places in the Ilmatar module, north at the top: 19 on the author's own letter-and-number squares, read transposed, and the castle grounds, the Great Hall and the tool's own room off the map. Each place is named three ways in its box: the name the recreation gives it, the Name field the author typed on the area, and the resref the module files it under. Arrows show every way the recreation offers from one place to the next; the line styles tell a door you can see from a door that draws nothing, a trigger on the ground, the tool's own reading, and the links to its own room." xmlns="http://www.w3.org/2000/svg">
 <style>
 @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans+Condensed:wght@500;600;700&amp;family=IBM+Plex+Sans:wght@400;500&amp;display=swap");
 /* The palette is a survey sheet: cool paper, ink for what the source states,
@@ -166,7 +166,7 @@
 </g>
 <g class="node offmap">
 <rect x="360.0" y="964.0" width="190.0" height="70.0" rx="4"/>
-<text class="nm" x="455.0" y="988.0">The outer castle</text>
+<text class="nm" x="455.0" y="988.0">The castle grounds</text>
 <text class="nwn" x="455.0" y="1006.0">Castle Exterior</text>
 <text class="rf" x="455.0" y="1019.0">castleexterior2</text>
 </g>
@@ -290,7 +290,8 @@
 </g>
 <rect class="panel" x="110" y="925" width="1155" height="130" rx="6"/>
 <text class="panel-h" x="830" y="958">Off the author's map</text>
-<text class="panel-t" x="830" y="984">The outer castle and the Great Hall carry no square in their names, so the game</text>
-<text class="panel-t" x="830" y="1002">never names a compass direction for them. The third room belongs to the tool:</text>
-<text class="panel-t" x="830" y="1020">it keeps the conversations nothing in the module starts.</text>
+<text class="panel-t" x="830" y="984">The castle grounds and the Great Hall carry no square in their names, so the map</text>
+<text class="panel-t" x="830" y="1002">says nothing about where they are and the author&#x27;s own way out answers</text>
+<text class="panel-t" x="830" y="1020">instead. The third room belongs to the tool: it keeps the conversations</text>
+<text class="panel-t" x="830" y="1038">nothing in the module starts.</text>
 </svg>
