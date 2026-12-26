@@ -1527,14 +1527,38 @@
       },
       {
         "id": "nw_it_mring001",
+        "aspects": {
+          "equip": {
+            "defense": {
+              "backend": 10,
+              "raw": "+1"
+            },
+            "slot": "finger"
+          }
+        },
         "name": {
           "default": "a ring"
+        },
+        "description": {
+          "default": "A plain silver band, worn thin on the inside where a hand has turned it. It was made to turn a blow aside."
         }
       },
       {
         "id": "nw_it_mneck001",
+        "aspects": {
+          "equip": {
+            "defense": {
+              "backend": 10,
+              "raw": "+1"
+            },
+            "slot": "neck"
+          }
+        },
         "name": {
           "default": "a necklace"
+        },
+        "description": {
+          "default": "A small dull stone on a leather cord, warm to the touch. It was made to harden the skin of whoever wears it."
         }
       },
       {
@@ -1563,8 +1587,19 @@
       },
       {
         "id": "nw_it_mbracer007",
+        "aspects": {
+          "equip": {
+            "defense": {
+              "backend": 20,
+              "raw": "+2"
+            }
+          }
+        },
         "name": {
           "default": "a pair of bracers"
+        },
+        "description": {
+          "default": "Two stiff leather bracers, tooled with a pattern worn nearly smooth. They were made to catch a blade."
         }
       },
       {

@@ -1,0 +1,44 @@
+{
+  "_notes": [
+    "Words written by nwn_to_module.py itself, for the things the author",
+    "described with nothing. Keyed by a definition's id in the module document",
+    "(the same id the run's report and the toolset's item editor show), not by a",
+    "resref: a definition is what a room offers a player, and one id may be",
+    "reached by several blueprints.",
+    "",
+    "  description  what the thing is and what it was made to do. Written into a",
+    "               definition only where the source wrote nothing - an item's",
+    "               own blueprint description, the author's line on the placement",
+    "               (SPOKEN_AS_WORDS), and the words behind one of its uses",
+    "               (WORDS) are all read first. A thing the author described",
+    "               keeps the author's words; these are never put over them, and",
+    "               the run says so when it finds one it did not write.",
+    "",
+    "Why this file exists rather than the source's own prose: the original's",
+    "items are described by the base game rather than by this module - a stock",
+    "item's blueprint names a line in the game's shared text table instead of",
+    "spelling it out, and that line is BioWare's writing about BioWare's",
+    "adventure. The converter reads the module and not the installation, so no",
+    "such line is reachable, and an item the author described with nothing would",
+    "reach a player as a name and no more - thinner than the original played.",
+    "What a player is shown instead is what this tool can say for itself, in the",
+    "module's voice, and it is the author's to rewrite: the file is read on every",
+    "run, so editing a line here is how a description is changed.",
+    "",
+    "An entry may be given no description, or none at all, and counts as left",
+    "out. A key that names no definition of the module being converted is",
+    "reported by the run rather than ignored, so a misspelled id does not quietly",
+    "lose its words."
+  ],
+  "items": {
+    "nw_it_mring001": {
+      "description": "A plain silver band, worn thin on the inside where a hand has turned it. It was made to turn a blow aside."
+    },
+    "nw_it_mneck001": {
+      "description": "A small dull stone on a leather cord, warm to the touch. It was made to harden the skin of whoever wears it."
+    },
+    "nw_it_mbracer007": {
+      "description": "Two stiff leather bracers, tooled with a pattern worn nearly smooth. They were made to catch a blade."
+    }
+  }
+}

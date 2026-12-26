@@ -624,6 +624,26 @@ to do, so the same work says how any of the rest is offered and where each of th
   The screen a player reads therefore shows what the original's Examine would have shown (§2's rule on which
   things a space holds is the other half of it). It is `{default, overrides}` like
   `name`, and the game reads the default for the same reason: the overrides are the toolset's.
+- **And for three of them the words are the tool's own.** Neither the author nor the module's six
+  blueprints describe everything a player can pick up: the bath chest's ring and necklace and the
+  jail chest's bracers carry an armour bonus and no prose anywhere in the module, because the
+  original's items are described by the base game rather than by the module — a stock item's
+  blueprint names a line in the game's shared text table instead of spelling it out
+  (`nw_it_mring001.uti`'s `Description` is a StrRef with no text in the file; the paragraph about
+  runes is in `dialog.tlk`), and that line is BioWare writing about BioWare's adventure. The
+  converter reads the module and not the installation, so no such line is reachable, and these three
+  would reach a player as a name and no more, which is thinner than the original played. They are
+  described from `nwn_item_text.json`, a table beside `nwn_area_text.json` and read the same way
+  (`read_sidecar`), keyed by the definition's **id** rather than by a resref — a definition is what a
+  room offers a player, and one id may be reached by several blueprints. It is the last word written
+  about a thing and writes only where every earlier one left nothing: the blueprint's own
+  `Description`, the author's line on a placement read as words about the thing it sits on
+  (`SPOKEN_AS_WORDS`), and the words behind a use (`WORDS`) are all written first, so a thing the
+  author described keeps the author's words. The run names each thing it did write, each thing it
+  did not because the source described it, and any key naming a definition the module does not hold,
+  so a misspelling does not quietly lose its words — the same rule §2's note keeps, that what is
+  added rather than recovered is labelled as the tool's, in the run that writes it and in the table
+  it comes from.
 - **Which things are offered is the module's own answer.** What a space holds is read out as one
   line ("You can see: a chest"), and for a thing with nothing behind it that line is the whole of
   it, so the thing stays prose and gets no option: `ModuleText.doable` offers one only where its

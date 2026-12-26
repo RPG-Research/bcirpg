@@ -68,6 +68,19 @@ from collections import Counter
 DEFAULT_AREA_TEXT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                  "nwn_area_text.json")
 
+# And the same for the words this tool writes itself, about a thing the author
+# described with nothing. The original's items are described by the base game
+# rather than by this module - a stock item's blueprint names a line in the
+# game's shared text table instead of spelling it out, and that line is
+# BioWare's writing about BioWare's adventure - and this tool reads the module
+# and not the installation, so no such line is reachable. A stock thing the
+# author described with nothing would then reach a player as a name and no more,
+# which is thinner than the original played. What a player is shown instead is
+# what this tool can say for itself, in the module's voice, kept here where the
+# author can rewrite it.
+DEFAULT_ITEM_TEXT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                 "nwn_item_text.json")
+
 # ---------------------------------------------------------------- GFF / ERF
 
 BYTE, CHAR, WORD, SHORT, DWORD, INT, DWORD64, INT64, FLOAT, DOUBLE = range(10)
@@ -444,12 +457,139 @@ def read_item(data):
     names it by resref. The name is read here as well as off the placements,
     because a blueprint need not be placed to be defined: the castle key is
     shipped for a script to look up, and never put in a room.
+
+    Its property list is read here too, and the base item the properties are
+    written against: what makes a ring worth +1 to armour class is the
+    PropertiesList, and which of the two files carries it is the module's
+    business - NWN's own ring states it on the blueprint and on every instance an
+    area placed alike, and a module's own .uti need not be placed at all.
     """
     root = Gff(data).struct(0)
     return {"tag": str(root.get("Tag") or "").strip(),
             "name": str(root.get("LocalizedName") or "").strip(),
             "description": str(root.get("Description") or "").strip(),
-            "plot": bool(root.get("Plot"))}
+            "plot": bool(root.get("Plot")),
+            "base_item": read_base_item(root),
+            "properties": read_properties(root)}
+
+
+def read_base_item(struct):
+    """The number of the base item an item is made from (NWN's baseitems.2da).
+
+    The source's only word for what a thing fundamentally is: a ring, a potion,
+    a suit of armour. Read as a number and left that way, because the table it
+    indexes is NWN's data file and not this module's (SLOTS_BY_BASE_ITEM).
+    """
+    value = struct.get("BaseItem")
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def read_properties(struct):
+    """An item's own property list, as the source writes it.
+
+    NWN keeps an item's magic in a PropertiesList, and an entry is a set of
+    numbers: `PropertyName` indexes itempropdef.2da and says what the property
+    is, `Subtype` refines it (iprp_acmodtype.2da for an armour bonus, which says
+    whether the bonus dodges, armours or deflects), `CostTable` and `CostValue`
+    index iprp_costtable.2da for what the property is worth, and two parameters
+    carry whatever the property needs spelled out.
+
+    Read off a blueprint and off a placement alike, because which of the two
+    holds it is the module's business rather than the format's: this module's
+    stock ring states its bonus on the blueprint, and an area that places a
+    stock blueprint states it again on the instance it placed.
+    """
+    properties = []
+    for entry in struct.items("PropertiesList"):
+        properties.append({"name": _a_number(entry, "PropertyName"),
+                           "subtype": _a_number(entry, "Subtype"),
+                           "cost_table": _a_number(entry, "CostTable"),
+                           "cost": _a_number(entry, "CostValue"),
+                           "param1": _a_number(entry, "Param1"),
+                           "param1_value": _a_number(entry, "Param1Value")})
+    return properties
+
+
+def _a_number(struct, label):
+    """A GFF field that is a number, or None where the struct does not carry it."""
+    value = struct.get(label)
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+# The item properties this tool reads, by the number the source writes them under
+# (NWN's itempropdef.2da). Row 1 is "Armor", which the game itself shows as
+# "Armor Bonus:" - a thing that makes its wearer harder to hit - and its
+# CostValue is how many points of it there are. Every other property number is
+# reported rather than read, so the next one is visible instead of silent.
+ARMOUR_BONUS_PROPERTY = 1
+
+
+# Where a wearable thing is worn, by the number the source gives its base item
+# (NWN's baseitems.2da), in the ten words ItemSchemas.md §5 states for
+# aspects.equip.slot.
+#
+# The number is the only handle there is: a base item's own name lives in NWN's
+# data files, which a conversion is not given - the same wall NAMES hits - so
+# what is here is what this tool was told, each row checked against the label
+# baseitems.2da gives that number. Only the base items this tool has been shown
+# are here; one it has not met is reported rather than guessed at (see
+# _equip_from_the_source).
+#
+# NWN has a slot for the arms - a pair of bracers, a pair of gloves - and the
+# ten words have none: a `hand` is where a weapon or a shield is held, and
+# calling a bracer that would say something the source does not. So those are
+# reported, and the armour bonus on them is still written, because the bonus is
+# the source's own number whether or not this tool can say where it is worn.
+SLOTS_BY_BASE_ITEM = {
+    14: "hand",    # baseitems.2da 14, smallshield
+    16: "body",    # 16, armor
+    17: "head",    # 17, helmet
+    19: "neck",    # 19, amulet
+    21: "waist",   # 21, belt
+    26: "foot",    # 26, boots
+    52: "finger",  # 52, ring
+    56: "hand",    # 56, largeshield
+    57: "hand",    # 57, towershield
+    80: "back",    # 80, cloak
+}
+
+
+# Ten percentile points are one point of the twenty-sided roll a fight makes
+# (ItemSchemas.md §6): the game's own scale, and not the notation's, which is why
+# the two are both written - the source's "+1" beside the 10 the game reads.
+POINTS_PER_ROLL_POINT = 10
+
+
+def _equip_from_the_source(base_item, properties, report, identifier):
+    """What the source's property list says about wearing a thing.
+
+    Returns the aspects.equip record to write, or None where the source states no
+    armour bonus on the thing. A bonus is written with the place it is worn where
+    this tool has a word for that place and without one where it does not, and
+    every property number this tool has no reading for is named in the run's
+    report rather than dropped.
+    """
+    bonus = None
+    for one in properties or []:
+        if one.get("name") == ARMOUR_BONUS_PROPERTY:
+            cost = one.get("cost")
+            if isinstance(cost, int) and cost > 0:
+                bonus = cost
+        elif one.get("name") is not None:
+            report["properties_not_read"].add(
+                "%s (property %s)" % (identifier, one["name"]))
+    if bonus is None:
+        return None
+    equip = {}
+    slot = SLOTS_BY_BASE_ITEM.get(base_item)
+    if slot:
+        equip["slot"] = slot
+    else:
+        report["no_word_for_where_it_is_worn"].add(
+            "%s (base item %s)" % (identifier, base_item))
+    equip["defense"] = {"raw": "+%d" % bonus,
+                        "backend": bonus * POINTS_PER_ROLL_POINT}
+    return equip
 
 
 def read_module_ifo(data):
@@ -534,12 +674,17 @@ def read_area_contents(data):
         Only what a thing is and what it was placed from is read. A placement's
         own numbers - its cost, its stack size, its charges - are the source's
         gold and the source's dice, and the items subschema's units are
-        undefined, so they are counted in the report rather than carried.
+        undefined, so they are counted in the report rather than carried. What it
+        is worth in a fight is not one of those: an armour bonus is a fact about
+        the thing rather than a number of the source's gold, and it is read here
+        and on the blueprint alike (read_properties, _equip_from_the_source).
         """
         out = []
         for label in ("ItemList", "EquipItemList"):
             for item in struct.items(label):
                 entry = pick(item, ("Tag", "TemplateResRef", "LocalizedName", "Description"))
+                entry["base_item"] = read_base_item(item)
+                entry["properties"] = read_properties(item)
                 entry["contents"] = contents(item)
                 out.append(entry)
         return out
@@ -945,32 +1090,34 @@ def _and_list(words):
     return "%s and %s" % (", ".join(words[:-1]), words[-1])
 
 
-def read_area_text(path):
-    """Hand-written text for areas, if there is a file of it.
+def read_sidecar(path, section, described):
+    """Hand-written words from a file kept beside this tool, if there is one.
 
-    The shape is {"areas": {"<area resref>": {"title": ..., "description":
-    ...}}}, and a key beginning with an underscore is a note to the reader, not
-    an area. Either field may be left out, and a title or description left
-    empty counts as left out, so the file can show its shape without saying
-    anything. A missing file is not an error: the converter composes text from
-    the module instead, and says so.
+    One reader for both tables, because they are the same kind of thing: words
+    an author wrote by hand, in the module's voice, that the converter prefers
+    over what it can work out for itself. The shape is {"<section>": {"<id>":
+    {"<field>": "<words>"}}}, where the id is the area's resref for `areas` and
+    the definition's id for `items`. A key beginning with an underscore is a
+    note to the reader and not an entry, and a field left empty counts as left
+    out, so a file can show its shape without saying anything. A missing file is
+    not an error: the converter composes what it can from the module instead.
     """
     if not path or not os.path.isfile(path):
         return {}
     with open(path) as f:
         data = json.load(f)
-    if not isinstance(data, dict) or not isinstance(data.get("areas"), dict):
-        raise ValueError("%s: no 'areas' object" % path)
+    if not isinstance(data, dict) or not isinstance(data.get(section), dict):
+        raise ValueError("%s: no '%s' object" % (path, section))
     written = {}
-    for resref, text in data["areas"].items():
-        if str(resref).startswith("_"):
+    for identifier, entry in data[section].items():
+        if str(identifier).startswith("_"):
             continue
-        if not isinstance(text, dict):
-            raise ValueError("%s: '%s' is not an object with a title or a description"
-                             % (path, resref))
-        fields = {str(k): str(v).strip() for k, v in text.items() if v}
+        if not isinstance(entry, dict):
+            raise ValueError("%s: '%s' is not an object of words about %s"
+                             % (path, identifier, described))
+        fields = {str(k): str(v).strip() for k, v in entry.items() if v}
         if fields:
-            written[str(resref)] = fields
+            written[str(identifier)] = fields
     return written
 
 
@@ -2227,6 +2374,51 @@ def _words_from_the_table(definitions, report):
             report["words_from_the_table"].add("%s/%s" % (identifier, verb))
 
 
+def _the_tools_own_words(definitions, item_text, report):
+    """Describe the things the source described with nothing, from ITEM_TEXT.
+
+    The last word written about a thing, and the only one this tool writes
+    itself. Every other description in a definition is the author's - his own
+    blueprint's `Description`, his line on a placement read as words about the
+    thing it sits on (SPOKEN_AS_WORDS), the words behind one of its uses
+    (WORDS) - so this runs after all of them and writes only where they left
+    nothing. A thing the source described keeps the source's words: a paragraph
+    of this tool's is never put over the author's.
+
+    What it is for: the original's items are described by the base game rather
+    than by this module - a stock item's blueprint names a line in the game's
+    shared text table instead of spelling it out, and that line is BioWare's
+    writing about BioWare's adventure - and this tool reads the module and not
+    the installation, so no such line is reachable. An item the author described
+    with nothing would then reach a player as a name and no more, which is
+    thinner than the original played. The words here are what this tool can say
+    for itself about what the thing is and what it was made to do, in the
+    module's voice, and they are the author's to rewrite.
+
+    Keyed by the definition's id, not by a resref, because these are words about
+    the thing in the document rather than about a blueprint in the source: one
+    id may be reached by several resrefs, and a definition is what a room offers
+    a player. An entry naming a definition the module does not hold is reported
+    rather than ignored, so a misspelling does not quietly lose its words.
+    """
+    if not item_text:
+        return
+    held = {record["id"]: record for record in definitions}
+    for identifier, words in sorted(item_text.items()):
+        written = words.get("description")
+        if not written:
+            continue
+        record = held.get(identifier)
+        if record is None:
+            report["item_words_for_no_definition"].add(identifier)
+            continue
+        if record.get("description"):
+            report["item_words_not_written"].add(identifier)
+            continue
+        record["description"] = {"default": written}
+        report["described_by_the_tool"][identifier] = written
+
+
 def _the_words_a_thing_speaks(contents, dialogues, report):
     """Read a thing's own conversation as words about the thing (SPOKEN_AS_WORDS).
 
@@ -2461,6 +2653,48 @@ def _catalogue(blueprints, contents, report):
             if tpl:
                 by_resref[tpl] = identifier
             report["stock_blueprints"] += 1
+
+    # What the source says about wearing a thing: its armour bonus, and the place
+    # it is worn (ARMOUR_BONUS_PROPERTY, SLOTS_BY_BASE_ITEM). Read off every
+    # placement of a blueprint and off the blueprint itself, because which of the
+    # two carries it is the module's business rather than the format's - this
+    # module's stock ring states its +1 on the instance the area placed, and a
+    # .uti the module ships states it on the blueprint whether or not anything
+    # places it (nw_it_mring001 is the first and castlekey.uti the second).
+    #
+    # Written onto the definition, which is where a thing's aspects live, and by
+    # the rule the names and the descriptions follow: a definition describes a
+    # kind, so placements that disagree about the bonus are left without the
+    # aspect and reported rather than taking whichever was read first.
+    stated = {}
+    for resref in sorted(blueprints):
+        equip = _equip_from_the_source(
+            blueprints[resref].get("base_item"), blueprints[resref].get("properties"),
+            report, by_resref.get(resref) or _safe_id(resref))
+        if equip is not None:
+            stated.setdefault(resref, set()).add(json.dumps(equip, sort_keys=True))
+    for resref in sorted(contents):
+        for thing in _placements_in(contents[resref]):
+            tpl = str(thing.get("TemplateResRef") or "").strip().lower()
+            if not tpl:
+                continue
+            equip = _equip_from_the_source(
+                thing.get("base_item"), thing.get("properties"),
+                report, by_resref.get(tpl) or _safe_id(tpl))
+            if equip is not None:
+                stated.setdefault(tpl, set()).add(json.dumps(equip, sort_keys=True))
+
+    for resref in sorted(stated):
+        identifier = by_resref.get(resref)
+        definition = definitions.get(identifier) if identifier else None
+        if definition is None:
+            continue
+        if len(stated[resref]) > 1:
+            report["equip_two_ways"].add(identifier)
+            continue
+        definition.setdefault("aspects", {})["equip"] = json.loads(
+            next(iter(stated[resref])))
+        report["equip_from_the_source"].add(identifier)
 
     # What the original offered on each thing besides looking at it, carried as
     # the definition's own uses (_verbs_the_source_offers). Read off the
@@ -3276,7 +3510,8 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
     return {"id": resref, "entries": entries}
 
 
-def build_module(source_path, module_id, system, region_name, resources, area_text=None):
+def build_module(source_path, module_id, system, region_name, resources, area_text=None,
+                 item_text=None):
     """Turn the parsed resources into a module document plus a report.
 
     The shape follows the original rather than flattening it. A location is an
@@ -3366,6 +3601,13 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "shipped_blueprints": 0, "stock_blueprints": 0,
         "definitions_with_a_description": 0,
         "blueprints_named_two_ways": set(),
+        # What the source's own property lists said (see
+        # _equip_from_the_source): the definitions written as equippable with
+        # what they are worth in a fight, the things placed more than once whose
+        # bonuses disagree, the things whose armour bonus this tool has no word
+        # for the place of, and every property number it has no reading for.
+        "equip_from_the_source": set(), "equip_two_ways": set(),
+        "no_word_for_where_it_is_worn": set(), "properties_not_read": set(),
         # Scenery an author made something of, which the document therefore
         # places as a thing a space holds (see _catalogue): each is listed when
         # the resref is placed more than once, since the words and the verbs then
@@ -3384,6 +3626,14 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # it gave the thing's own words to instead, whose box is then not carried
         # as a verb at all (see READ_AS_WORDS).
         "words_from_the_table": set(), "described_from_the_table": set(),
+        # The words this tool writes itself, about a thing the author described
+        # with nothing (ITEM_TEXT): each definition they were written on and the
+        # words themselves, an entry naming a definition the module does not
+        # hold, and an entry whose thing the source described after all, so the
+        # source's words stand and the tool's are not written.
+        "described_by_the_tool": {},
+        "item_words_for_no_definition": set(),
+        "item_words_not_written": set(),
         # An author's words about a thing nothing else identifies: a placement
         # with no resref cannot be defined by one, so its words have no home.
         "descriptions_without_a_place": [],
@@ -3487,6 +3737,12 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     # containers it places and ships no blueprint for. Every placement in an area
     # is written as a reference into this, so it is built before the areas are.
     definitions, by_resref = _catalogue(blueprints_shipped, contents, report)
+
+    # And the one description in a definition that is this tool's own, for the
+    # things the author described with nothing (ITEM_TEXT). Written here, once
+    # every word the source has is in its place, so that a thing the source
+    # described keeps the source's words.
+    _the_tools_own_words(definitions, item_text, report)
 
     # Names are settled first, so a link can offer its target by display name.
     taken = set()
@@ -4934,13 +5190,17 @@ def main(argv=None):
     ap.add_argument("--text", default=DEFAULT_AREA_TEXT,
                     help="hand-written area text to prefer over what the module says "
                          "(default: %(default)s)")
+    ap.add_argument("--item-text", default=DEFAULT_ITEM_TEXT,
+                    help="words this tool writes for the things the module describes "
+                         "with nothing (default: %(default)s)")
     args = ap.parse_args(argv)
 
     resources = erf_resources(args.source)
     kinds = Counter(m for _r, m, _d in resources)
-    area_text = read_area_text(args.text)
+    area_text = read_sidecar(args.text, "areas", "an area")
+    item_text = read_sidecar(args.item_text, "items", "a thing")
     doc, report = build_module(args.source, args.module_id, args.system, args.region,
-                               resources, area_text)
+                               resources, area_text, item_text)
 
     with open(args.output, "w") as f:
         json.dump(doc, f, indent=2)
@@ -5151,6 +5411,32 @@ def main(argv=None):
     if report["definitions_still_unnamed"]:
         print("  things with no name to show, so the game says their id: %s"
               % ", ".join(report["definitions_still_unnamed"]))
+    if report["equip_from_the_source"]:
+        print("  things the source's own property list makes worth wearing, carried as the "
+              "definition's equip aspect: %s"
+              % ", ".join(sorted(report["equip_from_the_source"])))
+        print("      its armour bonus (itempropdef.2da row %d) as the source states it, "
+              "beside the number the game reads: %d percentile points to a point of the "
+              "twenty-sided roll a fight makes (ItemSchemas.md #6, #122)"
+              % (ARMOUR_BONUS_PROPERTY, POINTS_PER_ROLL_POINT))
+    if report["no_word_for_where_it_is_worn"]:
+        print("  things worn somewhere the ten words for a place have no word for, so "
+              "written with the bonus and without the place: %s"
+              % ", ".join(sorted(report["no_word_for_where_it_is_worn"])))
+        print("      NWN wears a pair of bracers and a pair of gloves on the arms, and "
+              "hand, finger, head, neck, ear, body, back, waist, leg and foot are the "
+              "whole vocabulary (ItemSchemas.md #5)")
+    if report["equip_two_ways"]:
+        print("  things placed more than once whose armour bonuses disagree, so defined "
+              "without the aspect rather than with one of them: %s"
+              % ", ".join(sorted(report["equip_two_ways"])))
+    if report["properties_not_read"]:
+        print("  item properties this tool has no reading for, so not carried: %s"
+              % "; ".join(sorted(report["properties_not_read"])))
+        print("      the source writes a property as a number into itempropdef.2da "
+              "(a potion's spell is 15, a weapon's damage bonus is 16); what a thing "
+              "does is the source's own number and the items subschema's units are "
+              "undefined, which is #122")
     print("  things a room offers to look at, their definition carrying words the "
           "room's own text does not say: %d" % report["definitions_with_a_description"])
     if report["scenery_a_space_holds"]:
@@ -5183,6 +5469,24 @@ def main(argv=None):
         print("      those words are the definition's description - its own words, where a "
               "thing says something about itself (ScriptsAndState.md §5) - and the box the "
               "source offered it under says nothing else here (READ_AS_WORDS)")
+    for identifier in sorted(report["described_by_the_tool"]):
+        print("  a thing the source described with nothing, described by this tool: %s - \"%s\""
+              % (identifier, report["described_by_the_tool"][identifier]))
+    if report["described_by_the_tool"]:
+        print("      the original's items are described by the base game rather than by this "
+              "module, in BioWare's own words about its own adventure, and this tool reads "
+              "the module and not the installation, so no such line is reachable: these "
+              "words are this tool's own, written in the module's voice, and the author's "
+              "to rewrite (nwn_item_text.json)")
+    if report["item_words_for_no_definition"]:
+        print("  words written for a thing this module does not hold, so nothing reads "
+              "them: %s" % ", ".join(sorted(report["item_words_for_no_definition"])))
+        print("      an entry is keyed by the definition's id, and a definition exists only "
+              "where the module places the thing or ships its blueprint")
+    if report["item_words_not_written"]:
+        print("  things this tool has words for and the source described for itself, so "
+              "the source's words stand and these were not written: %s"
+              % ", ".join(sorted(report["item_words_not_written"])))
     if report["words_a_thing_speaks"]:
         for said in report["words_a_thing_speaks"]:
             print("  a conversation read as words about the thing that carries it, the "

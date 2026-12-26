@@ -705,6 +705,41 @@ func _run() -> void:
 			and ModuleText.use_text("jailchest", "open", items) == "",
 		"and the one thing the converter gave words of its own offers them as looking at it, every use itself being the game's own to answer")
 
+	# -- the three things inside the chests that neither the author nor the
+	# converter's own tables said a word about
+	#
+	# The module ships no blueprint for them and no placement states a
+	# description, and the original's own items are described by the base game,
+	# in BioWare's words about BioWare's adventure - which the converter does not
+	# read, since it reads the module and not the installation. So these three
+	# would reach a player as a name and no more. They are described from the
+	# converter's own words table instead (nwn_to_module.py, ITEM_TEXT, read out
+	# of nwn_item_text.json beside it), which writes only where every earlier
+	# reading left nothing, and the run names each one it wrote
+	# (ScriptsAndState.md §5).
+	var bath = _provisions_named(holdings, "bathchest")
+	var in_bath = bath[0].get("contents", []) if bath.size() == 1 else []
+	var jail_things = jail[0].get("contents", []) if jail.size() == 1 else []
+	var in_bath_offered = {}
+	for thing in ModuleText.doable(in_bath, items):
+		in_bath_offered[str(thing["id"])] = _verb_ids(thing["verbs"])
+	var in_jail_offered = {}
+	for thing in ModuleText.doable(jail_things, items):
+		in_jail_offered[str(thing["id"])] = _verb_ids(thing["verbs"])
+	_check(str(in_bath_offered.get("nw_it_mring001")) == str(["examine"]) \
+			and str(in_bath_offered.get("nw_it_mneck001")) == str(["examine"]),
+		"the ring and the necklace in the bath chest are described by the converter, so they are offered to look at where they lie")
+	_check(str(in_jail_offered.get("nw_it_mbracer007")) == str(["examine"]) \
+			and str(in_jail_offered.get("nw_it_mpotion021")) == str(["drink"]) \
+			and in_jail_offered.size() == 3,
+		"and the bracers in the jail chest are looked at, the two potions beside them asked for by the kind of thing they are, and the three gems left prose")
+	_check(ModuleText.examine_text("nw_it_mring001", items) \
+			== "A plain silver band, worn thin on the inside where a hand has turned it. It was made to turn a blow aside." \
+			and ModuleText.examine_text("nw_it_mbracer007", items) \
+			== "Two stiff leather bracers, tooled with a pattern worn nearly smooth. They were made to catch a blade." \
+			and ModuleText.examine_text("nw_it_gem006", items) == "",
+		"the words being the converter's own, written in the module's voice, and a thing it has none for being left as prose")
+
 	# -- the dog: what a conversation's own scripts leave in the document
 	#
 	# A module document holds no scripts, so the converter writes down what the
