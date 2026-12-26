@@ -32,11 +32,23 @@ and his compass words do not run the way his areas lie — the woods he called
 southern stands east of one place and south of another — so an option can read
 "Go east to the southern woods".
 
-The page measures that rather than asserting it: `build.py` scores all eight
-ways of reading the author's two axes against where he placed each way out, and
-the reading it draws is the one that fits most of them (29 of the 39 ways out
-that stand on an edge and join a second room with a square, against 20 for the
-next-best reading and 5 for the one his own names describe). The page's first
-note says so, the run names
-every exit where the name and the way out disagree, and
+The page measures that rather than asserting it, three ways, all against where
+the author himself put things:
+
+- **The edge each way out stands on.** `build.py` scores all eight ways of
+  reading his two axes against it; the drawing's reading fits 29 of the 39 ways
+  out that stand on an edge and join a second room with a square, against 20 for
+  the next-best reading and 5 for the one his names describe.
+- **The spot each step puts a player down on** (the object the way out names in
+  its `LinkedTo`). Of the 36 steps whose landing spot also has an edge, the
+  drawing's reading fits 30 and his names' reading 2.
+- **The steps the module agrees with itself about** — the way out's edge and the
+  landing spot naming opposite sides of the two rooms. There are 27 of them, and
+  the drawing's reading fits 25 where his names' reading fits none. That is the
+  count that settles it: wherever the module is not contradicting itself, the
+  names read the ordinary way are simply wrong, and the drawing is right.
+
+The page's first note says all of this, the walk from the beach to every place
+in the game's own words is the places table's last column, the run names every
+exit where the name and the way out disagree, and
 `Documentation/ScriptsAndState.md` §2 has the measurement behind it.

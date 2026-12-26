@@ -31,7 +31,13 @@ TOOL_ROOM = "unplaced"          # the recreation's own room: not an area at all
 # --------------------------------------------------------------- the module
 
 def read_module():
-    """Areas by resref, and every door and trigger with the area it leads to."""
+    """Areas by resref, and every door and trigger with the area it leads to.
+
+    Each way out carries three things a reader of the module can check: the area
+    it leads to, where in its own area it stands, and where it puts a player down
+    in the next one (the spot of the object it names in its `LinkedTo` - a
+    waypoint in the next room, or a door or trigger standing there).
+    """
     areas, gits = {}, {}
     for resref, magic, data in N.erf_resources(MOD):
         if magic == "ARE":
@@ -52,6 +58,15 @@ def read_module():
     for area, kind, tag, _obj in objects:
         by_tag.setdefault(tag, []).append((area, kind))
 
+    # Where every object stands, by the tag a way out names in its LinkedTo: the
+    # spot a step puts a player down on. A door states X and Y, a trigger and a
+    # waypoint XPosition and YPosition.
+    standing = {}
+    for area, kind, tag, obj in objects:
+        standing.setdefault(tag, []).append(
+            (area, N._where(obj, "X", "Y") if kind == "door"
+             else N._where(obj, "XPosition", "YPosition")))
+
     ways = []               # a door or trigger, and where it leads
     for area, kind, tag, obj in objects:
         if kind == "waypoint":
@@ -67,6 +82,11 @@ def read_module():
             # drawing's own compass is measured against below.
             "at": N._where(obj, "X", "Y") if kind == "door"
                   else N._where(obj, "XPosition", "YPosition"),
+            # And where the step puts a player down: the spot of the object the
+            # way out names, in the next room. It is the module's second,
+            # independent statement of which way the step runs.
+            "lands": next((at for a, at in standing.get(linked, ())
+                           if at and a == (targets[0] if len(targets) == 1 else None)), None),
             "appearance": obj.get("Appearance", 0) if kind == "door" else None,
             "generic": obj.get("GenericType_New", 0) if kind == "door" else None,
         })
@@ -159,6 +179,55 @@ def score_frames(info, ways):
     named = next(s for s in scores
                  if s["ew_axis"] == "letter" and s["ew_sign"] == 1 and s["ns_sign"] == -1)
     return {"scores": scores, "total": len(facing), "drawn": drawn, "named": named}
+
+
+def score_readings(info, ways):
+    """The module's own statements about a step, scored against a reading.
+
+    Every step the module places says which way it runs, and says it up to three
+    times: which edge of its own room the way out stands on (where the author
+    put the door or trigger), which edge of the next room it puts a player down
+    on (where the object he linked it to stands), and - where those two agree
+    with each other - the step itself. Two statements that agree are the module
+    agreeing with itself about that step, and are the ones worth counting; the
+    rest are the author's own two ends pointing different ways.
+
+    The two statements describe one step from its two ends: leaving a room by its
+    north edge walks you north, and puts you down on the north room's *south*
+    edge. So a reading fits the landing spot when the reading gives the side the
+    player came from, which is the opposite of the edge they are set down on.
+
+    Returns each count for the drawing's reading first and the reading the
+    author's names describe second.
+    """
+    drawn = _frame("number", 1, -1)
+    named = _frame("letter", 1, -1)
+    counts = {"steps": 0, "edge": [0, 0], "landing": [0, 0],
+              "agreed": 0, "agreed_edge": [0, 0], "agreed_landing": [0, 0]}
+    for way in ways:
+        here, there = info.get(way["area"]), info.get(way["to"])
+        if not here or not there or not way.get("at") or not way.get("lands"):
+            continue
+        squares = (N._map_square(way["area"], here["tag"], here["name"]),
+                   N._map_square(way["to"], there["tag"], there["name"]))
+        if not squares[0][0] or not squares[1][0]:
+            continue
+        edge = N._the_edge_a_way_out_stands_on(way["at"], here)
+        landing = N._the_edge_a_way_out_stands_on(way["lands"], there)
+        if not edge or not landing:
+            continue                # out in the open, or a landing with no edge
+        counts["steps"] += 1
+        agree = landing == N.OPPOSITE_EDGE[edge]
+        if agree:
+            counts["agreed"] += 1
+        for i, read in enumerate((drawn, named)):
+            said = read(*squares).split("-")
+            counts["edge"][i] += 1 if edge in said else 0
+            counts["landing"][i] += 1 if N.OPPOSITE_EDGE[landing] in said else 0
+            if agree:
+                counts["agreed_edge"][i] += 1 if edge in said else 0
+                counts["agreed_landing"][i] += 1 if N.OPPOSITE_EDGE[landing] in said else 0
+    return counts
 
 
 def twoda(data):
@@ -626,22 +695,6 @@ def build():
         ways_on.setdefault(t["from"], set()).add(t["to"])
         ways_in.setdefault(t["to"], set()).add(t["from"])
 
-    place_rows = []
-    for i, place in enumerate(sorted(places, key=square_key), 1):
-        letter, number = place["square"]
-        place_rows.append(
-            "<tr><td class=\"num\">%d</td><td class=\"nm\">%s</td>"
-            "<td class=\"nwn\">%s</td>"
-            "<td class=\"rf\">%s</td><td class=\"rf\">%s</td><td class=\"rf\">%s</td>"
-            "<td class=\"num\">%d</td><td class=\"num\">%d</td></tr>" % (
-                i, html.escape(place["name"]),
-                html.escape(place["nwn"] or "—"),
-                html.escape(place["resref"] or "—"),
-                (letter + str(number)) if letter else "—",
-                ("%s×%s" % place["tiles"]) if place["tiles"] else "—",
-                len(ways_on.get(place["name"], ())),
-                len(ways_in.get(place["name"], ()))))
-
     order = {"seen": 0, "hidden": 1, "ground": 2, "reading": 3, "tool": 4, "inside": 5}
     trans_sorted = sorted(
         transitions, key=lambda t: (square_key(by_name[t["from"]]),
@@ -698,24 +751,38 @@ def build():
 
     round_trips = [(a, path_from("The beach", a)) for a, b in one_way if b == "The beach"]
 
-    # How the drawing's own compass answers to the module's own directions: for
-    # every way drawn from one box on the grid to another, does the box the way
-    # ends in lie the way the option says? Worked out rather than asserted,
-    # because this is the claim the whole drawing rests on.
-    compass_fit, compass_total = 0, 0
-    for t in trans_sorted:
-        if t["kind"] == "inside" or not t["label"].startswith("Go "):
-            continue
-        said = t["label"][len("Go "):].split(" to ")[0]
-        a, b = by_name[t["from"]]["square"], by_name[t["to"]]["square"]
-        if None in a or None in b:
-            continue
-        ns = "north" if b[0] < a[0] else "south" if b[0] > a[0] else ""
-        ew = "east" if b[1] > a[1] else "west" if b[1] < a[1] else ""
-        drawn = [part for part in (ns, ew) if part]
-        compass_total += 1
-        if all(part in drawn for part in said.split("-")):
-            compass_fit += 1
+    # The walk from the beach, where the island's paths meet: the first step in
+    # the game's own words, and how many steps the whole walk takes. A reader who
+    # wants to get somewhere has the direction to set out in without reading the
+    # drawing's compass at all.
+    HOME = "The beach"
+    label_of = {(t["from"], t["to"]): t["label"] for t in transitions}
+    walks = {p["name"]: path_from(HOME, p["name"]) for p in places}
+
+    place_rows = []
+    for i, place in enumerate(sorted(places, key=square_key), 1):
+        letter, number = place["square"]
+        walk = walks.get(place["name"]) or []
+        if len(walk) > 1:
+            steps = len(walk) - 1
+            from_here = "%s &middot; %d %s" % (html.escape(label_of.get(
+                (walk[0], walk[1]), "")), steps, "step" if steps == 1 else "steps")
+        else:
+            from_here = "&mdash;"
+        place_rows.append(
+            "<tr><td class=\"num\">%d</td><td class=\"nm\">%s</td>"
+            "<td class=\"nwn\">%s</td>"
+            "<td class=\"rf\">%s</td><td class=\"rf\">%s</td><td class=\"rf\">%s</td>"
+            "<td class=\"num\">%d</td><td class=\"num\">%d</td>"
+            "<td class=\"said\">%s</td></tr>" % (
+                i, html.escape(place["name"]),
+                html.escape(place["nwn"] or "—"),
+                html.escape(place["resref"] or "—"),
+                (letter + str(number)) if letter else "—",
+                ("%s×%s" % place["tiles"]) if place["tiles"] else "—",
+                len(ways_on.get(place["name"], ())),
+                len(ways_in.get(place["name"], ())),
+                from_here))
 
     facts = {
         "one_way": ["%s &rarr; %s" % (html.escape(a), html.escape(b)) for a, b in one_way],
@@ -726,9 +793,8 @@ def build():
         "dead_triggers": ["<code>%s</code> in %s" % (w["tag"], name_of.get(w["area"], w["area"]))
                           for w in dead if w["kind"] == "trigger"],
         "tool_links": counts.get("tool", 0),
-        "compass_fit": compass_fit,
-        "compass_total": compass_total,
         "frames": score_frames(areas, ways),
+        "readings": score_readings(areas, ways),
         "unreached": unreached,
         "n_places": len(places),
         "n_grid": sum(1 for p in places if p["square"][0]),
@@ -741,6 +807,14 @@ def build():
     }
 
     print("counts by kind:", counts)
+    print("the drawing's reading against the module's own statements, the author's names "
+          "in brackets: the way out's edge %d of %d (%d), the landing spot %d of %d (%d), "
+          "and %d of the %d steps the module agrees with itself about (%d)"
+          % (facts["frames"]["drawn"]["fit"], facts["frames"]["total"],
+             facts["frames"]["named"]["fit"],
+             facts["readings"]["landing"][0], facts["readings"]["steps"],
+             facts["readings"]["landing"][1], facts["readings"]["agreed_edge"][0],
+             facts["readings"]["agreed"], facts["readings"]["agreed_edge"][1]))
     print("doors %d (draw nothing: %d, of which lead somewhere: %d), triggers %d, "
           "objects leading nowhere: %d"
           % (len(doors), len(invisible), len(invisible_used), len(triggers), len(dead)))
@@ -951,23 +1025,38 @@ def page(map_svg, place_rows, trans_rows, facts):
          "north to south; read against the areas themselves &mdash; where each door and "
          "trigger stands, and which edge of the next area it puts a player down on &mdash; "
          "his grid comes out the other way round: numbers west to east, letters north to "
-         "south, which is how this drawing has them. Two counts back it. Scored against the "
-         "author's own placement, this reading fits %d of the %d ways out that stand on an "
-         "edge of their room and join a second room with a square; the next-best reading of "
-         "the same two axes fits %d of them, and the reading his own names describe fits %d. "
-         "And drawn this way, the compass agrees with the direction the game itself says on "
-         "%d of the %d ways that state one, the rest being the author's own two ends "
-         "disagreeing. Where a square "
+         "south, which is how this drawing has them. Read the <em>ordinary</em> way, his "
+         "names put the hay field (<code>p1I4area</code>) three squares east and four north "
+         "of where the module opens (<code>F8_homebase</code>) &mdash; north-east, the way "
+         "anyone would read a letter and a number. His own placement puts it south-west, and "
+         "the walk is: north to the headland, south to the north shore, west to the cove, "
+         "south to the long grass, west to the mushroom grove, south to the hay field. Three "
+         "counts against the module itself back the drawing's reading over the one the names "
+         "look like, each over the steps it can be made over. The edge he put each way out "
+         "on: %d of the %d ways out fit this drawing, %d fit his names. The spot the step "
+         "puts a player down on: %d of the %d steps fit, %d fit his names. And the %d steps "
+         "the module agrees with itself about &mdash; the way out's edge and the landing spot "
+         "naming opposite sides of the two rooms, so the author's own two ends say the same "
+         "thing &mdash; %d fit this drawing and %d fit his names. Where a square "
          "and a room's own way out "
          "disagree, the game takes the direction from the way out, which is what a player "
          "walks, so a handful of arrows here run against the direction their option says "
          "(the run names every one: <code>exits_the_names_call_otherwise</code>), and a few "
          "of the author's ways do not line up at all &mdash; one end against a wall and the "
-         "other out in the open (<code>ways_that_do_not_line_up</code>). The arrows follow "
+         "other out in the open (<code>ways_that_do_not_line_up</code>). "
+         "The beach's own three ways out are the module disagreeing with itself at its "
+         "worst: two of them stand on the beach's north edge while the room each leads to "
+         "lands a player on <em>its</em> north edge, which cannot both be true, and the "
+         "third leaves by the east edge to put a player down on the green shade's south. "
+         "So the first step out of the homebase is one the option's word and the box it "
+         "lands in can disagree about, and the drawing cannot settle it by itself. The "
+         "arrows follow "
          "the author's placement; nothing is drawn where the tool would have put it."
          % (facts["frames"]["drawn"]["fit"], facts["frames"]["total"],
-            facts["frames"]["scores"][1]["fit"], facts["frames"]["named"]["fit"],
-            facts["compass_fit"], facts["compass_total"])),
+            facts["frames"]["named"]["fit"], facts["readings"]["landing"][0],
+            facts["readings"]["steps"], facts["readings"]["landing"][1],
+            facts["readings"]["agreed"], facts["readings"]["agreed_edge"][0],
+            facts["readings"]["agreed_edge"][1])),
         ("Two rooms off the map",
          "The outer castle and the Great Hall carry no square in their names, so the game "
          "never names a compass direction for them: their way out reads &ldquo;Go to the "
@@ -1089,9 +1178,12 @@ def page(map_svg, place_rows, trans_rows, facts):
         named anywhere: what the recreation calls it, the <code>Name</code> field the author
         typed on the area in the original, and the resref the module files it under. A
         place's tile count is the size of its area in the module, which is how big it is on
-        the ground rather than on the map.</caption>
+        the ground rather than on the map. The last column is the walk from the beach,
+        where the island's paths meet: the first step in the game's own words, and how
+        many steps the whole way takes &mdash; the way to set out for a reader who wants
+        to walk somewhere rather than to read squares.</caption>
         <thead><tr><th>#</th><th>Place</th><th>NWN name</th><th>Resref</th><th>Square</th>
-        <th>Tiles</th><th>Ways on</th><th>Ways in</th></tr></thead>
+        <th>Tiles</th><th>Ways on</th><th>Ways in</th><th>From the beach</th></tr></thead>
         <tbody>
 {chr(10).join(place_rows)}
         </tbody>
