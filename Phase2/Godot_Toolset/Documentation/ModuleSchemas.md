@@ -94,7 +94,7 @@ A space is what the player is in: a node with prose and choices.
 | `text` | the prose shown, carrying `**/word**` genre flags — opaque to the schema |
 | `options` | `[ { label, goto?, conversation?, entry?, requires? } ]`: the choices, in order; a choice states `goto` (a space) or `conversation` (a dialogue to start), never both |
 | `provisions` | what may start here (§4); absent when nothing does |
-| `occupants` | who is standing here (§4): `[ { id, creature, name?, conversation?, hidden?, provisions? } ]`, where `id` is the tag the module placed them under; absent when nobody is |
+| `occupants` | who is standing here (§4): `[ { id, creature, name?, appearance?, conversation?, hidden?, provisions? } ]`, where `id` is the tag the module placed them under; absent when nobody is |
 
 **What an action is.** A verb and its parameters, in order, as strings: `ShowText`, `ChangeLocation`,
 `AbilityCheck_Conditional`, `TestAbilityCheck`, `TestDieRollAction`, `StartSimpleConflict`,
@@ -468,6 +468,22 @@ What else travels with the occupant, each present only when the module supplied 
   window it names; the place form treats its item, creature and destination pickers the same way,
   each carrying Open to the record it names. `ModuleEditor.md` has the foreign-key treatment and
   which gate refuses a name no definition answers.
+- `appearance` — what the source says this one looks like, where that is more than a name. NWN
+  keeps it in one number, `Appearance_Type`, a row of `appearance.2da`, and the model that row
+  names is the whole of what a player sees of a creature: the original draws it and never says
+  it, the way it draws a doorway or a chest, so a document that carried a person as a name and a
+  conversation would be silent about the one thing the author chose that a player would have
+  seen. The converter writes it from its own table of the rows it has words for (`APPEARANCES`
+  in `nwn_to_module.py`), read off the placement rather than off the blueprint, because the
+  placement is where the author chose it. The room names them by it — `ModuleText.here_lines`
+  composes "Katana, a black panther", and where the placement names them nothing at all, this is
+  all the room has. In the converted module it is Katana: she stands in the great hall placed
+  from `nw_comfemale`, the stock commoner, and the author set her appearance to 202,
+  `Cat_Panther`, where the blueprint it was placed from says a human woman. A row belongs in the
+  table only where the room's own name for the creature does not already say it — the dog in the
+  scrub and the seagull in the mushroom grove are 176 and 292 and are left out on purpose, since
+  a line reading "Dog, a dog" would be the tool talking to hear itself — so an appearance
+  missing from a document is the tool having nothing to add, not a reading that failed.
 - `provisions` — what the person starts holding, in the same shape and by the same rule as a
   space's: held by the holder, so a person's kit is written on the person. The opening
   paragraph's "in time, a character's starting kit" is this holder; a placed person's holdings

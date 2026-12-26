@@ -676,7 +676,8 @@
                   "id": "plotMirror",
                   "creature": "nw_comfemale",
                   "name": "Katana",
-                  "conversation": "fixed_katana"
+                  "conversation": "fixed_katana",
+                  "appearance": "a black panther"
                 }
               ]
             }

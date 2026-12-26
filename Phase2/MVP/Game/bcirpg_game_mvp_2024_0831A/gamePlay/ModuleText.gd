@@ -453,7 +453,7 @@ static func here_lines(occupants, definitions) -> Array:
 		#	being unseen is read.
 		if bool(person.get("hidden", false)):
 			continue
-		var shown = person_name(person, definitions)
+		var shown = _named_with_what_they_are(person, person_name(person, definitions))
 		if shown == "":
 			unnamed += 1
 		elif _person_conversation(person, definitions) != "":
@@ -508,6 +508,23 @@ static func _sentence(text: String) -> String:
 	if text.empty():
 		return text
 	return text.substr(0, 1).to_upper() + text.substr(1)
+
+
+# What the room calls a person, with what the source says they are where it says
+# more than a name: "Katana, a black panther" (ModuleSchemas.md §4, `appearance`).
+# The source states this as a model and never as a word - the original draws the
+# creature and the recreation cannot - so the one thing the author typed over the
+# blueprint that a player would have seen is said here instead.
+#	Where the room has no name for them at all, this is what it has to go on, so
+#	it stands alone rather than after a comma: "Something is here." would be the
+#	worse answer to a player looking at a panther.
+#	The name of a kind is lower case and a person's own name is not, so a list of
+#	people is joined as it stands and this is left as written (see _sentence).
+static func _named_with_what_they_are(person: Dictionary, shown: String) -> String:
+	var look = str(person.get("appearance", "")).strip_edges()
+	if look == "":
+		return shown
+	return look if shown == "" else "%s, %s" % [shown, look]
 
 
 # What a player is shown for a person: what the area typed over the blueprint,

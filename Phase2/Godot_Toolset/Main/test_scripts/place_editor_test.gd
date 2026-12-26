@@ -845,6 +845,8 @@ func _ready() -> void:
 		"which the module defines, so nothing is marked")
 	_check(person.form.placement_name.text == "Guard",
 		"and the name their placement carries over the definition")
+	_check(person.form.appearance_edit.text == "a black panther",
+		"and what the source says they look like, which a name does not say")
 	_check(person.form.conversation_picker["picker"].text == "guardtalk",
 		"and their conversation, picked from the document's")
 	_check(not person.form.conversation_picker["mark"].visible,
@@ -1046,6 +1048,7 @@ func _ready() -> void:
 	var walker = walker_panel.get_node("placement_editor") if walker_panel != null else null
 	_type(walker.form, "Tag", "Walker")
 	_pick(walker.form.creature_picker, "guardbody")
+	_type(walker.form, "Appearance", "a black panther")
 	_check(walker.has_draft(), "what was added and typed is a change the window holds")
 	_check(walker.keep_draft().empty(), "keeping it takes the person")
 	_check(held_space["provisions"][0]["contents"].size() == 2, "the container holds both things inside it")
@@ -1057,6 +1060,8 @@ func _ready() -> void:
 		"the second person placed from the creature picked")
 	_check(not held_space["occupants"][1].has("name"),
 		"with the words that were left blank absent rather than empty")
+	_check(str(held_space["occupants"][1].get("appearance", "")) == "a black panther",
+		"and what the author typed about how they look written on the record")
 	walker.close_now()
 	yield(get_tree(), "idle_frame")
 
@@ -1567,7 +1572,8 @@ func _placed_module() -> Dictionary:
 	var doc = _module()
 	doc["regions"][0]["locations"][0]["spaces"][0]["occupants"] = [
 		{"id": "Guard_01", "creature": "guardbody", "name": "Guard",
-			"conversation": "guardtalk", "provisions": [{"id": "sword", "quantity": 1}]}]
+			"appearance": "a black panther", "conversation": "guardtalk",
+			"provisions": [{"id": "sword", "quantity": 1}]}]
 	doc["regions"][0]["locations"][0]["spaces"][0]["provisions"] = [
 		{"id": "quiver", "note": "kept",
 			"contents": [{"id": "arrow", "quantity": 10}]}]

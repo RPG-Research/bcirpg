@@ -722,9 +722,15 @@ def read_area_contents(data):
         #read beside it for the same reason: what the author changed in the area
         #is the placement's, and a creature he placed as the palette ships it
         #carries its numbers on the blueprint instead (CREATURE_NUMBERS).
+        #Appearance_Type is read for the same reason the blueprint's own fields
+        #are: the model is the one thing NWN shows a player and never says, and
+        #the placement is where the author chose it - a creature he placed as the
+        #palette ships it takes the blueprint's, and one he changed in the area
+        #says so here (APPEARANCES, _person).
         "creatures": [pick(c, ("Tag", "FirstName", "Conversation",
                                "TemplateResRef"))
                       | numbers(c, CREATURE_NUMBERS)
+                      | numbers(c, ("Appearance_Type",))
                       | _creature_events(c)
                       | {"contents": contents(c)}
                       for c in items("Creature List")],
@@ -984,10 +990,15 @@ DOOR_WORDS = ("door", "gate", "hatch", "portcullis", "doorway")
 def _says_doorway(dialogues, contents, resref):
     """Whether the words the author wrote for an area name a way through it.
 
-    Which of an area's door objects is a door a player sees cannot be read
-    from the object: its Appearance is 0, so what it looks like comes from
-    genericdoors.2da, a table a module does not ship, and the toolset uses the
-    same objects for invisible transitions between areas. The prose does say -
+    Which of an area's door objects is a door a player sees cannot be read from
+    the module, and not from the object either. A door carries two appearance
+    fields, and the tables they index are the install's rather than the
+    module's: `Appearance` indexes doortypes.2da and `GenericType_New` indexes
+    genericdoors.2da. Read from the install they still do not settle it, because
+    the toolset uses the same objects for invisible transitions between areas -
+    the woods' `E9EXIT` is appearance 54, `FrstTranPly*TF`, VisibleModel 0, which
+    draws nothing at all, while `E9ENTER` beside it is appearance 8, `wallyDoor`,
+    which draws a forest door. The prose does say -
     Stephano tells a player to take "that door behind you", and nothing said
     in the scrub mentions a doorway at all - so the words are what is read.
     Every line of every conversation placed in the area counts, because a
@@ -1435,6 +1446,39 @@ def _container_slots(definitions, locations, report):
     report["container_slots"] = written
 
 
+# What a creature looks like, where this tool has to say it for the source.
+#
+# The source keeps it in one number - `Appearance_Type`, a row of appearance.2da
+# - and the model that row names is the whole of what a player sees of a
+# creature. The original shows it and never says it, the way it shows a doorway
+# or a chest, so a document that carries a creature as a name and a conversation
+# says nothing about the one thing the source states and the recreation cannot
+# draw. This table is where that is answered: the row the source names, and the
+# words for what it is.
+#
+# Keyed by the source's own numbering, the way NAMES is keyed by a resref, and
+# written onto the occupant as `appearance` (ModuleSchemas.md §4). The words are
+# this tool's and not the source's: the source's own words for a row are a StrRef
+# into NWN's dialog.tlk, which a conversion is not given, and the model itself is
+# not in the module either.
+#
+# A row belongs here when the room's own name for the creature does not already
+# say it. The converted module's Katana is the case: she stands in the great hall
+# placed from `nw_comfemale`, the stock commoner, and the author's placement sets
+# her appearance to 202 - Cat_Panther, where the blueprint it was placed from
+# says a human woman - so the room says "Katana, a black panther", and the one
+# thing the author typed over the blueprint that a player would have seen is said
+# rather than lost. The dog in the scrub and the seagull in the mushroom grove
+# are 176 and 292, and are left out on purpose: each is already named for what it
+# is, and a room line reading "Dog, a dog" would be this tool talking to hear
+# itself. Nothing is reported for a row that is not here, for the same reason
+# nwn_area_text.json reports nothing about an area it does not describe: a table
+# of what the tool has to say is not a reading of the source that could fail.
+APPEARANCES = {
+    202: "a black panther",     # appearance.2da 202, Cat_Panther
+}
+
+
 def _person(creature, name, conversation, by_resref, creature_by_resref, report):
     """Someone standing in a space, as the module document records them.
 
@@ -1462,6 +1506,12 @@ def _person(creature, name, conversation, by_resref, creature_by_resref, report)
     A person the author's own OnSpawn makes invisible is written as one who is not
     named among the people of the room they stand in (`hidden`), which is the
     whole of what the invisibility comes to in a document: see CREATURE_SCRIPTS.
+
+    What they look like is written the same way, as `appearance`, where this tool
+    has words for the model the placement names. Read off the placement and not
+    off the blueprint, because the appearance is the author's own where it is
+    stated at all: NWN's engine draws whatever the area chose, and a document
+    that draws nothing has only the source's number to go on (APPEARANCES).
     """
     person = {"id": str(creature.get("Tag") or "").strip()}
     resref = str(creature.get("TemplateResRef") or "").strip().lower()
@@ -1483,6 +1533,13 @@ def _person(creature, name, conversation, by_resref, creature_by_resref, report)
     # them, so it is written by the area loop that builds the space's arrivals.
     if _script_on_a_creature(creature.get("ScriptSpawn")).get("unseen"):
         person["hidden"] = True
+    # And what the source says this one looks like, where this tool has words for
+    # it (APPEARANCES). A creature with no tag has no id to be reported under and
+    # is not written as an occupant at all, so the words are not written either.
+    told = APPEARANCES.get(_a_number(creature, "Appearance_Type"))
+    if told and person["id"]:
+        person["appearance"] = told
+        report["appearances_told"][person["id"]] = told
     held = [_placement(thing, by_resref, report, True) for thing in creature.get("contents", [])]
     if held:
         person["provisions"] = held
@@ -3544,6 +3601,10 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # every script on a creature that nothing reads and that is not one of
         # NWN's own handlers - the report line that makes the next one visible.
         "lines_said_on_arrival": [], "creature_scripts_not_read": set(),
+        # What the source's own appearance says a creature is, where this tool
+        # has words for it (APPEARANCES): each occupant written with one, by the
+        # tag the module placed them under.
+        "appearances_told": {},
         # What a placed thing's own lock asked for, read off the placement rather
         # than off a script (_the_key_a_lock_asks_for): the locks this tool wrote
         # a condition for, the ones naming a key the module does not ship, and
@@ -5362,6 +5423,13 @@ def main(argv=None):
               "NWN's own handlers, so nothing they did is in the document: %d (%s)"
               % (len(report["creature_scripts_not_read"]),
                  ", ".join(sorted(report["creature_scripts_not_read"]))))
+    if report["appearances_told"]:
+        print("  people the source says more about than a name, its own appearance read "
+              "off the placement and put into words: %s"
+              % ", ".join("%s (%s)" % (identifier, report["appearances_told"][identifier])
+                          for identifier in sorted(report["appearances_told"])))
+        print("      a document cannot draw a creature, so the one thing NWN shows and "
+              "never says has to be said (APPEARANCES, ModuleSchemas.md §4)")
     if report["end_effects_with_nowhere_to_go"]:
         print("  conversations that can end in a space without ending there, so the "
               "end script has no home: %s"

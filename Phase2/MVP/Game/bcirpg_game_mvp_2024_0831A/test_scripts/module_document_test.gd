@@ -187,6 +187,27 @@ func _run() -> void:
 	_check(not untagged_read.ok and _mentions(untagged_read, ".occupants[0].id: missing"),
 		"a person with no tag to be known by is refused")
 
+	# What the source says a person looks like travels with them, where it says
+	# more than a name: NWN draws the model and never says it, so a record
+	# stating one is stating something a player is shown
+	# (ModuleSchemas.md §4, `appearance`).
+	var seen = base.duplicate(true)
+	seen["creatures"] = {"creature_definitions": [{"id": "nw_comfemale"}]}
+	_space_dict(seen, "Boat_000")["occupants"] = [{"id": "plotMirror",
+		"creature": "nw_comfemale", "name": "Katana", "appearance": "a black panther"}]
+	var seen_read = ModuleDocument.load_path(_write("seen.json", seen))
+	_check(seen_read.ok and _find_space(ModuleDocument.build_regions(seen_read.doc),
+		"Boat_000").occupants[0]["appearance"] == "a black panther",
+		"a person whose record says what they are is carried with it")
+
+	var blank_look = base.duplicate(true)
+	blank_look["creatures"] = {"creature_definitions": [{"id": "nw_comfemale"}]}
+	_space_dict(blank_look, "Boat_000")["occupants"] = [{"id": "plotMirror",
+		"creature": "nw_comfemale", "appearance": ""}]
+	var blank_look_read = ModuleDocument.load_path(_write("blank_look.json", blank_look))
+	_check(not blank_look_read.ok and _mentions(blank_look_read, ".occupants[0].appearance"),
+		"and a record that says something empty about them is refused")
+
 	var bad_words = base.duplicate(true)
 	bad_words["creatures"] = {"creature_definitions": [{"id": "nw_gypmale", "name": "Trinculo"}]}
 	var bad_words_read = ModuleDocument.load_path(_write("bad_words.json", bad_words))

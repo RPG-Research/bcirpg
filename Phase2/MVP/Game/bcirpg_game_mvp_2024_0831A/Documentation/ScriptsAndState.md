@@ -165,10 +165,11 @@ later pieces have something to act on. A space now carries two records beside it
   "occupants": [ { "id": "KingAlanso", "creature": "nw_noblmale", "name": "King",
                    "conversation": "fixed_alanso" },
                  { "id": "plotMirror", "creature": "nw_comfemale", "name": "Katana",
-                   "conversation": "fixed_katana" } ] }
+                   "appearance": "a black panther", "conversation": "fixed_katana" } ] }
 ```
 
-What a player reads for that space is the text above with `Here: King and Katana.` and `You can see:
+What a player reads for that space is the text above with `Here: King and Katana, a black panther.`
+and `You can see:
 a chest, a barrel, a chest, a heap of gold, a chest and some jars.` inserted where the module's own
 words used to say them — the people first, then the things, before the line about the ways on — which
 is what `ModuleText.space_text` builds from the two records. The text itself no longer says who or
@@ -189,9 +190,9 @@ The rules, and where each comes from:
   the character schema gives a character's starting kit: a holder, and what is held.
 - **Who is here is its own list**, because a person is a placement and not a definition:
   `occupants` says where someone stands, and what they *are* is in `creatures` beside `items`.
-  An occupant is `{id, creature, name?, conversation?, hidden?, provisions?}` — the tag the module
-  placed them under, the blueprint they were placed from, what a player is shown, the dialogue they
-  carry, whether the room says they are here, and what they hold.
+  An occupant is `{id, creature, name?, appearance?, conversation?, hidden?, provisions?}` — the tag
+  the module placed them under, the blueprint they were placed from, what a player is shown, what
+  they look like, the dialogue they carry, whether the room says they are here, and what they hold.
 - **A person may stand somewhere and not be named there.** `hidden` is a fact about the room's words
   and not about who is present: a room does not name a hidden person in either of its lines about the
   people in it — not the "Here: …" line and not the "… is here, and has nothing to say." line — and
@@ -207,6 +208,23 @@ The rules, and where each comes from:
   all — the half of it the author wrote himself — and the source's own `ariel_e9` makes her speak
   first: the woods gains the same guarded `StartConversation` the camp has for Sebastian, so a player
   is addressed before there is anything to see.
+- **A person may be shown as what they are, as well as named.** `appearance` is one line about what the
+  source says this one looks like, written where that is more than a name, and the room's own line reads
+  it: `Here: King and Katana, a black panther.` — the name, a comma, then the line. It is `plotMirror`
+  that put it there. The author placed her from `nw_comfemale`, the stock commoner, and set the
+  placement's own `Appearance_Type` to 202, so the figure a player sees standing in the great hall is a
+  black panther while the tag she answers to is `plotMirror` — and her talk calls the player "Two Legs"
+  ("What do you seek from me, Two Legs?"), a line that only makes sense from something on four of them. A
+  room that named her Katana and nothing more would have a player meet a woman. The words are the
+  converter's own and not the source's: the source keeps an appearance in one number, a row of
+  `appearance.2da`, whose model is not in the module and whose text is a line in NWN's shared table, so
+  `APPEARANCES` (`nwn_to_module.py`) is where the tool says what a row is — and it holds one row, because
+  a row belongs there only where the room's name does not already say it: the scrub's dog and the mushroom
+  grove's seagull are 176 and 292 and are left out, a line reading "Dog, a dog" being the tool talking to
+  hear itself. Nothing is reported for a row the table does not hold, a table of what the tool has to say
+  being no reading of the source that could fail. `ModuleSchemas.md` §4 states the field, the toolset's
+  place form edits it, and a document is refused in its own words when the line is there and is not a
+  non-empty string (`ModuleDocument._validate_occupant`).
 - **A person is defined as well as placed, and that section is new.** `items` can hold a
   definition nothing places — the castle key — and before the creatures section a person's could
   not, so the module's six own creature blueprints had nowhere to go. They have one now, and the

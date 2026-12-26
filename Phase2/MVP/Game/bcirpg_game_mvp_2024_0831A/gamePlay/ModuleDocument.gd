@@ -402,6 +402,12 @@ static func _validate_occupant(person, path: String, creature_ids: Dictionary,
 	# offered and a condition asking for them holds (ModuleText.here_lines).
 	if person.has("hidden") and typeof(person["hidden"]) != TYPE_BOOL:
 		errors.append(path + ".hidden: not a bool")
+	# What the source says they look like, where it says more than a name: the
+	# room names them by it, and a document that states it states something a
+	# player is shown (ModuleText.here_lines).
+	if person.has("appearance") and (typeof(person["appearance"]) != TYPE_STRING
+			or person["appearance"].strip_edges() == ""):
+		errors.append(path + ".appearance: not a non-empty string")
 	if person.has("conversation") and typeof(person["conversation"]) != TYPE_STRING:
 		errors.append(path + ".conversation: not a string")
 	if person.has("provisions"):

@@ -219,6 +219,7 @@ var item_picker = null
 var quantity_edit = null
 var takeable_check = null
 var hidden_check = null
+var appearance_edit = null
 # The ids a definition is picked from, as they were when the form was filled: what
 # the module defines under items and under creatures.
 var definition_ids = {"items": [], "creatures": []}
@@ -286,6 +287,7 @@ func clear() -> void:
 	quantity_edit = null
 	takeable_check = null
 	hidden_check = null
+	appearance_edit = null
 	definition_ids = {"items": [], "creatures": [], "conversations": []}
 	child_table = null
 	child_edit_button = null
@@ -1432,6 +1434,11 @@ func fill_placement(placement_kind: String, record: Dictionary, address: Diction
 		conversation_picker = _picker(row(self, "Conversation",
 			"The conversation this person carries, by the resref its spaces are named by"),
 			"conversations", _string_or(record, "conversation", ""))
+		appearance_edit = line(row(self, "Appearance",
+			"What the source says they look like, where that is more than a name"),
+			_string_or(record, "appearance", ""), "What the source says they look like")
+		appearance_edit.placeholder_text = "what the source says they look like"
+		appearance_edit.connect("text_changed", self, "_on_changed")
 		hidden_check = _hidden_row(bool(record.get("hidden", false)))
 		_placement_list_rows("Kit", "thing", "Something this person starts holding",
 			"Nothing carried yet - press Add thing to give them something",
@@ -1471,6 +1478,9 @@ func placement_edited() -> Dictionary:
 			fields["name"] = named
 		if conversation != "":
 			fields["conversation"] = conversation
+		var appearance = _typed(appearance_edit)
+		if appearance != "":
+			fields["appearance"] = appearance
 		if hidden_check != null and hidden_check.pressed:
 			fields["hidden"] = true
 	elif kind == "thing":

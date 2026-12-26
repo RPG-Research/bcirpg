@@ -169,6 +169,19 @@ func _run() -> void:
 		["Here: a sailor.", "A seagull is here, and has nothing to say."],
 		"and a kind that can be spoken to is named the way any other person is")
 
+	#What the source says a person is, where that is more than a name: NWN draws a
+	#creature and never says what it is, so the one thing the author chose that a
+	#player would have seen is written on the record and said here (nwn_to_module.py
+	#APPEARANCES, ModuleSchemas.md §4).
+	var katana = {"id": "plotMirror", "creature": "nw_comfemale", "name": "Katana",
+		"conversation": "fixed_katana", "appearance": "a black panther"}
+	_check(ModuleText.here_lines([katana], kinds) == ["Here: Katana, a black panther."],
+		"a person whose record says what they are is named, and then what they are")
+	var stray = {"id": "stray", "creature": "nw_comfemale", "appearance": "a black panther"}
+	_check(ModuleText.here_lines([stray], kinds) ==
+		["A black panther is here, and has nothing to say."],
+		"and where the record names them nothing, what they are is all the room has to go on")
+
 	#What a space holds is said the same way and from the same kind of records:
 	#the module places things rather than writing them into its prose, and a
 	#thing it has no name for is shown by the id of the definition it was placed
