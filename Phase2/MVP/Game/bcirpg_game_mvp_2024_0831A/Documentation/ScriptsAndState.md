@@ -791,6 +791,64 @@ to do, so the same work says how any of the rest is offered and where each of th
   **other branch of q9** is still there for a verb whose whole answer is one sentence and whose right
   outcome is to stay put — "The chest is locked." — which is what `_relocate_to`'s missing-place
   error already does with a line.
+- **What `bash` did in the original, and what it does here.** It is the one verb in this module whose
+  original meaning is not words at all: bash is an attack on the thing. The damage is what a weapon
+  and a Strength modifier would do to a creature, taken off the thing's `Hardness` first and its
+  `HP` after, and `Plot` 1 makes a thing immune however hard it is struck — the toolset's own rule
+  (*Aurora Toolset Manual* v1.06 §8.3.1 G, "bash it while it is not a plot"), which is what the
+  converter read as the verb. So the module offers `bash` on exactly the things whose placement
+  states `Plot` 0 — the eight containers, the stone door and the two orange trees, which are the
+  eleven placed things the document states a use on (`tracks` states none, and the four potions are
+  item definitions rather than placements) — and the placements that state 1, the tracks
+  among them, are offered nothing of the kind. The numbers are the source's own: every container (the
+  three chests, both loot bags, the gold heap, the barrel, the jars) states `HP` 15 with `Hardness`
+  5 — one loot bag's hardness is 0 — the two orange trees the same, and the doors `HP` 60 with
+  `Hardness` 8 (`nw_door_stone`) or 15 (`x3_door_stn001`, `x2_doormed2`).
+  Three things happen when the HP runs out, and this module means all three.
+  **It opens what it breaks.** A destroyed container drops everything it held on the ground where it
+  stood — the engine's own behaviour, and what the `BodyBag` column of `placeables.2da` is for, the
+  bag left behind. What is inside a container is not asked whether it is droppable; being in the
+  container is what counts. The dinner chest is the case that carries weight here: `Locked` 1,
+  `OpenLockDC` 18, `KeyName castleKey`, and `castleKey` is placed nowhere and given by no script, so
+  the author's own way to the Odd Journal inside it is to break the box. Bash is not scenery in this
+  module; it is the way past a dead end.
+  **It pays out, and only for a craftsman.** The scrub's `EXIT` door carries `OnDeath
+  x2_door_death`, which is `craft_drop_placeable()`: `GetLastKiller()` valid means a creature struck
+  it down rather than a script ending it, and then `craft_drop_items(oKiller)`. That drops nothing at
+  all unless the basher's *Craft Armor* or *Craft Weapon* rank is above 5 (`MIN_SKILL_LEVEL`), "to
+  prevent clutter for players who have no interest in the crafting system", and otherwise what the
+  object's own appearance says it holds: the door's is appearance 0, *Generic* in `doortypes.2da`,
+  and row 0 of `des_crft_drop.2da` reads `x2_it_cmat_iron` with `Door_Num` 1. So a bash by a
+  craftsman puts **one iron** on the floor where the door stood — a `craftbase` item, base item 112,
+  `Cost` 10 — and the wooden door types in that column read `x2_it_cmat_oakw` (oak) instead. It pays
+  for being bashed and not for being opened, and not for being unmade by anything but a creature: a
+  script's `DestroyObject` leaves `GetLastKiller()` invalid and drops nothing.
+  That iron is BioWare's rather than the author's — `nw_door_stone` ships with `OnDeath
+  x2_door_death` in the install, while the scrub's `ENTER` (`x2_doormed2`) and its `x3_door_stn001`
+  doors ship with none — and it is not the module's only iron. The great hall's five mirrors
+  (`x2_plc_mirror` four times, at `HP` 10 and `Hardness` 0, and `x2_plc_mirror_lg`) carry `OnDeath
+  x2_o2_dead`, which is the same `craft_drop_placeable()`, and their appearance rows read the same
+  `x2_it_cmat_iron`: cheaper iron, five times over, in one room. What lives only on creatures is
+  *leather* (`x2_it_cmat_leath`) — the injured animal in the scrub and the panther tagged
+  `plotMirror` — so in this module iron is only ever got by breaking something that was standing in
+  the world.
+  That makes the door the worst of the three bargains: `HP` 60 through `Hardness` 8 for one
+  component, against a mirror's 10 and 0 for the same one, and the dinner chest's break, which is
+  the only way to a thing nothing else reaches. The door states no `Plot`, so the original let a
+  player do it, and what it costs beyond the door is not something the data says — builders report
+  that a dead door still carries its transition, which is why flagging a door *plot* is how an
+  author protects one, but nothing here has tested it.
+  **It erases for nothing.** The two orange trees state `HP` 15, `Hardness` 5 and no `On*` script at
+  all: break one and there is nothing behind it and nothing dropped. Destruction with no trade, which
+  is all `Plot` 0 buys a tree.
+  What the recreation does instead is the verb without any of the meaning: it offers `bash` where the
+  converter's rule says to and answers with the game's own sentence — "You bash an orange tree.
+  Nothing happens." — the same #128 the bullet above ends on, `uses[]` being read for its words and
+  nothing else. The data for building the rest is here rather than a guess (`HP`, `Hardness`, `Plot`,
+  the thing's own `On*` handler, and what the placement holds), and the shape the source gives it is
+  one reading of one use: a bash that reaches the HP takes the placement away and puts what it held
+  on the floor, running that handler as it goes. Three dynamics under one verb, and the honest model
+  of them is one reading and not three.
 
 ## 6. What is not needed
 
