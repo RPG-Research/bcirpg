@@ -951,7 +951,9 @@ and not the space, four hits stepped and wrapped with the count, Escape leaving 
 row above the tree in the pane that takes the height left — 165
 checks; `main_menu_test` checks the row it now is — File, Edit, View, Tools, Help in that order,
 Edit's one item, Alt+E opening it, and Ctrl+F raising the tree and putting the cursor in its find
-field — 127 checks. The Regions row
+field — and the way out of a write the rules refuse: quitting and opening another module both ask
+whether to leave without the work rather than staying put, and the answer to leave takes the windows
+on the file with it unasked — 138 checks. The Regions row
 opens the new list; the XML editor is opened by Tools > Module Creation, until the canvas is ported
 and it is retired.
 

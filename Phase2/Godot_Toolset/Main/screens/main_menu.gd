@@ -166,6 +166,7 @@ onready var menu_row = get_node("MenuBar/MenuRow")
 onready var module_dialog = get_node("ModuleDialog")
 onready var notice_dialog = get_node("NoticeDialog")
 onready var about_dialog = get_node("AboutDialog")
+onready var leave_dialog = get_node("LeaveDialog")
 
 # The document reader and writer, for the new module the frame itself creates.
 var api = ItemDocument.new()
@@ -173,6 +174,12 @@ var api = ItemDocument.new()
 # are cleared when the window is closed, so either both are valid or neither is.
 var module_tree_window = null
 var module_tree = null
+
+# What the author was leaving when a write was refused and the question went up:
+# {"what": "quit"} or {"what": "open", "path": the module chosen}. A dictionary
+# rather than a callback, this Godot having no lambdas to hand one over in, and
+# empty while no question is up.
+var pending_leave = {}
 
 
 func _ready() -> void:
@@ -182,6 +189,10 @@ func _ready() -> void:
 	_follow_scale()
 	about_dialog.get_ok().text = "Close"
 	notice_dialog.get_ok().text = "Close"
+	# The one way out of a refused write: the asking button says what leaving
+	# costs, and the other one stays put. Its own text is set where the question
+	# is put, since quitting and opening another module are not the same word.
+	leave_dialog.get_cancel().text = "Stay"
 	_build_about_links()
 	CurrentModule.connect("module_changed", self, "_on_module_changed")
 	# Whether this menu is the app's own screen is asked once the frame turns,
@@ -243,7 +254,7 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(QUIT_ACTION):
 		get_tree().set_input_as_handled()
-		quit_if_clear()
+		quit_app()
 		return
 	if event.is_action_pressed(SAVE_ACTION):
 		get_tree().set_input_as_handled()
@@ -336,7 +347,7 @@ func _on_app_action(id: int) -> void:
 		ACTION_RELOAD:
 			_reload_module()
 		ACTION_QUIT:
-			quit_if_clear()
+			quit_app()
 		ACTION_VIEW_MODULE_TREE:
 			_show_module_tree()
 		ACTION_FIND:
@@ -467,11 +478,17 @@ func link_url(action: String) -> String:
 func _on_module_file_selected(path: String) -> void:
 	# The run's work is written before another module is chosen: the frame owns
 	# the sessions, so this is where the "save when a module changes" rule lives
-	# (ItemSession.flush). A refusal keeps the author where the work is.
-	if not _flush_sessions():
-		return
+	# (ItemSession.flush). A refusal is put to the author as a question, and only
+	# a "stay" keeps them where the work is - nothing the rules refuse is written
+	# either way.
 	if module_dialog.mode == FileDialog.MODE_SAVE_FILE:
+		# A new module leaves no file behind it: the author's own is still the one
+		# they are in, so a refusal here is a notice rather than a way out.
+		if not _flush_sessions():
+			return
 		_new_module(path)
+		return
+	if not _flush_sessions({"what": "open", "path": path}):
 		return
 	if not _close_module_windows():
 		return
@@ -479,6 +496,7 @@ func _on_module_file_selected(path: String) -> void:
 
 
 #FUNCTION: Close the windows open on the module being left
+#Params: whether they are asked first
 #Returns: whether every one of them went
 #Notes: A window on a file is a window on the module the app is working on, so
 #	another module chosen closes them: what they held is in the tree the flush
@@ -486,30 +504,80 @@ func _on_module_file_selected(path: String) -> void:
 #	current. The module tree is the frame's own window and stays: it follows the
 #	module in place rather than being stacked per module. A window that still
 #	refuses - a place window holding a draft, say - is where the author stays,
-#	and the module is not changed.
-func _close_module_windows() -> bool:
+#	and the module is not changed. The asking is what a window's own keep-changes
+#	question is (request_close); it is skipped when the author has already
+#	answered the frame's question about the same work, since asking again would
+#	put the same refusal back in front of them one window at a time.
+func _close_module_windows(asking := true) -> bool:
 	for child in get_children():
 		if not (child is Control) or child == module_tree_window:
 			continue
-		if child.has_method("request_close") and not child.request_close():
+		if not child.has_method("request_close"):
+			continue
+		if not asking:
+			child.queue_free()
+			continue
+		if not child.request_close():
 			return false
 	return true
 
 
 #FUNCTION: Write what the run holds
+#Params: the transition the write is for, if one is being made
 #Returns: whether everything was written
 #Notes: Every node window's typing is merged into its tree, then each held session
-#	with changes is written (ItemSession.flush). A refusal is said in a notice and
-#	the transition is not made, so the windows and their work are still there to
-#	be fixed with an explicit Save. Only a problem this run's edit made refuses
-#	it: a fault the file already had is reported, not a reason to be unable to
-#	leave the module.
-func _flush_sessions() -> bool:
+#	with changes is written (ItemSession.flush). Only a problem this run's edit made
+#	refuses it: a fault the file already had is reported, not a reason to be unable
+#	to leave the module. A transition is not made on its own account - the author is
+#	asked (see _ask_to_leave), and may leave without the work - while a write with
+#	nothing being left behind it (File > New module) is only said: the windows and
+#	their work are still there to be fixed with an explicit Save, and quitting is
+#	still a way out of it.
+func _flush_sessions(what := {}) -> bool:
 	var problems = ItemSession.flush(self)
 	if problems.empty():
 		return true
-	notice("Some work could not be saved:\n" + str(problems[0]), "Not saved")
+	if what.empty():
+		notice("Some work could not be saved:\n" + str(problems[0]), "Not saved")
+		return false
+	_ask_to_leave(problems, what)
 	return false
+
+
+#FUNCTION: Ask whether to leave without the work
+#Params: the problems the write came back with, and what is being left
+#Notes: The door out of a refused write. The author is told what could not be
+#	saved, in the words the write used, and what leaving costs; the two answers
+#	are to go anyway (a detail of a ConfirmationDialog, whose ok button is what
+#	was confirmed) and to stay, which leaves everything exactly as it was. What
+#	the question was asked about is kept (pending_leave), because the answer
+#	comes back to the frame rather than to this call.
+func _ask_to_leave(problems: Array, what: Dictionary) -> void:
+	pending_leave = what
+	var quitting = str(what.get("what", "")) == "quit"
+	leave_dialog.window_title = "Not saved"
+	leave_dialog.dialog_text = ("Some work could not be saved:\n\n%s\n\n%s discards it, and the "
+		+ "file keeps what is already on disk.") % [
+			PoolStringArray(problems).join("\n"),
+			"Quitting now" if quitting else "Opening another module now"]
+	leave_dialog.get_ok().text = "Quit without saving" if quitting else "Leave without saving"
+	leave_dialog.popup_centered(_dialog_size())
+
+
+#FUNCTION: The author will leave without the work
+#Notes: What the question's ok button comes to. Quitting ends the app; opening
+#	another module puts the windows on the file being left away unasked - they
+#	hold the work the author has just agreed to lose - and makes the chosen
+#	module current. Nothing is written here: what the write refused stays refused.
+func _on_leave_confirmed() -> void:
+	var what = pending_leave
+	pending_leave = {}
+	match str(what.get("what", "")):
+		"quit":
+			_quit_now()
+		"open":
+			_close_module_windows(false)
+			CurrentModule.open(str(what.get("path", "")))
 
 
 #FUNCTION: Save the module
@@ -760,25 +828,38 @@ func _dialog_size() -> Vector2:
 
 func _notification(what: int) -> void:
 	if what == MainLoop.NOTIFICATION_WM_QUIT_REQUEST:
-		quit_if_clear()
+		quit_app()
+
+
+# The run's work is written first, as choosing another module does: leaving the
+# app is one of the two points its sessions are flushed at. Once written, the
+# editor windows have nothing to ask about and close; a window still holding a
+# draft of its own - a place window, say - still asks. A write the rules refuse
+# does not hold the author in the app: they are asked whether to leave without it
+# (_ask_to_leave), and only a "stay" keeps them here, with the work still in hand.
+# The app's own Quit runs this without a window-manager request - the menu item,
+# the accelerator and Ctrl+Q all come here - so the window's place is remembered
+# here too, not only when the window manager asks.
+func quit_app() -> void:
+	if not _flush_sessions({"what": "quit"}):
+		return
+	_finish_quit()
 
 
 # Each open panel is asked to close. One that refuses has put up its own
 # question, so the app stays to let it be answered; closing again after that
 # runs this once more, over whatever windows are left.
-# The app's own Quit runs this without a window-manager request - the menu
-# item, the accelerator and Ctrl+Q all come here - so the window's place is
-# remembered here too, not only when the window manager asks.
-# The run's work is written first, as choosing another module does: leaving the
-# app is one of the two points its sessions are flushed at. Once written, the
-# editor windows have nothing to ask about and close; a window still holding a
-# draft of its own - a place window, say - still asks.
-func quit_if_clear() -> void:
-	if not _flush_sessions():
-		return
+func _finish_quit() -> void:
 	for child in get_children():
 		if child is Control and child.has_method("request_close"):
 			if not child.request_close():
 				return
+	_quit_now()
+
+
+# The last of it, and the door both quit paths end at: the window's place is kept
+# and the app goes. It is reached without the windows being asked when the author
+# has already answered the frame's own question about the same work.
+func _quit_now() -> void:
 	Settings.save_window()
 	get_tree().quit()

@@ -383,7 +383,7 @@ func _ready() -> void:
 	menu.add_child(quit_panel)
 	var quit_content = RefusingContent.new()
 	quit_panel.add_child(quit_content)
-	menu.quit_if_clear()
+	menu.quit_app()
 	_check(menu.is_inside_tree() and quit_panel.is_inside_tree(), "a window holding work keeps the app open")
 
 	# A press brings the window it lands on to the front, wherever on it the

@@ -372,6 +372,55 @@ func _ready() -> void:
 	content.may_close = true
 	work.queue_free()
 
+	# A write the rules refuse does not hold the author in the app. The refusal is
+	# put to them as a question whose two answers are to leave without the work and
+	# to stay, and staying leaves everything exactly as it was - the file included.
+	# Only a problem this run's edit made refuses the write at all, so the fault is
+	# put in the tree after the file was read (ItemSession.flush).
+	var faulty_path = home + "/Faulty.json"
+	_write(faulty_path, JSON.print(ItemDocument.new().empty_document(), "  "))
+	var faulty = ItemSession.new()
+	_check(faulty.open(faulty_path), "a module opens into a session for the frame's own write")
+	faulty.doc["items"] = {"item_definitions": [
+		{"id": "gem", "name": {"default": "Gem"},
+			"aspects": {"container": {"slots": "four"}}}]}
+	ItemSession.hold(menu, faulty)
+	var faulty_as_written = _read(faulty_path)
+	menu.quit_app()
+	_check(menu.is_inside_tree(), "a write the rules refuse leaves the app standing")
+	_check(menu.leave_dialog.visible, "and puts the question up rather than saying no")
+	_check(menu.leave_dialog.get_ok().text == "Quit without saving" and
+		menu.leave_dialog.get_cancel().text == "Stay",
+		"offering to leave without the work, or to stay")
+	_check(menu.leave_dialog.dialog_text.find("container.slots") >= 0 and
+		menu.leave_dialog.dialog_text.find("discards it") >= 0,
+		"naming what could not be saved and what leaving costs: " +
+			menu.leave_dialog.dialog_text.replace("\n", " "))
+	menu.leave_dialog.hide()
+	_check(menu.is_inside_tree() and _read(faulty_path) == faulty_as_written,
+		"and staying leaves the file as the write left it")
+
+	# The same question one menu item over, and this one driven to the end: opening
+	# another module is the other way out of a refused write, and the answer to it
+	# is to go. The windows on the file being left go with it, unasked - the author
+	# has just been told their work is lost, so asking window by window would only
+	# put the same refusal back in front of them. (What the quit question's ok
+	# button comes to cannot be driven from in here: it ends at get_tree().quit(),
+	# which would end this run with its summary unprinted. It is the same two lines
+	# the module change makes, reached from `_on_leave_confirmed`.)
+	view_items.emit_signal("id_pressed", menu.ACTION_VIEW_ITEMS)
+	_check(_count_scene(menu, ITEMS_SCENE) == 1, "a window is open on the file being left")
+	menu._on_module_file_selected(module)
+	_check(CurrentModule.path != module and menu.leave_dialog.visible,
+		"opening another module while the write is refused asks the same question")
+	_check(menu.leave_dialog.get_ok().text == "Leave without saving",
+		"which says what that costs instead")
+	menu.leave_dialog.get_ok().emit_signal("pressed")
+	yield(get_tree(), "idle_frame")
+	_check(CurrentModule.path == module, "and leaving without the work opens the chosen module")
+	_check(_count_scene(menu, ITEMS_SCENE) == 0,
+		"with the windows on the file it left put away unasked")
+
 	# About says what the app is, and what it runs on. It does not say which module
 	# is open: that is a thing to look up, not to keep in front of whoever is
 	# editing, and a module path would have been most of the text.
@@ -635,6 +684,16 @@ func _write(path: String, text: String) -> void:
 	file.open(path, File.WRITE)
 	file.store_string(text)
 	file.close()
+
+
+func _read(path: String) -> String:
+	var file = File.new()
+	if not file.file_exists(path):
+		return ""
+	file.open(path, File.READ)
+	var text = file.get_as_text()
+	file.close()
+	return text
 
 
 # How many windows in the host show a scene, counted the way WindowOpener finds
