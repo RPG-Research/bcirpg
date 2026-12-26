@@ -30,7 +30,9 @@ What it maps
                                           nothing starts goes to "Unplaced
                                           conversations"
     a DLG Entry (an NPC line)             an entry of the definition: text = the
-                                          line, action ShowText
+                                          line, and no action unless the line's
+                                          own script did something (the game shows
+                                          a line stating none, as ShowText does)
     a DLG Reply (a player choice)         an option on the entry; its label is the
                                           reply text, its goto the entry the reply
                                           leads to
@@ -1373,7 +1375,16 @@ NAMES = {
     # placement of them, and `Plot` with it, so they are used and not bashed.
     # What use of them says is WORDS', further down.
     "nw_door_stone": "a stone door",
-    "x3_plc_treem017": "a tree",
+    # What the stock appearance behind the resref is: appearances 547 and 546 are
+    # "Tree, Orange, Medium" and "Tree, Orange, Large" in placeables.2da, so the
+    # trees ccady saw standing in Caliban's ground and in the scrub are both
+    # orange trees - the fruit Caliban asks about and names in his own script
+    # (calibanfruitpath), and the tree whose conversation is read as words about
+    # it (SPOKEN_AS_WORDS). A tree of either resref becomes a definition only
+    # where the author wrote about that placement, so each name is read in the
+    # one room whose tree the author made something of.
+    "x3_plc_treem017": "an orange tree",
+    "x3_plc_treel017": "an orange tree",
     "tracks": "tracks",
     # Blueprints the module ships, named by the resref's own word.
     "castlekey": "a castle key",
@@ -1480,6 +1491,28 @@ WORDS = {
 # the words about the tracks themselves, which is what the author's scene says
 # and what WORDS keeps for it.
 READ_AS_WORDS = {"tracks": "use"}
+
+
+# A thing the author gave a conversation to, where that conversation is the whole
+# of what he wrote about it - keyed by the resref the thing was placed from, and
+# its value the conversation the thing carries.
+#
+# A placeable's `Conversation` box is the talk a player has with it, and a talk
+# begins where an event on the thing begins it: nothing in this module begins
+# one, so a box like this says nothing to anybody, and the run names every one it
+# left behind. Where the conversation in it is a single line with no replies and
+# no script behind it - the tree asks its question and the engine closes the
+# dialogue - there is no talk in the box at all, only something the author wrote
+# about the thing; and a thing's own words are its description, which is what a
+# room offers a player who looks at it. That is READ_AS_WORDS' argument one box
+# over, and the words are read out of the source's own conversation rather than
+# written here.
+#
+# The scrub's orange tree is the whole of it: appearance 546 is "Tree, Orange,
+# Large", and Caliban's ground's own orange tree carries its sentence as a
+# Description - the author wrote about these two trees in the same voice, once in
+# each box.
+SPOKEN_AS_WORDS = {"x3_plc_treel017": "p1_f7_fruit_tree"}
 
 
 # What a thing is asked to do because of the kind of thing it is, where the
@@ -2194,6 +2227,72 @@ def _words_from_the_table(definitions, report):
             report["words_from_the_table"].add("%s/%s" % (identifier, verb))
 
 
+def _the_words_a_thing_speaks(contents, dialogues, report):
+    """Read a thing's own conversation as words about the thing (SPOKEN_AS_WORDS).
+
+    The line is copied onto the placement that carries it - the one whose own
+    `Conversation` box names this conversation, which is the fact the source
+    states and the only thing that tells one orange tree from another - and every
+    rule after this one follows from there: a thing the author wrote words about
+    is a thing a space holds (_held_in_a_space), and the words are the
+    definition's, and so the kind's. Nothing is written here that the source does
+    not say - the words are the author's own line, and the box is on the
+    placement he put it on.
+
+    Returns the conversations it read, so that a line read this way stands in one
+    place: a conversation whose only line is now the thing's description is not
+    also written out as a conversation nothing can reach.
+
+    A conversation that is more than that is left alone and named in the report.
+    A talk with replies in it, or with a script behind it, is a talk, and turning
+    one into a description would be this tool writing the author's scene for him.
+    So is a placement that states a description of its own, and a conversation no
+    placement's box names: one sentence of the author's is not replaced by
+    another, and a line nothing carries stands nowhere.
+    """
+    read = set()
+    for resref, convo in sorted(SPOKEN_AS_WORDS.items()):
+        said = dialogues.get(convo) or {}
+        entries = said.get("entries") or []
+        line = str(entries[0].get("text") or "").strip() if len(entries) == 1 else ""
+        alone = bool(line) and not said.get("replies") and not said.get("end_scripts")\
+            and len(said.get("starting") or []) == 1\
+            and not [s for s in said.get("starting_scripts") or [] if str(s).strip()]\
+            and not str(entries[0].get("script") or "").strip()
+        if not alone:
+            report["spoken_as_words_refused"].append(
+                "%s: %s is not one line with nothing behind it" % (resref, convo))
+            continue
+        #Read placement by placement, and by the box rather than by the resref:
+        #the module places this tree five times over four areas - Caliban's ground
+        #and the camp among them - and the author wrote his one line on the one in
+        #the scrub. Matching the resref would put that line on every orange tree a
+        #space holds, which is a description of the kind and not of the placement
+        #the box sits on.
+        carried = False
+        for area in sorted(contents):
+            for thing in contents[area].get("placeables", []):
+                if str(thing.get("Conversation") or "").strip().lower() != convo.lower():
+                    continue
+                carried = True
+                #A placement that already states its own Description has the
+                #author's words on it already, and those are the ones a player
+                #reads: one sentence of his is not replaced by another.
+                if str(thing.get("Description") or "").strip():
+                    report["spoken_as_words_refused"].append(
+                        "%s in %s: the placement states its own description, so its "
+                        "`Conversation` was left as the talk it is" % (resref, area))
+                    continue
+                thing["Description"] = line
+                read.add(convo)
+                report["words_a_thing_speaks"].append(
+                    '%s on %s in %s: "%s"' % (convo, resref, area, line))
+        if not carried:
+            report["spoken_as_words_refused"].append(
+                "%s: nothing carries %s, so its line stands nowhere" % (resref, convo))
+    return read
+
+
 def _catalogue(blueprints, contents, report):
     """The module's item definitions, as the items subschema states one.
 
@@ -2875,17 +2974,16 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
 
     What the conversation's scripts did is carried on the entry they ran on
     (CONVERSATION_SCRIPTS): an entry whose script set a flag takes the SetFlag
-    action in place of the ShowText that does nothing but show it, an entry a
-    leaving script takes the person out of takes the MovePerson action, and an
-    entry a reply's own line takes them out of takes it too, that entry being
-    the one the reply leads on to. A line that killed the person rather than
-    walking them off takes KillPerson, which is what the ending's own
-    MovePerson would otherwise have said on that one entry, and a line that
-    wounded the player takes DamagePlayer for what it took. A line a script
-    sends somebody from takes a MovePerson of its own for where they went, after
-    whatever else the line did: an entry states a list of actions and not one,
-    so a line that sets a flag and sends somebody off says both, in the order
-    the script did them (p1d0seb_telenpc).
+    action, an entry a leaving script takes the person out of takes the
+    MovePerson action, and an entry a reply's own line takes them out of takes
+    it too, that entry being the one the reply leads on to. A line that killed
+    the person rather than walking them off takes KillPerson, which is what the
+    ending's own MovePerson would otherwise have said on that one entry, and a
+    line that wounded the player takes DamagePlayer for what it took. A line a
+    script sends somebody from takes a MovePerson of its own for where they
+    went, after whatever else the line did: an entry states a list of actions
+    and not one, so a line that sets a flag and sends somebody off says both, in
+    the order the script did them (p1d0seb_telenpc).
     A script read as showing something - a fight the original played out in the
     world, somebody walking off - gets an entry of its own between the reply and
     where that reply leads, since what a player saw is not an effect a document
@@ -2942,8 +3040,7 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
         if onward:
             answer["goto"] = onward
         narration.append({
-            "id": identifier, "actions": [{"action": "ShowText", "action_params": []}],
-            "text": told, "options": [answer],
+            "id": identifier, "text": told, "options": [answer],
         })
         report["shown_from_the_table"].add(script)
         return identifier
@@ -3055,11 +3152,11 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
         record = {"id": entry_id(i), "actions": [], "text": text, "options": options}
         # What the conversation's own scripts do, read out of the name of each
         # (CONVERSATION_SCRIPTS). A script that set a flag ran as the line was
-        # spoken, and the entry is the line: SetFlag shows its entry the way
-        # ShowText does, so it stands where ShowText would rather than beside it
-        # - and everything else the line does is an action of its own after it,
-        # because a line that sets a flag and sends somebody off is one line
-        # doing two things and the list is what says so.
+        # spoken, and the entry is the line: showing the entry is not an action
+        # of its own, so the flag stands alone rather than beside anything - and
+        # everything else the line does is an action after it, because a line
+        # that sets a flag and sends somebody off is one line doing two things
+        # and the list is what says so.
         sets = the_flag_an_entry_sets(entry)
         wound = the_wound_an_entry_deals(entry)
         # A line whose own script kills the person the conversation is with is a
@@ -3120,11 +3217,6 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
                 {"action": "GiveThing", "action_params": [str(given)]})
             report["given_by_the_words"].append(
                 "%s: %s given on entry e%02d" % (resref, given, i))
-        if not record["actions"]:
-            # A line that does nothing but say its words: ShowText, which is what
-            # the reader takes a record stating no action at all to mean
-            # (ModuleDocument._build_entry_space).
-            record["actions"].append({"action": "ShowText", "action_params": []})
         entries.append(record)
 
     # The entries that show what a reply's script did, after the lines they are
@@ -3168,6 +3260,18 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
 
     report["unreachable_entries"] += sum(
         1 for i in range(len(dialogue["entries"])) if i not in reached)
+
+    # A line that does nothing but say its words states no action at all: the game
+    # reads a record stating none as ShowText, which does nothing but show the
+    # entry, and its words are the entry's own `text` (ModuleDocument.
+    # _build_entry_space). So the list is dropped where it came out empty rather
+    # than written as one action saying nothing - a row an author would read as an
+    # effect of the line. Done last, because what a line does is added to it in
+    # more than one place: the reply that leads to it may move somebody after the
+    # line itself was built (the move added below).
+    for record in entries:
+        if not record.get("actions"):
+            record.pop("actions", None)
 
     return {"id": resref, "entries": entries}
 
@@ -3217,6 +3321,11 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # the module's own notes say is the tool's.
         "given_by_the_words": [], "conversations_placed_by_the_words": set(),
         "placed_by_the_words_nowhere": [],
+        # What a thing's own conversation said about it, where the box held one
+        # line and no talk at all (SPOKEN_AS_WORDS): the words read as the thing's
+        # own description, and any conversation this tool was told to read that
+        # way and found to be a talk instead.
+        "words_a_thing_speaks": [], "spoken_as_words_refused": [],
         "flags_from_the_source": {},
         "people_leaving_by_script": set(), "people_leaving_unwired": set(),
         # What the conversations' scripts did that is neither a flag nor a
@@ -3367,6 +3476,12 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                 tag = obj.get("Tag")
                 if tag:
                     tag_owner.setdefault(tag, resref)
+
+    # A conversation the author left on a thing, where its line is the whole of
+    # what he wrote about it: read as the thing's own words, which is what makes
+    # the thing one a space holds (SPOKEN_AS_WORDS). Read before the catalogue,
+    # since the words a placement carries are the definition's.
+    spoken_as_words = _the_words_a_thing_speaks(contents, dialogues, report)
 
     # The items subschema: what the module's own blueprints define, plus the
     # containers it places and ships no blueprint for. Every placement in an area
@@ -3654,6 +3769,12 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             convo = _object_conversation(obj, dialogues)
             if not convo or convo in offered:
                 continue
+            if convo in spoken_as_words:
+                # Its box held one line and nothing else, so the line is the
+                # thing's own words now and the tree is offered by looking at it
+                # (_the_words_a_thing_speaks). There is no talk here to report as
+                # one nothing starts.
+                continue
             if not _starts_its_conversation(obj):
                 report["conversations_nothing_starts"].append(
                     "%s on %s in %s" % (convo, str(obj.get("Tag") or "a thing"), loc_name))
@@ -3898,6 +4019,11 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                 carrier.setdefault(convo, tag)
     conversation_definitions = []
     for resref in sorted(dialogues):
+        if resref in spoken_as_words:
+            # Its one line is a thing's description now, and nothing names it as
+            # a conversation any more: kept as one, it would be prose in the file
+            # and nowhere in the play.
+            continue
         _record_scripts(dialogues[resref], report)
         conversation_definitions.append(_conversation_definition(
             dialogues[resref], resref, report, carrier.get(resref, "")))
@@ -3929,7 +4055,8 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     # original starts it from a script, which a module document cannot express.
     # Keep it rather than drop the text, in a place that says so and is reached
     # from the entry area.
-    unplaced = [r for r in sorted(dialogues) if r not in placed]
+    unplaced = [r for r in sorted(dialogues)
+                if r not in placed and r not in spoken_as_words]
     report["unplaced_conversations"] = unplaced
     if unplaced:
         u_name = "Unplaced conversations"
@@ -3951,7 +4078,7 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
              "actions": [{"action": "ShowText", "action_params": []}],
              "text": "The module holds these conversations, but nothing in it "
                      "starts them: the original opens one from a script, and a "
-                     "thing that carries one - a door, a tree - speaks it only "
+                     "thing that carries one speaks it only "
                      "where an event on the thing does. They are kept here so "
                      "the text is not lost.",
              "options": u_options},
@@ -4025,6 +4152,13 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             "that opens it: %s. The lock is the placement's own field and not a script, "
             "but that a lock becomes a condition on a use is this tool's reading." %
             "; ".join(sorted(report["locks_from_the_source"])))
+    if report["words_a_thing_speaks"]:
+        notes_of_the_tool.append(
+            "A line the author wrote in a thing's `Conversation` box, where that "
+            "conversation is the one line and nothing starts it, stands here as the "
+            "thing's own words: %s. The words are his and are read from the source; "
+            "that a box meant for a talk becomes the thing's description is this "
+            "tool's reading." % "; ".join(report["words_a_thing_speaks"]))
 
     doc = {
         "version": "module-schema-draft-1",
@@ -5049,6 +5183,18 @@ def main(argv=None):
         print("      those words are the definition's description - its own words, where a "
               "thing says something about itself (ScriptsAndState.md §5) - and the box the "
               "source offered it under says nothing else here (READ_AS_WORDS)")
+    if report["words_a_thing_speaks"]:
+        for said in report["words_a_thing_speaks"]:
+            print("  a conversation read as words about the thing that carries it, the "
+                  "source's box holding no talk: %s" % said)
+        print("      one line with no replies and no script behind it is the author "
+              "writing about the thing rather than talking with it, and a thing's own "
+              "words are its description - what a room offers a player who looks at it "
+              "(SPOKEN_AS_WORDS)")
+    if report["spoken_as_words_refused"]:
+        print("  conversations this tool was told to read as words about a thing and "
+              "found to be a talk instead, so left where they are: %s"
+              % "; ".join(report["spoken_as_words_refused"]))
     if report["verbs_two_ways"]:
         print("  things placed more than once whose placements offer different verbs, so "
               "defined with none rather than one of them: %s"

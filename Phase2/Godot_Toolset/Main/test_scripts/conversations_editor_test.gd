@@ -245,6 +245,11 @@ func _ready() -> void:
 	_check(watch.reply_rows.size() == 1, "an added entry opens with one reply")
 	_check(str(watch.reply_rows[0]["label"].text) == "Farewell.",
 		"the way out every new entry is given: " + str(watch.reply_rows[0]["label"].text))
+	_check(watch.action_rows.empty()
+		and not Conversations.entry(session.doc, "watchtalk", "e02").has("actions"),
+		"an entry that does nothing but say its words states no action at all - the "
+		+ "game reading a line stating none as ShowText, and the file saying nothing "
+		+ "where nothing happens")
 	watch._on_add_reply()
 	_check(watch.reply_rows.size() == 2, "Add reply puts a row on the entry")
 	watch.reply_rows[1]["label"].text = "Go on."
@@ -294,6 +299,14 @@ func _ready() -> void:
 	_check(str(new_entry["options"][0].get("label", "")) == "Farewell."
 		and str(new_entry["options"][1].get("goto", "")) == "e00",
 		"with the replies in the order they were offered and the destination they were given")
+	watch._on_remove_action(watch.action_rows[0])
+	_check(watch.keep_draft().empty(), "the last action row taken out is kept")
+	new_entry = Conversations.entry(session.doc, "watchtalk", "e02")
+	_check(not new_entry.has("actions") and not new_entry.has("action"),
+		"leaving the entry stating no action at all rather than an empty list: "
+		+ str(new_entry.keys()))
+	_check(editor.session.conversations_api.errors(session.doc).empty(),
+		"which the section still reads as valid")
 
 	# Remove entry takes it out, and a reply that led to it goes with it.
 	watch.entries_table.get_root().get_children().select(0)

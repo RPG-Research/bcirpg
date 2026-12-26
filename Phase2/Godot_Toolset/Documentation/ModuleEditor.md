@@ -418,8 +418,12 @@ reading (the converter's `<location-slug>__<resref>_eNN` entry ids, each entry s
 fields are therefore picked from the conversations the document holds rather than typed, and each
 picker carries a small **Open** button that follows the reference to the conversation window
 (`screens/conversations_editor/conversation_editor.gd`), where its entries and replies are typed
-and followed. A name no record answers — a file written by hand, or one whose choices have not
-caught up — is kept and marked "not in the module", with Open disabled, rather than rewritten;
+and followed. An entry's `actions` are stated only where the line does something: a line that does
+nothing but say its words is the game's `ShowText`, which is not an action of the line and is not
+written out, so most of a converted module's entries have no action row and none is invented for
+them (ModuleSchemas.md §3). A name no record answers — a file written by hand, or one whose
+choices have not caught up — is kept and marked "not in the module", with Open disabled,
+rather than rewritten;
 the items side's save gate refuses it, while a load tolerates it so the file can be opened and
 fixed, and the regions side reports a placement's dangling name as a warning rather than a
 refusal, because the game's validator reads the field as a string and asks it for prose
@@ -754,8 +758,9 @@ than repairing one:
 - a `conversations_test` for the section's reader and its owner (`middleware/module/
   Conversations.gd`, `ConversationsDocument.gd`): the resrefs in document order and each once,
   a definition's entries and where its first entry sits, the name the game plays an entry space
-  under built from the resref and the entry's own id, a conversation created with one entry and
-  one way out, renamed with every reference to the record — a space's choice, a person, the
+  under built from the resref and the entry's own id, a conversation created with one entry, one
+  way out and no action at all (the section's made record being a valid one), renamed with every
+  reference to the record — a space's choice, a person, the
   creature definition behind them — following the name while its entries' ids, the reply gotos
   and the choices' `entry` fields are left as they were, and removed only where nothing still
   names it; an entry list written through `set_entries` and refused where it names an entry a
@@ -775,7 +780,9 @@ than repairing one:
   entries' ids, the replies' gotos and the choice's `entry` are left as they were, and Remove
   refused while something still names the record; the conversation window
   filling its form from an entry, keeping what is typed into the tree (`set_entries`) rather than
-  the file, adding and removing entries and replies, refusing a reply that leads nowhere,
+  the file, adding and removing entries and replies, an entry that does nothing but say its words
+  stating no action at all and the last action row taken out leaving it that way, refusing a reply
+  that leads nowhere,
   following a rename onto its own key and title, and closing when the record is taken away under
   it; and the list's Save writing the entries its conversation windows held, asking before
   closing with them, and refusing a file whose conversations are broken;

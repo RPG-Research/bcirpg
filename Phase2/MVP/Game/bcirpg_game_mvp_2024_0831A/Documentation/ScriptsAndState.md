@@ -118,6 +118,13 @@ brings nothing back. The other four are the same mechanism over the engine's own
 sized to the party by `DifficultyIndex` into NWN's `encdifficulty.2da`, which is data this module
 does not carry.
 
+One of the five has since been met in the original: the southern woods' encounter fired for ccady on
+2026-12-25, and the elemental it spawned killed the player outright — a water one, the group's list
+being the four elements at three sizes, with `RecCreatures` 1 drawing a single creature from it. So
+these arrivals are not all scenery. An encounter can end a playthrough, and no room in the recreation
+can: the game has one fight of its own, and that one is a space a module action opens rather than
+something that comes at the player.
+
 The source's one other way of putting someone somewhere is a script that creates them, and the
 module ships exactly one: `p1d10_trigger`, whose own header says "OnEnter: this should spawn the
 Sebastian NPC at waypoint. He will then progress to player, and when close, commence dialogue."
@@ -190,10 +197,16 @@ The rules, and where each comes from:
   people in it — not the "Here: …" line and not the "… is here, and has nothing to say." line — and
   everything else about them stands, so their talk is still offered and a condition asking for them by
   `occupant` still holds. It is `ariel_e9stealth` that put it there: ARIEL_E9's spawn script applies a
-  permanent `EffectInvisibility(INVISIBILITY_TYPE_NORMAL)`, so she stands in The woods and the room
-  says nothing about her, and the source's own `ariel_e9` makes her speak first — the woods gains the
-  same guarded `StartConversation` the camp has for Sebastian, and she is heard before she is seen. The
-  one line that does name her is a `Speak` of her own, because what was said was said (§11).
+  permanent `EffectInvisibility(INVISIBILITY_TYPE_NORMAL)`. The engine draws that as a ghost rather
+  than as nothing — a player of the original found a figure standing among the trees, translucent and
+  plainly on screen, so the effect is a shader and not an absence (2026-12-25) — but what the scene
+  says about her is the author's own words, and they lose the figure rather than show it: "Between two
+  trees up ahead, you swear you can make out the figure of a person", and then, coming closer, "what
+  you saw disappears into the darkness of the forest. You start to think you were mistaken"
+  (`figure1`'s first two entries). A room's words cannot draw a shimmer, so this one draws nothing at
+  all — the half of it the author wrote himself — and the source's own `ariel_e9` makes her speak
+  first: the woods gains the same guarded `StartConversation` the camp has for Sebastian, so a player
+  is addressed before there is anything to see.
 - **A person is defined as well as placed, and that section is new.** `items` can hold a
   definition nothing places — the castle key — and before the creatures section a person's could
   not, so the module's six own creature blueprints had nowhere to go. They have one now, and the
@@ -240,7 +253,9 @@ The rules, and where each comes from:
   each as prose where it stands and offers to look at it, and the door goes on being a way on beside
   that. Both are defined by the source's own resref — it ships no blueprint for either — so the
   words an author wrote on one placement are the kind's: the tree is one of seven of its resref in
-  three areas, and the run says so rather than leaving it to be discovered.
+  three areas, and the run says so rather than leaving it to be discovered. A third thing joins them
+  by the same rule and a different box — the scrub's orange tree, whose one sentence the author wrote
+  in its `Conversation` field rather than in a description, which §5 follows.
 - **A thing's other verbs are the toolset's own boxes, and carry no words.** The four ways a player
   can reach a placeable are the manual's (§6: use, open, bash, examine), and three of them are a box
   the author ticked rather than prose he wrote: `Useable` gives `use` — and is what the manual gates
@@ -361,28 +376,46 @@ The rules, and where each comes from:
   the module's own faction table says so (§8).
 - **What is not written**: scenery — a fruit tree, a bed — which the text still reads from the
   props as it always has; and a thing that carries a conversation, which is already an option where
-  a script on the thing starts it and which the run reports where none does (below, and §3). A
-  record is for what a later piece will act on. The worked example is
+  a script on the thing starts it and which the run reports where none does (below, and §3) — with
+  one exception, a box whose whole content is one line, which holds no talk and is read as the
+  thing's own words (below). A record is for what a later piece will act on. The worked example is
   the one in Caliban's ground (`p1_f6caliban`): the hand-written sentence calls it "a dragon's
   skull picked clean", and the module really does place one there — `x0_dragonskull`, tag
   `DragonSkull`, the only dragon's skull in the module — but nothing is inside it and no event
   reaches it, so it exists for a player as those words and nothing else (§6).
 
-**A thing's Conversation field is not a thing a player can do.** The field is read on a placeable
-and on a door the same way it is on a creature, and it is a *placeable* this module uses it on: the
+**A thing's Conversation field is not a thing a player can do — but a box holding one line is the
+author writing about the thing, and that is its description.** The field is read on a placeable and
+on a door the same way it is on a creature, and it is a *placeable* this module uses it on: the
 scrub's `x3_plc_treel017` — a stock tree, not the `x3_plc_treem017` whose branches the author wrote
 about — carries `p1_f7_fruit_tree`, the one line "There is fruit growing on the tree... Are those
-oranges?". But the field is only the `.dlg` an `ActionStartConversation` plays: it does not play
-itself, and this instance's every event slot is empty — no `OnUsed` to run the toolset's stock
+oranges?". The field on its own is only the `.dlg` an `ActionStartConversation` plays: it does not
+play itself, and this instance's every event slot is empty — no `OnUsed` to run the toolset's stock
 `nw_g0_convplac`, no `Useable` box to put a use on the radial at all, and no script anywhere in the
-module naming the tree or its conversation. So the original gave a player no way to hear that line,
-and the document does not offer it: what a thing carries is offered where a script on the thing
-starts it, and this module has no such thing — the only two objects that carry a dialogue, the tree
-and the door out of Sebastian's camp, are both reported and both kept with the conversations nothing
-starts rather than offered as something to do. So a conversation set on a thing is not mistaken for
-a conversation no one carries. That distinction is the run's: *carried by nothing* and *carried by
-something that never speaks it* are two reasons for the same bucket, and the bucket's own text now
-says so rather than blaming the creatures.
+module naming the tree or its conversation. So the original gave a player no way to hear that line.
+What the recreation does with it is read the box for what it holds: **one line**, no replies, no
+script on the line and no end script behind it, and nothing in the module starting it — which is not
+a talk at all but a sentence the author wrote about the thing, in the one box he had to hand. A
+thing's own words are its description (the reading `READ_AS_WORDS` makes of a use's words, one box
+over), so the line becomes the tree's `description`, the tree becomes a thing the space holds by
+that rule (§2's), the scrub offers looking at it, and the conversation is not written out at all —
+there is no talk in it to keep. The reading follows **the placement** and not the resref: the module
+places this tree five times over four areas, and the box is on the one in the scrub, so the author's
+one sentence stands in one room rather than on every orange tree a space holds, which is what a
+definition describes — a kind, where the box describes a placement. The run names the reading as the
+tool's (`SPOKEN_AS_WORDS`, `_the_words_a_thing_speaks`), and refuses it — leaving the box alone and
+saying so — where the conversation turns out to be a talk after all, or where the placement states a
+description of its own that the box would have replaced.
+
+**That distinction is still drawn, one object over.** The door out of Sebastian's camp carries a
+conversation whose box holds a talk — replies, and a script that asks before it sends a player
+through — so nothing about it changes: it is reported as carried by something that never speaks it
+and kept with the conversations nothing starts. That is the point of reading the line rather than
+offering it: *carried by nothing* and *carried by something that never speaks it* remain two reasons
+for the same bucket, and the bucket's own text says so rather than blaming the creatures; a box whose
+whole content is one sentence is neither, because it never held a conversation to begin with. So a
+conversation set on a thing is not mistaken for a conversation no one carries, and a sentence set on
+one is not mistaken for a talk.
 
 As the run reports it: the people standing in spaces, the things placed — how many lie inside the
 containers, how many containers are left empty, and what a creature carries — and the definitions
@@ -419,9 +452,10 @@ next one visible instead of silent.
 prose asks for and no script performs; `conversations_placed_by_the_words` names a conversation the
 module's own words put somewhere no resource carries it, and `placed_by_the_words_nowhere` the ones
 whose area the module does not hold. Those tables (`GIVEN_BY_THE_WORDS`,
-`CONVERSATIONS_THE_WORDS_PLACE`), and a lock's becoming a condition on the verb that opens it, are the
+`CONVERSATIONS_THE_WORDS_PLACE`), a lock's becoming a condition on the verb that opens it, and a
+box holding one line becoming the thing's description (`SPOKEN_AS_WORDS`), are the
 tool's reading and are reported apart from anything the engine asked for — and the module's own
-`_notes` name all three, so the file says it about itself to a reader who has only the file
+`_notes` name all four, so the file says it about itself to a reader who has only the file
 (`build_module`'s `notes_of_the_tool`). That is the rule
 the whole note keeps: what is added rather than recovered is labelled as the tool's, in the run that
 writes it and in the tables it comes from, and never put in the source's mouth.
@@ -578,8 +612,16 @@ to do, so the same work says how any of the rest is offered and where each of th
   key, oddly flat, as if it fits together with something else." and `it_mring035`'s "A strange
   object", and the two on scenery, which the room holds for their sake alone: the stone door in the
   scrub ("Bound in iron strips, this stone door hangs heavily upon its stout hinges.") and the fruit
-  tree in Caliban's ground ("Birds play in the branches above you, chirping merrily."). The screen a
-  player reads therefore shows what the original's Examine would have shown (§2's rule on which
+  tree in Caliban's ground ("Birds play in the branches above you, chirping merrily."). The tree is
+  the one description the original could not show. Every other placeable the author wrote words about
+  he also ticked the box on — the sack in Sebastian's camp and the bag in the long grass are both
+  `Useable` 1, and the great hall's containers are containers — and the tree alone carries a
+  Description with `Useable` 0: ccady found all four of its placements in Caliban's ground unclickable
+  in the original on 2026-12-26, which is that unticked box, so the words were written for a player
+  and had no way to reach one. The recreation offers the tree and shows the sentence because they are
+  the author's and are about that tree, which is the one place the tool's reading of a *described*
+  thing (a description makes a thing, §2) and the engine's (*Useable* makes a thing) part company.
+  The screen a player reads therefore shows what the original's Examine would have shown (§2's rule on which
   things a space holds is the other half of it). It is `{default, overrides}` like
   `name`, and the game reads the default for the same reason: the overrides are the toolset's.
 - **Which things are offered is the module's own answer.** What a space holds is read out as one
@@ -595,20 +637,62 @@ to do, so the same work says how any of the rest is offered and where each of th
   author wrote about the key in the sack and the seal in the bag is reached by opening the container,
   which shows them and offers them the way the room offers what it holds (#126, §9). The
   containers are things of the source's own that
-  he wrote about too, so the converted module offers **eleven** things today, each with the replies
+  he wrote about too, so the converted module offers **twelve** things today, each with the replies
   the module has for it: the eight containers and the stone door, each read out as prose where it
   stands and offered as `Examine` (where the author wrote words), `Open` and `Bash` beside it; the
-  fruit tree, `Examine` and `Bash`; and the tracks, `Examine` alone — the one thing whose words came
+  tree in Caliban's ground, `Examine` and `Bash`; the orange tree in the scrub, the same two, its one
+  sentence read out of a `Conversation` box instead of a description (above); and the tracks,
+  `Examine` alone — the one thing whose words came
   from the converter rather than from the author, and the one box it read as words instead of
-  carrying it as a verb (`WORDS` and `READ_AS_WORDS`, §2). Three of those are scenery, in the
+  carrying it as a verb (`WORDS` and `READ_AS_WORDS`, §2). Four of those are scenery, in the
   document only because the author made something of them (§2): the door in the scrub is offered as
-  `Examine a stone door` **and** as the way north, which is what it is; the six other trees of
-  its resref in the module's other areas are prose, since nobody wrote about those; and the tracks
+  `Examine a stone door` **and** as the way north, which is what it is; each of the two trees is
+  placed several times over, and the placements nobody wrote about are prose, since nobody wrote
+  about those; and the tracks
   are six placements of a resref the author ticked `Useable` on, which is what makes them a thing at
   all — and the box saying so holds nothing here but the words about the tracks themselves, so what
   a room offers for them is looking at them. What a verb other
   than looking *does* is #128 — nothing here opens, takes or moves anything — so asking for one shows
   the module's words for it where it wrote any, and the game's own where it did not.
+  **That door's way north is the original's own, and it works.** ccady opened it on 2026-12-25 and
+  it led to Caliban's ground (`ENTERF6`). The door is tag `EXIT`, name "Exit", `nw_door_stone`, the
+  one the author's iron-strip description is on; clicking it queues NWN's own open-a-door action (a
+  hand on a door, in the action queue at the top left of the screen) and the door takes the player
+  through. Nothing in the module refuses it (`Locked` 0, `KeyRequired` 0, no `KeyName`, `TrapFlag` 0,
+  `Plot` 0, every `On*` field on it empty), and the recreation's `Go north to Caliban's ground` is
+  therefore what the original does.
+
+  **The door carries a trap setting, and it is off.** Six doors in the module state `TrapType` 2 —
+  all four `x3_door_stn001` (`BeachToCastle`, `F4ToBeach`, `F6ToF5`, `I3ToBeach`), `ENTER`
+  (`x2_doormed2`) and this `EXIT` — where every other placed thing and door states 0, and all six
+  carry `DisarmDC` 28 and `OnTrapTriggered` empty. `TrapType` indexes `traps.2da`, and row 2 is
+  `StrongSpike` (`NW_IT_TRAP003`), whose script `nw_t1_spikestrc` is `DoTrapSpike(d6(5))`: 5d6
+  piercing on the entering object, Reflex DC 15 for half, once. None of it fires: `TrapFlag` — the
+  toolset's *Is Trapped* box, and the field the engine reads — is **0** on every one of the six *and*
+  on the stock blueprints they are copied from, and of the install's 86 stock doors (23 of them
+  `TrapType` 2, 6 `TrapType` 1) not one is armed. The author picked a trap type and left it
+  switched off, which is also how Bioware shipped the templates. So there is nothing here to model
+  and no fidelity gap: ccady walked through `EXIT` on 2026-12-25 and took no damage, which is what
+  the data says should happen.
+
+  An earlier version of this paragraph claimed the opposite — that the door could not be opened
+  because no square beside it could be stood on — and the mistake is worth keeping, because reading
+  a tileset is where it comes from. The scrub is `ttd01` (Desert), eight-by-eight, and **both** of
+  its doors stand in the *same* tile: index 80, `ttd01_p11_01`, the facade of an oasis whose other
+  tile is the waterfall `ttd01_p10_01` (its model carries `Waterfall28`). The two oasis corners
+  carry it with `Tile_Orientation` 3 and 1 — 180° apart — so the doors' tile-local positions are
+  mirror images, and a walkmesh sample taken at a door's own world coordinates **without applying
+  its tile's orientation** reads a different part of the model entirely. That is what happened: the
+  two mirrored doors landed on different faces, one of them a `NotDefined` face metres above the
+  floor, which reads as a door hanging in mid-air. With the orientation applied the two doors agree
+  with each other — which is the whole point of applying it — and the face under them is one the
+  surface table calls unwalkable (`Obscuring` or `NotDefined`, depending on which of the two mirror
+  readings of a 180° you take; both are Walk 0), which is what a doorway is: a door is opened from
+  beside it, and the walkable `Dirt` floor of the oasis lies a metre or two away at the same height.
+  The lesson for anyone measuring this module: a tile model is placed by
+  `Tile_Orientation` as well as by `Tile_ID`, and a walkmesh ships as ASCII in NWN:EE, so both are
+  readable out of the install rather than guessable — `Phase2/Tools/nwn_base_data.py`, types 2013
+  and 2016.
 - **One verb is a whole button; several are a page.** A thing with one reply is offered as that verb
   and the thing — `Examine a chest` — because a button that said only `a chest` would make a player
   open a page to find out it holds one line. A thing with several is offered as itself, and its own
@@ -713,7 +797,30 @@ to do, so the same work says how any of the rest is offered and where each of th
 - **Coordinates.** One NWN area is one square; a placement here is "in this room", not "at this
   position" (`ModuleSchemas.md` §6). Nothing in this work needs an x and a y.
 - **The engine's own scripts.** `nw_c2_default*` and `x2_def_*` are NWN's creature behaviour,
-  not this module's: they are read, counted and left alone.
+  not this module's: they are read, counted and left alone — but the name is not the proof. The
+  author kept a stock name for a script of his own (`nw_c2_amnesty`, below), and the container
+  is what tells them apart: this module ships a source for every script he wrote or touched and
+  ships the handlers he never opened not at all.
+- **Factions, reputation, and combat on demand.** The source can be swung at anywhere. `repute.fac`
+  gives this module twelve factions — NWN's five and then one per named character (Trinculo,
+  Sebastian, Stephano, King Alonso, Ariel, Prospero, Caliban) — with 141 rows of reputation
+  between them, so a creature that holds the victim friendly joins in: King Alonso's faction
+  holds Trinculo, Sebastian and Stephano at 100 where theirs hold him at the default 50, which
+  is why it is the king who comes when a player attacks one of the crew. And `nw_c2_amnesty` is
+  the author's own `ScriptEndRound` on eleven creatures, all four on The ship among them: his
+  header says it "provides 'amnesty' for combat if a player withdraws", and every round it puts
+  the player's reputation back to 50, clears the personal reputation, clears the creature's
+  actions and makes the player a temporary friend — so Trinculo stops rather than fights back.
+  (The two creatures that keep the stock end-of-combat script are Prospero, the fight the module
+  does stage, and the injured animal.) A fight here is instead a reading of a script the author
+  wrote to *cause* one (§3), opened on a space of its own, so a bystander is not attackable and
+  nothing would join: the play carries the fights the author staged and not the freedom the
+  engine gave a player to start one. The faction table itself *is* read, and the run prints it
+  (`faction_table`, `hostile_factions` — §8's one fight is a placement in a faction the table
+  says means one) — but only its names and parents. What is read of it stops there: the 141
+  reputation rows are not read, so nothing here knows the king wants the crew kept alive, and
+  `ScriptEndRound` is not one of the fields the converter collects at all, so the amnesty script
+  is invisible twice over — unread, and wearing a name the report would pass over as stock.
 - **Bytecode.** A module document runs no script, and nothing here reads a `.ncs`: where a
   script exists only compiled, there is nothing to convert. This module ships the source of
   every one of its scripts, which is why the vocabulary above could be read at all.
@@ -756,10 +863,21 @@ to do, so the same work says how any of the rest is offered and where each of th
   description (§2, `READ_AS_WORDS`). The line the page shows is therefore the converter's own, from
   `WORDS`, and says only what the
   module has: the dog, its rope, and the two rooms the tracks stand in — offered as `Examine
-  tracks` on the room's own row of options rather than as a verb of the toolset's. The scene's real
+  tracks` on the room's own row of options rather than as a verb of the toolset's. That line stands
+  in for one a player of the original read instead: examine the tracks in Neverwinter Nights and the
+  box says "These tracks look to have been left by a humanoid creature." — BioWare's own words for
+  the stock prop, which the module neither names nor describes (the placement's `LocName` and
+  `Description` are both empty, the module ships no `tracks.utp` and declares no hak, and the
+  sentence is in the game's own `dialog.tlk` rather than in the module at all). The author's scene is
+  the better authority, so the stock sentence is deliberately not carried (2026-12-25: "the author is
+  better"). The scene's real
   interaction is the dog's, and that is the module's own writing: The scrub holds the injured
   animal, whose conversation offers to help it — the document carries that beside the tracks, with
-  the author's words, since recreating the Phase 1 game is what this is for. Its endings come
+  the author's words, since recreating the Phase 1 game is what this is for. The rope line is spoken
+  rather than written on the creature — `p1_f7_inj_dog` has the animal whine and "This canine seems
+  to be caught in some rope hindering its movement." for the player's own reading of it — so
+  examining the animal in the original shows BioWare's dog description rather than anything the
+  author wrote, which is the same choice as the tracks' and made the same way. Its endings come
   through as well, and are the one place reading a script had to change the shape of what it says:
   `rundoggy` walks the animal off to a waypoint the module ships, and a document has no
   coordinates, so an ending that runs it says the dog is gone (§3) — which is what a player watching
@@ -788,12 +906,16 @@ to do, so the same work says how any of the rest is offered and where each of th
   line built for the room it is in — one of those names being the word its own id already says
   ("tracks"), which the check reads off the definition rather than off the words. And that the
   author's own words and the toolset's own boxes came through: the six things a room holds words
-  about, and the seventh — the tracks', which is the converter's; the three pieces of scenery the
+  about — every one of them a description of his — and the two more it holds words about by other
+  means: the tracks', which is the converter's, and the scrub orange tree's, which is his own line
+  read out of a `Conversation` box instead of a description; the four pieces of scenery the
   author made something of being recorded in the rooms they stand in (the stone door in the scrub,
-  the fruit tree in Caliban's ground, the only one of the seven trees of its kind that anybody
-  described), the door's way out still offered beside its `Examine`; and eleven things offered in
+  the fruit tree in Caliban's ground — the only one of the seven trees of its kind that anybody
+  described — and the orange tree in the scrub, whose one line came out of its `Conversation` box,
+  the only one of the five of its kind that anybody wrote on), the door's way out still offered
+  beside its `Examine`; and twelve things offered in
   all, each with the replies the module has for it —
-  the eight containers and the door opened and bashed, the tree bashed, the tracks looked at and
+  the eight containers and the door opened and bashed, each tree bashed, the tracks looked at and
   nothing else, their box being the one the converter read as words rather than carried as a verb
   (`READ_AS_WORDS`) — every use of them wordless, for `Game.NOTHING_YET` to answer. And, on top of all of that, the dog: that its conversation's own
   scripts came through the converter — the two `Talk to Dog` options and the condition each asks,
@@ -955,19 +1077,23 @@ to do, so the same work says how any of the rest is offered and where each of th
   the run writes that count rather than leaving it for the toolset to fill in after it — eight
   today, from the empty jars, barrel and gold heap's one apiece to the jail chest's seven. It
   also says how many definitions carry words a room will
-  offer to look at (seven, today: the six the author wrote and the tracks' line of the converter's),
-  and which of them it placed as scenery rather than found: three —
-  the stone door, the fruit tree and the tracks, each with how many areas and placements wear that
+  offer to look at (eight, today: the six the author wrote, the tracks' line of the converter's, and
+  the scrub orange tree's one line read out of its `Conversation` box),
+  and which of them it placed as scenery rather than found: four —
+  the stone door, the two trees and the tracks, each with how many areas and placements wear that
   resref, since the
-  words are the kind's — the seven trees are what that count is for. Then the verbs the original
-  offered on a thing besides looking at it, carried as the definition's own uses (ten definitions,
-  today: every container, the door and the tree — the eleven boxes the source ticked less the
-  tracks', which is the one it read instead of carrying), and the placements of
+  words are the kind's — the trees are what that count is for. Then the verbs the original
+  offered on a thing besides looking at it, carried as the definition's own uses (eleven definitions,
+  today: every container, the door and both trees — the twelve things the source states a verb of,
+  less the tracks', which is the one it read instead of carrying), and the placements of
   one resref that disagree about which they give, which are defined with none rather than one of
   them — nothing, today. Then every word of the tool's own that reached the document, the source's
   script not being there to say them — the tracks', today: the run names the box it left behind and
   the definition it gave the words to, so the author can see that those words are the converter's
-  and not in the source's mouth. An author's words are only
+  and not in the source's mouth. And a conversation the author left in a thing's `Conversation`
+  box, where the box holds one line and nothing behind it, so the line stands as the thing's own
+  words instead: the run names the conversation, the tree, the room and the line it read, that
+  being the tool's reading of a box the engine would have played as a talk (§5). An author's words are only
   listed as having nowhere to go when the placement has no blueprint and no resref either, which is
   what a thing must have to be defined by; nothing, today.
   Then what it read out of the module's scripts (§3), which is the part an author has to be able to

@@ -108,6 +108,10 @@ func _write() -> void:
 	_check(typeof(replies) == TYPE_ARRAY and replies.size() == 1
 		and str(replies[0].get("label", "")) != "" and not replies[0].has("goto"),
 		"whose one reply ends the talk, so the dialogue can be left")
+	_check(not Conversations.entries(fresh, "brand_new")[0].has("actions"),
+		"and which states no action, a line saying its words and nothing else being "
+		+ "what the game reads as ShowText")
+	_check(document.errors(fresh).empty(), "the section the write made is a valid one")
 	_check(not document.add_conversation(doc, "dog_talk")["ok"],
 		"an id another conversation uses is refused")
 	_check(not document.add_conversation(doc, "  ")["ok"], "and so is an empty one")

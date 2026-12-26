@@ -81,7 +81,7 @@ const HERE = "Here: Dog."
 #	that stood here, "an animal is caught in rope here, whining", was the room's
 #	own words and outlived the dog.
 const SCRUB_PLACE = "You are in the scrub.\nTracks cross the scrub."
-const SCRUB_HOLDS = "You can see: tracks, tracks, tracks and a stone door."
+const SCRUB_HOLDS = "You can see: an orange tree, tracks, tracks, tracks and a stone door."
 const SCRUB_WAYS = "\nWays on: Caliban's ground and the beach."
 
 var failures = 0

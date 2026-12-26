@@ -47,10 +47,12 @@
 #	    carry one - including the two the source wrote about scenery: a thing the
 #	    author described is a thing a space holds, whether or not it holds
 #	    anything itself, so the stone door and the fruit tree are in the document
-#	    and their rooms offer to look at them
+#	    and their rooms offer to look at them; and the scrub's orange tree, whose
+#	    one sentence the author wrote in its Conversation box rather than in a
+#	    description, is read the same way and joins them (ScriptsAndState.md §5)
 #	  * and so do the verbs the original itself offered, on the same rule: a thing
 #	    with a box ticked on it is a thing the module has a reply for, so the door
-#	    is opened and bashed, the tree is bashed, and the eight containers are
+#	    is opened and bashed, each tree is bashed, and the eight containers are
 #	    opened and bashed - each carried as a use and wordless, since the toolset's
 #	    boxes are not the author's prose - except the tracks, the module's one
 #	    `Useable` box whose script has nothing to say but the author's words about
@@ -95,6 +97,9 @@ const SACK_WORDS = "The little sack is made of fine-spun cotton, tightly stitche
 const BAG_WORDS = "Wonder what this is doing here?"
 const DOOR_WORDS = "Bound in iron strips"
 const TREE_WORDS = "Birds play in the branches above you"
+# The one line the author wrote in the scrub's orange tree's `Conversation` box,
+# which is the tree's description now and no conversation at all (§5).
+const TREE_LINE = "There is fruit growing on the tree... Are those oranges?"
 
 # The alphabet the item schema gives a definition's id: it is a machine key, and
 # module text refers to items by it (**/id** flags).
@@ -627,8 +632,8 @@ func _run() -> void:
 		"the words the author wrote on a stone door and on a fruit tree are in the document")
 	_check(_description_of(door).find(DOOR_WORDS) == 0 and _name_of(door) == "a stone door",
 		"the stone door is defined with the author's words and a name to show it by")
-	_check(_description_of(tree).find(TREE_WORDS) == 0 and _name_of(tree) == "a tree",
-		"and so is the fruit tree")
+	_check(_description_of(tree).find(TREE_WORDS) == 0 and _name_of(tree) == "an orange tree",
+		"and so is the fruit tree - named for the tree it is, appearances 547 and 546 both being NWN's orange tree")
 
 	# Each stands where the author put it: the room records the thing, which is
 	# what makes it something a player can be shown. The door is a way on as well
@@ -639,6 +644,15 @@ func _run() -> void:
 		"the stone door is recorded in the room it stands in")
 	_check(_place_of(placements, "x3_plc_treem017") == "Ilmatar / Caliban's ground",
 		"and the fruit tree in the ground it grows in, though six more like it stand elsewhere")
+	# The scrub's orange tree is recorded the same way and by the other box: the
+	# author wrote his one sentence in its `Conversation` field, and the reading
+	# follows the placement and not the resref - the tree is placed five times
+	# over four areas, and only the one he wrote on is recorded
+	# (ScriptsAndState.md §5, the converter's SPOKEN_AS_WORDS).
+	var orange = _definition(definitions, "x3_plc_treel017")
+	_check(_place_of(placements, "x3_plc_treel017") == "Ilmatar / The scrub" and \
+			_description_of(orange) == TREE_LINE and _name_of(orange) == "an orange tree",
+		"and the orange tree in the scrub, recorded with the one line its Conversation box held, and named")
 	var scrub = _space_of(holdings, "Ilmatar / The scrub")
 	var ways = 0
 	for option in scrub.get("options", []):
@@ -652,10 +666,10 @@ func _run() -> void:
 	# (nwn_to_module.py, _verbs_the_source_offers and WORDS, below). The verbs are
 	# the toolset's own, the four of §8.3.1 of *The Aurora Toolset Manual* - use,
 	# open, bash, examine, which ScriptsAndState.md §6 quotes - so the converted
-	# module offers eleven things rather than the two it described: the eight
-	# containers and the stone door, each opened and each bashed; the fruit tree,
-	# bashed, being no container and not a plot; and the tracks, being a plot with
-	# one box ticked on them and nothing else - the one box read as the author's
+	# module offers twelve things rather than the two it described: the eight
+	# containers and the stone door, each opened and each bashed; each of the two
+	# trees, bashed, being no container and not a plot; and the tracks, being a plot
+	# with one box ticked on them and nothing else - the one box read as the author's
 	# words about the thing itself rather than carried as a verb, so looking at
 	# the tracks is the whole of what a room offers for them (READ_AS_WORDS).
 	# What the containers hold is inside them and is offered by opening the
@@ -665,15 +679,17 @@ func _run() -> void:
 	for whose in holdings:
 		for thing in ModuleText.doable(whose["space"].get("provisions"), _item_index(definitions)):
 			offered[str(thing["id"])] = _verb_ids(thing["verbs"])
-	_check(offered.size() == 11 and offered.has("p1d10seb_loot") and offered.has("p1h5lootbag") \
-			and offered.has("nw_door_stone") and offered.has("x3_plc_treem017") and offered.has("tracks"),
+	_check(offered.size() == 12 and offered.has("p1d10seb_loot") and offered.has("p1h5lootbag") \
+			and offered.has("nw_door_stone") and offered.has("x3_plc_treem017") \
+			and offered.has("x3_plc_treel017") and offered.has("tracks"),
 		"so the rooms holding them are every thing the original gave a verb to (%d), not only the two it described"
 			% offered.size())
 	_check(str(offered.get("jailchest")) == str(["open", "bash"]) and \
 			str(offered.get("nw_door_stone")) == str(["examine", "open", "bash"]) and \
 			str(offered.get("x3_plc_treem017")) == str(["examine", "bash"]) and \
+			str(offered.get("x3_plc_treel017")) == str(["examine", "bash"]) and \
 			str(offered.get("tracks")) == str(["examine"]),
-		"each with the verbs the original offered on it: opened or bashed as the toolset's boxes say, and looked at where words were written - the author's on the doors and the containers, and the converter's on the tracks")
+		"each with the verbs the original offered on it: opened or bashed as the toolset's boxes say, and looked at where words were written - the author's on the doors, the containers and the two trees, and the converter's on the tracks")
 
 	# The source's script for the tracks is not in the module to say what using
 	# them comes to, so the converter says it from its words table instead
@@ -786,25 +802,41 @@ func _run() -> void:
 	_check(_entry_text(doc, "calibanf6", "e06").begins_with("Excellent, Master will be pleased."),
 		"and each of those lines still says the author's own words, the action standing beside the text rather than instead of it")
 
-	# -- a dialogue set on a thing is not a thing to do
+	# -- a box holding one line is the author's words about the thing
 	#
 	# The scrub's tree carries `p1_f7_fruit_tree` in the same Conversation field a
 	# creature and a door use, and every event slot on it is empty: the field is
-	# only what the original's own ActionStartConversation plays, so nothing here
-	# ever spoke the line - the door out of Sebastian's camp is the module's other
-	# object in that state. So it is not offered as something to do, and its words
-	# are kept in the bucket of dialogues nothing starts, which is what the run
-	# reports it as.
-	var tree_line = "There is fruit growing on the tree... Are those oranges?"
+	# only what the original's own ActionStartConversation plays, so nothing there
+	# ever spoke the line. But the conversation is one line with no replies and no
+	# script behind it - not a talk at all, but a sentence the author wrote about
+	# the thing, in the one box he had to hand - so the line is the tree's
+	# description and the tree is a thing the room holds (ScriptsAndState.md §5,
+	# the converter's SPOKEN_AS_WORDS). The door out of Sebastian's camp is the
+	# module's other object carrying a dialogue, and its box holds a talk with
+	# replies in it, so that one is left where it was.
 	var offered_lines = 0
 	for whose in holdings:
 		for option in whose["space"].get("options", []):
-			if str(option.get("label", "")) == tree_line:
+			if str(option.get("label", "")) == TREE_LINE:
 				offered_lines += 1
 	_check(offered_lines == 0,
-		"the conversation the scrub's tree carries is offered nowhere, nothing on the tree being what starts one it carries")
-	_check(_entry_text(doc, "p1_f7_fruit_tree", "e00") == tree_line,
-		"and the line is kept as the module's own words in the bucket of dialogues nothing starts, rather than dropped")
+		"the one line the scrub's tree carries is offered nowhere as something to say, nobody having anything to say it to")
+	_check(_conversation(doc, "p1_f7_fruit_tree").empty() \
+			and _entry_text(doc, "p1_f7_fruit_tree", "e00") == "",
+		"and the conversation is not written out as one at all, since it never held a talk")
+	_check(_description_of(_definition(definitions, "x3_plc_treel017")) == TREE_LINE,
+		"the line standing instead as the tree's own words, which is what a room offers a player looking at it")
+	# The door out of Sebastian's camp is the module's other object carrying a
+	# dialogue, and its box holds a talk - replies, and a script that asks before
+	# it sends a player through - so nothing about it is read as words about the
+	# door: it stays a conversation, and stays in the bucket of conversations
+	# nothing starts, which is where the tree's line no longer is.
+	var bucket = 0
+	for option in _space_of_id(doc, "Unplaced_conversations_hub").get("options", []):
+		if str(option.get("conversation", "")) == "p1_f7_fruit_tree":
+			bucket += 1
+	_check(bucket == 0 and not _conversation(doc, "door").empty(),
+		"while the door's own talk is still a talk, kept where the tree's one line no longer is")
 
 	# -- the camp: a starting list of three, written as three whole states
 	#

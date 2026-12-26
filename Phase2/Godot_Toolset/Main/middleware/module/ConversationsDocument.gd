@@ -8,13 +8,14 @@
 #	here declares the conversations section, and a save from a stale revision
 #	merges when another writer changed another section meanwhile.
 #	A definition is `{id, entries}`: its id the dialogue's resref and its entries
-#	what the player hears. An entry is `{id, text, actions, options}`, its id the
-#	conversation's own - `eNN`, unique among its entries and carrying no part of
-#	the resref - and what reading it does is the same ordered list of actions a
-#	space states - a line that says its words and nothing else being one ShowText
-#	(ModuleActions.list_of); an entry's option is `{label, goto?, requires?}`, its
-#	goto naming another entry of the same conversation and its absence ending the
-#	talk. A space offers a conversation with an option's
+#	what the player hears. An entry is `{id, text, options}` with an `actions`
+#	list where the line does anything - a line stating none saying its words and
+#	nothing else, which is what the game reads as ShowText; its id is the
+#	conversation's own, `eNN`, unique among its entries and carrying no part of the
+#	resref, and what reading it does is the same ordered list of actions a space
+#	states (ModuleActions.list_of). An entry's option is `{label, goto?,
+#	requires?}`, its `goto` naming another entry of the same conversation and its
+#	absence ending the talk. A space offers a conversation with an option's
 #	`conversation` and an optional `entry` naming which entry it opens on; a
 #	person carries one by the same resref, on the placement or the definition.
 #	The record is referred to by its resref everywhere, so renaming one rewrites
@@ -63,7 +64,9 @@ var api = ItemDocument.new()
 #Notes: The id is the dialogue's name everywhere else - a talk option's
 #	`conversation`, a person's - so one another definition already uses is
 #	refused. The section is made when the document has none, and the entry's id is
-#	one its own conversation does not use yet.
+#	one its own conversation does not use yet. The entry it starts with says
+#	nothing: a line stating no action says its words and nothing else, which is
+#	the game's ShowText, so none is written for it.
 func add_conversation(doc: Dictionary, resref: String) -> Dictionary:
 	if typeof(doc) != TYPE_DICTIONARY:
 		return _refusal("document is not an object")
@@ -87,7 +90,6 @@ func add_conversation(doc: Dictionary, resref: String) -> Dictionary:
 		"entries": [{
 			"id": next_entry_id(doc, name),
 			"text": "",
-			"actions": [{"action": "ShowText", "action_params": []}],
 			"options": [{"label": NEW_CONVERSATION_REPLY}],
 		}],
 	})

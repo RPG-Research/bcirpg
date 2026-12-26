@@ -6,9 +6,12 @@
 #	conversation or, with no destination, ends the talk, which returns the player
 #	to the space the talk was entered from.
 #	An entry's actions are a list, in the order they run, for the same reason a
-#	space's are (place_form's rule): one script's work may be two things. Each row
-#	draws the verb, its parameters and the condition it runs under, and carries the
-#	rest of what it was filled from - anything the schema holds that this form has no
+#	space's are (place_form's rule): one script's work may be two things. An entry
+#	need not state one at all - a line that does nothing but say its words is the
+#	game's ShowText, which is not written out - so the rows are empty for most of a
+#	converted module's entries and the file says nothing where nothing happens.
+#	Each row draws the verb, its parameters and the condition it runs under, and
+#	carries the rest of what it was filled from - anything the schema holds that this form has no
 #	field for - through untouched. A reply row is the same: what it says, where it
 #	leads, and what it asks before it is offered. Both are drawn by the one control
 #	that draws a condition wherever one is asked for (condition_field.gd), so a
@@ -477,7 +480,6 @@ func _on_add_entry() -> void:
 	_take_entry()
 	var id = _next_entry_id()
 	working.append({"id": id, "text": "",
-		"actions": [{"action": "ShowText", "action_params": []}],
 		"options": [{"label": ENTRY_ADDED_REPLY}]})
 	_touch()
 	_show_entries(working.size() - 1)
@@ -803,10 +805,16 @@ func _take_entry() -> void:
 		action["action_params"] = _lines_of(row["params"])
 		ConditionField.set_condition(action, row["condition"].value())
 		actions.append(action)
-	# An entry stating no action states no actions, and states it one way: the list.
-	entry["actions"] = actions
+	# An entry stating no action states none at all, and states it one way: never
+	# the singular spelling. A line that does nothing but say its words is the
+	# game's ShowText, so the key is left out rather than written empty - the file
+	# says nothing where nothing happens, and a row saying ShowText would read as an
+	# effect of the line rather than as the showing that happens anyway.
 	entry.erase("action")
 	entry.erase("action_params")
+	entry.erase("actions")
+	if not actions.empty():
+		entry["actions"] = actions
 	entry["options"] = _read_replies()
 
 

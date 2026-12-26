@@ -2,11 +2,12 @@
 #	The conversations a module document holds (Documentation/ModuleSchemas.md
 #	§3): a `conversations` section beside `items` and `creatures`, one definition
 #	per dialogue. A definition is `{id, entries}`, its id the dialogue's resref; an
-#	entry is `{id, text, actions, options}`, its id the conversation's own - `eNN`,
-#	unique among that conversation's entries - and what
-#	reading it does is the same ordered list of actions a space states
-#	(ModuleActions.list_of);
-#	an entry's option is `{label, goto?, requires?}`, its `goto` naming another
+#	entry is `{id, text, options}` with an `actions` list where the line does
+#	anything - a line stating none saying its words and nothing else, which is
+#	what the game reads as ShowText; its id is the conversation's own, `eNN`,
+#	unique among that conversation's entries, and what reading it does is the same
+#	ordered list of actions a space states (ModuleActions.list_of); an entry's
+#	option is `{label, goto?, requires?}`, its `goto` naming another
 #	entry of the same conversation and its absence ending the talk. A space offers
 #	a conversation with an option's `conversation` (a definition's id) and an
 #	optional `entry` naming which entry it opens on.

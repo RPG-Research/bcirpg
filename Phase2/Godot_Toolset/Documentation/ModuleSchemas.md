@@ -355,9 +355,11 @@ location. A record is its resref and its entries:
   correctly; its entry spaces are simply named with the conversation twice.
 - An entry's `text` is the line the talk shows, with the same genre flags a space's text carries.
   Its `actions` are a space's list, in the same shape and for the same reason (§2): one script's
-  work may be two things — a flag set and somebody sent away — and absent means `ShowText`. The
-  converter writes what the source's own conversation scripts did (`SetFlag`, `MovePerson`,
-  `KillPerson`, `DamagePlayer`) onto the entry the script ran on, and the singular
+  work may be two things — a flag set and somebody sent away — and a line stating none at all does
+  nothing but say its words, which is what the game reads as `ShowText`: showing the entry is not an
+  action of the line, so none is written for it. Most of a converted module's entries state no
+  actions for that reason, and only the ones the source's own conversation scripts did something on
+  state any (`SetFlag`, `MovePerson`, `KillPerson`, `DamagePlayer`, `GiveThing`). The singular
   `action`/`action_params` an older document carries is read as a one-element list.
 - An entry's `options` are the replies. A reply's `goto`, when it has one, names **an entry of
   the same conversation**; a reply with no `goto` is the end of the talk, and the game takes the
