@@ -3,8 +3,9 @@
 #	its entries on the left, and the entry picked on the right - the id its own
 #	conversation knows it by, the actions that run with it, the words the player
 #	hears, and the replies it offers. A reply either leads to another entry of the same
-#	conversation or, with no destination, ends the talk, which returns the player
-#	to the space the talk was entered from.
+#	conversation, or names a space of the module and takes the play there, or, with
+#	no destination, ends the talk, which returns the player to the space the talk
+#	was entered from.
 #	An entry's actions are a list, in the order they run, for the same reason a
 #	space's are (place_form's rule): one script's work may be two things. An entry
 #	need not state one at all - a line that does nothing but say its words is the
@@ -730,6 +731,18 @@ func _fill_destinations(picker: OptionButton, goto: String) -> void:
 		picker.set_item_metadata(picker.get_item_count() - 1, id)
 		if id != "" and id == goto:
 			chosen = picker.get_item_count() - 1
+	# A reply may also name a space of the module, which ends the talk there and
+	#	takes the play to it - the reply whose words say the player goes along with
+	#	somebody (ModuleSchemas.md §3). The places come after the entries, named
+	#	by their own ids.
+	if session != null:
+		for id in session.conversations_api.space_ids_of(session.doc):
+			if str(id) == "":
+				continue
+			picker.add_item(str(id))
+			picker.set_item_metadata(picker.get_item_count() - 1, str(id))
+			if str(id) == goto:
+				chosen = picker.get_item_count() - 1
 	if goto != "" and chosen == 0:
 		picker.add_item(goto)
 		picker.set_item_metadata(picker.get_item_count() - 1, goto)

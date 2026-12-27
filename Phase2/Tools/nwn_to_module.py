@@ -1919,6 +1919,22 @@ VERBS_BY_KIND = {
 #                                           on to is the entry that answers it,
 #                                           so that is the space whose action
 #                                           takes the person away.
+#   "moves"       {"person": tag,           a move of a person, and of the play
+#                  "to": [region,            where the line the player chose by
+#                  location, space]}         says they go too. A document cannot
+#                                           move somebody without naming a room,
+#                                           so the waypoint a script names is read
+#                                           for the way it is (the kelp shore's
+#                                           walks, below): written as a MovePerson
+#                                           action beside whatever else the line
+#                                           does, the room they are sent to being
+#                                           offered the talk they carry. The
+#                                           sub-key "the_play_comes_along" true
+#                                           makes the narration's own way on name
+#                                           that room, the play travelling there
+#                                           with them - the tool's reading of the
+#                                           author's words, the source's script
+#                                           moving the person alone.
 #   "shows"       "the words"               a script whose whole effect is things
 #                                           a player watched happen in the world
 #                                           and the original never wrote down -
@@ -1988,24 +2004,40 @@ CONVERSATION_SCRIPTS = {
     # ("Sailor punches Trinculo once then walks away", "Trinculo heads back to
     # the ship"), which is what a player saw rather than what they were told.
     #
-    # Three of them walk somebody to GetObjectByTag("WP_locI3toI4v2"), and that
-    # waypoint is not a place to stand: it is inside the area transition
-    # locI3toI4v2, the crossing from the kelp shore (p1_i3_area) to the hay field
-    # (p1i4area). Measured off the module: the waypoint stands at (158.6, 61.0)
-    # and the trigger's box is x 157.7..159.4, y 53.2..67.2, so walking to it
-    # walks onto the crossing - and every WP_*to* waypoint in this module is
-    # placed that way, inside the trigger it is named for, which is what makes
-    # that a reading rather than a coincidence. The one waypoint the author means
-    # a creature to stand on and stay at, WP_boatTeleportNPC (Sebastian's
-    # ActionJumpToLocation target), stands clear of every trigger. So the walk
-    # is the leaving: whoever walks to WP_locI3toI4v2 is taken out of the room
-    # and into the hay field by the engine as they cross.
+    # Three of them walk somebody to GetObjectByTag("WP_locI3toI4v2"), and every
+    # one of the three calls that waypoint `oBeachWP` - the author's own name for
+    # it, three times over. His placement says the hay field: measured off the
+    # module the waypoint stands at (158.6, 61.0), inside the area transition
+    # locI3toI4v2 (box x 157.7..159.4, y 53.2..67.2), and that trigger's own name
+    # and its LinkedTo (WP_locI4toI3v2, in p1i4area) both say the crossing into
+    # the hay field - every WP_*to* waypoint in this module stands inside the
+    # trigger it is named for, which is what makes the pair a reading rather than
+    # a coincidence. The tag follows the trigger; the name he gave the thing says
+    # the beach.
     #
-    # The author's own words say the same, twice over: the entry the sailor's
-    # walk-away leads on to is "The sailor has ofishally left.", and the line the
-    # player picks to send Trinculo off is "(Go back to the boat with Trinculo)".
-    # So these are read as moves and not as show alone. (The hay field is where
-    # they end up and all three crossings agree: see the sends block below.)
+    # What a player reads says the beach too, and says which way to take it: the
+    # line that sends Trinculo off is "(Go back to the boat with Trinculo)", its
+    # sibling on the entry before it is "Let's return to the ship.", and this
+    # module's own idea of the boat as a place to arrive at is f8_homebase, The
+    # beach - WP_boatTeleportDest and WP_boatTeleportNPC stand there, and it is
+    # there Sebastian says "I am content back at the boat <FullName>."
+    # (p1d0seb_telenpc, below). The entry the sailor's walk-away leads on to says
+    # he has gone - "The sailor has ofishally left." - and not which way he went.
+    # So the walk is read as the beach, which is the author's own name for the
+    # waypoint and the words a player chooses by, rather than the tag and the
+    # trigger he placed it in; the run says which reading this is.
+    #
+    # And two of the three lines that send Trinculo off take the play with him:
+    # "(Go back to the boat with Trinculo)" says with him, and "Let's return to
+    # the ship." says the player is one of the returners. The source's own script
+    # moves Trinculo alone and names no player, so the play's travelling is this
+    # tool's reading of the author's own words - written the way a choice that
+    # carries the player anywhere in a document is written, as the narration's own
+    # way on naming the room (Game.change_node travels the play to a space of
+    # another location), so that the play and the person it followed land in the
+    # same place and cannot come apart.
+    #
+    # So these are read as moves and not as show alone.
     #	p1i3s_s_punch_t: punches Trinculo. The conversation pauses on it
     #		(ActionPauseConversation), so the reply it runs on is the first of the
     #		two ways the fight starts, and the entry it leads on to answers it.
@@ -2015,17 +2047,19 @@ CONVERSATION_SCRIPTS = {
     "p1i3s_s_pnch_wlk": {"shows": "The sailor lands a punch on Trinculo and walks off "
                                   "along the water's edge.",
                          "moves": {"person": "SAILOR",
-                                   "to": ["Ilmatar", "The hay field", "The_hay_field_hub"]}},
+                                   "to": ["Ilmatar", "The beach", "The_beach_hub"]}},
     #	p1i3s_s_wlk_away: the sailor walks away, this time having done nothing.
     "p1i3s_s_wlk_away": {"shows": "The sailor walks off along the water's edge.",
                          "moves": {"person": "SAILOR",
-                                   "to": ["Ilmatar", "The hay field", "The_hay_field_hub"]}},
+                                   "to": ["Ilmatar", "The beach", "The_beach_hub"]}},
     #	p1i3s_t_wlk_away: Trinculo is the one who goes, and by force
-    #		(ActionForceMoveToObject) rather than of his own accord.
+    #		(ActionForceMoveToObject) rather than of his own accord - and the play
+    #		goes with him, the line that sends him off saying so.
     "p1i3s_t_wlk_away": {"shows": "Trinculo sets off along the water's edge, making "
                                   "for the ship.",
                          "moves": {"person": "TRINCULO",
-                                   "to": ["Ilmatar", "The hay field", "The_hay_field_hub"]}},
+                                   "to": ["Ilmatar", "The beach", "The_beach_hub"],
+                                   "the_play_comes_along": True}},
     # Sebastian's own three, on the conversation where he runs up on the player.
     # p1d10seb_settalk is the first thing he does: SetLocalInt(GetPCSpeaker(),
     # "iTalkedToSebastian", 1), on the entry where he has run up and been
@@ -2267,14 +2301,17 @@ def _who_a_script_sends(name):
     """Who a script sends somewhere, as [{person, to}] - [] for one that sends nobody.
 
     `to` is the region, location and space they are sent to, as a MovePerson
-    action gives them. A script may do this beside something else - the flag it
-    sets, the line it runs on - which is what a space's list of actions is for.
+    action gives them, and `the_play_comes_along` is true where the table reads
+    the play as travelling with them - the line the player chose by saying they
+    go too. A script may do this beside something else - the flag it sets, the
+    line it runs on - which is what a space's list of actions is for.
     """
     told = _script_of_the_table(name).get("moves")
     if not told:
         return []
     return [{"person": str(told["person"]),
-             "to": [str(part) for part in told["to"]]}]
+             "to": [str(part) for part in told["to"]],
+             "the_play_comes_along": bool(told.get("the_play_comes_along"))}]
 
 
 def _add_a_move(record, sent):
@@ -3483,10 +3520,13 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
         targets) gets the entry it needs for each, since where an entry goes is
         its own. `onward` is None where the reply leads nowhere, and the
         narration entry's own Continue reply then leads nowhere either, so the
-        talk ends after what the player saw.
+        talk ends after what the player saw - or names the room the play is left
+        in, where the table says the play went along with whoever was walked
+        (`moves["the_play_comes_along"]`, the kelp shore below).
         """
         script = str(reply.get("script") or "").strip()
-        told = str(_script_of_the_table(script).get("shows") or "").strip()
+        reading = _script_of_the_table(script)
+        told = str(reading.get("shows") or "").strip()
         if not told:
             return onward
         if (script, onward) in showing:
@@ -3501,9 +3541,21 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
             identifier, n = "shows_%s_%d" % (script, n), n + 1
         showing_ids.add(identifier)
         showing[(script, onward)] = identifier
+        sent = _who_a_script_sends(script)
         answer = {"label": CONTINUE_LABEL}
         if onward:
             answer["goto"] = onward
+        elif sent and sent[0]["the_play_comes_along"]:
+            # Where the play is left when the source walks somebody it was
+            # watching go and the line the player chose by says they go too
+            # ("(Go back to the boat with Trinculo)"). A choice carries the player
+            # by naming a space, wherever in the module it is, so the way on
+            # names the room the person below is sent to: the play and the one it
+            # followed land together and cannot come apart (Game.change_node
+            # travels the play to a space of another location). A reply that leads
+            # on has its own way on and keeps it, the play then following the talk
+            # rather than the walk - the two are not both true in this module.
+            answer["goto"] = str(sent[0]["to"][2])
         record = {"id": identifier, "text": told, "options": [answer], "actions": []}
         # A script can send somebody somewhere as well as be watched doing it -
         # the kelp shore's three walks are both, and it is the walk that leaves
@@ -3515,11 +3567,17 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
         # The record is shared by every reply that offers this script, so the
         # move is written once however many lines lead through it - which is
         # right, since one script run one way moves one person once.
-        for sent in _who_a_script_sends(script):
-            _add_a_move(record, sent)
+        for walk in sent:
+            _add_a_move(record, walk)
+            told_where = walk["to"][1] if len(walk["to"]) > 1 else "nowhere"
             report["people_sent_by_script"].add("%s to %s (from %s)" % (
-                sent["person"], sent["to"][1] if len(sent["to"]) > 1 else "nowhere",
-                script))
+                walk["person"], told_where, script))
+            if walk["the_play_comes_along"] and not onward:
+                # Named apart from the move above, because the move is the
+                # source's and this is the tool's reading of the line that chose
+                # it (see the table): a reader of the run can tell the two apart.
+                report["walks_the_play_goes_with"].add("%s to %s (from %s)" % (
+                    walk["person"], told_where, script))
         narration.append(record)
         report["shown_from_the_table"].add(script)
         return identifier
@@ -3822,6 +3880,13 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # other thing a line can do besides set a flag (p1d0seb_telenpc does
         # both, and the list of actions is what lets one line say so).
         "people_sent_by_script": set(),
+        # And a move the play makes with them: the table reads the line the player
+        # chose by as saying they go too ("(Go back to the boat with Trinculo)"),
+        # which the source's own script does not say - it moves the person and
+        # names no player - so the play's travelling is this tool's reading and is
+        # named apart from the move above. Listed as "person to place (from
+        # script)".
+        "walks_the_play_goes_with": set(),
         # And where that move means a talk has to be offered: a person a script
         # sends somewhere carries their conversation with them, so the offer is
         # written in the area they arrive in as well as the one they came from
@@ -4824,9 +4889,14 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             "What the source showed and never wrote down - a punch thrown, someone "
             "walking off along the shore - is said in this tool's words, in a space "
             "between the line that caused it and the line that answers it. Where such a "
-            "walk left the walker is carried beside the words as a `MovePerson`, because "
-            "the waypoint the source's own script names is the area transition itself: "
-            "the walk off the kelp shore is a walk into the hay field.",
+            "walk left the walker is carried beside the words as a `MovePerson`, and, "
+            "where the line the player chose by says they went along, the play is "
+            "carried there with them: the walk off the kelp shore is a walk to The "
+            "beach, which is what every one of the source's own scripts calls the "
+            "waypoint it names (`oBeachWP`), and where this module's own boat trips "
+            "land - WP_boatTeleportDest and WP_boatTeleportNPC stand there. That the "
+            "play travels too is this tool's reading of the author's words and not of "
+            "his script, which moves Trinculo alone.",
             "A conversation is a record of its own rather than a run of spaces: the "
             "conversations section holds one definition per dialogue, its lines and "
             "their replies. A choice that starts one names the conversation and the "
@@ -5137,9 +5207,11 @@ def _check_conversations(doc, space_ids, errors):
     Returns {resref: set of entry ids}. Every entry becomes a space when the
     module is built, named for its conversation and its own id together, so that
     name may not be a space's, another entry's, or another conversation's entry;
-    and a reply's goto names an entry of the same conversation, since a dialogue
-    has no other where. The section is optional, like the creatures one: a
-    document written before it existed carries none.
+    and a reply's goto names an entry of the same conversation, or a space of the
+    module - the same where a room's choice may name, which is how a line whose
+    words take the player along with somebody carries the play there. The section
+    is optional, like the creatures one: a document written before it existed
+    carries none.
     """
     entry_ids = {}
     if "conversations" not in doc:
@@ -5226,7 +5298,8 @@ def _check_entries(entries, path, resref, space_ids, owners, errors):
             errors.append(epath + ".options: missing or not an array")
             continue
         for o, option in enumerate(options):
-            _check_reply(option, "%s.options[%d]" % (epath, o), reached, errors)
+            _check_reply(option, "%s.options[%d]" % (epath, o), reached, space_ids,
+                         errors)
         # An entry states its effects the way a space does, and need not state
         # any: one that states none says its words and nothing else. The options
         # an ability check counts are the entry's own, which is where they are.
@@ -5234,10 +5307,10 @@ def _check_entries(entries, path, resref, space_ids, owners, errors):
     return held
 
 
-def _check_reply(option, path, reached, errors):
-    """One reply of an entry: what it says, whether it leads anywhere inside the
-    conversation, and what it asks. An absent goto is the way out of the talk; a
-    goto names an entry of the same conversation."""
+def _check_reply(option, path, reached, space_ids, errors):
+    """One reply of an entry: what it says, whether it leads anywhere, and what it
+    asks. An absent goto is the way out of the talk; a goto names an entry of the
+    same conversation, or a space of the module, which the play then travels to."""
     if not isinstance(option, dict):
         errors.append(path + ": not an object")
         return
@@ -5248,8 +5321,9 @@ def _check_reply(option, path, reached, errors):
         goto = option["goto"]
         if not isinstance(goto, str) or not goto:
             errors.append(path + ".goto: not a non-empty string")
-        elif goto not in reached:
-            errors.append(path + ".goto: names no entry of this conversation '%s'" % goto)
+        elif goto not in reached and goto not in space_ids:
+            errors.append(path + ".goto: names no entry of this conversation and no"
+                          " space of this module '%s'" % goto)
     if "requires" in option:
         _check_requires(option["requires"], path + ".requires", errors)
 
@@ -5757,6 +5831,12 @@ def main(argv=None):
               "MovePerson action beside whatever else the line does: %d (%s)"
               % (len(report["people_sent_by_script"]),
                  ", ".join(sorted(report["people_sent_by_script"]))))
+    if report["walks_the_play_goes_with"]:
+        print("  walks the play goes with, since the line the player chose by says "
+              "they go too, written as the narration's own way on - this tool's "
+              "reading, the source's script moving the person alone: %d (%s)"
+              % (len(report["walks_the_play_goes_with"]),
+                 ", ".join(sorted(report["walks_the_play_goes_with"]))))
     if report["talks_written_where_a_script_sends_them"]:
         print("  talks offered where a script sends somebody, since a person who is "
               "sent on is not placed in the area they arrive in: %s"

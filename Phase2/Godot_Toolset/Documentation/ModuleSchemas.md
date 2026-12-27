@@ -362,8 +362,12 @@ location. A record is its resref and its entries:
   state any (`SetFlag`, `MovePerson`, `KillPerson`, `DamagePlayer`, `GiveThing`). The singular
   `action`/`action_params` an older document carries is read as a one-element list.
 - An entry's `options` are the replies. A reply's `goto`, when it has one, names **an entry of
-  the same conversation**; a reply with no `goto` is the end of the talk, and the game takes the
-  player back to the space it was entered from. `requires` is a space option's, unchanged.
+  the same conversation**, or **a space of the module** — the same where a room's choice may
+  name (`options[].goto` above), and the way a reply whose words take the player along with
+  somebody carries the play there: naming a space ends the talk, and the game sets the place
+  and renders it, travelling if it is a space of another location. A reply with no `goto` is
+  the end of the talk, and the game takes the player back to the space it was entered from.
+  `requires` is a space option's, unchanged.
 - The record is playable without a space: a dialogue nothing offers still exists in the section,
   and the converter's "Unplaced conversations" hub is a room whose choice names it.
 

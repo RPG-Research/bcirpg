@@ -8,7 +8,9 @@
 #	unique among that conversation's entries, and what reading it does is the same
 #	ordered list of actions a space states (ModuleActions.list_of); an entry's
 #	option is `{label, goto?, requires?}`, its `goto` naming another
-#	entry of the same conversation and its absence ending the talk. A space offers
+#	entry of the same conversation or a space of the module - a reply that names a
+#	space ends the talk and the play travels there - and its absence ending the
+#	talk. A space offers
 #	a conversation with an option's `conversation` (a definition's id) and an
 #	optional `entry` naming which entry it opens on.
 #	This is the one reader of the section: the module tree draws it, the pickers

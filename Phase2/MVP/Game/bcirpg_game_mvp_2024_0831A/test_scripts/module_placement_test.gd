@@ -1020,10 +1020,14 @@ func _run() -> void:
 	# -- the walk off the shore, which the source staged and a document can carry
 	#
 	# Three of the kelp shore's four staging scripts walk the sailor, or Trinculo
-	#	himself, to `WP_locI3toI4v2`, and that waypoint stands inside the shore's
-	#	own area transition to the hay field - every `WP_*to*` waypoint in this
-	#	module does, which is what makes the walk the leaving rather than a stroll
-	#	(ScriptsAndState.md §6). Each narration space therefore carries the move
+	#	himself, to `WP_locI3toI4v2`, and all three call that waypoint `oBeachWP` -
+	#	the author's own name for it, three times over. His placement puts it at
+	#	the shore's area transition to the hay field; the name he gave the thing,
+	#	the two replies that send Trinculo off ("(Go back to the boat with
+	#	Trinculo)", "Let's return to the ship."), and this module's own boat trips -
+	#	WP_boatTeleportDest and WP_boatTeleportNPC stand in The beach, where
+	#	Sebastian says "I am content back at the boat" - all say The beach
+	#	(ScriptsAndState.md §8). Each narration space therefore carries the move
 	#	beside its line, and the room the walker is sent to offers the talk they
 	#	carried, because a person sent on is not placed in the room they arrive in
 	#	and nothing else there would offer it.
@@ -1033,15 +1037,27 @@ func _run() -> void:
 	for script in walkers.keys():
 		var told = _entry_of(doc, "p1i3conv_trnculo", "shows_" + str(script))
 		if _does(told, "MovePerson",
-				"%s,Ilmatar,The hay field,The_hay_field_hub" % walkers[script]):
+				"%s,Ilmatar,The beach,The_beach_hub" % walkers[script]):
 			walked += 1
 	_check(walked == 3,
-		"each of the three scripts that walks somebody off the kelp shore carries the move beside its line, the waypoint they name being the crossing out of the room")
-	var followed = _options_labelled(_space_of_id(doc, "The_hay_field_hub"), "Talk to Trinculo")
+		"each of the three scripts that walks somebody off the kelp shore carries the move beside its line, the waypoint they name being the beach they all name it for")
+	var followed = _options_labelled(_space_of_id(doc, "The_beach_hub"), "Talk to Trinculo")
 	_check(followed.size() == 2 and \
 			_condition(followed[0]) == "flag=trinculoQuest,is=100,occupant=TRINCULO" and \
 			_condition(followed[1]) == "flag=trinculoQuest,is=0,occupant=TRINCULO",
-		"and the hay field he is walked to offers the same two states of his talk, so a player who follows him can still speak to him")
+		"and the beach he is walked to offers the same two states of his talk, so a player who follows him can still speak to him")
+	# The line the player chose by says they go along, so the narration's own way
+	#	on names the room the walker is sent to: leaving the talk for it is what
+	#	carries the play, and it is the one reply in the module that does (the
+	#	other two lines that walk somebody off say nothing about the player).
+	var along = _entry_of(doc, "p1i3conv_trnculo", "shows_p1i3s_t_wlk_away")
+	var onward = along.get("options", [])
+	_check(onward.size() == 1 and str(onward[0].get("goto", "")) == "The_beach_hub",
+		"and Trinculo's own walk, the one a reply says the player goes with him on, carries the play to the beach as the narration's way on")
+	var alone = _entry_of(doc, "p1i3conv_trnculo", "shows_p1i3s_s_wlk_away")
+	var nowhere = alone.get("options", [])
+	_check(nowhere.size() == 1 and str(nowhere[0].get("goto", "")) == "",
+		"while the sailor's two walks, which no reply says the player went on, leave the play where it stands")
 
 	# What the game reads, read here instead: a condition is about somebody the
 	#	room it stands in holds, a flag it asks after is one the document sets
@@ -1090,9 +1106,9 @@ func _run() -> void:
 	#	three more for the beach, which offers the same three choices as the camp
 	#	because that is where `p1d0seb_telenpc` sends him: he is asked after in the
 	#	room he is brought to as well as the room he is brought in at. And two more
-	#	for the hay field, which offers the two states of Trinculo's talk because
-	#	that is where the kelp shore's walk sends him: the same shape again, in the
-	#	room he is walked to.
+	#	for the beach again, which offers the two states of Trinculo's talk because
+	#	that is where the kelp shore's walk sends him: the same shape as the camp's,
+	#	in the room he is walked to.
 	_check(gated == 24 and homeless == 0,
 		"every option that asks for somebody asks about a room's own people (%d condition(s), none homeless)" % gated)
 	_check(unset.empty(),

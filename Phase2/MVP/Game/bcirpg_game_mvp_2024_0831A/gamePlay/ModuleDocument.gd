@@ -33,7 +33,7 @@
 #	replies a player may give. A space's option may lead into one instead of into
 #	a space, and the loader expands the entries into the location that offers the
 #	conversation, so the engine plays a talk as a stretch of spaces while the
-#	document records it as one thing (ModuleSchemas.md §3a). The runtime side is
+#	document records it as one thing (ModuleSchemas.md §3). The runtime side is
 #	Game.talk_origin: the game remembers the space a talk was entered from, and a
 #	reply that leads nowhere returns the player there.
 #	The document is checked before it is built. It is tolerant about what it
@@ -552,8 +552,15 @@ static func _check_talk(talk: Dictionary, conversations: Dictionary, errors: Arr
 
 # The ids of a conversation's entries, as written.
 static func _entry_ids(definition: Dictionary) -> Dictionary:
+	return _entry_ids_of(definition.get("entries", []))
+
+
+# The ids an entries list holds. An entry's stored id is its own small thing -
+# `e00` - and not a name a space of the module could have, so this is what tells
+# a reply's goto naming one of them from one naming a space
+# (_destination_of_a_reply).
+static func _entry_ids_of(entries) -> Dictionary:
 	var ids = {}
-	var entries = definition.get("entries")
 	if typeof(entries) != TYPE_ARRAY:
 		return ids
 	for entry in entries:
@@ -565,7 +572,7 @@ static func _entry_ids(definition: Dictionary) -> Dictionary:
 
 
 # The conversations section: a definition per dialogue, its entries, and each
-# entry's replies (ModuleSchemas.md §3a). Read after the spaces, because an
+# entry's replies (ModuleSchemas.md §3). Read after the spaces, because an
 # entry may not take a space's id and a space's choice may name an entry; what
 # it offers is resolved against what this returns.
 # Returns: {resref: definition} for every definition the document holds, as
@@ -632,12 +639,7 @@ static func _validate_entries(entries: Array, path: String, resref: String,
 		space_ids: Dictionary, owners: Dictionary, item_ids: Dictionary,
 		errors: Array) -> void:
 	var ids = {}
-	var known = {}
-	for entry in entries:
-		if typeof(entry) == TYPE_DICTIONARY:
-			var id = str(entry.get("id", ""))
-			if id != "":
-				known[id] = true
+	var known = _entry_ids_of(entries)
 	for e in range(entries.size()):
 		var entry = entries[e]
 		var epath = "%s[%d]" % [path, e]
@@ -666,7 +668,7 @@ static func _validate_entries(entries: Array, path: String, resref: String,
 			continue
 		for o in range(options.size()):
 			_validate_reply(options[o], "%s.options[%d]" % [epath, o], known,
-				item_ids, errors)
+				space_ids, item_ids, errors)
 		# An entry that states no action at all says its words and nothing else,
 		# which is ShowText - so one is not required of it the way it is of a
 		# space (ModuleDocument._build_entry_space).
@@ -752,12 +754,15 @@ static func _validate_actions(record: Dictionary, path: String, options,
 	_check_action(action, params, options, path, errors)
 
 
-# One reply of an entry: what it says, whether it leads anywhere inside the
-# conversation, and what it asks. An absent goto is the way out of the talk; a
-# goto names an entry of the same conversation, since a dialogue has no other
-# where.
+# One reply of an entry: what it says, whether it leads anywhere, and what it
+# asks. An absent goto is the way out of the talk; a goto names an entry of the
+# same conversation, or a space of the module - the same where a room's choice
+# may name (_destination_of), and the way the words take the player along with
+# whoever the line is about: naming a space ends the talk there and the play
+# arrives at it, travelling if it is a space of another location
+# (Game.change_node).
 static func _validate_reply(option, path: String, known: Dictionary,
-		item_ids: Dictionary, errors: Array) -> void:
+		space_ids: Dictionary, item_ids: Dictionary, errors: Array) -> void:
 	if typeof(option) != TYPE_DICTIONARY:
 		errors.append(path + ": not an object")
 		return
@@ -768,8 +773,9 @@ static func _validate_reply(option, path: String, known: Dictionary,
 		var goto = option["goto"]
 		if typeof(goto) != TYPE_STRING or goto == "":
 			errors.append(path + ".goto: not a non-empty string")
-		elif not known.has(goto):
-			errors.append(path + ".goto: names no entry of this conversation '" + goto + "'")
+		elif not known.has(goto) and not space_ids.has(goto):
+			errors.append(path + ".goto: names no entry of this conversation and no"
+				+ " space of this module '" + goto + "'")
 	if option.has("requires"):
 		_validate_requires(option["requires"], path + ".requires", item_ids, errors)
 
@@ -1098,11 +1104,16 @@ static func _build_location(location_dict: Dictionary, conversations: Dictionary
 		var entries = definition.get("entries")
 		if typeof(entries) != TYPE_ARRAY:
 			continue
+		# What this conversation calls its entries, so that a reply naming one of
+		#	them is read as an entry of the talk and a reply naming a space is read
+		#	as the place it carries the play to (_destination_of_a_reply).
+		var entry_ids_of_the_talk = _entry_ids_of(entries)
 		for entry in entries:
 			if typeof(entry) != TYPE_DICTIONARY:
 				continue
 			location.contained_subLocations.append(
-				_build_entry_space(entry, resref, offered[resref], prefixes))
+				_build_entry_space(entry, resref, offered[resref], prefixes,
+					entry_ids_of_the_talk))
 	return location
 
 
@@ -1232,6 +1243,25 @@ static func _destination_of(option: Dictionary, conversations: Dictionary,
 	return str(option.get("goto", ""))
 
 
+# Where one reply of an entry leads: the entry of this conversation it names, or
+# the space of the module it names. A reply with no goto is the way out of the
+# talk (LEAVE_TALK_TOKEN); one naming a space is the same where a room's choice
+# states (_destination_of) and carries the play there, which is how a choice that
+# says the player goes along with somebody is written - the words are the line's
+# and the travel is the room it names.
+#
+# `entry_ids_of_the_talk` is what tells the two apart ({id: true}, _entry_ids_of): a
+# goto that is one of this conversation's entry ids is that entry, whose space's
+# name is built here, and anything else is a name of the module's own.
+static func _destination_of_a_reply(goto: String, resref: String, prefix: String,
+		entry_ids_of_the_talk: Dictionary) -> String:
+	if goto == "":
+		return LEAVE_TALK_TOKEN
+	if entry_ids_of_the_talk.has(goto):
+		return entry_space_name(resref, goto, prefix)
+	return goto
+
+
 # How a room's own copy of a conversation's entries is qualified, given the copies
 #	this room holds: "" where this room is the conversation's home, which is every
 #	room of every module written before a conversation could be offered from two.
@@ -1282,11 +1312,12 @@ static func _entry_the_talk_opens_on(conversation: String, option: Dictionary,
 #	conversation calls home, and the offering space's id otherwise, so that two
 #	rooms offering one conversation do not build two spaces with one name. The id
 #	the document stores for an entry is the entry's own, so the space's name and
-#	every reply's goto are built from the conversation and that id
+#	every reply's goto naming an entry are built from the conversation and that id
 #	(entry_space_name), qualified the same way - a reply leads to the copy in the
-#	room the player is in.
+#	room the player is in. A reply naming a space of the module is that space, and
+#	`entry_ids_of_the_talk` is what tells the two apart (_destination_of_a_reply).
 static func _build_entry_space(entry: Dictionary, resref: String, home: String,
-		prefixes: Dictionary = {}):
+		prefixes: Dictionary = {}, entry_ids_of_the_talk: Dictionary = {}):
 	var space = Locale.new()
 	var prefix = _entry_prefix(resref, prefixes)
 	space.locale_type = "SPACE"
@@ -1304,9 +1335,8 @@ static func _build_entry_space(entry: Dictionary, resref: String, home: String,
 			if typeof(option) != TYPE_DICTIONARY:
 				continue
 			space.options_array.append(str(option.get("label", "")))
-			var goto = str(option.get("goto", ""))
-			space.destinations_array.append(
-				entry_space_name(resref, goto, prefix) if goto != "" else LEAVE_TALK_TOKEN)
+			space.destinations_array.append(_destination_of_a_reply(
+				str(option.get("goto", "")), resref, prefix, entry_ids_of_the_talk))
 			var requires = option.get("requires")
 			if typeof(requires) != TYPE_DICTIONARY:
 				space.requires_array.append({})

@@ -639,17 +639,35 @@ move. Eleven replies of the kelp shore's conversation send the sailor or Trincul
 first of those also having the sailor attack Trinculo before he walks — and `p1i3s_s_punch_t` on one
 more, which punches and walks nobody). That waypoint is not a place to stand: it is one of the three
 at the way out toward the next stretch of shore, standing *inside* the standard area-transition
-trigger `locI3toI4v2` that carries a body from the kelp shore to the hay field. Measured off the
-module, every `WP_*to*` waypoint in it stands inside the trigger it is named for, which is what the
-author's waypoints are for — and the one waypoint he means a creature to stand on and stay at,
-`WP_boatTeleportNPC` (`p1d0seb_telenpc`'s jump target), stands clear of every trigger. So walking to
-it is walking onto the crossing, and the engine takes whoever crosses out of the room. The four
-scripts are therefore read twice over: as what a player watched (§8) and as a `MovePerson` into the
-hay field, written on the entry that says what happened. The person walked is one the module placed,
-not one a script brought in, so the hay field is given the talk the kelp shore had — asking for
-Trinculo by name, so exactly one of the two rooms offers it and only while he is there
+trigger `locI3toI4v2`. Measured off the module, every `WP_*to*` waypoint in it stands inside the
+trigger it is named for, which is what the author's waypoints are for — and the one waypoint he means
+a creature to stand on and stay at, `WP_boatTeleportNPC` (`p1d0seb_telenpc`'s jump target), stands
+clear of every trigger. So walking to it is walking onto the crossing, and the engine takes whoever
+crosses out of the room.
+
+Which crossing, though, is read from the author's own words rather than from the square his waypoint
+stands on. All three of the scripts that walk somebody call that waypoint `oBeachWP` — his name for
+the thing, three times over — where the tag `WP_locI3toI4v2` only follows the trigger it stands
+inside. Three other things in the module say the beach: the two replies that send Trinculo off are
+"(Go back to the boat with Trinculo)" and "Let's return to the ship."; this module's own idea of the
+boat as a place to arrive at is The beach, where `WP_boatTeleportDest` and `WP_boatTeleportNPC` both
+stand and where Sebastian says "I am content back at the boat"; and the shore has an unlocked door to
+it, `I3ToBeach`. So the four scripts are read twice over: as what a player watched (§8) and as a
+`MovePerson` to The beach, written on the entry that says what happened. The person walked is one the
+module placed, not one a script brought in, so The beach is given the talk the kelp shore had —
+asking for Trinculo by name, so exactly one of the two rooms offers it and only while he is there
 (Game._requires_holds) — and that is the converter's `placed_people`, collected beside the people a
 script brings in.
+
+And one of those walks takes the player with it. The reply the player takes that sends Trinculo off
+says they go along, and a document has one way to say that: the narration's own way on names a space
+of the module, which ends the talk and carries the play there, travelling between locations exactly
+as a room's own choice does (`Game.change_node`; `ModuleSchemas.md` §3). So
+`shows_p1i3s_t_wlk_away`'s `[Continue]` carries `goto: "The_beach_hub"`, and the two sailor walks,
+which no reply says the player went on, carry no way on at all. Reading the choice that way is this
+tool's and not the source's — the author's script moves Trinculo alone — and the run names it under
+`walks_the_play_goes_with`.
+
 That is the difference between these and a leaving: `rundoggy` and `p1f4steph_exit` take a
 person out of the module, `calibanf6`'s reading moves one out, and these three name a place the
 person *did* leave, one room over. The other is `p1d10seb_onheart`, which walks Sebastian toward
@@ -1055,7 +1073,7 @@ to do, so the same work says how any of the rest is offered and where each of th
 
 ## 7. What holds it
 
-- `test_scripts/module_placement_test.gd` — 77 checks over the converted module: that it reads
+- `test_scripts/module_placement_test.gd` — 118 checks over the converted module: that it reads
   and validates, that every record is the shape the schema states and a definition id is in the
   item schema's alphabet, that a person's conversation is one their space actually offers, that
   a container holds what was put in it and says how much that is — the most things any one
@@ -1509,12 +1527,19 @@ nobody else's — the run lists them apart from the scripts whose meaning it rea
 a space of its own holding that line and a single `[Continue]`, which leads on to wherever the reply
 led before. And where the walk left the walker is written beside the line, because that waypoint is
 not a spot on the shore to stand at but the crossing itself: it stands inside the standard
-area-transition trigger `locI3toI4v2`, the way out to the hay field, so the space carries a
-`MovePerson` into the hay field as well as its words and the person is gone from the shore afterwards
-(§6). The walk itself is a long one — Trinculo stands at (36.6, 37.0) and the sailor at (38.5, 37.4)
-on a shore 160 m across, and the way out is at (158.6, 61.8), so each of them crosses something like
-a hundred and twenty metres of water's edge before the engine takes them — and it is one room over
-here: the distance is the part that does not survive, and the leaving is the part that does.
+area-transition trigger `locI3toI4v2`, so the space carries a `MovePerson` to The beach as well as
+its words and the person is gone from the shore afterwards (§6, where which crossing it is, and why
+it is the beach, is argued). The walk itself is a long one — Trinculo stands at (36.6, 37.0) and the
+sailor at (38.5, 37.4) on a shore 160 m across, and the waypoint is at (158.6, 61.8), so each of them
+crosses something like a hundred and twenty metres of water's edge before the engine takes them —
+and it is one room over here: the distance is the part that does not survive, and the leaving is the
+part that does.
+
+One of the four lines is a way for the player as well. The reply that sends Trinculo off says they go
+along with him, so the space that says he sets off carries, on its own `[Continue]`, the name of the
+room he is sent to: taking it ends the talk and the play arrives at The beach, travelling between
+locations the way any cross-location choice does (§6). It is the one reply in the module whose way on
+leaves its own talk, and the run names it under `walks_the_play_goes_with`.
 
 **What is not read: the blow between two people.** Two of those four scripts run
 `ActionAttack(oTrinculo)` — the one attack in this module between two people neither of whom is the
@@ -1646,7 +1671,7 @@ numbers that are read are backends an author entered by hand or left null.
 ## 10. A talk is a stretch of spaces
 
 A conversation is a **record** in the module document now — its resref, its entries, and each entry's
-replies (`ModuleSchemas.md` §3a) — rather than a run of spaces a dialogue's entries were spread across.
+replies (`ModuleSchemas.md` §3) — rather than a run of spaces a dialogue's entries were spread across.
 The engine still plays a space at a time, so the loader expands a conversation's entries into the
 spaces of the **location that offers it**, and everything downstream is unchanged: a reply is an
 option, an entry is where the player is, and `change_node` is how they move. What is new is only what

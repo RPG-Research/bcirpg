@@ -14,8 +14,10 @@
 #	conversation's own, `eNN`, unique among its entries and carrying no part of the
 #	resref, and what reading it does is the same ordered list of actions a space
 #	states (ModuleActions.list_of). An entry's option is `{label, goto?,
-#	requires?}`, its `goto` naming another entry of the same conversation and its
-#	absence ending the talk. A space offers a conversation with an option's
+#	requires?}`, its `goto` naming another entry of the same conversation or a
+#	space of the module - which is how a reply whose words take the player along
+#	with somebody carries the play there - and its absence ending the talk. A
+#	space offers a conversation with an option's
 #	`conversation` and an optional `entry` naming which entry it opens on; a
 #	person carries one by the same resref, on the placement or the definition.
 #	The record is referred to by its resref everywhere, so renaming one rewrites
@@ -161,7 +163,7 @@ func set_entries(doc: Dictionary, resref: String, entries: Array) -> Dictionary:
 	if found.empty():
 		return _refusal("no conversation '" + resref + "'")
 	var errors = _entries_errors(entries, "conversations.%s.entries" % resref, resref,
-		_space_ids(doc), _other_entry_names(doc, resref))
+		space_ids_of(doc), _other_entry_names(doc, resref))
 	if not errors.empty():
 		return {"ok": false, "errors": errors}
 	var gone = []
@@ -195,7 +197,7 @@ func next_entry_id(doc: Dictionary, resref: String, taken := []) -> String:
 		used[str(id)] = true
 	for id in Conversations.entry_ids(doc, resref):
 		used[id] = true
-	var space_ids = _space_ids(doc)
+	var space_ids = space_ids_of(doc)
 	var n = 0
 	var id = "e%02d" % n
 	while used.has(id) or space_ids.has(Conversations.entry_space_name(resref, id)):
@@ -225,7 +227,7 @@ func errors(doc: Dictionary) -> Array:
 	var definitions = section.get("conversation_definitions")
 	if typeof(definitions) != TYPE_ARRAY:
 		return ["conversations.conversation_definitions: missing or not an array"]
-	var space_ids = _space_ids(doc)
+	var space_ids = space_ids_of(doc)
 	var ids = {}
 	for d in range(definitions.size()):
 		var path = "conversations.conversation_definitions[%d]" % d
@@ -297,8 +299,10 @@ func _definitions(doc: Dictionary) -> Array:
 
 
 # Every space id in the document: an entry becomes a space when the game loads
-# the module, so the two may not share a name.
-func _space_ids(doc: Dictionary) -> Array:
+# the module, so the two may not share a name - and a reply's goto may name one
+# of them, which is where the reply that takes the player along with somebody
+# carries the play.
+func space_ids_of(doc: Dictionary) -> Array:
 	var ids = []
 	var regions = doc.get("regions")
 	if typeof(regions) != TYPE_ARRAY:
@@ -389,7 +393,8 @@ func _entries_errors(entries: Array, path: String, resref: String, space_ids: Ar
 			errors.append(epath + ".options: missing or not an array")
 			continue
 		for o in range(options.size()):
-			_option_errors(options[o], "%s.options[%d]" % [epath, o], known, errors)
+			_option_errors(options[o], "%s.options[%d]" % [epath, o], known, space_ids,
+				errors)
 	return errors
 
 
@@ -462,10 +467,13 @@ func _actions_errors(entry: Dictionary, path: String, options) -> Array:
 	return errors
 
 
-# One reply: what it says, whether it leads anywhere inside the conversation, and
-# what it asks. Absent goto is the way out of the talk; a goto names an entry of
-# the same conversation, since a dialogue has no other where.
-func _option_errors(option, path: String, known: Dictionary, errors: Array) -> void:
+# One reply: what it says, whether it leads anywhere, and what it asks. Absent
+# goto is the way out of the talk; a goto names an entry of the same
+# conversation, or a space of the module - the same where a room's choice may
+# name, which is how a reply whose words take the player along with somebody
+# carries the play there (Game.change_node).
+func _option_errors(option, path: String, known: Dictionary, space_ids: Array,
+		errors: Array) -> void:
 	if typeof(option) != TYPE_DICTIONARY:
 		errors.append(path + ": not an object")
 		return
@@ -478,8 +486,9 @@ func _option_errors(option, path: String, known: Dictionary, errors: Array) -> v
 		var goto = option["goto"]
 		if typeof(goto) != TYPE_STRING or goto == "":
 			errors.append(path + ".goto: not a non-empty string")
-		elif not known.has(goto):
-			errors.append(path + ".goto: names no entry of this conversation '" + goto + "'")
+		elif not known.has(goto) and not space_ids.has(goto):
+			errors.append(path + ".goto: names no entry of this conversation and no"
+				+ " space of this module '" + goto + "'")
 	if option.has("requires"):
 		errors.append_array(_requires_errors(option["requires"], path + ".requires"))
 
@@ -652,7 +661,7 @@ func _entry_referenced_by(doc: Dictionary, id: String) -> Array:
 # names, which is the one thing renaming a conversation moves.
 func _rename_clashes(doc: Dictionary, from: String, to: String) -> Array:
 	var errors = []
-	var space_ids = _space_ids(doc)
+	var space_ids = space_ids_of(doc)
 	var others = _other_entry_names(doc, from)
 	for id in Conversations.entry_ids(doc, from):
 		var id_name = Conversations.entry_space_name(to, id)

@@ -244,8 +244,18 @@ func _rules() -> void:
 	var missed_entry = missed["conversations"]["conversation_definitions"][0]["entries"][0]
 	missed_entry["options"][0]["goto"] = "guard_talk_e00"
 	_check(_has(document.errors(missed), "names no entry of this conversation"),
-		"a reply leads only within its own conversation, the spelling another "
-		+ "talk's entry has in an older document naming nothing here")
+		"a reply leads only within its own conversation or to a space of the module, "
+		+ "the spelling another talk's entry has in an older document naming nothing here")
+
+	# A reply may name a space of the module as well as an entry of its own talk:
+	#	naming a space ends the talk and the play arrives there, which is how a
+	#	reply whose words take the player along with somebody is written
+	#	(ModuleSchemas.md §3).
+	var away = _doc()
+	away["conversations"]["conversation_definitions"][0]["entries"][1]["options"].append(
+		{"label": "Follow the dog.", "goto": "Scrub_001"})
+	_check(not _has(document.errors(away), "names no entry of this conversation"),
+		"a reply may name a space of the module, wherever in it the space stands")
 
 	# A conversation may be offered from more than one location: the game gives
 	# each room offering it its own copy of the entries, named so that no two

@@ -1,6 +1,6 @@
 #CONVERSATION TEST:
 #	Headless test for a conversation as a record of the module document
-#	(ModuleSchemas.md §3a): what the game's reader makes of it, and how a talk is
+#	(ModuleSchemas.md §3): what the game's reader makes of it, and how a talk is
 #	played once the loader has expanded its entries into the room that offers it.
 #	What it checks:
 #	  * a document holding a conversation reads and validates, and the section is
@@ -114,6 +114,24 @@ func _run() -> void:
 	_check(_space(regions, "camp").conversation == "",
 		"and a room is no entry: it carries no conversation")
 
+	# A reply may name a space of the module, the same where a room's choice may
+	#	name (_destination_of): naming a space ends the talk and the play arrives
+	#	at it, travelling when it stands in another location - how a reply whose
+	#	words take the player along with somebody is written (ModuleSchemas.md
+	#	§3). Two rooms here, so the reply's way on is the one between locations.
+	var away = _mutated({})
+	away["regions"][0]["locations"].append({"name": "The Shore", "spaces": [
+		{"id": "banks", "action": "ShowText", "action_params": [], "text": SHORE_TEXT,
+			"options": [{"label": "Walk back to camp", "goto": "camp"}]}]})
+	away["conversations"]["conversation_definitions"][0]["entries"][0]["options"].append(
+		{"label": "Go along with the boat", "goto": "banks"})
+	_check(ModuleDocument.validate(away).empty(),
+		"a reply naming a space of the module is accepted, as a choice's own goto is")
+	var away_greeting = _space(ModuleDocument.build_regions(away), "boat_talk_e00")
+	_check(str(away_greeting.destinations_array) == str(["boat_talk_e01",
+			ModuleDocument.LEAVE_TALK_TOKEN, "banks"]),
+		"and the loader reads it as the space it names, not as an entry of its own talk")
+
 	# -- the play: a talk is the spaces it is, and leaving it returns the player
 	#	to the space it was entered from
 	var character_path = _write_character("Talk Probe")
@@ -218,6 +236,28 @@ func _run() -> void:
 		str(game.talk_origin.locale_name) == "camp",
 		"a choice naming an entry opens on that entry")
 
+	# -- a reply that names a space carries the play there: the module the words
+	#	are read in has a room across the water, and the reply says the player goes
+	#	along. This is "Go back to the boat with Trinculo": the words take the
+	#	player, and the room the reply names is where they are taken, the talk
+	#	ending as the player arrives.
+	var away_path = _write_module(away, DIR + "/Away_Test.json")
+	session.end_session()
+	session.begin_new_game(away_path, character_path)
+	game = yield(_start_game(session), "completed")
+	_press(game, "Talk to the boat")
+	yield(get_tree(), "idle_frame")
+	_check(str(game.current_space.locale_name) == "boat_talk_e00",
+		"a talk entered from a room opens on its first entry, as it always does")
+	_press(game, "Go along with the boat")
+	yield(get_tree(), "idle_frame")
+	_check(str(game.current_space.locale_name) == "banks" and _text_of(game) == SHORE_TEXT,
+		"a reply naming a space of another location ends the talk and the play arrives there")
+	_check(game.talk_origin == null,
+		"with the room the talk was entered from not remembered: the play has gone on")
+	_check(str(_labels(game)) == str(["Walk back to camp"]),
+		"and the arriving room's own ways on are what the player is offered")
+
 	# -- the rules the reader keeps: every malformed conversation is refused
 	_check(ModuleDocument.validate(_base_doc()).empty(),
 		"the shape the record is, as the test writes it, is accepted")
@@ -257,8 +297,8 @@ func _run() -> void:
 	_refuses(_reply_mutated({"label": ""}), "a reply with no label",
 		"label: missing or not a non-empty string")
 	_refuses(_reply_mutated({"goto": "nowhere"}),
-		"a reply leading to no entry of its conversation",
-		"names no entry of this conversation 'nowhere'")
+		"a reply leading to no entry of its conversation and no space of the module",
+		"names no entry of this conversation and no space of this module 'nowhere'")
 	_refuses(_reply_mutated({"goto": ""}), "a reply whose goto is empty",
 		"goto: not a non-empty string")
 	_refuses(_reply_mutated({"requires": {"flag": "talked"}}),
@@ -497,13 +537,13 @@ func _space(regions, id: String):
 
 # A module written for the test: a camp offering a conversation of two entries,
 #	one of which marks the play-through, and a shore to walk to.
-func _write_module() -> String:
+func _write_module(doc: Dictionary = {}, where: String = MODULE_PATH) -> String:
 	Directory.new().make_dir_recursive(DIR)
 	var file = File.new()
-	file.open(MODULE_PATH, File.WRITE)
-	file.store_string(JSON.print(_base_doc(), "  "))
+	file.open(where, File.WRITE)
+	file.store_string(JSON.print(_base_doc() if doc.empty() else doc, "  "))
 	file.close()
-	return MODULE_PATH
+	return where
 
 
 func _write_character(name_text: String) -> String:

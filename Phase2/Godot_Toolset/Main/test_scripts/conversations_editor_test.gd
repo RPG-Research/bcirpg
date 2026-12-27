@@ -265,6 +265,23 @@ func _ready() -> void:
 	_check(str(new_entry["options"][1].get("goto", "")) == "e00",
 		"the entry it was pointed at")
 
+	# A reply may also name a space of the module, which ends the talk and takes
+	#	the play there (ModuleSchemas.md §3), so the picker offers the module's
+	#	places beside its own entries.
+	_pick_destination(watch, 1, "Boat_000")
+	_check(watch.keep_draft().empty(), "and a reply may be pointed at a place")
+	new_entry = Conversations.entry(session.doc, "watchtalk", "e02")
+	_check(str(new_entry["options"][1].get("goto", "")) == "Boat_000",
+		"which is written as the space the module names it by")
+	_pick_destination(watch, 1, "e00")
+	_check(watch.keep_draft().empty(), "and pointed back at an entry of its own talk")
+	# Read again once the window has kept the draft: keeping writes the entry back
+	#	through the document, so a record read before it is one the file has replaced.
+	new_entry = Conversations.entry(session.doc, "watchtalk", "e02")
+	_check(str(new_entry["options"][1].get("goto", "")) == "e00",
+		"which is written back as the entry it led to before")
+
+
 	# What an action and a reply ask before they happen is drawn on their own rows,
 	# by the one control that asks a condition wherever one is asked (a choice and
 	# a converted room's arrival use the same one: place_editor_test), and written
