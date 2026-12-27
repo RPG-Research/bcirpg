@@ -14,7 +14,7 @@
     "A thing the source put inside something carries no box of its own, so one kind of thing is given the verb it is: a potion is drunk, its resref being the whole of what NWN's stock palette says about it. Drinking it is its last - the potion is gone when it goes down - and what it does is not written, because how much a potion heals is in NWN's data files and not in this module.",
     "The people are placed the same way and read the same way: an occupant names the creature definition it was placed from. The creatures section holds what this module's own blueprints say about a person, and a stock blueprint anything places, placed or not.",
     "A person the module placed in a faction that means a fight carries a `fight` block: the play's capability scores, restated from the abilities the module gave them, and the play's hit points, which are this tool's number rather than the source's - the source's are a party's fight and the play's sheet is worth about forty. The source's own numbers ride beside them in `as_written`. A fight is offered where the person stands, and is an option because a module asks before it starts one.",
-    "What the source showed and never wrote down - a punch thrown, someone walking off along the shore - is said in this tool's words, in a space between the line that caused it and the line that answers it.",
+    "What the source showed and never wrote down - a punch thrown, someone walking off along the shore - is said in this tool's words, in a space between the line that caused it and the line that answers it. Where such a walk left the walker is carried beside the words as a `MovePerson`, because the waypoint the source's own script names is the area transition itself: the walk off the kelp shore is a walk into the hay field.",
     "A conversation is a record of its own rather than a run of spaces: the conversations section holds one definition per dialogue, its lines and their replies. A choice that starts one names the conversation and the entry it opens on, and the game lays the entries into the spaces of the location that offers it, so a talk plays as a run of spaces while the document holds it as a dialogue.",
     "A reply with no follow-up line ends the talk, and the game takes the player back to the space it was entered from: the original's engine closed the dialogue and said nothing, and a reply that leads nowhere reads as the way out ('Farewell.', 'Say nothing more.').",
     "A line of the author's own words hands the play a thing, where no script does: figure2: castlekey given on entry e01. The words are all there is of it, and the thing is placed nowhere else - so that the play comes to carry it is this tool's reading of what the line says, not the source's statement.",
@@ -1188,6 +1188,26 @@
                 {
                   "label": "Go west to the mushroom grove",
                   "goto": "The_mushroom_grove_hub"
+                },
+                {
+                  "label": "Talk to Trinculo",
+                  "conversation": "p1i3conv_trnculo",
+                  "entry": "e06",
+                  "requires": {
+                    "occupant": "TRINCULO",
+                    "flag": "trinculoQuest",
+                    "is": 100
+                  }
+                },
+                {
+                  "label": "Talk to Trinculo",
+                  "conversation": "p1i3conv_trnculo",
+                  "entry": "e00",
+                  "requires": {
+                    "occupant": "TRINCULO",
+                    "flag": "trinculoQuest",
+                    "is": 0
+                  }
                 }
               ],
               "occupants": []
@@ -3129,6 +3149,17 @@
               {
                 "label": "[Continue]"
               }
+            ],
+            "actions": [
+              {
+                "action": "MovePerson",
+                "action_params": [
+                  "SAILOR",
+                  "Ilmatar",
+                  "The hay field",
+                  "The_hay_field_hub"
+                ]
+              }
             ]
           },
           {
@@ -3148,6 +3179,17 @@
               {
                 "label": "[Continue]"
               }
+            ],
+            "actions": [
+              {
+                "action": "MovePerson",
+                "action_params": [
+                  "SAILOR",
+                  "Ilmatar",
+                  "The hay field",
+                  "The_hay_field_hub"
+                ]
+              }
             ]
           },
           {
@@ -3156,6 +3198,17 @@
             "options": [
               {
                 "label": "[Continue]"
+              }
+            ],
+            "actions": [
+              {
+                "action": "MovePerson",
+                "action_params": [
+                  "TRINCULO",
+                  "Ilmatar",
+                  "The hay field",
+                  "The_hay_field_hub"
+                ]
               }
             ]
           }

@@ -1982,28 +1982,50 @@ CONVERSATION_SCRIPTS = {
     # goes. The other reply on those lines, p1f4stephstay, is the toolset's
     # empty script for "Say nothing." and does nothing, so it is left unread.
     "p1f4steph_exit": {"takes": "leave"},
-    # The four scripts on the kelp-shore conversation, which are the source
-    # showing something and never writing it: the sailor turns on Trinculo and
-    # punches him, and then one of the two walks off along the water's edge. All
-    # four move somebody to WP_locI3toI4v2, a waypoint in that same area, so
-    # nobody leaves the area and no move of the module's own is left unwritten -
-    # what a player would have watched is the whole of it, and these are its
-    # words. Each script's own header is the author's summary of it
-    # ("Sailor punches Trinculo once", "Trinculo heads back to the ship"), which
-    # is what a player saw rather than what they were told.
+    # The four scripts on the kelp-shore conversation: the sailor turns on
+    # Trinculo and punches him, and then one of the two walks off along the
+    # water's edge. Each one's own header is the author's summary of it
+    # ("Sailor punches Trinculo once then walks away", "Trinculo heads back to
+    # the ship"), which is what a player saw rather than what they were told.
+    #
+    # Three of them walk somebody to GetObjectByTag("WP_locI3toI4v2"), and that
+    # waypoint is not a place to stand: it is inside the area transition
+    # locI3toI4v2, the crossing from the kelp shore (p1_i3_area) to the hay field
+    # (p1i4area). Measured off the module: the waypoint stands at (158.6, 61.0)
+    # and the trigger's box is x 157.7..159.4, y 53.2..67.2, so walking to it
+    # walks onto the crossing - and every WP_*to* waypoint in this module is
+    # placed that way, inside the trigger it is named for, which is what makes
+    # that a reading rather than a coincidence. The one waypoint the author means
+    # a creature to stand on and stay at, WP_boatTeleportNPC (Sebastian's
+    # ActionJumpToLocation target), stands clear of every trigger. So the walk
+    # is the leaving: whoever walks to WP_locI3toI4v2 is taken out of the room
+    # and into the hay field by the engine as they cross.
+    #
+    # The author's own words say the same, twice over: the entry the sailor's
+    # walk-away leads on to is "The sailor has ofishally left.", and the line the
+    # player picks to send Trinculo off is "(Go back to the boat with Trinculo)".
+    # So these are read as moves and not as show alone. (The hay field is where
+    # they end up and all three crossings agree: see the sends block below.)
     #	p1i3s_s_punch_t: punches Trinculo. The conversation pauses on it
     #		(ActionPauseConversation), so the reply it runs on is the first of the
     #		two ways the fight starts, and the entry it leads on to answers it.
+    #		Nobody walks anywhere, so this one is show alone.
     "p1i3s_s_punch_t": {"shows": "The sailor turns on Trinculo and lands a punch on him."},
     #	p1i3s_s_pnch_wlk: the same punch, and then the sailor walks away.
     "p1i3s_s_pnch_wlk": {"shows": "The sailor lands a punch on Trinculo and walks off "
-                                  "along the water's edge."},
+                                  "along the water's edge.",
+                         "moves": {"person": "SAILOR",
+                                   "to": ["Ilmatar", "The hay field", "The_hay_field_hub"]}},
     #	p1i3s_s_wlk_away: the sailor walks away, this time having done nothing.
-    "p1i3s_s_wlk_away": {"shows": "The sailor walks off along the water's edge."},
+    "p1i3s_s_wlk_away": {"shows": "The sailor walks off along the water's edge.",
+                         "moves": {"person": "SAILOR",
+                                   "to": ["Ilmatar", "The hay field", "The_hay_field_hub"]}},
     #	p1i3s_t_wlk_away: Trinculo is the one who goes, and by force
     #		(ActionForceMoveToObject) rather than of his own accord.
     "p1i3s_t_wlk_away": {"shows": "Trinculo sets off along the water's edge, making "
-                                  "for the ship."},
+                                  "for the ship.",
+                         "moves": {"person": "TRINCULO",
+                                   "to": ["Ilmatar", "The hay field", "The_hay_field_hub"]}},
     # Sebastian's own three, on the conversation where he runs up on the player.
     # p1d10seb_settalk is the first thing he does: SetLocalInt(GetPCSpeaker(),
     # "iTalkedToSebastian", 1), on the entry where he has run up and been
@@ -3482,9 +3504,23 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
         answer = {"label": CONTINUE_LABEL}
         if onward:
             answer["goto"] = onward
-        narration.append({
-            "id": identifier, "text": told, "options": [answer],
-        })
+        record = {"id": identifier, "text": told, "options": [answer], "actions": []}
+        # A script can send somebody somewhere as well as be watched doing it -
+        # the kelp shore's three walks are both, and it is the walk that leaves
+        # the room (see the table). Written on the narration and not on the reply
+        # because what the player watched happen and where it left them are one
+        # moment: the narration is the space that carries the words, and the
+        # reply it leads to is only the talking.
+        #
+        # The record is shared by every reply that offers this script, so the
+        # move is written once however many lines lead through it - which is
+        # right, since one script run one way moves one person once.
+        for sent in _who_a_script_sends(script):
+            _add_a_move(record, sent)
+            report["people_sent_by_script"].add("%s to %s (from %s)" % (
+                sent["person"], sent["to"][1] if len(sent["to"]) > 1 else "nowhere",
+                script))
+        narration.append(record)
         report["shown_from_the_table"].add(script)
         return identifier
 
@@ -3787,13 +3823,15 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # both, and the list of actions is what lets one line say so).
         "people_sent_by_script": set(),
         # And where that move means a talk has to be offered: a person a script
-        # sends somewhere is placed nowhere in the area they arrive in, so the
-        # offer their conversation makes is written there by hand (see the moves
-        # block in build_module). Listed as "person in place (sent by script)",
-        # and anything the table sends to a place the module does not hold is
-        # named instead of being written nowhere.
+        # sends somewhere carries their conversation with them, so the offer is
+        # written in the area they arrive in as well as the one they came from
+        # (see the moves block in build_module). Listed as "person in place (sent
+        # by script)", and anything the table sends to a place the module does
+        # not hold, or sends a person the module never held at all, is named
+        # instead of being written nowhere.
         "talks_written_where_a_script_sends_them": set(),
         "sent_nowhere_to_be_met": [],
+        "sent_the_module_never_held": set(),
         "departures_a_death_replaced": set(),
         "end_effects_with_nowhere_to_go": [],
         # The areas the module gives a player no way out of - the boss arena is
@@ -4086,6 +4124,12 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     # offered where the person stands, and that is not always where they first
     # appeared (see the moves block after this loop).
     spawned_people = {}
+    # The same reading for the people the module itself places, by id: the
+    # conversation they carry and the name a talk to them is offered under. Read
+    # where each area's own creatures are (below) and used in the same moves
+    # block - a placed person a script walks out of an area is met in the area
+    # they walk into, so the offer has to be written there as well.
+    placed_people = {}
     for resref in sorted(areas):
         loc_name, slug = names[resref], slug_of(resref)
         hub_id = hub_of(resref)
@@ -4121,6 +4165,18 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
                 report["people_without_a_tag"] += 1
             else:
                 people.append(person)
+                # And who they are, for the moves block below: the conversation
+                # they carry - none, for somebody with nothing to say - and the
+                # name a talk to them is offered under. A person a script sends
+                # somewhere is met in the area they arrive in, and a talk written
+                # there has to name them: by name here, as the area they came from
+                # does. Read for everybody placed rather than only for those who
+                # talk, because the question the moves block asks of this map is
+                # whether the person exists at all.
+                placed_people[person["id"]] = {
+                    "conversation": convo,
+                    "label": given or str(creature.get("Tag") or "").strip(),
+                    "where": loc_name}
             # A line the author put in this person's mouth as a player comes
             # near: said on every arrival, which is what OnPerception firing on
             # a player it notices comes to. Unguarded and after whatever else
@@ -4472,6 +4528,13 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     # the waypoint it names (CONVERSATION_SCRIPTS[...]["moves"]); the same reading
     # is what MovePerson carries, so the place the talk is offered in and the
     # place the person is sent to cannot come apart.
+    #
+    # The person may be one the module placed or one a script brought in, and both
+    # are offered the same way: the offer asks for them by name, so the area they
+    # left stops offering it the moment they walk out and the area they walked
+    # into offers it instead. That is the whole of what a player sees of a move -
+    # and it is what the source's own words promise on the kelp shore, where the
+    # entry the sailor's walk-away leads to is "The sailor has ofishally left."
     locations_by_name = {loc["name"]: loc for loc in locations}
     for script in sorted(CONVERSATION_SCRIPTS):
         sent = CONVERSATION_SCRIPTS[script].get("moves")
@@ -4479,14 +4542,26 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             continue
         who = spawned_people.get(str(sent["person"]))
         if not who:
-            # Somebody the module placed: their own area's offer already moves
-            # with them, because a placed person's offer is guarded the same way.
+            who = placed_people.get(str(sent["person"]))
+        if not who:
+            # The table names somebody this module never held, which is a fault
+            # in the table rather than in the reading: named rather than passed
+            # over, since a move nobody can be met by is a move nobody sees.
+            report["sent_the_module_never_held"].add(
+                "%s, sent by %s" % (str(sent["person"]), script))
             continue
         to = [str(part) for part in sent["to"]]
         loc = locations_by_name.get(to[1]) if len(to) >= 2 else None
         if loc is None:
             report["sent_nowhere_to_be_met"].append(
                 "%s, sent by %s to %s" % (str(sent["person"]), script, " / ".join(to)))
+            continue
+        if not who["conversation"]:
+            # Somebody who says nothing, walked somewhere: the move is written on
+            # the line like anybody's (the report above), and there is no talk to
+            # offer where they land - they are met as one of the room's people,
+            # named and with nothing to say, which is what the kelp shore's sailor
+            # is wherever he goes.
             continue
         hub = loc["spaces"][0]
         for index, requires in _conversation_openings(
@@ -4748,7 +4823,10 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             "because a module asks before it starts one.",
             "What the source showed and never wrote down - a punch thrown, someone "
             "walking off along the shore - is said in this tool's words, in a space "
-            "between the line that caused it and the line that answers it.",
+            "between the line that caused it and the line that answers it. Where such a "
+            "walk left the walker is carried beside the words as a `MovePerson`, because "
+            "the waypoint the source's own script names is the area transition itself: "
+            "the walk off the kelp shore is a walk into the hay field.",
             "A conversation is a record of its own rather than a run of spaces: the "
             "conversations section holds one definition per dialogue, its lines and "
             "their replies. A choice that starts one names the conversation and the "
@@ -5680,12 +5758,15 @@ def main(argv=None):
               % (len(report["people_sent_by_script"]),
                  ", ".join(sorted(report["people_sent_by_script"]))))
     if report["talks_written_where_a_script_sends_them"]:
-        print("  talks offered where a script sends somebody, since a person sent on "
-              "is placed nowhere in the area they arrive in: %s"
+        print("  talks offered where a script sends somebody, since a person who is "
+              "sent on is not placed in the area they arrive in: %s"
               % "; ".join(sorted(report["talks_written_where_a_script_sends_them"])))
     if report["sent_nowhere_to_be_met"]:
         print("  people a script sends to a place this module does not hold, so no talk "
               "could be offered there: %s" % "; ".join(report["sent_nowhere_to_be_met"]))
+    if report["sent_the_module_never_held"]:
+        print("  people a script sends that this module never held under that id, so "
+              "nobody could be met: %s" % "; ".join(sorted(report["sent_the_module_never_held"])))
     if report["empty_areas"]:
         print("  areas with nothing to do: %s" % ", ".join(report["empty_areas"]))
     if report["renamed_locations"]:

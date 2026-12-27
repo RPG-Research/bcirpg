@@ -1017,6 +1017,32 @@ func _run() -> void:
 	_check(_does(quest_mark, "SetFlag", "trinculoQuest,100"),
 		"his first line setting that number, which is what the guard asks after")
 
+	# -- the walk off the shore, which the source staged and a document can carry
+	#
+	# Three of the kelp shore's four staging scripts walk the sailor, or Trinculo
+	#	himself, to `WP_locI3toI4v2`, and that waypoint stands inside the shore's
+	#	own area transition to the hay field - every `WP_*to*` waypoint in this
+	#	module does, which is what makes the walk the leaving rather than a stroll
+	#	(ScriptsAndState.md §6). Each narration space therefore carries the move
+	#	beside its line, and the room the walker is sent to offers the talk they
+	#	carried, because a person sent on is not placed in the room they arrive in
+	#	and nothing else there would offer it.
+	var walkers = {"p1i3s_s_pnch_wlk": "SAILOR", "p1i3s_s_wlk_away": "SAILOR",
+		"p1i3s_t_wlk_away": "TRINCULO"}
+	var walked = 0
+	for script in walkers.keys():
+		var told = _entry_of(doc, "p1i3conv_trnculo", "shows_" + str(script))
+		if _does(told, "MovePerson",
+				"%s,Ilmatar,The hay field,The_hay_field_hub" % walkers[script]):
+			walked += 1
+	_check(walked == 3,
+		"each of the three scripts that walks somebody off the kelp shore carries the move beside its line, the waypoint they name being the crossing out of the room")
+	var followed = _options_labelled(_space_of_id(doc, "The_hay_field_hub"), "Talk to Trinculo")
+	_check(followed.size() == 2 and \
+			_condition(followed[0]) == "flag=trinculoQuest,is=100,occupant=TRINCULO" and \
+			_condition(followed[1]) == "flag=trinculoQuest,is=0,occupant=TRINCULO",
+		"and the hay field he is walked to offers the same two states of his talk, so a player who follows him can still speak to him")
+
 	# What the game reads, read here instead: a condition is about somebody the
 	#	room it stands in holds, a flag it asks after is one the document sets
 	#	somewhere (or one it cannot, which UNREADABLE names), and a flag is asked
@@ -1063,8 +1089,11 @@ func _run() -> void:
 	#	play-through is in or is not, so exactly one of each pair is on offer. And
 	#	three more for the beach, which offers the same three choices as the camp
 	#	because that is where `p1d0seb_telenpc` sends him: he is asked after in the
-	#	room he is brought to as well as the room he is brought in at.
-	_check(gated == 22 and homeless == 0,
+	#	room he is brought to as well as the room he is brought in at. And two more
+	#	for the hay field, which offers the two states of Trinculo's talk because
+	#	that is where the kelp shore's walk sends him: the same shape again, in the
+	#	room he is walked to.
+	_check(gated == 24 and homeless == 0,
 		"every option that asks for somebody asks about a room's own people (%d condition(s), none homeless)" % gated)
 	_check(unset.empty(),
 		"and every flag one asks after is one the document sets somewhere, or one the source sets where this tool cannot read it (%s)" % str(unset.keys()))

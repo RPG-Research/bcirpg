@@ -107,7 +107,7 @@ these, which is why no area needed an `OnEntered`:
 | Sebastian's camp | `nw_aniambwild` | badgers and boars, up to eight |
 | Sebastian's west | `nw_trolls` | trolls, six, three kinds |
 | Sebastian's south | `nw_elementalhigh` | "Elemental, High Group", level variants |
-| The kelp shore | `nw_verminbeet` | `p1h5crab`, CR 2.0 — the crab, up to two |
+| The long grass | `nw_verminbeet` | `p1h5crab`, CR 2.0 — the crab, up to two |
 
 (The areas are `area001` twice, then `d9sebastianwest`, `e10sebastiansout`, `p1h5area`.)
 
@@ -561,8 +561,10 @@ the injured animal out of the module, and `p1f4steph_exit` takes Stephano out of
 offers to walk him back to the ship. Three more names are Sebastian's and are read below; six are
 §8's — a death (`deaddog_f7`), a wound (`p1d10seb_hit`), and the four scripts the kelp shore's
 conversation runs between its words, which staged something a player watched and a document can
-only say. Seven more are the second meetings Alonso's, the katana's and Trinculo's conversations
-open on: the guards `alanso1`, `sc_katana_add01`, `sc_001` and `p1i3s_trnc2`, and the lines that set
+only say — and three of which are read as a `MovePerson` as well, because the waypoint all three
+name is the crossing out of the room (§6). Seven more are the second meetings Alonso's, the katana's
+and Trinculo's conversations open on: the guards `alanso1`, `sc_katana_add01`, `sc_001` and
+`p1i3s_trnc2`, and the lines that set
 what they ask (`alanso2`, `at_katana_add01`, `p1i3s_trnc1`), all read below. Those twenty are the
 whole of what 26 scripts hanging on a conversation's events add to the document — four flags and
 **three departures**, a death, a wound and four lines, from the twenty the table knows and not from
@@ -631,23 +633,29 @@ module's. Nothing else here is left over from that pair: the two scripts are sti
 unread for what they mean *as scripts* — a document has no place to run one — the reading is what
 they were for.
 
-One more thing the module means by moving somebody is *not* read as a move, and the run reports it
-with the rest. Ten replies of the kelp shore's conversation send the sailor or Trinculo to a waypoint
-**in that same space** — `WP_locI3toI4v2`, one of the three at the way out toward the next stretch
-of shore (`p1i3s_s_wlk_away` on three of them, `p1i3s_s_pnch_wlk` on four, `p1i3s_t_wlk_away` on
-three, all but the first also having the sailor attack Trinculo first, and `p1i3s_s_punch_t` on one
-more, which punches without walking). The four scripts behind those replies are read, but as what a
-player watched rather than as where anybody went (§8): the document's places are the areas, so a
-waypoint inside the area a person is already standing in has nowhere to put them — the move would
-say they are where they already are, and what it means, walked to the other side of the shore, is a
-distance the document does not keep (§6). So no `MovePerson` is written for any of them, and what
-the four replies gained is the line that says what happened between the words.
+One more thing the module means by moving somebody is the walk off the shore, and it is read as a
+move. Eleven replies of the kelp shore's conversation send the sailor or Trinculo to `WP_locI3toI4v2`
+(`p1i3s_s_pnch_wlk` on four of them, `p1i3s_s_wlk_away` on three, `p1i3s_t_wlk_away` on three — the
+first of those also having the sailor attack Trinculo before he walks — and `p1i3s_s_punch_t` on one
+more, which punches and walks nobody). That waypoint is not a place to stand: it is one of the three
+at the way out toward the next stretch of shore, standing *inside* the standard area-transition
+trigger `locI3toI4v2` that carries a body from the kelp shore to the hay field. Measured off the
+module, every `WP_*to*` waypoint in it stands inside the trigger it is named for, which is what the
+author's waypoints are for — and the one waypoint he means a creature to stand on and stay at,
+`WP_boatTeleportNPC` (`p1d0seb_telenpc`'s jump target), stands clear of every trigger. So walking to
+it is walking onto the crossing, and the engine takes whoever crosses out of the room. The four
+scripts are therefore read twice over: as what a player watched (§8) and as a `MovePerson` into the
+hay field, written on the entry that says what happened. The person walked is one the module placed,
+not one a script brought in, so the hay field is given the talk the kelp shore had — asking for
+Trinculo by name, so exactly one of the two rooms offers it and only while he is there
+(Game._requires_holds) — and that is the converter's `placed_people`, collected beside the people a
+script brings in.
 That is the difference between these and a leaving: `rundoggy` and `p1f4steph_exit` take a
 person out of the module, `calibanf6`'s reading moves one out, and these three name a place the
-person never left. The other is `p1d10seb_onheart`, which walks Sebastian toward whichever player
-he can see and then starts a conversation with them: its target is a person rather than a place,
-and what it does is an opening, not a move — it is a heartbeat that fires again and again and the
-flags it keeps on the player to fire once are among the 6 the run cannot read.
+person *did* leave, one room over. The other is `p1d10seb_onheart`, which walks Sebastian toward
+whichever player he can see and then starts a conversation with them: its target is a person rather
+than a place, and what it does is an opening, not a move — it is a heartbeat that fires again and
+again and the flags it keeps on the player to fire once are among the 6 the run cannot read.
 
 ## 4. Open decisions
 
@@ -1489,35 +1497,39 @@ the disabling, the tooltip, the header, the dead arrival, the pending flag, the 
 revival, and the save a dead play-through writes and reads back.
 
 **A blow, as something to see.** The kelp shore is the one place the source staged something and
-never wrote it down. Ten of its conversation's replies run one of four scripts: `p1i3s_s_punch_t`
+never wrote it down. Eleven of its conversation's replies run one of four scripts: `p1i3s_s_punch_t`
 turns the sailor on Trinculo and hits him, and the other three walk the sailor, or Trinculo himself,
-to `WP_locI3toI4v2` — a waypoint in that same area, one of the three at the way out along the shore —
-with the sailor attacking Trinculo first on three of them. The module kept the words of every entry
-and nothing of what happened between them, so a player read the reply and then nothing happened.
+to `WP_locI3toI4v2` — the sailor hitting Trinculo first on the one of them that also punches
+(`p1i3s_s_pnch_wlk`), and on none of the rest. The module kept the words of every entry and nothing
+of what happened between them, so a player read the reply and then nothing happened.
 
-A move inside the space a person is already standing in has nowhere to put them: a document's place
-is the area, and "the other side of the shore" is a distance a document does not keep (§6,
-coordinates). What it can carry is what a player watched, so that is what is written: four lines, one
-per script, in this tool's words and nobody else's — the run lists them apart from the scripts whose
-meaning it read, and the module's own `_notes` say so beside the line about synthesised area prose —
-and each reply that runs one leads to a space of its own holding that line and a single `[Continue]`,
-which leads on to wherever the reply led before. Nobody moves and no state changes: the sailor is
-where he was. There is nothing else to carry it with, which is why the words are the tool's and are
-labelled as such.
+What a player watched is what is written: four lines, one per script, in this tool's words and
+nobody else's — the run lists them apart from the scripts whose meaning it read, and the module's own
+`_notes` say so beside the line about synthesised area prose — and each reply that runs one leads to
+a space of its own holding that line and a single `[Continue]`, which leads on to wherever the reply
+led before. And where the walk left the walker is written beside the line, because that waypoint is
+not a spot on the shore to stand at but the crossing itself: it stands inside the standard
+area-transition trigger `locI3toI4v2`, the way out to the hay field, so the space carries a
+`MovePerson` into the hay field as well as its words and the person is gone from the shore afterwards
+(§6). The walk itself is a long one — Trinculo stands at (36.6, 37.0) and the sailor at (38.5, 37.4)
+on a shore 160 m across, and the way out is at (158.6, 61.8), so each of them crosses something like
+a hundred and twenty metres of water's edge before the engine takes them — and it is one room over
+here: the distance is the part that does not survive, and the leaving is the part that does.
 
-**What is not read: the blow between two people.** Three of those four scripts also run
+**What is not read: the blow between two people.** Two of those four scripts run
 `ActionAttack(oTrinculo)` — the one attack in this module between two people neither of whom is the
 player — and the document has no fight between two occupants, so what the four spaces carry is the
-words and not the fight. Nothing depends on it: Trinculo is not the player, no script in the module
-reads the outcome, and the sailor's own `SurrenderToEnemies()` as he throws the punch has no reader
-either. An NPC fighting an NPC is the shape that would have to exist to carry it, and it is not asked
-for here (§4 q7 is about a person arriving, and a fight between two people already in a room has no
-question of its own yet).
+words and the move and not the fight. Nothing depends on it: Trinculo is not the player, no script in
+the module reads the outcome, and the sailor's own `SurrenderToEnemies()` as he throws the punch has
+no reader either. An NPC fighting an NPC is the shape that would have to exist to carry it, and it is
+not asked for here (§4 q7 is about a person arriving, and a fight between two people already in a
+room has no question of its own yet).
 
 **And what the table reads, as it stands.** The table §3 describes now holds twenty script names:
 four that change the play-through (`meetdog`, `metdog`, `rundoggy`, `p1f4steph_exit`), one death
 (`deaddog_f7`), one wound (`p1d10seb_hit`), four that stage something (`p1i3s_s_punch_t`,
-`p1i3s_s_pnch_wlk`, `p1i3s_s_wlk_away`, `p1i3s_t_wlk_away`), Sebastian's three (§3) — the script
+`p1i3s_s_pnch_wlk`, `p1i3s_s_wlk_away`, `p1i3s_t_wlk_away`, the last three of which move somebody
+off the shore as well, §6), Sebastian's three (§3) — the script
 that marks the first talk as had, and the two guards on his other openings, which is what let his
 conversation be read at all — and seven more (§3): the second meetings' three guards (`alanso1`,
 `sc_katana_add01`, `p1i3s_trnc2`) and the three lines that set what they ask (`alanso2`,
