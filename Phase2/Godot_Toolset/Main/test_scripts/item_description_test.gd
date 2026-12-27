@@ -300,23 +300,43 @@ func _ready() -> void:
 		"the form shows the record's weapon and its damage")
 	_check(form.damage_mod_spin.value == 2 and form.damage_mod_spin.editable,
 		"and the flat modifier the fight adds while it is worn")
-	_check(form.ranged_check.pressed and form.max_range_spin.value == 30
-		and form.max_range_spin.editable,
-		"and the range it was written with, the switch holding the field open")
-	form.ranged_check.pressed = false
+	_check(form.range_option.get_item_text(form.range_option.get_selected()) == "ranged"
+		and form.max_range_spin.value == 30 and form.max_range_spin.editable,
+		"and the range it was written with, the picker holding the distance open")
+	_check(form.damage_backend_spin.value == 0,
+		"a damage number the file wrote as words reads as no number yet")
+	_check(form.damage_backend_spin.editable and form.damage_backend_spin.modulate.a == 1.0,
+		"and the number's box is drawn live beside the notation")
+	form.damage_backend_spin.value = 12
+	_pick_range(form, "melee")
 	_check(not form.max_range_spin.editable and form.max_range_spin.value == 30,
-		"turning Ranged? off keeps the range and takes the field out of reach")
+		"picking a melee range keeps the distance and takes the field out of reach")
 	_check(form.max_range_spin.modulate.a < 1.0 and form.weapon_fields.modulate.a == 1.0,
-		"the range dims on its own while the rest of the weapon row stays lit")
+		"the distance dims on its own while the rest of the weapon row stays lit")
 	var ranged_off_errors = []
 	var ranged_off = form.record(ranged_off_errors)
 	_check(ranged_off_errors.empty(), "a record the form can build has no problems")
-	_check(not ranged_off["aspects"]["weapon"].has("range"),
-		"and the range is out of the record while the switch is off")
-	_check(ranged_off["aspects"]["weapon"]["damage"]["backend"] == "legacy",
-		"while the part of the weapon the form does not draw is left as it was")
+	_check(ranged_off["aspects"]["weapon"]["range"]["type"] == "melee"
+		and not ranged_off["aspects"]["weapon"]["range"].has("max_range"),
+		"a melee weapon keeps its range and states no distance: "
+			+ str(ranged_off["aspects"]["weapon"]["range"]))
+	_check(ranged_off["aspects"]["weapon"]["damage"]["backend"] == 12,
+		"the damage number the author entered is written beside the notation")
 	_check(ranged_off["aspects"]["weapon"]["damage_modifier"] == 2,
-		"and the drawn one is written back as it came")
+		"and the drawn modifier is written back as it came")
+	_check(ranged_off["aspects"]["charges"]["recharge"] == "dawn",
+		"while a key of an aspect the form does not draw is left as it was")
+	form.damage_backend_spin.value = 0
+	_check(form.record([])["aspects"]["weapon"]["damage"]["backend"] == null,
+		"a damage number cleared to none is written as no number, not as 0")
+	_pick_range(form, "(none)")
+	_check(not form.record([])["aspects"]["weapon"].has("range"),
+		"(none) takes the whole of the range out of the record")
+	_pick_range(form, "thrown")
+	_check(form.max_range_spin.editable
+		and form.record([])["aspects"]["weapon"]["range"]["max_range"] == 30,
+		"a thrown weapon reaches to a distance too, and the one it had comes back")
+	_pick_range(form, "ranged")
 	form.damage_mod_spin.value = 0
 	_check(not form.record([])["aspects"]["weapon"].has("damage_modifier"),
 		"a modifier cleared to nothing comes out of the record")
@@ -324,13 +344,16 @@ func _ready() -> void:
 
 	form.weapon_check.pressed = false
 	_check(form.weapon_fields.visible and form.weapon_fields.modulate.a < 1.0
-		and not form.damage_edit.editable and not form.damage_mod_spin.editable,
-		"turning Weapon? off greys its row rather than taking it away")
+		and not form.damage_edit.editable and not form.damage_mod_spin.editable
+		and form.range_row.modulate.a < 1.0 and not form.max_range_spin.editable,
+		"turning Weapon? off greys its rows rather than taking them away")
 	var without_weapon = form.record([])
 	_check(not without_weapon["aspects"].has("weapon"),
 		"and the aspect comes out of the record")
+	_check(without_weapon["aspects"]["scripts"] == ["wand_equip"],
+		"while an aspect the form still draws nothing of stays as it was")
 	_check(without_weapon["aspects"].has("plot"),
-		"while the aspects the form does not draw stay")
+		"and the plot switch is an aspect of its own, written while it is on")
 	form.weapon_check.pressed = true
 	form.damage_edit.text = ""
 	var no_damage = []
@@ -401,6 +424,78 @@ func _ready() -> void:
 	changes = 0
 	form.breakable_check.emit_signal("toggled", true)
 	_check(changes == 1, "and the switch says the form changed")
+
+	# A definition's own switches: whether it stacks at all, and whether it is the
+	#	story's to keep rather than the player's to trade. Both are written as true
+	#	or left out, never as false (ItemSchemas.md §4).
+	_check(form.stackable_check.pressed, "the form shows that the item stacks")
+	form.stackable_check.pressed = false
+	_check(not form.record([]).has("stackable"),
+		"and unticking it leaves the key out rather than writing false")
+	form.stackable_check.pressed = true
+	_check(form.record([])["stackable"] == true, "ticking it writes it as true")
+	_check(form.plot_check.pressed, "and shows a plot item's switch as on")
+	form.plot_check.pressed = false
+	_check(not form.record([])["aspects"].has("plot"),
+		"turning it off takes the aspect out of the record")
+	form.plot_check.pressed = true
+	_check(form.record([])["aspects"]["plot"] == true, "and ticking it writes it as true")
+
+	# The item's own pre-check: a capability the character must have, the
+	#	threshold they are compared against, and what they are told when they fall
+	#	short. The threshold is a level, so both halves are drawn.
+	_check(form.gate_check.pressed and form.gate_skill_edit.text == "Lores"
+		and form.gate_level_edit.text == "3" and form.gate_level_spin.value == 30
+		and form.gate_refusal_edit.text == "You cannot read it.",
+		"the form shows the pre-check whole: its capability, its threshold and its refusal")
+	# An array of objects is not compared by value in 3.5 (a Dictionary is equal to
+	#	itself and nothing else), so the words are read as the file would spell
+	#	them.
+	_check(JSON.print(form.record([])["skill_gate"]["refusal"]["overrides"])
+		== JSON.print([{"genre": "WEIRD", "value": "It will not answer you."}]),
+		"with the words behind the refusal the form does not draw left as they were: "
+			+ JSON.print(form.record([])["skill_gate"]["refusal"]))
+	form.gate_skill_edit.text = ""
+	var no_skill = []
+	form.record(no_skill)
+	_check(no_skill.has("a capability gate needs the capability it checks"),
+		"a gate with no capability is refused: " + str(no_skill))
+	form.gate_skill_edit.text = "Lores"
+	form.gate_level_edit.text = ""
+	form.gate_level_spin.value = 0
+	_check(not form.record([])["skill_gate"].has("required_level"),
+		"a threshold cleared to nothing comes out of the gate")
+	form.gate_level_edit.text = "3"
+	_check(form.record([])["skill_gate"]["required_level"]["backend"] == null,
+		"and one with a notation and no number yet is written with a null backend")
+	form.gate_level_spin.value = 30
+	form.gate_check.pressed = false
+	_check(not form.record([]).has("skill_gate"),
+		"turning the pre-check off takes the whole of it out")
+	_check(form.gate_row.modulate.a < 1.0 and not form.gate_skill_edit.editable
+		and form.gate_level_row.modulate.a < 1.0 and form.gate_refusal_row.modulate.a < 1.0,
+		"and greys its rows rather than taking them away")
+	form.gate_check.pressed = true
+
+	# What the thing is worth: three plain numbers with no unit settled yet
+	#	(#120), each written whole and each left out when it is 0.
+	_check(form.cost_spin.value == 25 and form.weight_spin.value == 1
+		and form.resale_spin.value == 10,
+		"the form shows what the thing costs, weighs and is worth in resale")
+	form.cost_spin.value = 0
+	_check(not form.record([])["economy"].has("cost"),
+		"a price cleared to none comes out, the other two staying")
+	form.cost_spin.value = 0
+	form.weight_spin.value = 0
+	form.resale_spin.value = 0
+	_check(not form.record([]).has("economy"),
+		"and an economy cleared whole comes out of the record")
+	form.cost_spin.value = 40
+	_check(form.record([])["economy"]["cost"] == 40,
+		"with a price the author enters written as a number")
+	form.cost_spin.value = 25
+	form.weight_spin.value = 1
+	form.resale_spin.value = 10
 
 	var cards = form.override_cards.cards()
 	_check(cards.size() == 2, "one card per genre the record overrides: " + str(cards.size()))
@@ -592,14 +687,38 @@ func _type(window, node_path: String, text: String) -> void:
 	field.emit_signal("text_changed", text)
 
 
+# Picks an item out of a form's option button by its text: the selection, and the
+# signal a hand on it would send, since selecting from a script says nothing.
+func _pick_range(form, range_type: String) -> void:
+	var index = 0
+	for i in range(form.range_option.get_item_count()):
+		if form.range_option.get_item_text(i) == range_type:
+			index = i
+	form.range_option.select(index)
+	form.range_option.emit_signal("item_selected", index)
+
+
 # A record with more in it than the form draws: aspects it only partly shows, a
 # genre the toolset's list does not name, a use with a message and an effect, and
-# keys no field of the form is about.
+# keys no field of the form is about. The keys it holds that the form does not
+# draw are here on purpose: a charge pool's recharge and a scripts aspect are kept
+# rather than drawn (ItemSchemas.md §11), and a damage number written as words is
+# one the notation's box cannot read, so the checks can see what the form does
+# with each. The plot switch and the item's own pre-check are drawn, so they are
+# filled here the way a file would hold them.
 func _wand() -> Dictionary:
 	return {
 		"id": "wand",
+		"stackable": true,
 		"name": {"default": "Wand", "overrides": [{"genre": "FANTASY", "value": "Wand of Ash"}]},
 		"description": {"default": "A wand.", "overrides": [{"genre": "WEIRD", "value": "A weird wand."}]},
+		"economy": {"cost": 25, "weight": 1, "resale_value": 10},
+		"skill_gate": {
+			"skill": "Lores",
+			"required_level": {"raw": "3", "backend": 30},
+			"refusal": {"default": "You cannot read it.",
+				"overrides": [{"genre": "WEIRD", "value": "It will not answer you."}]},
+		},
 		"aspects": {
 			"weapon": {
 				"damage": {"raw": "1d4", "backend": "legacy"},
@@ -611,6 +730,7 @@ func _wand() -> Dictionary:
 			"charges": {"max": 3, "recharge": "dawn"},
 			"breakable": {"hp": 15, "hardness": 5, "cracked": true},
 			"plot": true,
+			"scripts": ["wand_equip"],
 		},
 		"uses": [{
 			"id": "wave",

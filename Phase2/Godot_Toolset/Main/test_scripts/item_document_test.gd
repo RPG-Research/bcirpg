@@ -272,6 +272,90 @@ func _run() -> void:
 		["items.item_definitions[0].aspects.equip.defense.raw: missing or not a string"]),
 		"and a defence with the number and no notation is refused")
 
+	# What the thing is worth and what it weighs: three whole numbers with no unit
+	#	settled for any of them yet (#120), so the shape is all that is read - and a
+	#	shape the form cannot have written is refused rather than saved.
+	var odd_economy = api.empty_document()
+	var priced_wand = _wand()
+	priced_wand["id"] = "priced"
+	priced_wand["economy"] = {"cost": "a lot"}
+	api.definitions_of(odd_economy).append(priced_wand)
+	_check(_same(api.validate(odd_economy, true),
+		["items.item_definitions[0].economy.cost: not an int"]),
+		"a price that is not a whole number is refused")
+
+	var flat_economy = api.empty_document()
+	var free_wand = _wand()
+	free_wand["id"] = "free"
+	free_wand["economy"] = 25
+	api.definitions_of(flat_economy).append(free_wand)
+	_check(_same(api.validate(flat_economy, true),
+		["items.item_definitions[0].economy: not an object"]),
+		"and an economy written as a bare number")
+
+	var priced = api.empty_document()
+	var worth_wand = _wand()
+	worth_wand["id"] = "worth"
+	worth_wand["economy"] = {"cost": 25, "weight": 1, "resale_value": 10}
+	api.definitions_of(priced).append(worth_wand)
+	_check(api.validate(priced, true).empty(),
+		"while the three numbers the form writes validate")
+
+	# A check's own adjustment, in the fight's percentile scale the way a weapon's
+	#	flat modifier is: a bare number, so one written as anything else is refused.
+	var odd_modifier = api.empty_document()
+	var uneven_wand = _wand()
+	uneven_wand["id"] = "uneven"
+	uneven_wand["uses"][0]["resolution"]["modifier"] = "a bit"
+	api.definitions_of(odd_modifier).append(uneven_wand)
+	_check(_same(api.validate(odd_modifier, true),
+		["items.item_definitions[0].uses[0].resolution.modifier: not an int"]),
+		"a check's adjustment that is not a number is refused")
+
+	var even_modifier = api.empty_document()
+	var tuned_wand = _wand()
+	tuned_wand["id"] = "tuned"
+	tuned_wand["uses"][0]["resolution"]["modifier"] = 5
+	api.definitions_of(even_modifier).append(tuned_wand)
+	_check(api.validate(even_modifier, true).empty(),
+		"and the number the form writes for one validates")
+
+	# How long an effect lasts, once the unit is settled: a level like the amount
+	#	beside it, and optional the same way - a use whose effect is over at once
+	#	states none, and one whose number is not decided yet states a null.
+	var odd_duration = api.empty_document()
+	var lasting_wand = _wand()
+	lasting_wand["id"] = "lasting"
+	lasting_wand["uses"][0]["effect"]["duration"] = "a while"
+	api.definitions_of(odd_duration).append(lasting_wand)
+	_check(_same(api.validate(odd_duration, true),
+		["items.item_definitions[0].uses[0].effect.duration: not an object"]),
+		"a duration written as a bare word is refused")
+
+	var bare_duration = api.empty_document()
+	var silent_wand = _wand()
+	silent_wand["id"] = "silent"
+	silent_wand["uses"][0]["effect"]["duration"] = {"backend": 3}
+	api.definitions_of(bare_duration).append(silent_wand)
+	_check(_same(api.validate(bare_duration, true),
+		["items.item_definitions[0].uses[0].effect.duration.raw: missing or not a string"]),
+		"and one with the number and no notation")
+
+	var lasting = api.empty_document()
+	var long_wand = _wand()
+	long_wand["id"] = "long"
+	long_wand["uses"][0]["effect"]["duration"] = {"raw": "one scene", "backend": null}
+	api.definitions_of(lasting).append(long_wand)
+	_check(api.validate(lasting, true).empty(),
+		"while a duration with a notation and no number yet validates, like any level")
+
+	var quick = api.empty_document()
+	var quick_wand = _wand()
+	quick_wand["id"] = "quick"
+	api.definitions_of(quick).append(quick_wand)
+	_check(api.validate(quick, true).empty(),
+		"and a use whose effect is over at once states no duration at all")
+
 	# What a bash works through, in the source's own numbers: the hit points, and
 	# the hardness a blow is blunted by first. The block is the toolset's own rule -
 	# the game has no list of aspects and rides an unknown key along - so it is

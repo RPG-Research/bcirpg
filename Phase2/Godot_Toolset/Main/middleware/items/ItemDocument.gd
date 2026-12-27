@@ -30,6 +30,8 @@ extends Reference
 const GameSystems = preload("res://middleware/systems/GameSystems.gd")
 const Conversations = preload("res://middleware/module/Conversations.gd")
 const Actions = preload("res://middleware/module/ModuleActions.gd")
+const WeaponRanges = preload("res://middleware/ranges/WeaponRanges.gd")
+const ItemResolutions = preload("res://middleware/resolutions/ItemResolutions.gd")
 
 const VERSION = "module-schema-draft-1"
 
@@ -37,9 +39,9 @@ const SECTIONS = ["version", "module", "system", "_notes", "regions", "items", "
 
 const ASPECTS = ["weapon", "equip", "container", "charges", "plot", "scripts", "breakable"]
 
-const RESOLUTIONS = ["auto", "check", "contested"]
+const RESOLUTIONS = ItemResolutions.IDS
 
-const RANGES = ["melee", "thrown", "ranged"]
+const RANGES = WeaponRanges.IDS
 
 const MESSAGES = ["success", "failure", "empty"]
 
@@ -594,6 +596,18 @@ func _validate_definition(definition: Dictionary, path: String) -> Array:
 			errors.append_array(_validate_text(definition["description"], path + ".description"))
 	if definition.has("stackable") and typeof(definition["stackable"]) != TYPE_BOOL:
 		errors.append(path + ".stackable: not a bool")
+	# What the thing is worth and what it weighs. Three bare numbers with no unit
+	# settled yet (#120), so one is written whole rather than as a notation to
+	# convert: the schema registers each as an int, and a scale that is not
+	# decided is a question about what the number means, not about its shape.
+	if definition.has("economy"):
+		var economy = definition["economy"]
+		if typeof(economy) != TYPE_DICTIONARY:
+			errors.append(path + ".economy: not an object")
+		else:
+			for field in ["cost", "weight", "resale_value"]:
+				if economy.has(field) and not _is_int(economy[field]):
+					errors.append("%s.economy.%s: not an int" % [path, field])
 	if definition.has("skill_gate"):
 		errors.append_array(_validate_gate(definition["skill_gate"], path + ".skill_gate"))
 	if definition.has("aspects"):
@@ -781,6 +795,12 @@ func _validate_uses(definition: Dictionary, path: String) -> Array:
 				if resolution.has("kind") and resolution["kind"] == "check":
 					if not resolution.has("skill") or typeof(resolution["skill"]) != TYPE_STRING:
 						errors.append(upath + ".resolution.skill: a check requires a skill")
+				# The adjustment to the roll, in the game's own percentile scale
+				# (§6), the way a weapon's damage modifier is: a bare number of the
+				# fight's scale and not a notation to convert, so one is written
+				# whole and 0 is left out rather than stated.
+				if resolution.has("modifier") and not _is_int(resolution["modifier"]):
+					errors.append(upath + ".resolution.modifier: not an int")
 		if use.has("description"):
 			var description = use["description"]
 			if typeof(description) != TYPE_DICTIONARY:
@@ -822,6 +842,12 @@ func _validate_uses(definition: Dictionary, path: String) -> Array:
 					errors.append(upath + ".effect.stats: not an array")
 				if effect.has("amount"):
 					errors.append_array(_validate_level(effect["amount"], upath + ".effect.amount"))
+				# How long the effect lasts. A level like the amount, and optional
+				# the same way: a use whose effect is over at once states none, so
+				# the key being absent is not a fault - and neither is a null,
+				# which is what a level with no number yet is written as (#120).
+				if effect.has("duration") and effect["duration"] != null:
+					errors.append_array(_validate_level(effect["duration"], upath + ".effect.duration"))
 	return errors
 
 

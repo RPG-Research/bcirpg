@@ -23,6 +23,10 @@ mouse_filter = 0
 [node name="IdEdit" type="LineEdit" parent="Rows/IdRow"]
 size_flags_horizontal = 3
 
+[node name="StackableCheck" type="CheckBox" parent="Rows"]
+text = "Stackable?"
+hint_tooltip = "May hold a quantity and be split, merged and counted\nNeeded before a use can spend a quantity of one"
+
 [node name="NameRow" type="HBoxContainer" parent="Rows"]
 size_flags_horizontal = 3
 
@@ -78,17 +82,37 @@ mouse_filter = 0
 [node name="DamageEdit" type="LineEdit" parent="Rows/WeaponFields"]
 size_flags_horizontal = 3
 
-[node name="RangedCheck" type="CheckBox" parent="Rows/WeaponFields"]
-text = "Ranged?"
-hint_tooltip = "Adds a maximum range to the weapon"
-
-[node name="RangeLabel" type="Label" parent="Rows/WeaponFields"]
+[node name="DamageNumberLabel" type="Label" parent="Rows/WeaponFields"]
 rect_min_size = Vector2( 100, 0 )
-text = "Max range"
-hint_tooltip = "Distance in the map's units\nOnly used when Ranged? is on"
+text = "Number"
+hint_tooltip = "The number the game reads, in the game's own damage scale\nEntered by hand until that scale is settled (#122)\n0 means no number yet"
 mouse_filter = 0
 
-[node name="MaxRangeSpin" type="SpinBox" parent="Rows/WeaponFields"]
+[node name="DamageBackendSpin" type="SpinBox" parent="Rows/WeaponFields"]
+rect_min_size = Vector2( 78, 0 )
+min_value = 0.0
+max_value = 1000.0
+step = 1.0
+
+[node name="RangeRow" type="HBoxContainer" parent="Rows"]
+size_flags_horizontal = 3
+
+[node name="RangeTypeLabel" type="Label" parent="Rows/RangeRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Range"
+hint_tooltip = "How far the weapon reaches\n(none) writes no range at all"
+mouse_filter = 0
+
+[node name="RangeOption" type="OptionButton" parent="Rows/RangeRow"]
+size_flags_horizontal = 3
+
+[node name="RangeLabel" type="Label" parent="Rows/RangeRow"]
+rect_min_size = Vector2( 100, 0 )
+text = "Max range"
+hint_tooltip = "Distance in the map's units\nOnly a thrown or ranged weapon reaches to one"
+mouse_filter = 0
+
+[node name="MaxRangeSpin" type="SpinBox" parent="Rows/RangeRow"]
 rect_min_size = Vector2( 78, 0 )
 min_value = 0.0
 max_value = 100000.0
@@ -187,6 +211,10 @@ min_value = 1.0
 max_value = 1000.0
 step = 1.0
 
+[node name="PlotCheck" type="CheckBox" parent="Rows"]
+text = "Plot item?"
+hint_tooltip = "Cannot be sold or dropped: it stays with the character who has it\nThe story's own thing rather than the player's to trade away"
+
 [node name="BreakableCheck" type="CheckBox" parent="Rows"]
 text = "Breakable?"
 hint_tooltip = "Wears down under a bash, in the source's own numbers\nWhether a thing can be bashed at all is said by its Bash use, not here\nAuthored here; nothing reads them at play yet (#128)"
@@ -216,6 +244,103 @@ mouse_filter = 0
 rect_min_size = Vector2( 78, 0 )
 min_value = 0.0
 max_value = 9999.0
+step = 1.0
+
+[node name="GateCheck" type="CheckBox" parent="Rows"]
+text = "Needs a capability?"
+hint_tooltip = "A pre-check on the character holding it: may they use this thing at all\nAsked before any of its uses are, and never as a roll"
+
+[node name="GateRow" type="HBoxContainer" parent="Rows"]
+size_flags_horizontal = 3
+
+[node name="GateLabel" type="Label" parent="Rows/GateRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Capability"
+hint_tooltip = "The capability consulted, like Melee Combat, Arcana or Lores"
+mouse_filter = 0
+
+[node name="GateSkillEdit" type="LineEdit" parent="Rows/GateRow"]
+size_flags_horizontal = 3
+
+[node name="GateLevelRow" type="HBoxContainer" parent="Rows"]
+size_flags_horizontal = 3
+
+[node name="GateLevelLabel" type="Label" parent="Rows/GateLevelRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Required level"
+hint_tooltip = "The threshold to reach, compared and never rolled against\nWritten as the author writes it, with the number the game reads beside it"
+mouse_filter = 0
+
+[node name="GateLevelEdit" type="LineEdit" parent="Rows/GateLevelRow"]
+size_flags_horizontal = 3
+
+[node name="GateNumberLabel" type="Label" parent="Rows/GateLevelRow"]
+rect_min_size = Vector2( 100, 0 )
+text = "Number"
+hint_tooltip = "The number the game reads, in the capability's own percentile scale\n0 means no number yet"
+mouse_filter = 0
+
+[node name="GateLevelSpin" type="SpinBox" parent="Rows/GateLevelRow"]
+rect_min_size = Vector2( 78, 0 )
+min_value = 0.0
+max_value = 100.0
+step = 1.0
+
+[node name="GateRefusalRow" type="HBoxContainer" parent="Rows"]
+size_flags_horizontal = 3
+
+[node name="GateRefusalLabel" type="Label" parent="Rows/GateRefusalRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Refusal"
+hint_tooltip = "Said when the pre-check fails\nNot an outcome and not empty: what the character is told instead of using it"
+mouse_filter = 0
+
+[node name="GateRefusalEdit" type="LineEdit" parent="Rows/GateRefusalRow"]
+size_flags_horizontal = 3
+
+[node name="CostRow" type="HBoxContainer" parent="Rows"]
+size_flags_horizontal = 3
+
+[node name="CostLabel" type="Label" parent="Rows/CostRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Cost"
+hint_tooltip = "What it costs to buy\nThe unit is not settled yet (#120); 0 means none"
+mouse_filter = 0
+
+[node name="CostSpin" type="SpinBox" parent="Rows/CostRow"]
+rect_min_size = Vector2( 78, 0 )
+min_value = 0.0
+max_value = 1000000.0
+step = 1.0
+
+[node name="WeightRow" type="HBoxContainer" parent="Rows"]
+size_flags_horizontal = 3
+
+[node name="WeightLabel" type="Label" parent="Rows/WeightRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Weight"
+hint_tooltip = "What it weighs\nThe unit is not settled yet (#120); 0 means none"
+mouse_filter = 0
+
+[node name="WeightSpin" type="SpinBox" parent="Rows/WeightRow"]
+rect_min_size = Vector2( 78, 0 )
+min_value = 0.0
+max_value = 1000000.0
+step = 1.0
+
+[node name="ResaleRow" type="HBoxContainer" parent="Rows"]
+size_flags_horizontal = 3
+
+[node name="ResaleLabel" type="Label" parent="Rows/ResaleRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Resale value"
+hint_tooltip = "What it is worth selling back\nThe unit is not settled yet (#120); 0 means none"
+mouse_filter = 0
+
+[node name="ResaleSpin" type="SpinBox" parent="Rows/ResaleRow"]
+rect_min_size = Vector2( 78, 0 )
+min_value = 0.0
+max_value = 1000000.0
 step = 1.0
 
 [node name="UsesHeader" type="HBoxContainer" parent="Rows"]

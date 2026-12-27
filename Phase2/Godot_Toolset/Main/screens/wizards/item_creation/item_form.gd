@@ -3,12 +3,16 @@
 #	in groups that stay in place and grey out rather than vanish.
 #	The form draws part of a definition, so it keeps the record it was filled
 #	from and merges the fields it owns onto it: every key the form has no widget
-#	for survives an edit - a gate, a plot or scripts aspect, an older file's own
-#	system key, the parts of a drawn aspect the form does not show such as a
-#	weapon damage's backend - and a field the author clears comes out of the
-#	record. It says when a field changes; the wizard owns the document, the list
-#	and the file. The game system is not here: it belongs to the module, and the
-#	wizard sets it once for the file.
+#	for survives an edit - an older file's own system key, the parts of a drawn
+#	aspect the form does not show such as a refusal's per-genre words or a charge
+#	pool's recharge - and a field the author clears comes out of the record. It
+#	says when a field changes; the wizard owns the document, the list and the
+#	file. The game system is not here: it belongs to the module, and the wizard
+#	sets it once for the file.
+#	What a level is drawn as, and why: the author's own notation in the text
+#	field, and the number the game reads in the spin box beside it. The two are
+#	one field, so both are written; a scale that is not decided yet (#122) leaves
+#	the number null rather than 0, and 0 in a spin box means no number.
 
 extends MarginContainer
 
@@ -25,7 +29,19 @@ const GameGenres = preload("res://middleware/genres/GameGenres.gd")
 # The slots an item can be worn in, for the same reason: the names are the
 # toolset's, and a card that offers them does not get to spell them differently.
 const EquipSlots = preload("res://middleware/slots/EquipSlots.gd")
+# And how far a weapon reaches, for the same reason again.
+const WeaponRanges = preload("res://middleware/ranges/WeaponRanges.gd")
 const Ids = preload("res://middleware/module/Ids.gd")
+const RowState = preload("res://user_interface/row_state.gd")
+
+# What a picker offers above the ranges: a weapon that states none. Not a range
+# of its own - a weapon whose reach is not written keeps no `range` key at all.
+const NO_RANGE := "(none)"
+
+# The three numbers the economy block holds. The schema registers each as an int
+# and settles no unit for any of them yet (#120), so they are read and written as
+# plain numbers here.
+const ECONOMY_FIELDS := ["cost", "weight", "resale_value"]
 
 # Genres the file used that the built-in list does not know, kept so a card can
 # offer them as well.
@@ -51,6 +67,7 @@ var id_taken := []
 var id_mark = null
 
 onready var id_edit = get_node("Rows/IdRow/IdEdit")
+onready var stackable_check = get_node("Rows/StackableCheck")
 onready var name_edit = get_node("Rows/NameRow/NameEdit")
 onready var desc_edit = get_node("Rows/DescRow/DescEdit")
 
@@ -60,9 +77,11 @@ onready var add_override_button = get_node("Rows/OverridesHeader/AddOverrideButt
 onready var weapon_check = get_node("Rows/WeaponCheck")
 onready var weapon_fields = get_node("Rows/WeaponFields")
 onready var damage_edit = get_node("Rows/WeaponFields/DamageEdit")
-onready var ranged_check = get_node("Rows/WeaponFields/RangedCheck")
-onready var range_label = get_node("Rows/WeaponFields/RangeLabel")
-onready var max_range_spin = get_node("Rows/WeaponFields/MaxRangeSpin")
+onready var damage_backend_spin = get_node("Rows/WeaponFields/DamageBackendSpin")
+onready var range_row = get_node("Rows/RangeRow")
+onready var range_option = get_node("Rows/RangeRow/RangeOption")
+onready var range_label = get_node("Rows/RangeRow/RangeLabel")
+onready var max_range_spin = get_node("Rows/RangeRow/MaxRangeSpin")
 onready var damage_mod_row = get_node("Rows/DamageModRow")
 onready var damage_mod_spin = get_node("Rows/DamageModRow/DamageModSpin")
 
@@ -81,10 +100,25 @@ onready var charges_check = get_node("Rows/ChargesCheck")
 onready var charges_fields = get_node("Rows/ChargesFields")
 onready var charges_spin = get_node("Rows/ChargesFields/ChargesSpin")
 
+onready var plot_check = get_node("Rows/PlotCheck")
+
 onready var breakable_check = get_node("Rows/BreakableCheck")
 onready var breakable_fields = get_node("Rows/BreakableFields")
 onready var hit_points_spin = get_node("Rows/BreakableFields/HitPointsSpin")
 onready var hardness_spin = get_node("Rows/BreakableFields/HardnessSpin")
+
+onready var gate_check = get_node("Rows/GateCheck")
+onready var gate_row = get_node("Rows/GateRow")
+onready var gate_skill_edit = get_node("Rows/GateRow/GateSkillEdit")
+onready var gate_level_row = get_node("Rows/GateLevelRow")
+onready var gate_level_edit = get_node("Rows/GateLevelRow/GateLevelEdit")
+onready var gate_level_spin = get_node("Rows/GateLevelRow/GateLevelSpin")
+onready var gate_refusal_row = get_node("Rows/GateRefusalRow")
+onready var gate_refusal_edit = get_node("Rows/GateRefusalRow/GateRefusalEdit")
+
+onready var cost_spin = get_node("Rows/CostRow/CostSpin")
+onready var weight_spin = get_node("Rows/WeightRow/WeightSpin")
+onready var resale_spin = get_node("Rows/ResaleRow/ResaleSpin")
 
 onready var uses_container = get_node("Rows/UsesContainer")
 onready var add_use_button = get_node("Rows/UsesHeader/AddUseButton")
@@ -92,6 +126,7 @@ onready var add_use_button = get_node("Rows/UsesHeader/AddUseButton")
 
 func _ready() -> void:
 	_set_slots("")
+	_set_range("")
 	add_override_button.connect("pressed", self, "_on_add_override")
 	add_use_button.connect("pressed", self, "_on_add_use")
 	override_cards = CardGroup.new(OverrideCard, overrides_container)
@@ -104,18 +139,17 @@ func _ready() -> void:
 	id_mark.visible = false
 	id_edit.get_parent().add_child(id_mark)
 	id_edit.connect("text_changed", self, "_on_id_typed")
-	for field in [name_edit, desc_edit, damage_edit, defense_edit]:
+	for field in [name_edit, desc_edit, damage_edit, defense_edit, gate_skill_edit,
+			gate_level_edit, gate_refusal_edit]:
 		field.connect("text_changed", self, "_on_changed")
-	max_range_spin.connect("value_changed", self, "_on_changed")
-	damage_mod_spin.connect("value_changed", self, "_on_changed")
-	defense_backend_spin.connect("value_changed", self, "_on_changed")
+	for spin in [max_range_spin, damage_backend_spin, damage_mod_spin, defense_backend_spin,
+			slots_spin, charges_spin, hit_points_spin, hardness_spin, gate_level_spin,
+			cost_spin, weight_spin, resale_spin]:
+		spin.connect("value_changed", self, "_on_changed")
 	slot_option.connect("item_selected", self, "_on_changed")
-	slots_spin.connect("value_changed", self, "_on_changed")
-	charges_spin.connect("value_changed", self, "_on_changed")
-	hit_points_spin.connect("value_changed", self, "_on_changed")
-	hardness_spin.connect("value_changed", self, "_on_changed")
+	range_option.connect("item_selected", self, "_on_range_picked")
 	for switch in [weapon_check, equip_check, container_check, charges_check, breakable_check,
-			ranged_check]:
+			stackable_check, plot_check, gate_check]:
 		switch.connect("toggled", self, "_on_switch_toggled")
 	_refresh_aspect_rows()
 
@@ -130,6 +164,13 @@ func _on_changed(_value = null) -> void:
 
 
 func _on_switch_toggled(_pressed: bool) -> void:
+	_refresh_aspect_rows()
+	_on_changed()
+
+
+# Picking a range decides whether a distance is asked for at all, so the row is
+# redrawn the way a switch's is.
+func _on_range_picked(_index: int) -> void:
 	_refresh_aspect_rows()
 	_on_changed()
 
@@ -172,6 +213,7 @@ func populate(definition: Dictionary, taken := []) -> void:
 	id_own = str(definition.get("id", ""))
 	id_taken = taken
 	id_edit.text = str(definition.get("id", ""))
+	stackable_check.pressed = _is_true(definition.get("stackable"))
 
 	var name = definition.get("name", {})
 	name_edit.text = str(name.get("default", ""))
@@ -223,18 +265,25 @@ func populate(definition: Dictionary, taken := []) -> void:
 	var aspects = definition.get("aspects", {})
 	weapon_check.pressed = aspects.has("weapon")
 	damage_edit.text = ""
-	damage_mod_spin.value = 0
-	ranged_check.pressed = false
+	damage_backend_spin.value = 0
 	max_range_spin.value = 0
 	if aspects.has("weapon"):
 		var weapon = aspects["weapon"]
-		damage_edit.text = str(weapon.get("damage", {}).get("raw", ""))
+		var damage = weapon.get("damage", {})
+		damage_edit.text = str(damage.get("raw", ""))
+		if _is_number(damage.get("backend")):
+			damage_backend_spin.value = int(damage["backend"])
 		if _is_number(weapon.get("damage_modifier")):
 			damage_mod_spin.value = int(weapon["damage_modifier"])
-		if weapon.has("range"):
-			ranged_check.pressed = true
-			if weapon["range"].has("max_range"):
-				max_range_spin.value = int(weapon["range"]["max_range"])
+		else:
+			damage_mod_spin.value = 0
+		var reach = weapon.get("range", {})
+		_set_range(str(reach.get("type", "")) if typeof(reach) == TYPE_DICTIONARY else "")
+		if typeof(reach) == TYPE_DICTIONARY and reach.has("max_range"):
+			max_range_spin.value = int(reach["max_range"])
+	else:
+		damage_mod_spin.value = 0
+		_set_range("")
 
 	equip_check.pressed = aspects.has("equip")
 	var loaded_slot = ""
@@ -259,12 +308,17 @@ func populate(definition: Dictionary, taken := []) -> void:
 	if aspects.has("charges"):
 		charges_spin.value = int(aspects["charges"].get("max", 1))
 
+	plot_check.pressed = _is_true(aspects.get("plot"))
+
 	breakable_check.pressed = aspects.has("breakable")
 	hit_points_spin.value = 1
 	hardness_spin.value = 0
 	if aspects.has("breakable"):
 		hit_points_spin.value = int(aspects["breakable"].get("hp", 1))
 		hardness_spin.value = int(aspects["breakable"].get("hardness", 0))
+
+	_fill_gate(definition.get("skill_gate", {}))
+	_fill_economy(definition.get("economy", {}))
 
 	_refresh_aspect_rows()
 	_check_id()
@@ -277,6 +331,7 @@ func clear() -> void:
 	id_own = ""
 	id_taken = []
 	id_edit.text = ""
+	stackable_check.pressed = false
 	name_edit.text = ""
 	desc_edit.text = ""
 	extra_genres = []
@@ -284,8 +339,9 @@ func clear() -> void:
 	use_cards.clear()
 	weapon_check.pressed = false
 	damage_edit.text = ""
+	damage_backend_spin.value = 0
 	damage_mod_spin.value = 0
-	ranged_check.pressed = false
+	_set_range("")
 	max_range_spin.value = 0
 	equip_check.pressed = false
 	defense_edit.text = ""
@@ -295,9 +351,12 @@ func clear() -> void:
 	slots_spin.value = 1
 	charges_check.pressed = false
 	charges_spin.value = 1
+	plot_check.pressed = false
 	breakable_check.pressed = false
 	hit_points_spin.value = 1
 	hardness_spin.value = 0
+	_fill_gate({})
+	_fill_economy({})
 	_refresh_aspect_rows()
 	if id_mark != null:
 		id_mark.text = ""
@@ -377,6 +436,117 @@ func _set_slots(loaded_slot: String) -> void:
 	slot_option.select(names.find(loaded_slot) if loaded_slot != "" else 0)
 
 
+#FUNCTION: The range list
+#Params: the range type the record was written with, or "" for none
+#Returns: nothing
+#Notes: Read the way the slot list is, and for the same reason: a type the list
+#	does not name is offered as it was written rather than quietly read as no
+#	range at all. "(none)" is the first item, because a weapon that states no
+#	reach keeps no `range` key - which is not a range of its own.
+func _set_range(loaded_type: String) -> void:
+	var names = [NO_RANGE]
+	for type in WeaponRanges.ids():
+		names.append(type)
+	if loaded_type != "" and not names.has(loaded_type):
+		names.append(loaded_type)
+	range_option.clear()
+	for type in names:
+		range_option.add_item(type)
+	range_option.select(names.find(loaded_type) if loaded_type != "" else 0)
+
+
+# The range the picker is showing, or "" for none.
+func _range_type() -> String:
+	var picked = range_option.get_item_text(range_option.get_selected())
+	return "" if picked == NO_RANGE else picked
+
+
+#FUNCTION: The item's own pre-check
+#Params: the message list to add a problem to
+#Returns: the skill_gate object to write, or an empty one when none is being asked
+#Notes: A gate is a capability the character must have, a threshold they are
+#	compared against - no roll - and what they are told when they fall short. All
+#	three are drawn, and the record's own object is read first, so a key the form
+#	does not draw - the per-genre words behind a refusal - stays as the author
+#	wrote it. The threshold is a level like every other: the author's notation and
+#	the number the game compares, written together.
+func _collect_gate(errors: Array) -> Dictionary:
+	if not gate_check.pressed:
+		return {}
+	var held = loaded_record.get("skill_gate", {})
+	var gate = held.duplicate(true) if typeof(held) == TYPE_DICTIONARY else {}
+	var skill = gate_skill_edit.text.strip_edges()
+	if skill == "":
+		errors.append("a capability gate needs the capability it checks")
+	gate["skill"] = skill
+	var level_raw = gate_level_edit.text.strip_edges()
+	var level_backend = int(gate_level_spin.value)
+	if level_raw != "" or level_backend != 0:
+		var level = gate.get("required_level", {})
+		if typeof(level) != TYPE_DICTIONARY:
+			level = {}
+		level["raw"] = level_raw
+		level["backend"] = level_backend if level_backend != 0 else null
+		gate["required_level"] = level
+	else:
+		gate.erase("required_level")
+	var refusal_text = gate_refusal_edit.text.strip_edges()
+	var refusal = gate.get("refusal", {})
+	if typeof(refusal) != TYPE_DICTIONARY:
+		refusal = {}
+	var words = refusal.get("overrides", [])
+	var held_overrides = words if typeof(words) == TYPE_ARRAY else []
+	if refusal_text != "" or not held_overrides.empty():
+		var refusal_text_object = {"default": refusal_text}
+		if not held_overrides.empty():
+			refusal_text_object["overrides"] = held_overrides
+		gate["refusal"] = refusal_text_object
+	else:
+		gate.erase("refusal")
+	return gate
+
+
+#FUNCTION: What the thing is worth
+#Returns: the three numbers the economy block holds, in the schema's own names
+#Notes: Three plain numbers with no unit settled yet (#120). 0 is the form's
+#	"none", the way a 0 hardness is: a thing whose price nobody has written states
+#	no price rather than a 0 the author did not write.
+func _collect_economy() -> Dictionary:
+	return {
+		"cost": int(cost_spin.value),
+		"weight": int(weight_spin.value),
+		"resale_value": int(resale_spin.value),
+	}
+
+
+func _fill_gate(gate) -> void:
+	gate_skill_edit.text = ""
+	gate_level_edit.text = ""
+	gate_level_spin.value = 0
+	gate_refusal_edit.text = ""
+	gate_check.pressed = false
+	if typeof(gate) != TYPE_DICTIONARY or gate.empty():
+		return
+	gate_check.pressed = true
+	gate_skill_edit.text = str(gate.get("skill", ""))
+	var level = gate.get("required_level", {})
+	if typeof(level) == TYPE_DICTIONARY:
+		gate_level_edit.text = str(level.get("raw", ""))
+		if _is_number(level.get("backend")):
+			gate_level_spin.value = int(level["backend"])
+	var refusal = gate.get("refusal", {})
+	if typeof(refusal) == TYPE_DICTIONARY:
+		gate_refusal_edit.text = str(refusal.get("default", ""))
+
+
+func _fill_economy(economy) -> void:
+	if typeof(economy) != TYPE_DICTIONARY:
+		economy = {}
+	cost_spin.value = int(economy.get("cost", 0))
+	weight_spin.value = int(economy.get("weight", 0))
+	resale_spin.value = int(economy.get("resale_value", 0))
+
+
 func _collect_overrides(errors: Array) -> Array:
 	var records = []
 	var seen = {}
@@ -434,10 +604,21 @@ func record(errors: Array) -> Dictionary:
 				break
 	if weapon_check.pressed and damage_edit.text.strip_edges() == "":
 		errors.append("a weapon needs damage dice")
-	var max_range = int(max_range_spin.value) if ranged_check.pressed else 0
-	var slots = int(slots_spin.value) if container_check.pressed else 0
-	var charges = int(charges_spin.value) if charges_check.pressed else 0
-	return _build_definition(id, display_name, overrides, uses, max_range, slots, charges, loaded_record)
+	# What the form draws, gathered in one place: the definition is built from
+	#	this and the record it was filled from, rather than from one argument per
+	#	field.
+	var values = {
+		"stackable": stackable_check.pressed,
+		"plot": plot_check.pressed,
+		"range_type": _range_type(),
+		"max_range": int(max_range_spin.value),
+		"damage_backend": int(damage_backend_spin.value),
+		"slots": int(slots_spin.value) if container_check.pressed else 0,
+		"charges": int(charges_spin.value) if charges_check.pressed else 0,
+		"gate": _collect_gate(errors),
+		"economy": _collect_economy(),
+	}
+	return _build_definition(id, display_name, overrides, uses, values, loaded_record)
 
 
 #FUNCTION: Definition
@@ -445,17 +626,24 @@ func record(errors: Array) -> Dictionary:
 #Returns: the record to keep in the file
 #Notes: The form draws part of a definition, so an edit is merged onto the record
 #	it was filled from rather than built from the widgets. The tag, the default
-#	name and description, the five aspects the form owns and the use groups are
-#	written onto it; inside an owned aspect the merge is by key, so the parts of
-#	it the form does not draw - a damage backend, a recharge - stay as they were.
-#	Every key the form does not draw is left alone, a file's own
+#	name and description, the fields the form owns and the use groups are written
+#	onto it; inside a drawn object the merge is by key, so the parts of it the
+#	form does not draw - a refusal's per-genre words, a charge pool's recharge -
+#	stay as they were. Every key the form does not draw is left alone, a file's own
 #	system key among them: the game system is the module's, so the form neither
 #	writes one nor takes one away. A field the form shows but has been cleared
 #	comes out of the record.
-func _build_definition(id, display_name, overrides, uses, max_range, slots, charges,
+func _build_definition(id, display_name, overrides, uses, values: Dictionary,
 		base_record: Dictionary) -> Dictionary:
 	var definition = base_record.duplicate(true)
 	definition["id"] = id
+
+	# A switch turned off states nothing rather than stating false, the way a
+	# cleared field comes out: the schema reads both as absent.
+	if values["stackable"]:
+		definition["stackable"] = true
+	else:
+		definition.erase("stackable")
 
 	# No genre field: a default plus one override per genre card.
 	var name_overrides = []
@@ -482,10 +670,9 @@ func _build_definition(id, display_name, overrides, uses, max_range, slots, char
 		# Cleared in the form, so it does not stay behind in the record.
 		definition.erase("description")
 
-	# The form owns these five aspects, and only part of each: a weapon's damage
-	# and its flat modifier are drawn, but its backend is not, the range type is
-	# chosen only by the Ranged? switch, and an equip's defence gets its own row
-	# below the slot. Each owned aspect is merged key by key onto the record, so
+	# The form owns these aspects, and only part of each: a weapon's damage and
+	# its reach are drawn, but a scripts aspect is not, and a charge pool's
+	# recharge is not. Each owned aspect is merged key by key onto the record, so
 	# a drawn field is written and the rest of the aspect is left as the author
 	# wrote it. Turning an aspect off is the one thing that takes the whole of it
 	# out.
@@ -496,8 +683,11 @@ func _build_definition(id, display_name, overrides, uses, max_range, slots, char
 		var weapon = _object_at(aspects, "weapon")
 		var damage = _object_at(weapon, "damage")
 		damage["raw"] = damage_edit.text.strip_edges()
-		if not damage.has("backend"):
-			damage["backend"] = null
+		# A level's two halves are drawn together, so the number is written as
+		# the box has it: null while nothing is entered, the way a defence with a
+		# notation and no number yet is written (#122).
+		damage["backend"] = int(values["damage_backend"]) if int(values["damage_backend"]) != 0 \
+			else null
 		# The flat adjustment the fight adds while the thing is worn. 0 is the
 		# form's "none", the way a 0 max range leaves the range out, so a number
 		# cleared to nothing comes out of the record rather than staying as a 0
@@ -507,16 +697,19 @@ func _build_definition(id, display_name, overrides, uses, max_range, slots, char
 			weapon["damage_modifier"] = modifier
 		else:
 			weapon.erase("damage_modifier")
-		if ranged_check.pressed:
+		# How far it reaches, and - for the two that reach to a distance - how
+		# far that is. The picker is the drawn part of the range: (none) takes the
+		# whole of it out, and a melee weapon states no distance because its reach
+		# is the space it is swung in.
+		var range_type = str(values["range_type"])
+		if range_type != "":
 			var reach = _object_at(weapon, "range")
-			if not reach.has("type"):
-				reach["type"] = "ranged"
-			if max_range > 0:
-				reach["max_range"] = max_range
+			reach["type"] = range_type
+			if WeaponRanges.allows_max_range(range_type) and int(values["max_range"]) > 0:
+				reach["max_range"] = int(values["max_range"])
 			else:
 				reach.erase("max_range")
 		else:
-			# The switch is the drawn part of the range; off takes the range.
 			weapon.erase("range")
 		aspects["weapon"] = weapon
 	else:
@@ -541,16 +734,20 @@ func _build_definition(id, display_name, overrides, uses, max_range, slots, char
 		aspects.erase("equip")
 	if container_check.pressed:
 		var container = _object_at(aspects, "container")
-		container["slots"] = slots
+		container["slots"] = int(values["slots"])
 		aspects["container"] = container
 	else:
 		aspects.erase("container")
 	if charges_check.pressed:
 		var charges_aspect = _object_at(aspects, "charges")
-		charges_aspect["max"] = charges
+		charges_aspect["max"] = int(values["charges"])
 		aspects["charges"] = charges_aspect
 	else:
 		aspects.erase("charges")
+	if plot_check.pressed:
+		aspects["plot"] = true
+	else:
+		aspects.erase("plot")
 	if breakable_check.pressed:
 		var breakable = _object_at(aspects, "breakable")
 		breakable["hp"] = int(hit_points_spin.value)
@@ -570,6 +767,28 @@ func _build_definition(id, display_name, overrides, uses, max_range, slots, char
 	else:
 		definition["aspects"] = aspects
 
+	var gate = values["gate"]
+	if typeof(gate) == TYPE_DICTIONARY and not gate.empty():
+		definition["skill_gate"] = gate
+	else:
+		definition.erase("skill_gate")
+
+	# The three numbers, merged the way an aspect is so that a key this form does
+	# not know is not thrown away, and each 0 left out.
+	var economy = definition.get("economy", {})
+	if typeof(economy) != TYPE_DICTIONARY:
+		economy = {}
+	var prices = values["economy"]
+	for field in ECONOMY_FIELDS:
+		if int(prices[field]) != 0:
+			economy[field] = int(prices[field])
+		else:
+			economy.erase(field)
+	if economy.empty():
+		definition.erase("economy")
+	else:
+		definition["economy"] = economy
+
 	if uses.empty():
 		definition.erase("uses")
 	else:
@@ -584,6 +803,14 @@ func _build_definition(id, display_name, overrides, uses, max_range, slots, char
 #	is filled from either kind, and left at 0 for anything else.
 func _is_number(value) -> bool:
 	return typeof(value) == TYPE_INT or typeof(value) == TYPE_REAL
+
+
+# Whether a value read out of a record is the boolean true and nothing else. A
+# file may have written anything under a switch's key, and only true ticks the
+# box: a string, a number or a missing key is a thing the author has not said yes
+# to, and the form writes the key out for all of them.
+func _is_true(value) -> bool:
+	return typeof(value) == TYPE_BOOL and value
 
 
 #FUNCTION: Object at
@@ -601,34 +828,23 @@ func _object_at(parent: Dictionary, key: String) -> Dictionary:
 
 func _refresh_aspect_rows() -> void:
 	var weapon_on = weapon_check.pressed
-	_set_row_enabled(weapon_fields, weapon_on)
-	_set_row_enabled(damage_mod_row, weapon_on)
-	_set_row_enabled(equip_fields, equip_check.pressed)
-	_set_row_enabled(defense_row, equip_check.pressed)
-	_set_row_enabled(container_fields, container_check.pressed)
-	_set_row_enabled(charges_fields, charges_check.pressed)
-	_set_row_enabled(breakable_fields, breakable_check.pressed)
-	# Max range is a second-level switch: it waits for Ranged? the way the
-	# weapon fields wait for Weapon?. The row's own fade already covers the
-	# weapon being off, so the range controls dim on their own only while the
-	# weapon is on and Ranged? is off. The value is kept so ticking Ranged?
+	RowState.enabled(weapon_fields, weapon_on)
+	RowState.enabled(range_row, weapon_on)
+	RowState.enabled(damage_mod_row, weapon_on)
+	RowState.enabled(equip_fields, equip_check.pressed)
+	RowState.enabled(defense_row, equip_check.pressed)
+	RowState.enabled(container_fields, container_check.pressed)
+	RowState.enabled(charges_fields, charges_check.pressed)
+	RowState.enabled(breakable_fields, breakable_check.pressed)
+	RowState.enabled(gate_row, gate_check.pressed)
+	RowState.enabled(gate_level_row, gate_check.pressed)
+	RowState.enabled(gate_refusal_row, gate_check.pressed)
+	# Max range is a second-level question: it waits for a weapon and for a range
+	# that reaches to a distance. The row's own fade already covers the weapon
+	# being off, so the distance dims on its own only while the weapon is on and
+	# the range is melee or none. The value is kept, so picking a distance range
 	# again restores it.
-	var range_on = weapon_on and ranged_check.pressed
-	var range_fade = Color(1, 1, 1, 1) if (range_on or not weapon_on) else Color(1, 1, 1, 0.45)
-	range_label.modulate = range_fade
-	max_range_spin.modulate = range_fade
-	max_range_spin.editable = range_on
-
-
-func _set_row_enabled(row: Control, enabled: bool) -> void:
-	row.visible = true
-	row.modulate = Color(1, 1, 1, 1) if enabled else Color(1, 1, 1, 0.45)
-	for child in row.get_children():
-		if child is LineEdit:
-			child.editable = enabled
-		elif child is SpinBox:
-			child.editable = enabled
-		elif child is OptionButton:
-			child.disabled = not enabled
-		elif child is CheckBox:
-			child.disabled = not enabled
+	var range_live = weapon_on and WeaponRanges.allows_max_range(_range_type())
+	RowState.faded(range_label, range_live or not weapon_on)
+	RowState.faded(max_range_spin, range_live or not weapon_on)
+	RowState.editable(max_range_spin, range_live)
