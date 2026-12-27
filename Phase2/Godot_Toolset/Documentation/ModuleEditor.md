@@ -931,10 +931,46 @@ than repairing one:
   edited and saved is in the file with the rest of it unchanged. Nothing in the repository's
   modules was written by the toolset in the checking. The same run on
   `Module_Demo_004_Tempestia.json` with nothing changed leaves it equal **as data** — parsed, the
-  two files are the same document — though not byte for byte: the file spells `"…"` where the
-  toolset's writer writes the character, and writes an empty `"action_params": []` on one line
-  where the writer breaks the empty array over three. So a diff taken after a toolset run on a
+  two files are the same document — though not byte for byte: the file spells `"\u2026"` where the
+  toolset's writer writes the character, writes an empty `"action_params": []` on one line where
+  the writer breaks the empty array over three, and writes a whole number the file spelled with a
+  fraction bare — the source's `as_written.challenge_rating` is `48.0` and the writer's is `48`,
+  the same number the engine reads and not the same text. So a diff taken after a toolset run on a
   shipped module is the writer's spelling rather than the document's content.
+
+The two windows the items side and the creature side are typed in carry the fields the
+field-coverage pass added to them, and their own suites are where those fields are checked:
+
+- an `item_description_test` for the window the wizard opens on one item, which is where the form
+  itself is checked — the switches that grey a row rather than take it away, what a cleared or
+  switched-off field does to the record, the two kinds of card, the two numbers a fight reads off
+  what is worn, the effect and cost a use carries, and the record the form hands back with every
+  field it does not draw left as the file had it. What the form had left out is drawn now, and
+  checked with it: whether the item stacks at all, the capability the item asks for before it can
+  be used with the words of the refusal, whether it is a plot item, what it is worth as three plain
+  numbers (`#120`'s unit still open), the weapon's damage number beside its dice, the range named
+  `melee`, `thrown` or `ranged` — where a `Ranged?` box could say only `ranged` — with the distance
+  live for the two that reach and `(none)` taking the whole of the range out of the record, the
+  length of a use's effect, the quantity a use consumes, the same gate group one level down on a
+  use, how the attempt is decided with a `check`'s own skill and modifier (and `auto`, which is
+  absent, writing no `resolution` key at all), and one card per genre holding that genre's three
+  messages. A key of an aspect no row draws rides through a save as it came, and a damage number
+  the file wrote as words reads as no number and is written as `null` — 197 checks;
+- a `module_editor_test` for the window that holds the file's own fields: the module read off the
+  file's name, the system picker with an id the toolset's list does not name kept, the notes typed
+  one per line, the save that writes the file from the tree, the session the items window joins,
+  the four buttons into the section editors, the close guard, and the current module it reads. The
+  version row joins them as one more thing the window shows and nothing writes: it reads
+  `ItemDocument.VERSION` on an empty label and there is no widget behind it — 57 checks;
+- a `creature_editor_test` for the two windows the creature side is edited in, the list and the
+  window opened on one person: a row as a door into the record rather than a form, the creature's
+  own fields kept into the tree, the window opened alone reading and writing the file itself, and
+  one Save writing it with another section's faults reported rather than refused. The per-genre
+  override is the item form's own card now, so a card typed with a description and no name is kept
+  — the rule the item side states — and written as `description.overrides[]` while the name array
+  keeps its own; the converter's `as_written` receipt is drawn as a read-only line naming the
+  source's hit points, challenge rating and six abilities, which no field of the form writes and
+  no row can be typed in — 174 checks.
 
 The three existing suites that mention this window (`main_menu_test`, `module_tree_test`,
 `window_chrome_test`) keep passing: they open the panel and read its title. `module_tree_test` also

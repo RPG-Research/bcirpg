@@ -46,6 +46,20 @@ size_flags_horizontal = 3
 text = "Conversations"
 hint_tooltip = "Open this module's conversations editor beside this window"
 
+[node name="VersionRow" type="HBoxContainer" parent="Master"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Master/VersionRow"]
+rect_min_size = Vector2( 180, 0 )
+text = "Version"
+hint_tooltip = "The stamp the writer put on this file\nShown rather than typed: the document owns it, not this window"
+mouse_filter = 0
+
+[node name="VersionValue" type="Label" parent="Master/VersionRow"]
+size_flags_horizontal = 3
+hint_tooltip = "The document's own version, as the file states it"
+mouse_filter = 0
+
 [node name="ModuleRow" type="HBoxContainer" parent="Master"]
 size_flags_horizontal = 3
 

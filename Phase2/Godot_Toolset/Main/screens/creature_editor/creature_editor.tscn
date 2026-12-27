@@ -93,7 +93,9 @@ hint_tooltip = "Opens this conversation's first entry in its own window"
 [node name="Label" type="Label" parent="Scroll/VBox/Form/Rows/OverridesHeader"]
 size_flags_horizontal = 3
 text = "Genre overrides"
+hint_tooltip = "Different name or description in one genre\nBlank fields keep the default"
 valign = 1
+mouse_filter = 0
 
 [node name="AddOverrideButton" type="Button" parent="Scroll/VBox/Form/Rows/OverridesHeader"]
 text = "Add override"

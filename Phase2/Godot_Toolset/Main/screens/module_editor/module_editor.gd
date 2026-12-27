@@ -11,7 +11,9 @@
 #	chosen from the toolset's list of the systems it knows, and a file that names
 #	one the list does not carry keeps it in the picker rather than being rewritten
 #	behind the author's back. Notes are one per line, since the file keeps them as
-#	a list the JSON parser cannot comment.
+#	a list the JSON parser cannot comment. The version is shown beside them and
+#	never typed: it is the stamp the writer puts on the file, and the document owns
+#	it rather than this window.
 #	The fields are written into the tree the file's session holds as they are
 #	typed, so this window and the items window work on one document: nothing here
 #	waits for Save to reach the tree, and closing this window loses no edit that
@@ -78,6 +80,7 @@ var problems_title := "Problems"
 # an edit and written back into the tree it came from.
 var writing = false
 
+onready var version_value = get_node("Master/VersionRow/VersionValue")
 onready var module_value = get_node("Master/ModuleRow/ModuleValue")
 onready var items_button = get_node("Master/EditorsRow/ItemsButton")
 onready var creatures_button = get_node("Master/EditorsRow/CreaturesButton")
@@ -314,9 +317,11 @@ func _on_session_changed(id: String) -> void:
 #Notes: The module is read off the tree rather than typed (the session derives it
 #	from the file's name when the file is read). The system is the module's -
 #	falling back to the list's default when the file says nothing - and notes are
-#	one per line.
+#	one per line. The version is shown and never written, the way the module is:
+#	it is the writer's own stamp on the file, and ItemDocument owns it.
 func _fill_fields() -> void:
 	writing = true
+	version_value.text = str(session.doc.get("version", ""))
 	module_value.text = str(session.doc.get("module", ""))
 	_fill_systems(ItemSession.system_of(session.doc))
 	var lines = []

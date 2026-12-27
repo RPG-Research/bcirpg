@@ -24,6 +24,7 @@ const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const GameSystems = preload("res://middleware/systems/GameSystems.gd")
 const UserPath = preload("res://user_interface/user_path.gd")
 
+const VERSION_VALUE := "Master/VersionRow/VersionValue"
 const MODULE := "Master/ModuleRow/ModuleValue"
 const SYSTEM := "Master/SystemRow/SystemOption"
 const NOTES := "Master/NotesRow/NotesEdit"
@@ -75,6 +76,16 @@ func _ready() -> void:
 		"with the system the file says it is written in selected")
 	_check(editor.get_node(NOTES).text == "First note.\nSecond note.",
 		"and the notes one per line: " + editor.get_node(NOTES).text)
+	# The version is the file's own stamp, written by the document rather than by
+	# this window: it is shown, and there is no field beside it to type in.
+	_check(editor.get_node(VERSION_VALUE).text == ItemDocument.VERSION
+		and editor.get_node(VERSION_VALUE).text != "",
+		"the version the file carries is shown: " + editor.get_node(VERSION_VALUE).text)
+	_check(editor.get_node(VERSION_VALUE) is Label,
+		"as words rather than a field: nothing here writes it")
+	_check(editor.get_node_or_null("Master/VersionRow/VersionEdit") == null
+		and editor.get_node_or_null("Master/VersionRow/VersionOption") == null,
+		"and the row holds no box and no picker")
 	_check(not editor.get_node(MODIFIED).visible, "a freshly read file marks nothing")
 	_check(editor.get_node_or_null("Master/ItemsList") == null
 		and editor.get_node_or_null("Master/Form") == null

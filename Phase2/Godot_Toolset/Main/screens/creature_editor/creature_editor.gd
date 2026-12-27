@@ -12,14 +12,20 @@
 #	memory, and File > Save writes the module through the session the frame keeps.
 #	The fields are the record's own and no more: the tag every definition is
 #	addressed by, the default name, the prose a player is shown when they look at
-#	them, one name override per genre, the conversation it starts when it has one,
-#	and - where the module means a player to fight them - the numbers they fight
-#	with. The description is a passage, so it is a box that wraps and scrolls in
-#	the font the form is drawn with, and the fight is a block the author presses
-#	into being: nothing is invented for a person the module says nothing about, and
-#	the source's own numbers kept beside the play's (`as_written`) stay undrawn,
-#	being a reader's to compare rather than an author's to set. A key the record
-#	carries and no field draws rides through untouched.
+#	them, one override per genre of the name and the prose together, the
+#	conversation it starts when it has one, and - where the module means a player
+#	to fight them - the numbers they fight with. The description is a passage, so
+#	it is a box that wraps and scrolls in the font the form is drawn with, and the
+#	fight is a block the author presses into being: nothing is invented for a
+#	person the module says nothing about, and the source's own numbers kept beside
+#	the play's (`as_written`) are shown without being written, being the
+#	converter's receipt for its restatement rather than a field an author sets. A
+#	key the record carries and no field draws rides through untouched.
+#	A genre override is the item form's own card (genre_override_card.tscn): a
+#	genre, a name and a description, since the text grammar states both words and
+#	a form drawing one of them would lose the other. The description a card holds
+#	is a line, where the creature's own is a passage, so a genre's words are one
+#	line - the same card the item side draws.
 #	The conversation is a reference rather than a word typed here: the schema holds
 #	a dialogue as a record of the conversations section (Conversations.gd), so the
 #	field is chosen from the conversations the document holds, marked when the
@@ -41,10 +47,14 @@ extends Control
 
 const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const GameGenres = preload("res://middleware/genres/GameGenres.gd")
+const GenreOverrides = preload("res://middleware/genres/GenreOverrides.gd")
 const Conversations = preload("res://middleware/module/Conversations.gd")
 const Ids = preload("res://middleware/module/Ids.gd")
 const GameCapabilities = preload("res://middleware/capabilities/GameCapabilities.gd")
 const PassageBox = preload("res://user_interface/passage_box.gd")
+const CardGroup = preload("res://user_interface/card_group.gd")
+# The card both windows draw a genre override with, and the scene it is in.
+const OverrideCard = preload("res://screens/wizards/item_creation/genre_override_card.tscn")
 const ConversationEditor = preload("res://screens/conversations_editor/conversation_editor.gd")
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 const UserPath = preload("res://user_interface/user_path.gd")
@@ -90,6 +100,10 @@ const SCORE_HINT := "The percentile score a conflict reads off them there, 0 to 
 const FIGHT_ADD_HINT := "Draws the numbers a fight reads off them. A person the module " \
 	+ "says nothing about has none, and then the game's own opponent stands in for them"
 const FIGHT_REMOVE_HINT := "Takes the numbers away: the person has no fight block at all"
+# The converter's own receipt, which the block shows and nothing writes.
+const AS_WRITTEN_HINT := "The source's own numbers - its hit points, challenge rating and " \
+	+ "six abilities - kept beside the play's so the restatement can be checked against " \
+	+ "the file it came from. Nothing is played from these, and no field here writes them"
 
 # The file's working state, held by the creatures window and joined here.
 var session = null
@@ -113,9 +127,13 @@ var populating = false
 var id_own := ""
 var id_taken := []
 var id_mark = null
-# Genres the file used that the built-in list does not know, kept so a row offers
+# Genres the file used that the built-in list does not know, kept so a card offers
 # them as well.
 var extra_genres = []
+# The genre cards this window holds. Which cards are there, and what a card going
+# does, is the group's; what one is filled with, and which genres it offers, is
+# this window's - and the same group the item form keeps its own cards in.
+var override_cards = null
 # The fight block's own two fields, and nothing where no block is drawn: whether
 # the form is showing a fight is exactly whether it has hit points to show, which
 # is one state rather than a flag beside the rows that could disagree with them.
@@ -168,6 +186,11 @@ func _ready() -> void:
 	# button beside the picker, rather than typed.
 	conversation_picker.get_popup().connect("id_pressed", self, "_on_conversation_picked")
 	conversation_open_button.connect("pressed", self, "_on_conversation_open")
+	# The genre cards are the item form's own, made and taken out by the group that
+	# holds them, so a card's Remove is the group's to act on and this window only
+	# has to say the document moved.
+	override_cards = CardGroup.new(OverrideCard, overrides_container)
+	override_cards.connect("removed", self, "_on_field_changed")
 	add_override_button.connect("pressed", self, "_on_add_override")
 	fight_button.connect("pressed", self, "_on_fight_pressed")
 	close_button.connect("pressed", self, "_on_close")
@@ -415,8 +438,9 @@ func _creature_ids() -> Array:
 #FUNCTION: Fill the form
 #Params: the record, and the tags the section's other creatures hold
 #Notes: Filling is not an edit, so it clears the draft rather than setting it. The
-#	genre rows are the record's overrides one each, and a genre the toolset's list
-#	does not carry is offered again rather than renamed.
+#	genre cards are the record's overrides one each - the name array and the
+#	description array folded into one record per genre - and a genre the toolset's
+#	list does not carry is offered again rather than renamed.
 func populate(definition: Dictionary, taken := []) -> void:
 	populating = true
 	loaded_record = definition.duplicate(true)
@@ -428,17 +452,15 @@ func populate(definition: Dictionary, taken := []) -> void:
 	PassageBox.fill(description_edit, _description_text(definition))
 	loaded_conversation = str(definition.get("conversation", ""))
 	_fill_conversations()
+	var records = GenreOverrides.records(name, definition.get("description", {}))
 	extra_genres = []
-	for override in name.get("overrides", []):
-		var genre = _genre_of(override)
+	for record in records:
+		var genre = str(record["genre"])
 		if genre != "" and not GameGenres.has_id(genre) and not extra_genres.has(genre):
 			extra_genres.append(genre)
-	_clear_overrides()
-	for override in name.get("overrides", []):
-		_add_override_row({
-			"genre": _genre_of(override),
-			"name": str(override.get("value", ""))
-		})
+	override_cards.clear()
+	for record in records:
+		_add_override_card(record)
 	_fill_fight(definition.get("fight"))
 	_check_id()
 	populating = false
@@ -446,8 +468,8 @@ func populate(definition: Dictionary, taken := []) -> void:
 
 # What the record says a person looks like. The words are the two the schema's
 # text grammar states - a default and the overrides a genre may substitute - and
-# the box draws the default; the overrides are the toolset's to keep rather than
-# draw, which is what _write_description does with them.
+# the box draws the default; the overrides are drawn by the genre cards, which is
+# what _write_description takes from them.
 func _description_text(definition: Dictionary) -> String:
 	var words = definition.get("description", {})
 	if typeof(words) != TYPE_DICTIONARY:
@@ -466,7 +488,7 @@ func _clear_form() -> void:
 	loaded_conversation = ""
 	_fill_conversations()
 	extra_genres = []
-	_clear_overrides()
+	override_cards.clear()
 	_fill_fight(null)
 	if id_mark != null:
 		id_mark.text = ""
@@ -497,59 +519,21 @@ func _on_id_typed(_value = null) -> void:
 
 
 func _genre_of(override) -> String:
-	if typeof(override) != TYPE_DICTIONARY:
-		return ""
-	var genre = override.get("genre", "")
-	return str(genre) if typeof(genre) == TYPE_STRING else ""
+	return GenreOverrides.genre_of(override)
 
 
-#FUNCTION: The genre rows
-#Notes: A creature's override is a name only, so a row is a genre, a name and a
-#	button that takes it away - not the item form's card, which draws a
-#	description a creature does not have.
-func _add_override_row(record: Dictionary) -> void:
-	var row = HBoxContainer.new()
-	row.size_flags_horizontal = 3
-	var genre = OptionButton.new()
-	genre.name = "GenreOption"
-	genre.size_flags_horizontal = 3
-	var names = GameGenres.ids()
-	for extra in extra_genres:
-		if not names.has(extra):
-			names.append(extra)
-	genre.add_item("(choose)")
-	for value in names:
-		genre.add_item(str(value))
-	row.add_child(genre)
-	var name = LineEdit.new()
-	name.name = "NameEdit"
-	name.size_flags_horizontal = 3
-	name.placeholder_text = "Name for this genre"
-	name.text = str(record.get("name", ""))
-	row.add_child(name)
-	var remove = Button.new()
-	remove.name = "RemoveButton"
-	remove.text = "Remove"
-	row.add_child(remove)
-	overrides_container.add_child(row)
-	_select_genre(genre, str(record.get("genre", "")))
-	genre.connect("item_selected", self, "_on_field_changed")
-	name.connect("text_changed", self, "_on_field_changed")
-	remove.connect("pressed", self, "_on_remove_override", [row])
-	if not populating:
-		_on_field_changed()
-
-
-func _select_genre(option: OptionButton, genre: String) -> void:
-	if genre == "":
-		option.select(0)
-		return
-	for i in range(option.get_item_count()):
-		if option.get_item_text(i) == genre:
-			option.select(i)
-			return
-	option.add_item(genre)
-	option.select(option.get_item_count() - 1)
+#FUNCTION: The genre cards
+#Notes: One card per genre, the item form's own scene: a genre, the name it
+#	substitutes and the description it substitutes. A creature's per-genre prose
+#	is one line where its own is a passage, because the card is the one the item
+#	side draws and the two texts are the same field of two schemas.
+func _add_override_card(record: Dictionary) -> void:
+	var card = override_cards.add()
+	card.genre_option.connect("item_selected", self, "_on_field_changed")
+	card.name_edit.connect("text_changed", self, "_on_field_changed")
+	card.desc_edit.connect("text_changed", self, "_on_field_changed")
+	card.set_genres(GenreOverrides.names(extra_genres))
+	card.load_record(record)
 
 
 #FUNCTION: The conversations the picker offers
@@ -609,48 +593,12 @@ func _on_conversation_open() -> void:
 	ConversationEditor.open_conversation(_host(), session, loaded_conversation)
 
 
-func _clear_overrides() -> void:
-	for row in overrides_container.get_children():
-		overrides_container.remove_child(row)
-		row.free()
-
-
-func _genre_of_row(row: Node) -> String:
-	var option = row.get_node("GenreOption")
-	var at = option.get_selected()
-	if at <= 0:
-		return ""
-	return option.get_item_text(at)
-
-
 func _collect_overrides(errors: Array) -> Array:
-	var records = []
-	var seen = {}
-	for row in overrides_container.get_children():
-		var genre = _genre_of_row(row)
-		if genre == "":
-			errors.append("every genre override needs a genre")
-			continue
-		if seen.has(genre):
-			errors.append("two genre overrides use %s" % genre)
-			continue
-		seen[genre] = true
-		var name = row.get_node("NameEdit").text.strip_edges()
-		if name == "":
-			errors.append("the %s override needs a name" % genre)
-			continue
-		records.append({"genre": genre, "value": name})
-	return records
+	return GenreOverrides.collect(override_cards.cards(), errors)
 
 
 func _on_add_override() -> void:
-	_add_override_row({"genre": "", "name": ""})
-	_on_field_changed()
-
-
-func _on_remove_override(row: Node) -> void:
-	overrides_container.remove_child(row)
-	row.free()
+	_add_override_card({"genre": "", "name": "", "description": ""})
 	_on_field_changed()
 
 
@@ -667,8 +615,9 @@ func _on_remove_override(row: Node) -> void:
 #	is drawn is what the file states - the capability rows in the order it states
 #	them, and nothing for a capability it does not, since a score of 0 and a score
 #	the module never wrote are two different things. The source's own numbers
-#	(`as_written`) are not drawn at all: they are kept beside the play's for a
-#	reader comparing the two files, which is not a field an author sets.
+#	(`as_written`) are drawn as a line of their own and written by nothing: they are
+#	a reader's to compare the restatement against, which is not a field an author
+#	sets.
 func _fill_fight(fight) -> void:
 	_clear_fight()
 	var held = fight if typeof(fight) == TYPE_DICTIONARY else {}
@@ -684,6 +633,7 @@ func _fill_fight(fight) -> void:
 		var caps = held.get("caps")
 		for cap in caps if typeof(caps) == TYPE_DICTIONARY else {}:
 			_add_cap_row(str(cap), int(caps[cap]))
+		_add_as_written(held.get("as_written"))
 	_set_fight_button()
 
 
@@ -746,6 +696,51 @@ func _add_gives_up(value) -> void:
 	gives_up_edit.hint_tooltip = GIVES_UP_HINT
 	gives_up_edit.connect("text_changed", self, "_on_field_changed")
 	row.add_child(gives_up_edit)
+
+
+#FUNCTION: The converter's receipt for the restatement, drawn and never written
+#Params: the record's `as_written`, in whatever shape the file had it
+#Returns: nothing
+#Notes: `as_written` is not an author's field: the converter puts the source's own
+#	hit points, challenge rating and six abilities there when it restates them into
+#	the play's own capabilities, and keeps them so the restatement can be checked
+#	against the file it came from (ModuleSchemas.md §3). It is drawn because a
+#	reader comparing the two wants it in front of them, and no widget writes it:
+#	the row is a `Label`, and record() leaves the key as the file had it. The words
+#	are clipped rather than allowed to widen the window, with the whole of them in
+#	the tooltip.
+func _add_as_written(receipt) -> void:
+	if typeof(receipt) != TYPE_DICTIONARY:
+		return
+	var words = _receipt_text(receipt)
+	if words == "":
+		return
+	var row = _fight_row("As written", AS_WRITTEN_HINT)
+	var label = Label.new()
+	label.text = words
+	label.clip_text = true
+	label.size_flags_horizontal = SIZE_EXPAND_FILL
+	label.hint_tooltip = AS_WRITTEN_HINT + "\n" + words
+	label.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.add_child(label)
+
+
+# The receipt as a line: the source's hit points, its challenge rating and its six
+# abilities, in the order the file states them.
+func _receipt_text(receipt: Dictionary) -> String:
+	var parts = []
+	if receipt.has("hit_points"):
+		parts.append("hit points %d" % int(receipt["hit_points"]))
+	if receipt.has("challenge_rating"):
+		parts.append("challenge rating %s" % str(receipt["challenge_rating"]))
+	var abilities = receipt.get("abilities")
+	if typeof(abilities) == TYPE_DICTIONARY:
+		var scores = []
+		for name in abilities:
+			scores.append("%s %d" % [str(name), int(abilities[name])])
+		if not scores.empty():
+			parts.append(PoolStringArray(scores).join(", "))
+	return PoolStringArray(parts).join(" · ")
 
 
 # One capability and the score a conflict reads off them: the id picked from the
@@ -856,14 +851,14 @@ func record(errors: Array) -> Dictionary:
 	var display_name = name_edit.text.strip_edges()
 	if display_name == "":
 		errors.append("name is required")
-	var overrides = _collect_overrides(errors)
+	var overrides = GenreOverrides.split(_collect_overrides(errors))
 	var definition = loaded_record.duplicate(true)
 	definition["id"] = id
 	var name = {"default": display_name}
-	if not overrides.empty():
-		name["overrides"] = overrides
+	if not overrides["name"].empty():
+		name["overrides"] = overrides["name"]
 	definition["name"] = name
-	_write_description(definition)
+	_write_description(definition, overrides["description"])
 	_write_fight(definition, errors)
 	var conversation = loaded_conversation
 	if conversation == "":
@@ -874,27 +869,24 @@ func record(errors: Array) -> Dictionary:
 
 
 #FUNCTION: The prose a player is shown, put into the record
-#Params: the record being written
+#Params: the record being written, and the per-genre overrides the cards hold
 #Returns: nothing
-#Notes: The box holds the default words; the per-genre overrides the same text
-#	grammar carries are not drawn, so they are kept as the file had them rather
-#	than written away, which is what the form does with every key it does not
-#	draw. A box left empty with no overrides behind it is no description at all -
-#	the schema's `absent` - rather than a description of nothing, so the key comes
-#	out of the record instead of standing there empty. (The game reads the default
-#	and requires one wherever the key is there at all: gamePlay/ModuleDocument.gd's
+#Notes: The box holds the default words and the cards hold the per-genre ones: the
+#	form draws both halves of the text grammar now, so both are written from what
+#	it shows rather than the overrides being kept as the file had them. A box left
+#	empty with no override behind it is no description at all - the schema's
+#	`absent` - rather than a description of nothing, so the key comes out of the
+#	record instead of standing there empty. (The game reads the default and
+#	requires one wherever the key is there at all: gamePlay/ModuleDocument.gd's
 #	_validate_text.)
-func _write_description(definition: Dictionary) -> void:
+func _write_description(definition: Dictionary, overrides: Array) -> void:
 	var typed = description_edit.text.strip_edges()
-	var words = definition.get("description", {})
-	var overrides = words.get("overrides") if typeof(words) == TYPE_DICTIONARY else null
-	var kept_overrides = overrides if typeof(overrides) == TYPE_ARRAY else []
-	if typed == "" and kept_overrides.empty():
+	if typed == "" and overrides.empty():
 		definition.erase("description")
 		return
 	var held = {"default": typed}
-	if not kept_overrides.empty():
-		held["overrides"] = kept_overrides
+	if not overrides.empty():
+		held["overrides"] = overrides
 	definition["description"] = held
 
 

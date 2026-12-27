@@ -33,6 +33,12 @@ const CONVERSATION_PICKER := ROWS + "ConversationRow/ConversationPicker"
 const CONVERSATION_MARK := ROWS + "ConversationRow/ConversationMark"
 const CONVERSATION_OPEN := ROWS + "ConversationRow/ConversationOpenButton"
 const OVERRIDES := ROWS + "OverridesContainer"
+# A genre card is the item form's own scene (genre_override_card.tscn), so its
+# fields sit in the card's own rows.
+const CARD_GENRE := "VBox/GenreRow/GenreOption"
+const CARD_NAME := "VBox/NameRow/NameEdit"
+const CARD_DESC := "VBox/DescRow/DescEdit"
+const CARD_REMOVE := "VBox/GenreRow/RemoveButton"
 const FIGHT_BUTTON := ROWS + "FightRow/FightButton"
 const FIGHT_BOX := ROWS + "FightContainer"
 const STATUS := "StatusBar/CommitRow/StatusLabel"
@@ -194,10 +200,12 @@ func _ready() -> void:
 	var picks = window.get_node(CONVERSATION_PICKER).get_popup()
 	_check(picks.get_item_count() == 2 and picks.get_item_text(0) == "(none)",
 		"the picker offers the empty answer and the document's one conversation")
-	var rows = window.get_node(OVERRIDES).get_children()
-	_check(rows.size() == 1, "one row per genre the record overrides")
-	_check(_row_genre(rows[0]) == "FANTASY" and _row_name(rows[0]) == "Sebastian the Bold",
-		"a name override is a row for its genre")
+	var cards = window.get_node(OVERRIDES).get_children()
+	_check(cards.size() == 2, "one card per genre the record overrides")
+	_check(_row_genre(cards[0]) == "FANTASY" and _row_name(cards[0]) == "Sebastian the Bold",
+		"the genre the file gives a name to is a card of its own")
+	_check(_row_genre(cards[1]) == "MYSTERY" and _row_desc(cards[1]) == "A man who will not say.",
+		"and the genre it gives a description to is a card beside it: " + _row_genre(cards[1]))
 	_check(window.has_draft() == false, "a window just opened holds no change")
 	_check(not window.get_node(MODIFIED).visible, "and marks nothing")
 
@@ -257,25 +265,38 @@ func _ready() -> void:
 	# converter writes one from the blueprint's own words where the blueprint has
 	# any - and the window draws it as a passage: the default in a box that wraps in
 	# the type the form is drawn with. The per-genre overrides the same text grammar
-	# carries stand behind it undrawn, and are kept as the file had them.
+	# carries are drawn by the genre cards, so a genre's words are typed here rather
+	# than kept behind the author's back.
 	var writer = _open_window(host, second.session, "guard001")
 	_check(writer.get_node(DESC_EDIT).text == "A tall man in a sailor's coat.",
 		"the window shows the description the file states")
 	_check(writer.get_node(DESC_EDIT).rect_min_size.y > 0.0,
 		"in a box measured in the type it is drawn with: "
 		+ str(writer.get_node(DESC_EDIT).rect_min_size.y))
+	var writer_cards = writer.get_node(OVERRIDES).get_children()
+	_check(writer_cards.size() == 2 and _row_desc(writer_cards[1]) == "A man who will not say.",
+		"and the genre's own words are in the card for that genre")
 	_type(writer, DESC_EDIT, "A sailor with a story to tell.")
 	_check(writer.keep_draft().empty()
 		and JSON.print(_description_of(second.session.doc, "guard001"))
 			== JSON.print({"default": "A sailor with a story to tell.",
 				"overrides": [{"genre": "MYSTERY", "value": "A man who will not say."}]}),
-		"what is typed is written as the text grammar states it, the genre override kept")
+		"what is typed is written as the text grammar states it, the genre's words with it")
 	_type(writer, DESC_EDIT, "  ")
 	_check(writer.keep_draft().empty()
 		and JSON.print(_description_of(second.session.doc, "guard001"))
 			== JSON.print({"default": "",
 				"overrides": [{"genre": "MYSTERY", "value": "A man who will not say."}]}),
-		"and a box emptied leaves an override standing: the form drops what it draws, and no more")
+		"and a box emptied leaves the genre's words standing: the form drops what it draws, and no more")
+	# Keeping fills the form again from the tree, so the cards are read afresh
+	# before one is typed into.
+	writer_cards = writer.get_node(OVERRIDES).get_children()
+	_type(writer_cards[1], CARD_DESC, "A man with nothing to say.")
+	_check(writer.keep_draft().empty()
+		and JSON.print(_description_of(second.session.doc, "guard001"))
+			== JSON.print({"default": "",
+				"overrides": [{"genre": "MYSTERY", "value": "A man with nothing to say."}]}),
+		"while what is typed on the card is what the genre's array is written from")
 	writer.get_parent().free()
 
 	# A person the file says nothing about: an empty box, and no key until something
@@ -297,9 +318,9 @@ func _ready() -> void:
 	# The numbers a person is worth in a fight. What is drawn is what the file
 	# states, and nothing else: the capability rows the record carries in its own
 	# order, the hit points it is worth, and the point at which it gives up. The
-	# source's own numbers kept beside the play's (`as_written`) are drawn nowhere -
-	# they are a reader's to compare the restatement against - and are written back
-	# as the file had them.
+	# source's own numbers kept beside the play's (`as_written`) are drawn as a line
+	# of their own - they are a reader's to compare the restatement against - and are
+	# written by nothing: they come back as the file had them.
 	second.session.merge_creature("prospero", {"id": "prospero",
 		"name": {"default": "Prospero"}, "fight": DEMO_FIGHT.duplicate(true)})
 	var fighter = _open_window(host, second.session, "prospero")
@@ -311,6 +332,13 @@ func _ready() -> void:
 		+ str(_cap_ids(fighter)))
 	_check(fighter.hit_points_box.value == 18.0, "the hit points the file gives them")
 	_check(fighter.gives_up_edit.text == "1", "and the point at which the file has them give up")
+	var receipt = _fight_row_value(fighter, "As written")
+	_check(receipt.find("hit points 288") >= 0 and receipt.find("challenge rating 48") >= 0,
+		"and the converter's own numbers are shown as a line of their own: " + receipt)
+	_check(receipt.find("Int 20") >= 0 and receipt.find("Cha 15") >= 0,
+		"with the source's six abilities in it: " + receipt)
+	_check(not _fight_row_has_field(fighter, "As written"),
+		"which nothing types into: the line is words, and no field beside it")
 	# An edit elsewhere in the form is what puts the block's writing to the test:
 	# a record the form has not been touched in writes nothing at all.
 	_type(fighter, DESC_EDIT, "Prospero, and no book with him.")
@@ -415,25 +443,33 @@ func _ready() -> void:
 	bad._on_add_override()
 	problems = bad.keep_draft()
 	_check(problems.has("every genre override needs a genre"),
-		"a genre row with no genre is refused: " + str(problems))
-	var bad_rows = bad.get_node(OVERRIDES).get_children()
-	_select_genre(bad_rows[0].get_node("GenreOption"), "FANTASY")
+		"a genre card with no genre is refused: " + str(problems))
+	var bad_cards = bad.get_node(OVERRIDES).get_children()
+	_select_genre(bad_cards[0].get_node(CARD_GENRE), "FANTASY")
 	problems = bad.keep_draft()
-	_check(problems.has("the FANTASY override needs a name"),
-		"a genre row with no name is refused: " + str(problems))
-	bad._on_remove_override(bad_rows[0])
+	_check(problems.has("the FANTASY override needs a name or a description"),
+		"a genre card saying neither is refused: " + str(problems))
+	# Either of a card's two fields is enough: a creature the file gives a genre a
+	# description in and no name is an override like any other.
+	_type(bad_cards[0], CARD_DESC, "A monster in the dark.")
+	_check(bad.keep_draft().empty(), "a genre card with a description alone is kept")
+	_check(JSON.print(_description_of(second.session.doc, "crab"))
+		== JSON.print({"default": "A crab, and a large one.", "overrides": [
+			{"genre": "FANTASY", "value": "A monster in the dark."}]}),
+		"written into the description array, with no name override beside it")
+	bad_cards = bad.get_node(OVERRIDES).get_children()
+	bad_cards[0].get_node(CARD_REMOVE).emit_signal("pressed")
+	_check(bad.get_node(OVERRIDES).get_child_count() == 0,
+		"and the card's own Remove takes it out of the form")
 	bad.get_parent().free()
 
 	# Two overrides of one genre are two answers to one question.
 	var twice = _open_window(host, second.session, "seer")
 	twice._on_add_override()
 	twice._on_add_override()
-	var twice_rows = twice.get_node(OVERRIDES).get_children()
-	for row in twice_rows:
-		_select_genre(row.get_node("GenreOption"), "FANTASY")
-		var field = row.get_node("NameEdit")
-		field.text = "A Name"
-		field.emit_signal("text_changed", "A Name")
+	for card in twice.get_node(OVERRIDES).get_children():
+		_select_genre(card.get_node(CARD_GENRE), "FANTASY")
+		_type(card, CARD_NAME, "A Name")
 	problems = twice.keep_draft()
 	_check(problems.has("two genre overrides use FANTASY"),
 		"two overrides of one genre are refused: " + str(problems))
@@ -752,7 +788,7 @@ func _creature_window(host: Node, id: String):
 
 
 func _row_genre(row: Node) -> String:
-	var option = row.get_node("GenreOption")
+	var option = row.get_node(CARD_GENRE)
 	var at = option.get_selected()
 	return "" if at <= 0 else option.get_item_text(at)
 
@@ -762,7 +798,36 @@ func _window_queued(window) -> bool:
 
 
 func _row_name(row: Node) -> String:
-	return row.get_node("NameEdit").text
+	return row.get_node(CARD_NAME).text
+
+
+func _row_desc(row: Node) -> String:
+	return row.get_node(CARD_DESC).text
+
+
+# What is written beside one of the fight block's own row names, or "" where the
+# block draws no such row. A row is a name and whatever the form put next to it,
+# so the value is the first label after the name.
+func _fight_row_value(window, name: String) -> String:
+	for row in window.get_node(FIGHT_BOX).get_children():
+		var label = row.get_child(0)
+		if label is Label and label.text == name:
+			for child in row.get_children():
+				if child != label and child is Label:
+					return child.text
+	return ""
+
+
+# Whether the row a name heads holds a field a hand could type into, which the
+# converter's receipt must not: it is shown, never written.
+func _fight_row_has_field(window, name: String) -> bool:
+	for row in window.get_node(FIGHT_BOX).get_children():
+		var label = row.get_child(0)
+		if label is Label and label.text == name:
+			for child in row.get_children():
+				if child is LineEdit or child is SpinBox:
+					return true
+	return false
 
 
 func _select_genre(option: OptionButton, genre: String) -> void:

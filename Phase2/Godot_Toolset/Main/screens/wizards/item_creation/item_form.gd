@@ -26,6 +26,9 @@ const CardGroup = preload("res://user_interface/card_group.gd")
 # systems rather than as a constant in this form: a list a widget holds is one no
 # other reader of the same names can spell.
 const GameGenres = preload("res://middleware/genres/GameGenres.gd")
+# And the fold between the two arrays a file holds an override in and the one card
+# per genre a form draws it as, which the creature window needs too.
+const GenreOverrides = preload("res://middleware/genres/GenreOverrides.gd")
 # The slots an item can be worn in, for the same reason: the names are the
 # toolset's, and a card that offers them does not get to spell them differently.
 const EquipSlots = preload("res://middleware/slots/EquipSlots.gd")
@@ -230,32 +233,10 @@ func populate(definition: Dictionary, taken := []) -> void:
 	var description = definition.get("description", {})
 	desc_edit.text = str(description.get("default", ""))
 
-	# Fold the two override arrays into one record per genre, one record each.
-	# A genre is a string. A file written before that was settled has a list of
-	# them, and reading that as a name would write the list back as a genre
-	# called "[SCIENCE_FICTION]": the override comes in with no genre instead, so
-	# the author picks one and Save refuses until then.
-	var records = []
-	for entry in name.get("overrides", []):
-		records.append({
-			"genre": _genre_of(entry),
-			"name": str(entry.get("value", "")),
-			"description": ""
-		})
-	for entry in description.get("overrides", []):
-		var genre = _genre_of(entry)
-		var found = false
-		for record in records:
-			if record["genre"] == genre:
-				record["description"] = str(entry.get("value", ""))
-				found = true
-				break
-		if not found:
-			records.append({
-				"genre": genre,
-				"name": "",
-				"description": str(entry.get("value", ""))
-			})
+	# One record per genre, holding the two the file keeps apart: a genre that
+	# only the name array or only the description array names is still one genre
+	# with one of its two values blank.
+	var records = GenreOverrides.records(name, description)
 
 	extra_genres = []
 	for record in records:
@@ -373,21 +354,8 @@ func clear() -> void:
 	populating = false
 
 
-func _genre_of(override: Dictionary) -> String:
-	var genre = override.get("genre", "")
-	if typeof(genre) != TYPE_STRING:
-		return ""
-	return str(genre)
-
-
 func _genre_names() -> Array:
-	var names = []
-	for genre in GameGenres.ids():
-		names.append(genre)
-	for genre in extra_genres:
-		if not names.has(genre):
-			names.append(genre)
-	return names
+	return GenreOverrides.names(extra_genres)
 
 
 #FUNCTION: The two kinds of card
@@ -500,23 +468,7 @@ func _fill_economy(economy) -> void:
 
 
 func _collect_overrides(errors: Array) -> Array:
-	var records = []
-	var seen = {}
-	for card in override_cards.cards():
-		var record = card.record()
-		var genre = record["genre"]
-		if genre == "":
-			errors.append("every genre override needs a genre")
-			continue
-		if seen.has(genre):
-			errors.append("two genre overrides use %s" % genre)
-			continue
-		seen[genre] = true
-		if record["name"] == "" and record["description"] == "":
-			errors.append("the %s override needs a name or a description" % genre)
-			continue
-		records.append(record)
-	return records
+	return GenreOverrides.collect(override_cards.cards(), errors)
 
 
 func _collect_uses(errors: Array) -> Array:
@@ -593,7 +545,7 @@ func record(errors: Array) -> Dictionary:
 #	system key among them: the game system is the module's, so the form neither
 #	writes one nor takes one away. A field the form shows but has been cleared
 #	comes out of the record.
-func _build_definition(id, display_name, overrides, uses, values: Dictionary,
+func _build_definition(id, display_name, overrides_records, uses, values: Dictionary,
 		base_record: Dictionary) -> Dictionary:
 	var definition = base_record.duplicate(true)
 	definition["id"] = id
@@ -605,26 +557,22 @@ func _build_definition(id, display_name, overrides, uses, values: Dictionary,
 	else:
 		definition.erase("stackable")
 
-	# No genre field: a default plus one override per genre card.
-	var name_overrides = []
-	var description_overrides = []
-	for record in overrides:
-		var genre = str(record.get("genre", ""))
-		if str(record.get("name", "")) != "":
-			name_overrides.append({"genre": genre, "value": str(record.get("name", ""))})
-		if str(record.get("description", "")) != "":
-			description_overrides.append({"genre": genre, "value": str(record.get("description", ""))})
+	# No genre field: a default plus one override per genre card, folded back into
+	# the two arrays a file keeps them in. A card that leaves one of its two fields
+	# blank writes nothing into that array - an override of nothing is the default,
+	# not an override.
+	var overrides = GenreOverrides.split(overrides_records)
 
 	var name = {"default": display_name}
-	if not name_overrides.empty():
-		name["overrides"] = name_overrides
+	if not overrides["name"].empty():
+		name["overrides"] = overrides["name"]
 	definition["name"] = name
 
 	var desc_text = desc_edit.text.strip_edges()
-	if desc_text != "" or not description_overrides.empty():
+	if desc_text != "" or not overrides["description"].empty():
 		var description = {"default": desc_text}
-		if not description_overrides.empty():
-			description["overrides"] = description_overrides
+		if not overrides["description"].empty():
+			description["overrides"] = overrides["description"]
 		definition["description"] = description
 	else:
 		# Cleared in the form, so it does not stay behind in the record.

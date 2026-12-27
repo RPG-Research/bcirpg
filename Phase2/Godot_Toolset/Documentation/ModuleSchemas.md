@@ -271,7 +271,9 @@ something still places.
 
 `items` holds the catalogue: `item_definitions`, the item records `ItemSchemas.md` describes.
 The items document's own header keys are not repeated inside it — `module`, `system` and
-`_notes` are the document's (§1), and `version` is the document's. Everything else about an
+`_notes` are the document's (§1), and `version` is the document's — the module window shows it
+read-only, beside the module's own name, since it is the stamp the writer put on the file rather
+than a field an author sets. Everything else about an
 item — its aspects, uses, genre overrides, the fields the form does not draw — is that note's,
 and its field registry is `item_schema.json`.
 
@@ -279,7 +281,11 @@ and its field registry is `item_schema.json`.
 
 `creatures` holds `creature_definitions`, and it is the items subschema one noun over: the same
 `{default, overrides[]}` for a name, the same id alphabet, the same rule that a definition may
-exist unplaced. `CharacterSchema.md` is not this — its characters are the ones a player plays,
+exist unplaced. The text grammar is the same one, so a person's `description` carries per-genre
+overrides exactly as the name does, and both windows draw an override as one card per genre
+holding that genre's two values (the item form's own `genre_override_card.tscn`). A genre's
+description is one line there where the person's own is a passage: the card is the same scene on
+both sides, and what a genre substitutes for a paragraph is a line. `CharacterSchema.md` is not this — its characters are the ones a player plays,
 and a module defines the ones it places. The records are read at play: who is in a room is built
 from the space's own occupants and the definitions they name (`ScriptsAndState.md` piece 2), and a
 person the module means a player to fight carries the numbers the fight is fought with.
@@ -578,4 +584,6 @@ whether a consumer exists yet, the issue that owes it, and whether the example d
 `module_demo_004` for the provision, occupant and creature rows, which only the converted file
 demonstrates — the transformed module places nothing and holds nobody. No code loads either
 registry; they are kept in step with the notes by hand, and a field may not enter an example
-file unless it has a row here.
+file unless it has a row here. `occupants[].hidden` was the row that rule was missing: the
+converted module carries it for Ariel, the loader and the room read it, and the module window
+draws it, while the registry had no row for it at all.
