@@ -23,16 +23,149 @@ size_flags_horizontal = 3
 [node name="RemoveButton" type="Button" parent="VBox/VerbRow"]
 text = "Remove"
 
+[node name="GateCheck" type="CheckBox" parent="VBox"]
+text = "Needs a capability?"
+hint_tooltip = "A second gate, beside the item's own: a capability this one use wants
+Both gates apply, the item's first"
+
+[node name="GateRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="GateLabel" type="Label" parent="VBox/GateRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Capability"
+hint_tooltip = "Character capability consulted before this use, by name, like Arcana"
+mouse_filter = 0
+
+[node name="GateSkillEdit" type="LineEdit" parent="VBox/GateRow"]
+size_flags_horizontal = 3
+
+[node name="GateLevelRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="GateLevelLabel" type="Label" parent="VBox/GateLevelRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Needs level"
+hint_tooltip = "Minimum the capability must reach - a pre-check, not a roll\nLike 3 or +3"
+mouse_filter = 0
+
+[node name="GateLevelEdit" type="LineEdit" parent="VBox/GateLevelRow"]
+size_flags_horizontal = 3
+
+[node name="GateNumberLabel" type="Label" parent="VBox/GateLevelRow"]
+rect_min_size = Vector2( 90, 0 )
+text = "Number"
+hint_tooltip = "The number the game compares, entered by hand until the scale is settled (#120)\n0 means no number yet"
+mouse_filter = 0
+
+[node name="GateLevelSpin" type="SpinBox" parent="VBox/GateLevelRow"]
+rect_min_size = Vector2( 78, 0 )
+min_value = 0.0
+max_value = 100.0
+step = 1.0
+
+[node name="GateRefusalRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="GateRefusalLabel" type="Label" parent="VBox/GateRefusalRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Refused with"
+hint_tooltip = "Shown when the character falls short, before the attempt is made"
+mouse_filter = 0
+
+[node name="GateRefusalEdit" type="LineEdit" parent="VBox/GateRefusalRow"]
+size_flags_horizontal = 3
+
+[node name="ResolutionRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="ResolutionLabel" type="Label" parent="VBox/ResolutionRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Resolution"
+hint_tooltip = "How the attempt is decided
+auto always succeeds and writes no resolution at all
+check rolls against one of the character's capabilities
+contested rolls against a target"
+mouse_filter = 0
+
+[node name="ResolutionOption" type="OptionButton" parent="VBox/ResolutionRow"]
+size_flags_horizontal = 3
+
+[node name="ResolutionSkillRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="ResolutionSkillLabel" type="Label" parent="VBox/ResolutionSkillRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Rolls against"
+hint_tooltip = "The capability the check is rolled against, by name"
+mouse_filter = 0
+
+[node name="ResolutionSkillEdit" type="LineEdit" parent="VBox/ResolutionSkillRow"]
+size_flags_horizontal = 3
+
+[node name="ResolutionNumberLabel" type="Label" parent="VBox/ResolutionSkillRow"]
+rect_min_size = Vector2( 90, 0 )
+text = "Number"
+hint_tooltip = "Adjustment to the roll, in the game's own scale\n0 means none"
+mouse_filter = 0
+
+[node name="ResolutionModifierSpin" type="SpinBox" parent="VBox/ResolutionSkillRow"]
+rect_min_size = Vector2( 78, 0 )
+min_value = -100.0
+max_value = 100.0
+step = 1.0
+
 [node name="SuccessRow" type="HBoxContainer" parent="VBox"]
 size_flags_horizontal = 3
 
-[node name="Label" type="Label" parent="VBox/SuccessRow"]
+[node name="SuccessLabel" type="Label" parent="VBox/SuccessRow"]
 rect_min_size = Vector2( 120, 0 )
 text = "Success text"
 hint_tooltip = "Shown when this use succeeds"
 mouse_filter = 0
 
 [node name="SuccessEdit" type="LineEdit" parent="VBox/SuccessRow"]
+size_flags_horizontal = 3
+
+[node name="FailureRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="FailureLabel" type="Label" parent="VBox/FailureRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Failure text"
+hint_tooltip = "Shown when the attempt fails
+A use that always succeeds has no failure to show"
+mouse_filter = 0
+
+[node name="FailureEdit" type="LineEdit" parent="VBox/FailureRow"]
+size_flags_horizontal = 3
+
+[node name="EmptyRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="EmptyLabel" type="Label" parent="VBox/EmptyRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Spent text"
+hint_tooltip = "Shown when the thing has nothing left to spend on this use"
+mouse_filter = 0
+
+[node name="EmptyEdit" type="LineEdit" parent="VBox/EmptyRow"]
+size_flags_horizontal = 3
+
+[node name="MessagesHeader" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="VBox/MessagesHeader"]
+size_flags_horizontal = 3
+text = "Per-genre words"
+hint_tooltip = "What this use says in one genre, for all three messages
+Blank fields keep the default above"
+mouse_filter = 0
+
+[node name="AddMessageButton" type="Button" parent="VBox/MessagesHeader"]
+text = "Add genre"
+
+[node name="MessagesContainer" type="VBoxContainer" parent="VBox"]
 size_flags_horizontal = 3
 
 [node name="StatRow" type="HBoxContainer" parent="VBox"]
@@ -71,6 +204,30 @@ min_value = -100.0
 max_value = 100.0
 step = 1.0
 
+[node name="DurationRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="DurationLabel" type="Label" parent="VBox/DurationRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Lasts"
+hint_tooltip = "How long the effect holds, in the author's notation\nBlank means the effect is over at once"
+mouse_filter = 0
+
+[node name="DurationEdit" type="LineEdit" parent="VBox/DurationRow"]
+size_flags_horizontal = 3
+
+[node name="DurationNumberLabel" type="Label" parent="VBox/DurationRow"]
+rect_min_size = Vector2( 90, 0 )
+text = "Number"
+hint_tooltip = "The number the game reads, entered by hand until the scale is settled (#120)\n0 means no number yet"
+mouse_filter = 0
+
+[node name="DurationBackendSpin" type="SpinBox" parent="VBox/DurationRow"]
+rect_min_size = Vector2( 78, 0 )
+min_value = 0.0
+max_value = 1000.0
+step = 1.0
+
 [node name="ChargesRow" type="HBoxContainer" parent="VBox"]
 size_flags_horizontal = 3
 
@@ -86,7 +243,22 @@ min_value = 0.0
 max_value = 1000.0
 step = 1.0
 
-[node name="ItselfCheck" type="CheckBox" parent="VBox/ChargesRow"]
+[node name="QuantityLabel" type="Label" parent="VBox/ChargesRow"]
+rect_min_size = Vector2( 90, 0 )
+text = "Quantity"
+hint_tooltip = "How many of a stackable item the use consumes\n0 means none"
+mouse_filter = 0
+
+[node name="QuantitySpin" type="SpinBox" parent="VBox/ChargesRow"]
+rect_min_size = Vector2( 78, 0 )
+min_value = 0.0
+max_value = 1000.0
+step = 1.0
+
+[node name="ItselfRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="ItselfCheck" type="CheckBox" parent="VBox/ItselfRow"]
 text = "Spends the item"
 hint_tooltip = "Ticked, this use is the item's own last: the item is gone when the use comes off, whatever charges it holds - what a potion is drunk as
-Unticked, the use draws on the charges beside it, if any"
+Unticked, the use draws on the charges or the quantity beside it, if any"

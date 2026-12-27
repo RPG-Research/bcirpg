@@ -1,0 +1,60 @@
+[gd_scene load_steps=2 format=2]
+
+[ext_resource path="res://screens/wizards/item_creation/use_message_card.gd" type="Script" id=1]
+
+[node name="UseMessageCard" type="PanelContainer"]
+script = ExtResource( 1 )
+
+[node name="VBox" type="VBoxContainer" parent="."]
+size_flags_horizontal = 3
+
+[node name="GenreRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="VBox/GenreRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Genre"
+hint_tooltip = "The genre this use's words are written for"
+mouse_filter = 0
+
+[node name="GenreOption" type="OptionButton" parent="VBox/GenreRow"]
+size_flags_horizontal = 3
+
+[node name="RemoveButton" type="Button" parent="VBox/GenreRow"]
+text = "Remove"
+
+[node name="SuccessRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="VBox/SuccessRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Success"
+hint_tooltip = "What this use says in this genre when it works\nBlank keeps the default"
+mouse_filter = 0
+
+[node name="SuccessEdit" type="LineEdit" parent="VBox/SuccessRow"]
+size_flags_horizontal = 3
+
+[node name="FailureRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="VBox/FailureRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Failure"
+hint_tooltip = "What this use says in this genre when the attempt fails\nBlank keeps the default"
+mouse_filter = 0
+
+[node name="FailureEdit" type="LineEdit" parent="VBox/FailureRow"]
+size_flags_horizontal = 3
+
+[node name="EmptyRow" type="HBoxContainer" parent="VBox"]
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="VBox/EmptyRow"]
+rect_min_size = Vector2( 120, 0 )
+text = "Spent"
+hint_tooltip = "What this use says in this genre when the thing has nothing left to spend\nBlank keeps the default"
+mouse_filter = 0
+
+[node name="EmptyEdit" type="LineEdit" parent="VBox/EmptyRow"]
+size_flags_horizontal = 3

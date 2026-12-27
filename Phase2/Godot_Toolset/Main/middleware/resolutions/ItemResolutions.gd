@@ -17,6 +17,11 @@ extends Reference
 # what a use states by saying nothing.
 const IDS := ["auto", "check", "contested"]
 
+# The kind that is written by writing nothing at all: a picker showing it and a
+# record holding no `resolution` mean the same thing, and both are written back
+# the same way.
+const AUTO := "auto"
+
 # The one kind that reads a skill and a modifier off the use: the others are
 # decided without a roll of the author's choosing.
 const ROLLED := "check"

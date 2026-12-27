@@ -5,6 +5,8 @@
 
 extends PanelContainer
 
+const GenrePicker = preload("res://user_interface/genre_picker.gd")
+
 signal remove_requested(card)
 
 onready var genre_option = get_node("VBox/GenreRow/GenreOption")
@@ -18,31 +20,15 @@ func _ready() -> void:
 
 
 func set_genres(genres: Array) -> void:
-	var current = genre()
-	genre_option.clear()
-	genre_option.add_item("(choose)")
-	for genre in genres:
-		genre_option.add_item(str(genre))
-	select_genre(current)
+	GenrePicker.fill(genre_option, genres, genre())
 
 
 func select_genre(genre: String) -> void:
-	if genre == "":
-		genre_option.select(0)
-		return
-	for i in range(genre_option.get_item_count()):
-		if genre_option.get_item_text(i) == genre:
-			genre_option.select(i)
-			return
-	genre_option.add_item(genre)
-	genre_option.select(genre_option.get_item_count() - 1)
+	GenrePicker.choose(genre_option, genre)
 
 
 func genre() -> String:
-	var index = genre_option.get_selected()
-	if index <= 0:
-		return ""
-	return genre_option.get_item_text(index)
+	return GenrePicker.chosen(genre_option)
 
 
 func load_record(record: Dictionary) -> void:

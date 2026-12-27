@@ -31,6 +31,10 @@ const GameGenres = preload("res://middleware/genres/GameGenres.gd")
 const EquipSlots = preload("res://middleware/slots/EquipSlots.gd")
 # And how far a weapon reaches, for the same reason again.
 const WeaponRanges = preload("res://middleware/ranges/WeaponRanges.gd")
+# And how a use is decided, which is what tells a check from the kinds that read
+# no capability.
+const ItemResolutions = preload("res://middleware/resolutions/ItemResolutions.gd")
+const GateGroup = preload("res://user_interface/gate_group.gd")
 const Ids = preload("res://middleware/module/Ids.gd")
 const RowState = preload("res://user_interface/row_state.gd")
 
@@ -58,6 +62,9 @@ var populating = false
 # with the record being filled.
 var override_cards = null
 var use_cards = null
+# The item's own pre-check, read and written by the group both forms share: the
+# same four widgets a use's gate draws (gate_group.gd).
+var gate_group = null
 # What the tag row is checked against as the author types: the tag the form was
 # filled from (not a duplicate of itself) and the tags the section holds. The
 # mark beside the row is early news; the document refuses the same tags when the
@@ -133,6 +140,8 @@ func _ready() -> void:
 	override_cards.connect("removed", self, "_on_changed")
 	use_cards = CardGroup.new(UseCard, uses_container)
 	use_cards.connect("removed", self, "_on_changed")
+	gate_group = GateGroup.new(gate_check, gate_skill_edit, gate_level_edit, gate_level_spin,
+		gate_refusal_edit)
 	# The tag row gets a mark beside it: what is typed is checked as it is
 	# typed, so a blank or an item's tag shows before the window is kept.
 	id_mark = Label.new()
@@ -317,7 +326,7 @@ func populate(definition: Dictionary, taken := []) -> void:
 		hit_points_spin.value = int(aspects["breakable"].get("hp", 1))
 		hardness_spin.value = int(aspects["breakable"].get("hardness", 0))
 
-	_fill_gate(definition.get("skill_gate", {}))
+	gate_group.fill(definition.get("skill_gate", {}))
 	_fill_economy(definition.get("economy", {}))
 
 	_refresh_aspect_rows()
@@ -355,7 +364,7 @@ func clear() -> void:
 	breakable_check.pressed = false
 	hit_points_spin.value = 1
 	hardness_spin.value = 0
-	_fill_gate({})
+	gate_group.fill({})
 	_fill_economy({})
 	_refresh_aspect_rows()
 	if id_mark != null:
@@ -383,8 +392,9 @@ func _genre_names() -> Array:
 
 #FUNCTION: The two kinds of card
 #Notes: A card is made, cleared and taken out by its group; what one is filled
-#	with, and which of its fields counts as an edit, is the form's to say. The
-#	genre names a new card offers are the toolset's, read here and handed on.
+#	with, and which of its fields is an edit, is the form's to say. The genre
+#	names a card offers are the toolset's plus the file's own, read here and
+#	handed on - a use card passes them to the genre cards it holds.
 func _add_override_card(record: Dictionary) -> void:
 	var card = override_cards.add()
 	card.genre_option.connect("item_selected", self, "_on_changed")
@@ -396,15 +406,13 @@ func _add_override_card(record: Dictionary) -> void:
 
 func _add_use_card(use: Dictionary) -> void:
 	var card = use_cards.add()
-	card.verb_edit.connect("text_changed", self, "_on_changed")
-	card.success_edit.connect("text_changed", self, "_on_changed")
-	card.stat_edit.connect("text_changed", self, "_on_changed")
-	card.amount_edit.connect("text_changed", self, "_on_changed")
-	card.amount_backend_spin.connect("value_changed", self, "_on_changed")
-	card.charges_spent_spin.connect("value_changed", self, "_on_changed")
+	#The use card says when anything on it moved, its own rows and the genre cards
+	#	it holds alike, so the form listens once.
+	card.connect("changed", self, "_on_changed")
 	#The card's condition is made in its own _ready, which runs as the group adds
 	#	it, so it is here by the time the card is wired.
 	card.condition.connect("changed", self, "_on_changed")
+	card.set_genres(_genre_names())
 	card.load_use(use)
 
 
@@ -464,48 +472,12 @@ func _range_type() -> String:
 #FUNCTION: The item's own pre-check
 #Params: the message list to add a problem to
 #Returns: the skill_gate object to write, or an empty one when none is being asked
-#Notes: A gate is a capability the character must have, a threshold they are
-#	compared against - no roll - and what they are told when they fall short. All
-#	three are drawn, and the record's own object is read first, so a key the form
-#	does not draw - the per-genre words behind a refusal - stays as the author
-#	wrote it. The threshold is a level like every other: the author's notation and
-#	the number the game compares, written together.
+#Notes: The group both forms share reads and writes it, and the record the form was
+#	filled from is what it merges onto: a key the form does not draw - the per-genre
+#	words behind a refusal - stays as the author wrote it.
 func _collect_gate(errors: Array) -> Dictionary:
-	if not gate_check.pressed:
-		return {}
-	var held = loaded_record.get("skill_gate", {})
-	var gate = held.duplicate(true) if typeof(held) == TYPE_DICTIONARY else {}
-	var skill = gate_skill_edit.text.strip_edges()
-	if skill == "":
-		errors.append("a capability gate needs the capability it checks")
-	gate["skill"] = skill
-	var level_raw = gate_level_edit.text.strip_edges()
-	var level_backend = int(gate_level_spin.value)
-	if level_raw != "" or level_backend != 0:
-		var level = gate.get("required_level", {})
-		if typeof(level) != TYPE_DICTIONARY:
-			level = {}
-		level["raw"] = level_raw
-		level["backend"] = level_backend if level_backend != 0 else null
-		gate["required_level"] = level
-	else:
-		gate.erase("required_level")
-	var refusal_text = gate_refusal_edit.text.strip_edges()
-	var refusal = gate.get("refusal", {})
-	if typeof(refusal) != TYPE_DICTIONARY:
-		refusal = {}
-	var words = refusal.get("overrides", [])
-	var held_overrides = words if typeof(words) == TYPE_ARRAY else []
-	if refusal_text != "" or not held_overrides.empty():
-		var refusal_text_object = {"default": refusal_text}
-		if not held_overrides.empty():
-			refusal_text_object["overrides"] = held_overrides
-		gate["refusal"] = refusal_text_object
-	else:
-		gate.erase("refusal")
-	return gate
-
-
+	return gate_group.collect(loaded_record.get("skill_gate"), errors,
+		"a capability gate needs the capability it checks")
 #FUNCTION: What the thing is worth
 #Returns: the three numbers the economy block holds, in the schema's own names
 #Notes: Three plain numbers with no unit settled yet (#120). 0 is the form's
@@ -517,26 +489,6 @@ func _collect_economy() -> Dictionary:
 		"weight": int(weight_spin.value),
 		"resale_value": int(resale_spin.value),
 	}
-
-
-func _fill_gate(gate) -> void:
-	gate_skill_edit.text = ""
-	gate_level_edit.text = ""
-	gate_level_spin.value = 0
-	gate_refusal_edit.text = ""
-	gate_check.pressed = false
-	if typeof(gate) != TYPE_DICTIONARY or gate.empty():
-		return
-	gate_check.pressed = true
-	gate_skill_edit.text = str(gate.get("skill", ""))
-	var level = gate.get("required_level", {})
-	if typeof(level) == TYPE_DICTIONARY:
-		gate_level_edit.text = str(level.get("raw", ""))
-		if _is_number(level.get("backend")):
-			gate_level_spin.value = int(level["backend"])
-	var refusal = gate.get("refusal", {})
-	if typeof(refusal) == TYPE_DICTIONARY:
-		gate_refusal_edit.text = str(refusal.get("default", ""))
 
 
 func _fill_economy(economy) -> void:
@@ -571,7 +523,7 @@ func _collect_uses(errors: Array) -> Array:
 	var uses = []
 	var seen = {}
 	for card in use_cards.cards():
-		var use = card.record()
+		var use = card.record(errors)
 		var verb = str(use.get("id", ""))
 		if verb == "":
 			errors.append("every use needs a verb")
@@ -593,15 +545,23 @@ func record(errors: Array) -> Dictionary:
 		errors.append("name is required")
 	var overrides = _collect_overrides(errors)
 	var uses = _collect_uses(errors)
-	if not charges_check.pressed:
-		# A use that spends charges draws on a pool the item has to have. The
-		# document refuses the same pair when the window is kept, so this is the
-		# form's own early word rather than the rule.
-		for use in uses:
-			var consumes = use.get("consumes", {})
-			if typeof(consumes) == TYPE_DICTIONARY and consumes.has("charges"):
-				errors.append("a use that spends charges needs Consumable by charges?")
-				break
+	# Two of the document's own rules, said here first so the author hears them
+	# before the window is kept: a use that spends charges draws on a pool the item
+	# has to have, and a use decided by a check rolls a capability it has to name.
+	# The document refuses both pairs when the window is kept.
+	for use in uses:
+		var consumes = use.get("consumes", {})
+		if not charges_check.pressed and typeof(consumes) == TYPE_DICTIONARY \
+				and consumes.has("charges"):
+			errors.append("a use that spends charges needs Consumable by charges?")
+			break
+	for use in uses:
+		var resolution = use.get("resolution", {})
+		if typeof(resolution) == TYPE_DICTIONARY \
+				and str(resolution.get("kind", "")) == ItemResolutions.ROLLED \
+				and str(resolution.get("skill", "")) == "":
+			errors.append("a use that rolls a check needs the skill it rolls against")
+			break
 	if weapon_check.pressed and damage_edit.text.strip_edges() == "":
 		errors.append("a weapon needs damage dice")
 	# What the form draws, gathered in one place: the definition is built from

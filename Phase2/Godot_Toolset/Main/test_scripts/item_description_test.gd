@@ -561,8 +561,9 @@ func _ready() -> void:
 	_check(written_uses[0]["requires"]["carries"] == "key",
 		"and the condition it asks before it happens")
 	_check(written_uses[0]["effect"]["duration"]["raw"] == "one scene"
+		and written_uses[0]["effect"]["duration"]["backend"] == null
 		and written_uses[0]["resolution"]["kind"] == "check",
-		"while the parts of the use the card does not draw are left as they were")
+		"and the other level and the resolution it was written with read back")
 
 	# The two forms a cost has are one field, and the card draws both: the box is
 	#	the thing itself, the spinner the charges drawn off a pool
@@ -587,9 +588,137 @@ func _ready() -> void:
 		and not stripped_use.has("consumes"),
 		"an effect and a cost cleared to nothing come out of the use")
 	_check(stripped_use["effect"]["duration"]["raw"] == "one scene",
-		"and the part of the effect the card does not draw stays")
+		"and the duration the file had comes back through the level it is drawn as")
 	_check(stripped_use["description"]["success"]["default"] == "Sparkles.",
 		"and the use the form still draws keeps the rest")
+
+	# A use's own gate is the same group the item's is (gate_group.gd): the
+	#	capability, the level it wants and the words of its refusal, with the
+	#	per-genre words behind that refusal held as the record had them.
+	_check(uses[0].gate_check.pressed and uses[0].gate_skill_edit.text == "Arcana"
+		and uses[0].gate_level_edit.text == "2" and uses[0].gate_level_spin.value == 20
+		and uses[0].gate_refusal_edit.text == "Not yours to wield.",
+		"a use's own gate is drawn on its card")
+	_check(JSON.print(form.record([])["uses"][0]["skill_gate"]["refusal"]["overrides"])
+		== JSON.print([{"genre": "WEIRD", "value": "It will not answer you."}]),
+		"with the words behind its refusal left as the file had them: "
+			+ JSON.print(form.record([])["uses"][0]["skill_gate"]["refusal"]))
+	_check(str(form.record([])["uses"][0]["notes"]) == "the author's own",
+		"and a key no row registers riding through an edit")
+	uses[0].gate_skill_edit.text = ""
+	var use_gate_without_skill = []
+	form.record(use_gate_without_skill)
+	_check(use_gate_without_skill.has("a use's capability gate needs the capability it checks"),
+		"a use's gate with no capability is refused: " + str(use_gate_without_skill))
+	uses[0].gate_skill_edit.text = "Arcana"
+	uses[0].gate_check.pressed = false
+	_check(not form.record([])["uses"][0].has("skill_gate"),
+		"and a use's gate switched off comes out of the use")
+	uses[0].gate_check.pressed = true
+
+	# How the attempt is decided, and what belongs to a decision: a check rolls a
+	#	capability, so only it reads a skill and a modifier, and only a use that can
+	#	fail has a failure to show (ItemSchemas.md §3's dependency table).
+	var resolution_name = uses[0].resolution_option.get_item_text(
+		uses[0].resolution_option.get_selected())
+	_check(resolution_name == "check",
+		"the resolution the use was written with is what the picker shows: " + resolution_name)
+	_check(uses[0].resolution_skill_edit.text == "MX"
+		and not form.record([])["uses"][0]["resolution"].has("modifier"),
+		"and the capability it rolls against, with no number until one is entered")
+	uses[0].resolution_modifier_spin.value = 2
+	_check(form.record([])["uses"][0]["resolution"]["modifier"] == 2,
+		"a number in the modifier box is written onto the check")
+	uses[0].resolution_modifier_spin.value = 0
+	uses[0].resolution_skill_edit.text = ""
+	var check_without_skill = []
+	form.record(check_without_skill)
+	_check(check_without_skill.has("a use that rolls a check needs the skill it rolls against"),
+		"a check with no capability is refused: " + str(check_without_skill))
+	uses[0].resolution_skill_edit.text = "MX"
+	_pick_resolution(uses[0], "auto")
+	_check(not form.record([])["uses"][0].has("resolution"),
+		"Auto writes no resolution at all: a use that says nothing simply happens")
+	_check(uses[0].failure_row.modulate.a < 1.0 and not uses[0].failure_edit.editable,
+		"and puts the failure message out of reach, an auto use having none to show")
+	_pick_resolution(uses[0], "contested")
+	var contested = form.record([])["uses"][0]["resolution"]
+	_check(contested["kind"] == "contested" and not contested.has("skill"),
+		"a contested use keeps its kind and gives up the capability a check alone rolls")
+	_check(uses[0].failure_row.modulate.a == 1.0 and uses[0].failure_edit.editable,
+		"while a use that can fail has its failure message back")
+	_pick_resolution(uses[0], "check")
+	_check(form.record([])["uses"][0]["resolution"]["skill"] == "MX",
+		"and the capability comes back with the check, kept while it was out of reach")
+
+	# The three messages a use shows, and the genre cards behind them: a card holds
+	#	one genre's words for all three (use_message_card.tscn, ItemSchemas.md §7).
+	uses[0].failure_edit.text = "It fizzles."
+	uses[0].empty_edit.text = "The wand is spent."
+	var messages = form.record([])["uses"][0]["description"]
+	_check(messages["failure"]["default"] == "It fizzles."
+		and messages["empty"]["default"] == "The wand is spent.",
+		"a use's failure and spent messages are written beside its success")
+	uses[0]._on_add_message()
+	var message_cards = uses[0].message_cards.cards()
+	_check(message_cards.size() == 1, "a use's per-genre words are one card per genre")
+	message_cards[0].select_genre("FANTASY")
+	message_cards[0].success_edit.text = "Sparks fly."
+	message_cards[0].failure_edit.text = "Nothing happens."
+	message_cards[0].empty_edit.text = "It is cold."
+	var overwritten = form.record([])["uses"][0]["description"]
+	# Compared as JSON: in Godot 3.5 an Array of Dictionaries compares its elements
+	#	by reference, so two equal records are not equal arrays.
+	_check(JSON.print(overwritten["success"]["overrides"])
+		== JSON.print([{"genre": "FANTASY", "value": "Sparks fly."}]),
+		"a genre card writes its words onto the message it answers for: "
+			+ JSON.print(overwritten["success"]["overrides"]))
+	_check(overwritten["failure"]["overrides"][0]["value"] == "Nothing happens."
+		and overwritten["empty"]["overrides"][0]["value"] == "It is cold.",
+		"and onto the other two messages the same card holds")
+	message_cards[0].select_genre("")
+	var message_without_genre = []
+	form.record(message_without_genre)
+	_check(message_without_genre.has("every genre message needs a genre"),
+		"a message card with no genre is refused: " + str(message_without_genre))
+	message_cards[0].select_genre("FANTASY")
+	uses[0]._on_add_message()
+	message_cards = uses[0].message_cards.cards()
+	message_cards[1].select_genre("FANTASY")
+	var message_twice = []
+	form.record(message_twice)
+	_check(message_twice.has("two genre messages use FANTASY"),
+		"and two cards on one genre are refused: " + str(message_twice))
+	message_cards[1].select_genre("WEIRD")
+	var message_with_nothing = []
+	form.record(message_with_nothing)
+	_check(message_with_nothing.has("the WEIRD message needs text"),
+		"and a card with nothing on it is refused: " + str(message_with_nothing))
+	message_cards[1].empty_edit.text = "Nothing left."
+	_check(form.record([])["uses"][0]["description"]["empty"]["overrides"].size() == 2,
+		"a second genre's words are a second override of the same message")
+
+	# The other level a use carries, and the second thing a cost can be: how long
+	#	the effect lasts, and how many of a stackable thing the use consumes.
+	uses[0].duration_edit.text = "1D4 rounds"
+	uses[0].duration_backend_spin.value = 5
+	var lasting = form.record([])["uses"][0]["effect"]["duration"]
+	_check(lasting["raw"] == "1D4 rounds" and lasting["backend"] == 5,
+		"how long the effect lasts is drawn as a level, both halves together")
+	uses[0].duration_edit.text = ""
+	uses[0].duration_backend_spin.value = 0
+	_check(not form.record([])["uses"][0].has("effect"),
+		"and cleared to nothing the effect it was the last of comes out of the use")
+	uses[0].quantity_spin.value = 2
+	_check(form.record([])["uses"][0]["consumes"]["quantity"] == 2,
+		"a quantity consumed is written beside the charges")
+	uses[0].itself_check.pressed = true
+	_check(not uses[0].quantity_spin.editable,
+		"while the box that spends the item takes the quantity out of reach with the charges")
+	uses[0].itself_check.pressed = false
+	_check(form.record([])["uses"][0]["consumes"]["quantity"] == 2,
+		"and unticking it brings the quantity back, held while the box was ticked")
+	uses[0].quantity_spin.value = 0
 
 	# What a use asks before it happens is the same widget every other guarded row
 	#	draws, filled from the record and written back through it
@@ -698,14 +827,26 @@ func _pick_range(form, range_type: String) -> void:
 	form.range_option.emit_signal("item_selected", index)
 
 
+# Picks a resolution on a use card by its text: the selection, and the signal a
+# hand on it would send, since selecting from a script says nothing.
+func _pick_resolution(card, kind: String) -> void:
+	var index = 0
+	for i in range(card.resolution_option.get_item_count()):
+		if card.resolution_option.get_item_text(i) == kind:
+			index = i
+	card.resolution_option.select(index)
+	card.resolution_option.emit_signal("item_selected", index)
+
+
 # A record with more in it than the form draws: aspects it only partly shows, a
-# genre the toolset's list does not name, a use with a message and an effect, and
-# keys no field of the form is about. The keys it holds that the form does not
-# draw are here on purpose: a charge pool's recharge and a scripts aspect are kept
-# rather than drawn (ItemSchemas.md §11), and a damage number written as words is
-# one the notation's box cannot read, so the checks can see what the form does
-# with each. The plot switch and the item's own pre-check are drawn, so they are
-# filled here the way a file would hold them.
+# genre the toolset's list does not name, a use with a gate, a resolution, three
+# messages and an effect, and keys no field of the form is about. The keys it
+# holds that the form does not draw are here on purpose: a charge pool's recharge,
+# a scripts aspect and the per-genre words behind a refusal are kept rather than
+# drawn (ItemSchemas.md §11), a use's own `notes` is a key no row registers, and a
+# damage number written as words is one the notation's box cannot read, so the
+# checks can see what the form does with each. The switches and the two gates are
+# drawn, so they are filled here the way a file would hold them.
 func _wand() -> Dictionary:
 	return {
 		"id": "wand",
@@ -734,12 +875,19 @@ func _wand() -> Dictionary:
 		},
 		"uses": [{
 			"id": "wave",
+			"skill_gate": {
+				"skill": "Arcana",
+				"required_level": {"raw": "2", "backend": 20},
+				"refusal": {"default": "Not yours to wield.",
+					"overrides": [{"genre": "WEIRD", "value": "It will not answer you."}]},
+			},
 			"resolution": {"kind": "check", "skill": "MX"},
 			"description": {"success": {"default": "Sparkles."}},
 			"effect": {"stats": ["Health"], "amount": {"raw": "+5", "backend": 5},
 				"duration": {"raw": "one scene", "backend": null}},
 			"consumes": {"charges": 1},
 			"requires": {"carries": "key"},
+			"notes": "the author's own",
 		}],
 		"system": "OPEND6",
 		"gates": {"plot": ["wand_found"]},
