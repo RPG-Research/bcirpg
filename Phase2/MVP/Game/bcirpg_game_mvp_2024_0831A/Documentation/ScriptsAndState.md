@@ -345,8 +345,11 @@ The rules, and where each comes from:
   person the converter puts in an area by his blueprint carries neither, because the blueprint is
   the only word on him and the definition already holds both. This is the answer §7 q6 of
   `ModuleSchemas.md` asks for on the item side.
-- **The source's own numbers on a placed thing** — cost, stack size, charges — are not carried:
+- **The source's own numbers on a placed thing** — stack size and charges — are not carried:
   the document declares one game system, and the items subschema's units are undefined (#122).
+  Its cost is, on a kind a player may pick up, as `economy.cost`; and its weight, as
+  `economy.weight`, out of `baseitems.2da`'s `TenthLBS` by its base item, since the source
+  states no weight on a thing at all. Both are the source's own numbers, carried as they stand.
 - **The words about the people are not written into the text.** Piece 1 records who is here and
   piece 2 says it, so the hub's `text` carries the scene and the ways on and nothing about the
   people standing there: `ModuleText.space_text` puts the line before the `Ways on:` line, which

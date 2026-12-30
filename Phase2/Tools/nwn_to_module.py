@@ -494,6 +494,7 @@ def read_item(data):
             "name": str(root.get("LocalizedName") or "").strip(),
             "description": str(root.get("Description") or "").strip(),
             "plot": bool(root.get("Plot")),
+            "cost": _a_number(root, "Cost"),
             "base_item": read_base_item(root),
             "properties": read_properties(root)}
 
@@ -576,6 +577,30 @@ SLOTS_BY_BASE_ITEM = {
     56: "hand",    # 56, largeshield
     57: "hand",    # 57, towershield
     80: "back",    # 80, cloak
+}
+
+
+# What a thing made of a base item weighs, in tenths of a pound, by the same
+# number (NWN's baseitems.2da, its `TenthLBS` column): a club is 30, a book 10,
+# a potion or a ring 1, a gem 0. The source states no weight on an item at all -
+# its fields carry a cost, a stack size and a charge count, and the base item is
+# the whole of what it weighs - so this is the only place a weight can come from,
+# and it is the source's own number, carried as it stands (economy.weight;
+# ItemSchemas.md §4, the unit still open in #122). Only the base items this tool
+# has been shown are here, the rule SLOTS_BY_BASE_ITEM states one table up: one
+# the tool has not met is reported rather than guessed at (see _catalogue).
+TENTHS_BY_BASE_ITEM = {
+    19: 5,     # baseitems.2da 19, amulet
+    28: 30,    # 28, club
+    49: 1,     # 49, potions
+    52: 1,     # 52, ring
+    65: 1,     # 65, key
+    69: 1,     # 69, cslashweapon
+    73: 1,     # 73, creatureitem
+    74: 10,    # 74, book
+    77: 0,     # 77, gem
+    78: 10,    # 78, bracer
+    79: 5,     # 79, miscthin
 }
 
 
@@ -696,18 +721,23 @@ def read_area_contents(data):
         and an item can hold items of its own, so the same lists are read again
         inside each one.
 
-        Only what a thing is and what it was placed from is read. A placement's
-        own numbers - its cost, its stack size, its charges - are the source's
-        gold and the source's dice, and the items subschema's units are
-        undefined, so they are counted in the report rather than carried. What it
-        is worth in a fight is not one of those: an armour bonus is a fact about
-        the thing rather than a number of the source's gold, and it is read here
-        and on the blueprint alike (read_properties, _equip_from_the_source).
+        What a thing is, what it was placed from, what it costs and what it is
+        made of are read. A placement's cost is the fuller number - the source
+        writes one on every placed thing, and where its blueprint carries one too
+        they agree - so it is read here and beside the blueprint (read_item), and
+        _catalogue carries it as economy.cost off the kinds a player may pick up.
+        A placement's other own numbers - its stack size, its charges - are the
+        source's dice, and the items subschema's units are undefined, so they are
+        counted in the report rather than carried. What it is worth in a fight is
+        not one of those: an armour bonus is a fact about the thing rather than a
+        number of the source's gold, and it is read here and on the blueprint
+        alike (read_properties, _equip_from_the_source).
         """
         out = []
         for label in ("ItemList", "EquipItemList"):
             for item in struct.items(label):
                 entry = pick(item, ("Tag", "TemplateResRef", "LocalizedName", "Description"))
+                entry["cost"] = _a_number(item, "Cost")
                 entry["base_item"] = read_base_item(item)
                 entry["properties"] = read_properties(item)
                 entry["contents"] = contents(item)
@@ -2738,6 +2768,12 @@ def _catalogue(blueprints, contents, report):
       not on a container, a door or scenery. A placement states its own answer
       over the kind's where the source held the thing inside something, and the
       economy hangs on this answer (ItemSchemas.md §4, ModuleSchemas.md §4);
+    * what a takeable kind is worth is stated on the definition too: its
+      `economy.cost` is the source's own `Cost` - the number it writes on every
+      thing it places, and on the blueprints it ships - and its `economy.weight`
+      is the base item's, out of TENTHS_BY_BASE_ITEM, because the source states
+      no weight anywhere. The unit of neither is settled yet (ItemSchemas.md
+      §11 q8), so both are carried as the source's own numbers;
     * a container the module places is a definition too, because a container's
       contents are placements inside it and a placement names a definition. NWN
       ships no blueprint for this module's chests, so the thing placed is the only
@@ -2774,7 +2810,7 @@ def _catalogue(blueprints, contents, report):
     is left unnamed rather than taking one of them: a definition describes a kind,
     and the kind would then depend on which placement was read first.
     """
-    names, descriptions = {}, {}
+    names, descriptions, costs, base_items = {}, {}, {}, {}
     for resref in sorted(contents):
         for thing in _placements_in(contents[resref]):
             tpl = str(thing.get("TemplateResRef") or "").strip().lower()
@@ -2786,6 +2822,12 @@ def _catalogue(blueprints, contents, report):
             description = str(thing.get("Description") or "").strip()
             if description:
                 descriptions.setdefault(tpl, set()).add(description)
+            cost = thing.get("cost")
+            if isinstance(cost, int) and not isinstance(cost, bool):
+                costs.setdefault(tpl, set()).add(cost)
+            base_item = thing.get("base_item")
+            if isinstance(base_item, int) and not isinstance(base_item, bool):
+                base_items.setdefault(tpl, set()).add(base_item)
 
     def agreed(pool, resref, two_ways="blueprints_named_two_ways"):
         """The one word the placements of a blueprint agree on, or "".
@@ -2807,7 +2849,7 @@ def _catalogue(blueprints, contents, report):
     definitions, by_resref = {}, {}
 
     def define(identifier, name="", description="", container=False, plot=False,
-               takeable=False):
+               takeable=False, cost=None, base_item=None):
         if not identifier:
             return
         record = definitions.setdefault(identifier, {"id": identifier})
@@ -2830,15 +2872,44 @@ def _catalogue(blueprints, contents, report):
                 aspects["container"] = {}
             if plot:
                 aspects["plot"] = True
+        # What the kind is worth, and only for a kind a player may pick up: the
+        # economy hangs on that answer (ItemSchemas.md §4). The cost is the
+        # source's own `Cost`, the number it writes on every thing it places and
+        # on the blueprints it ships; the weight is TENTHS_BY_BASE_ITEM's, by
+        # the source's `BaseItem`, because the source states no weight anywhere.
+        # A zero is the source's "nothing", and a zero-cost kind is written
+        # without a cost rather than with one. A base item the table has no row
+        # for is reported rather than guessed at, the rule SLOTS_BY_BASE_ITEM
+        # states one table up. Written once per definition, the blueprint's
+        # answer where it has one and the placements' where it has none.
+        if takeable:
+            economy = {}
+            if isinstance(cost, int) and not isinstance(cost, bool) and cost > 0:
+                economy["cost"] = cost
+            if isinstance(base_item, int) and not isinstance(base_item, bool):
+                tenths = TENTHS_BY_BASE_ITEM.get(base_item)
+                if tenths:
+                    economy["weight"] = tenths
+                elif tenths is None:
+                    report["no_weight_for_the_kind"].add(
+                        "%s (base item %s)" % (identifier, base_item))
+            if economy and "economy" not in record:
+                record["economy"] = economy
+                report["economy_carried"] += 1
 
     for resref in sorted(blueprints):
         blueprint = blueprints[resref]
         identifier = _safe_id(blueprint["tag"] or resref)
+        placed_cost = agreed(costs, resref, "costs_two_ways")
+        placed_base_item = agreed(base_items, resref, "base_items_two_ways")
         define(identifier,
                name=agreed(names, resref) or _authored(blueprint["name"], blueprint["tag"]),
                description=agreed(descriptions, resref) or blueprint["description"],
                plot=blueprint["plot"],
-               takeable=True)
+               takeable=True,
+               cost=placed_cost if isinstance(placed_cost, int) else blueprint["cost"],
+               base_item=(placed_base_item if isinstance(placed_base_item, int)
+                          else blueprint["base_item"]))
         by_resref[resref] = identifier
 
     for resref in sorted(contents):
@@ -2902,7 +2973,9 @@ def _catalogue(blueprints, contents, report):
             define(identifier,
                    name=agreed(names, tpl),
                    description=agreed(descriptions, tpl),
-                   takeable=True)
+                   takeable=True,
+                   cost=agreed(costs, tpl, "costs_two_ways"),
+                   base_item=agreed(base_items, tpl, "base_items_two_ways"))
             if tpl:
                 by_resref[tpl] = identifier
             report["stock_blueprints"] += 1
@@ -3997,6 +4070,12 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # the same line, read off the object type rather than the placement, and
         # the one the economy hangs on (see _catalogue).
         "takeable_definitions": 0,
+        # What a takeable kind is worth: how many definitions carry an economy,
+        # the resrefs whose placements disagree about the cost or the base item
+        # the weight comes from, and the kinds this tool has no weight for
+        # because TENTHS_BY_BASE_ITEM has no row for their base item.
+        "economy_carried": 0, "costs_two_ways": set(),
+        "base_items_two_ways": set(), "no_weight_for_the_kind": set(),
         "undefined_blueprints": set(),
         # The same, for the creatures subschema (see _creature_catalogue): what
         # the module defines about a person, and how much of it is NWN's palette
@@ -5893,6 +5972,23 @@ def main(argv=None):
     print("  kinds a player may pick up at all: %d of them (aspects.takeable) - what the "
           "source shipped as an item or held inside something, where a container, a door "
           "or a piece of scenery is a piece of the place" % report["takeable_definitions"])
+    if report["economy_carried"]:
+        print("  kinds carrying what they are worth (economy): %d - the source's own Cost, "
+              "and baseitems.2da's TenthLBS by the source's BaseItem, both as the source's "
+              "numbers until #122 settles the currency and the unit"
+              % report["economy_carried"])
+    if report["costs_two_ways"]:
+        print("  blueprints their placements price two different ways, so given no cost "
+              "rather than one of them: %s"
+              % ", ".join(sorted(report["costs_two_ways"])))
+    if report["base_items_two_ways"]:
+        print("  blueprints their placements make of two different base items, so given no "
+              "weight rather than one of them: %s"
+              % ", ".join(sorted(report["base_items_two_ways"])))
+    if report["no_weight_for_the_kind"]:
+        print("  kinds whose base item this tool has no weight for, so given their cost and "
+              "no weight (TENTHS_BY_BASE_ITEM): %s"
+              % ", ".join(sorted(report["no_weight_for_the_kind"])))
     if report["named_from_the_table"]:
         print("  named from this tool's names table, the source having no words for them: %d"
               % report["named_from_the_table"])
@@ -6016,8 +6112,9 @@ def main(argv=None):
               % len(report["descriptions_without_a_place"]))
         for said in report["descriptions_without_a_place"]:
             print("      %s" % said)
-    print("  the source's own numbers on a placed thing (cost, stack size, charges) are not "
-          "carried: the items subschema's units are undefined (#122)")
+    print("  the source's own stack size and charges on a placed thing are not carried: the "
+          "items subschema's units are undefined (#122); its cost is, for a kind a player "
+          "may pick up (economy.cost)")
     if report["blueprints_named_two_ways"]:
         print("  blueprints their placements name two different things, so defined unnamed: "
               "%s" % ", ".join(sorted(report["blueprints_named_two_ways"])))
