@@ -39,7 +39,7 @@ func _open_file_dialog_get_text_internal():
 		console.log("opening file dialog");
 		const input = document.createElement('input');
 		input.type = 'file';
-		input.accept = '.csv,text/csv';
+		input.accept = '.json,application/json';
 		
 		input.addEventListener("change", on_input_change);
 		input.click();

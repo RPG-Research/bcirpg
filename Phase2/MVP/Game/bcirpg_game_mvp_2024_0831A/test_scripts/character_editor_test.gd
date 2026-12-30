@@ -1,7 +1,7 @@
 #CHARACTER EDITOR TEST:
 #	Headless test for the game's character screen, driven the way a player drives
-#	it: it opens a csv sheet, saves it as a character document, opens the document
-#	back and reads the sheet again. What it checks is that the editor and the
+#	it: it opens a character document, saves it, opens the document back and reads
+#	the sheet again. What it checks is that the editor and the
 #	document agree — the schema (Documentation/CharacterSchema.md) is written by
 #	one and read by the other, so a value typed into a row has to come back under
 #	the same label — and that the screen edits a character of its own rather than
@@ -17,7 +17,6 @@ const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
 const Editor_Scene = preload("res://Screens/CharacterEditor.tscn")
 const Game_Layer := preload("res://globalScripts/GSP_Lookups.gd")
 
-const OD6_SHEET = "res://_userFiles/characterFiles_2025_1123ABU/FalstaffOD6_data.csv"
 #The six attributes OpenD6's pool is dealt across, in the order the sheet shows.
 const OD6_ABILITIES = ["AGILITY", "COORDINATION", "PHYSIQUE", "CHARISMA",
 	"INTELLECT", "ACUMEN"]
@@ -155,8 +154,8 @@ func _run() -> void:
 	#A sheet the pool does not fit: eighteen dice across three abilities caps at
 	#	fifteen, so nothing is dealt rather than the pool being clamped, and the
 	#	screen says so instead of leaving the rows blank and unexplained.
-	var short_path = SHEET_DIR + "/three_abilities.csv"
-	_write_text(short_path, "NAME,PROFESSION,QUOTE,AGILITY,COORDINATION,PHYSIQUE\nShorty,,,1D+0,2D+0,1D+0\n")
+	var short_path = SHEET_DIR + "/shorty.json"
+	_write_text(short_path, _short_sheet_document())
 	editor._on_FileDialog_file_selected(short_path)
 	_roll_character()
 	_check(_status() == "No dice dealt: the pool of 18 does not fit.",
@@ -164,17 +163,22 @@ func _run() -> void:
 	_check(_dice_per_row(["AGILITY", "COORDINATION", "PHYSIQUE"]) == [1, 2, 1],
 		"and nothing is dealt: what the sheet already held is what it holds")
 
-	#A csv is another table's sheet: its columns become the rows to read in.
-	editor._on_FileDialog_file_selected(OD6_SHEET)
+	#A character comes in as a document and no other way, so a sheet another table
+	#	wrote is a document too: its capabilities are the rows to read in, in its
+	#	order, and a capability this system does not name -- a table's own, like this
+	#	one's COMEDY -- is no value of the system's and comes in as it was written.
+	var written_path = SHEET_DIR + "/falstaff.json"
+	_write_text(written_path, _written_sheet_document())
+	editor._on_FileDialog_file_selected(written_path)
 	_check(_labels() == ["NAME", "PROFESSION", "QUOTE", "COMEDY", "AGILITY",
 		"COORDINATION", "PHYSIQUE", "CHARISMA", "INTELLECT", "ACUMEN"],
-		"opening a csv shows the columns the file has, in its order")
+		"opening a document shows a row for every capability it names, in its order")
 	_check(_value_for("AGILITY") == "2D+1" and _value_for("ACUMEN") == "4D+0",
-		"with the values the sheet gives")
+		"with the values the document gives")
 	_check(_says_for("COMEDY") == "COMEDY" and _says_for("NAME") == "NAME",
-		"a column that is not this system's is its own id, with nothing to roll")
-	_check(_says_for("AGILITY") == "AGILITY (Agility)  —  #D+#",
-		"while a column the picker's system names says its word and its format")
+		"a capability that is not this system's is its own id, with nothing to roll")
+	_check(_says_for("AGILITY") == "AGILITY (Agility)  —  2D+1",
+		"while one the picker's system names says its word and the value it carries")
 
 	editor._on_Save_Button_pressed()
 	var path = SHEET_DIR + "/falstaff.json"
@@ -183,11 +187,12 @@ func _run() -> void:
 	_check(read.ok, "and the document it wrote validates")
 	_check(read.doc.get("name") == "Falstaff" and read.doc.get("profession") == "Fool",
 		"the document says who the character is")
-	_check(read.doc.get("id") == "falstaff", "with an id derived from the display name")
+	_check(read.doc.get("id") == "falstaff",
+		"keeping the id the document came with, so a save replaces its own file")
 	_check(read.doc.get("system") == PLAYER_SETTING,
 		"and the system the sheet was edited in")
 	_check(_has_cap(read.doc, "COMEDY") and _has_cap(read.doc, "AGILITY"),
-		"the sheet's own rows are capabilities, foreign column and all")
+		"the sheet's own rows are capabilities, a foreign one among them")
 	_check(_cap_score(read.doc, "AG") == 35 and _cap_score(read.doc, "APP") == 75,
 		"with the backend values the conversion derives (AGILITY 2D+1, CHARISMA 4D+0)")
 	_check(_displayed_caps(read.doc) == ["COMEDY", "AGILITY", "COORDINATION", "PHYSIQUE",
@@ -375,12 +380,12 @@ func _run() -> void:
 			panel.get_node(rows + "Impact_Amount").text == "8",
 			"and the panel comes up with the use the document describes")
 	#What a roll does with a row is the library's answer, not the sheet's: a BFRPG
-	#	character's six abilities come off three d6, and a column the system does
-	#	not name -- a table's own, like this one's LUCK -- is no value of the
+	#	character's six abilities come off three d6, and a capability the system
+	#	does not name -- a table's own, like this one's LUCK -- is no value of the
 	#	system's and is left as it was.
 	_check(GSP.get_ability_roll("BFRPG", "STR") == "D6,D6,D6" and
 		GSP.get_ability_roll("BFRPG", "LUCK") == "",
-		"a BFRPG character's abilities roll the system's three d6; a foreign column does not")
+		"a BFRPG character's abilities roll the system's three d6; a foreign one does not")
 	#What the character carries is the character's, not the sheet's: it comes in
 	#	with the document and goes out with the next save of it.
 	editor._on_Save_Button_pressed()
@@ -434,6 +439,20 @@ func _run() -> void:
 	_check(editor.get_node("Status").text.begins_with("Not a character document"),
 		"a document that does not validate is refused with what is wrong with it")
 	_check(_labels().size() > 0, "and the sheet that was open is left alone")
+
+	#A csv is no longer a way in: a character comes in as a document, so a sheet is
+	#	refused by name rather than read as something it is not, and the dialog does
+	#	not offer one to be picked by accident.
+	var sheet_path = SHEET_DIR + "/not_a_character.csv"
+	_write_text(sheet_path, "NAME,PROFESSION,AGILITY\nNobody,Nothing,2D+1\n")
+	editor._on_FileDialog_file_selected(sheet_path)
+	_check(_status() == "Not a character document: not_a_character.csv\n" +
+		"A character is a .json document.",
+		"a csv sheet is refused, not read as a character")
+	_check(_labels().size() > 0, "and the sheet that was open is still left alone")
+	_check(editor.get_node("FileDialog").filters.size() == 1 and
+		not ("csv" in str(editor.get_node("FileDialog").filters[0]).to_lower()),
+		"and Open offers character documents only, so a sheet is not picked by accident")
 
 	#A new character, asked for the way the character picker asks for one. The
 	#	character a game is playing is not this screen's to edit, and a new one
@@ -558,6 +577,54 @@ func _reopen() -> void:
 	editor = Editor_Scene.instance()
 	add_child(editor)
 	yield(get_tree(), "idle_frame")
+
+
+#An OpenD6 sheet another table wrote, as a character document: the values in the
+#	notation the system writes them in, and a capability of that table's own. What
+#	Open reads is a document, whoever wrote it, so this is what a sheet from
+#	elsewhere looks like now (Documentation/CharacterSchema.md).
+func _written_sheet_document() -> String:
+	return JSON.print({
+		"character_version": 1,
+		"id": "falstaff",
+		"name": "Falstaff",
+		"profession": "Fool",
+		"quote": "What is honour? a word.",
+		"system": PLAYER_SETTING,
+		"is_output_B": true,
+		"output_A_label": "D",
+		"player_capabilities": [
+			{"name": "Comedy", "Game_Name": "Comedy", "Game_Raw": "2D+1"},
+			{"name": "AGILITY", "Game_Name": "AGILITY", "Game_Raw": "2D+1"},
+			{"name": "COORDINATION", "Game_Name": "COORDINATION", "Game_Raw": "2D+0"},
+			{"name": "PHYSIQUE", "Game_Name": "PHYSIQUE", "Game_Raw": "2D+2"},
+			{"name": "CHARISMA", "Game_Name": "CHARISMA", "Game_Raw": "4D+0"},
+			{"name": "INTELLECT", "Game_Name": "INTELLECT", "Game_Raw": "4D+0"},
+			{"name": "ACUMEN", "Game_Name": "ACUMEN", "Game_Raw": "4D+0"}
+		],
+		"inventory": []
+	}, "  ")
+
+
+#The same system's sheet with fewer abilities than its pool needs: eighteen dice
+#	do not fit three attributes, which is what the screen has to refuse.
+func _short_sheet_document() -> String:
+	return JSON.print({
+		"character_version": 1,
+		"id": "shorty",
+		"name": "Shorty",
+		"profession": "",
+		"quote": "",
+		"system": PLAYER_SETTING,
+		"is_output_B": true,
+		"output_A_label": "D",
+		"player_capabilities": [
+			{"name": "AGILITY", "Game_Name": "AGILITY", "Game_Raw": "1D+0"},
+			{"name": "COORDINATION", "Game_Name": "COORDINATION", "Game_Raw": "2D+0"},
+			{"name": "PHYSIQUE", "Game_Name": "PHYSIQUE", "Game_Raw": "1D+0"}
+		],
+		"inventory": []
+	}, "  ")
 
 
 #A character document as something outside this game would write it: no

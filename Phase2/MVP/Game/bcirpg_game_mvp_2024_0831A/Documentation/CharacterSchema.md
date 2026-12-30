@@ -166,19 +166,27 @@ shown, not just the first.
 a good file. `load_path()` returns the parsed document alongside its errors, so a screen can
 show what it read and what was wrong with it.
 
-## CSV is the interchange format, not the storage
+## The document is the only way in
 
-A character sheet came to this game from somewhere else: the samples in
-`_userFiles/characterFiles_2025_1123ABU/` are named by system (`Gandalf_data.csv`,
-`Strider the RangerBFRPG_data.csv`, `FalstaffOD6_data.csv`), they are one header row and one
-value row, and their columns are another system's abilities and another table's item names.
-Import reads such a sheet, turns each unrecognised column into a capability, and converts
-through `GSP.char_sheet_converter(..., char_in: true)` — that is what the format is for, so it
-stays for import and for handing a sheet back (Export CSV). It was never a good storage format:
-it holds only what a foreign table could write, it flattens items into columns, and it has no
-place for identity, system, charges or inventory. The character's own file is the document
-above; the exported csv is named after the character's id rather than the typed display name,
-which is what the old writer's own comment asked for.
+A character comes into this game as the document above and no other way. A sheet another table
+wrote is a document too — its capabilities are the rows to read in, and a capability this
+system does not name is no value of the system's and comes in as it was written — so Open
+reads a file the same way whoever wrote it, and `GSP.char_sheet_converter(..., char_in: true)`
+maps it to backend values from there.
+
+CSV was read here until **2026-12-29** and is an **export only** now. It was never an input
+format that could be trusted: a csv sheet has no column for the system its values are written
+in and no place for identity, charges or inventory, so the same bytes mean different things
+depending on what the picker happens to be set to — a percentile `60` read as OpenD6 becomes
+sixty dice, and an OpenD6 `2D+1` read as percentile is a score of 21. The samples in
+`_userFiles/characterFiles_2025_1123ABU/` are the specimens that showed this: one header row
+and one value row per system, and one of them (`Sir Test von Testerly_incorrectFormatTest.csv`)
+kept in the tree precisely because its shape is wrong. Nothing reads them now; they are kept as
+the record of what the format could not say.
+
+What remains is the way out. **Export CSV** writes the sheet in the notation it is in, for
+handing to another table, named after the character's id rather than the typed display name —
+which is what the old writer's own comment asked for. Nothing in the game reads one back.
 
 ## The picker, and the editor
 
@@ -317,10 +325,11 @@ and the sheet beside it:
   A roll only ever fills a value in: a system with no list to draw on leaves what was there alone.
   What it overwrites is everything it can: a character opened from a document is re-rolled whole,
   name and profession included.
-- **Open** takes a `.json` document (applied to the character, picker follows its system) or a
-  `.csv` sheet (shown in rows, to be read in on Save). **Save** writes the document, and **Export
-  CSV** writes the sheet in its notation — so a document that was opened, or a sheet that was
-  saved, is what play begins from when the new game screen starts it. What a character carries is
+- **Open** takes a `.json` document — applied to the character, with the picker following the
+  system it is written in — and nothing else; a file that is not one is refused by name rather
+  than read as something it is not. **Save** writes the document, and **Export CSV** writes the
+  sheet in its notation for another table, which nothing here reads back. A document that was
+  opened is what play begins from when the new game screen starts it. What a character carries is
   not the sheet's: a document's `inventory` comes in with it and goes out with the next save of it,
   because the sheet is the sheet.
 - the screen is shown in the **player's theme**, at the player's text size, the way every screen is:

@@ -5,10 +5,12 @@
 #	the character document
 #	(Documentation/CharacterSchema.md) through CharacterDocument — the same
 #	document a save embeds as its character block, and the one the game loads.
-#	CSV is the interchange format, not storage: a sheet written in another system
-#	comes in through Open and is mapped by GSP.char_sheet_converter, the way the
-#	sample sheets in _userFiles were meant to be brought in; Export CSV writes
-#	the sheet back out in the notation it is in, for handing to another table.
+#	A character comes in as that document and no other way: a sheet another table
+#	wrote is a document too, read through CharacterDocument and mapped by
+#	GSP.char_sheet_converter, so nothing has to be turned into a character by
+#	guessing what a column means. CSV is an export only -- Export CSV writes the
+#	sheet out in the notation it is in, for handing to another table -- and is
+#	never read back in (Documentation/CharacterSchema.md).
 #	The system picker states the notation the sheet is written in, the way a
 #	module states the system its items are written in. It drives how the sheet is
 #	entered, displayed and converted; nothing at play reads it as a mode.
@@ -59,8 +61,11 @@ var editor_system = ""
 #The "Add New Capacity" button, so a capacity made later lands where it belongs
 var add_cap_button = null
 
-#Browser builds pass csv text through this file to use the built-in csv functions
-const CSV_TEMP_PATH = "user://csv_temp.csv"
+#Browser builds write the sheet through this file to hand it over as a download,
+#	and read an opened document through it, since the browser's dialog hands back
+#	the text of a file rather than its path
+const OPEN_TEMP_PATH = "user://open_temp.json"
+const EXPORT_TEMP_PATH = "user://csv_temp.csv"
 
 func _ready() -> void:
 	#A character of this screen's own: a blank one, or the document the picker
@@ -184,13 +189,20 @@ func _on_SystemOption_item_selected(index: int) -> void:
 #Returns: Nothing; all work done in function
 #Notes: decides how to open a file based on whether or not javascript is present (HTML5 build)
 #	non-HTML5 versions continue in _on_FileDialog_file_selected
-#	HTML5 continues in _js_populate_preset_character_format, which reads a csv
-#	sheet: the browser's dialog hands back the text of the file, not its path
+#	The browser's dialog hands back the text of the file rather than its path, so
+#	the HTML5 build writes that text to a file of its own and opens it the same
+#	way: a character document is JSON and reads from a path either way, so there
+#	is one reader and not two.
 func _open_file_dialog():
 	if OS.has_feature('JavaScript'):
 		var file_text = yield(JavaScriptFileManager.open_file_dialog_get_text(), "completed")
-		_clear_char_sheet()
-		_js_populate_preset_character_format(file_text)
+		var file = File.new()
+		if file.open(OPEN_TEMP_PATH, File.WRITE) != OK:
+			_say("Failed to open " + OPEN_TEMP_PATH + " for writing.")
+			return
+		file.store_string(file_text)
+		file.close()
+		_on_FileDialog_file_selected(OPEN_TEMP_PATH)
 	else:
 		$FileDialog.popup()
 
@@ -364,8 +376,8 @@ func _add_ability_row(key: String, value: String, notation: String = "") -> void
 #FUNCTION: Add one row of the sheet
 #Params: the id the row is read back by, what the row says, and its value
 #Returns: Nothing; all work done in function
-#Notes: Every row of a sheet is this shape, whether it came from a document, from
-#	a csv another table wrote, or from a blank sheet: a label carrying the id as
+#Notes: Every row of a sheet is this shape, whether it came from a character
+#	document or from a blank sheet: a label carrying the id as
 #	metadata, and a value box named "Row_Value". So a sheet is read back by what
 #	each row is rather than by the words it shows, and the words are free to
 #	change (the format beside an ability is the library's to state, not the
@@ -623,49 +635,6 @@ func _wire_capacity(panel) -> void:
 	remove_button.connect("rem_cap_pressed", self, "_on_rem_cap_pressed")
 
 
-#FUNCTION populate preset character format
-#Params: file we have opened and are reading
-#Returns: Nothing; all work done in function
-#Notes: This adjusts  output using what we know, that is: set character sheet format, and a csv that
-#	has all headers in the top line, and all values in the next line
-#	NOTE: this assumes we have matching lines, and our csv matches
-#	The sheet is not read into the character until it is saved: a csv is another
-#	table's sheet, and the picker says which system's notation it is written in.
-func _populate_preset_character_format(file:File):
-	#Character files are one header line and one value line; get_csv_line handles quoted fields
-	var csvStrHeaderArray = file.get_csv_line()
-	var csvStrContentsArray = file.get_csv_line()
-	for i in csvStrHeaderArray.size():
-		#Skip empty headers, e.g. from a trailing comma in older saves
-		if csvStrHeaderArray[i].strip_edges() == "":
-			continue
-		#match to content, assuming it exists and aligns
-		var value = ""
-		if csvStrContentsArray.size() > i:
-			value = csvStrContentsArray[i]
-		#A header names the row the same way a document's row is named, so a csv
-		#	sheet gets the same rows as an opened character: the ones the library
-		#	knows are abilities carry their word, their format and a Roll button.
-		_add_ability_row(csvStrHeaderArray[i].strip_edges(true,true).to_upper(), value)
-
-	_add_capability_button()
-	_wire_row_focus()
-
-#FUNCTION populate preset character format (javascript version)
-#Params: string containing the text of the file we read with javascript
-#Returns: Nothing; all work done in function
-#Notes: writes the text to a temp file so the browser uses the same built-in csv parsing as desktop
-func _js_populate_preset_character_format(file_text: String):
-	var file = File.new()
-	if file.open(CSV_TEMP_PATH, File.WRITE) != OK:
-		print("Failed to open ", CSV_TEMP_PATH, " for writing.")
-		return
-	file.store_string(file_text)
-	file.close()
-	file.open(CSV_TEMP_PATH, File.READ)
-	_populate_preset_character_format(file)
-	file.close()
-
 #FUNCTION clear the character sheet
 #Params: None
 #Returns: Nothing; all work done in function
@@ -679,18 +648,16 @@ func _clear_char_sheet() -> void:
 
 #FUNCTION: Open the character file the player chose
 #Params: the file's path
-#Returns: Nothing; a .json is a character document, anything else is read as a
-#	csv sheet
+#Returns: Nothing; a character document is the only thing a character is read
+#	from, so anything else is refused by name rather than read as something it is
+#	not (a csv sheet was read here until 2026-12-29: see
+#	Documentation/CharacterSchema.md)
 func _on_FileDialog_file_selected(path):
 	if path.get_extension().to_lower() == "json":
 		_open_character_document(path)
 	else:
-		_clear_char_sheet()
-		var file = File.new()
-		#read the text in the file, save it in the variable a
-		file.open(path, File.READ)
-		_populate_preset_character_format(file)
-		file.close()
+		_say("Not a character document: " + path.get_file() +
+			"\nA character is a .json document.")
 	$Actions/But_OpenFile.call_deferred("grab_focus")
 
 
@@ -734,17 +701,17 @@ func _save_character_document() -> void:
 #FUNCTION read the sheet into the character being edited
 #Params: the pool each row was dealt, by row, when the sheet on screen is the
 #	character's own (Save, Export: the rows show numbers) or when a roll has just
-#	chosen them; {} for a sheet that came from somewhere else (Open, csv), whose
-#	rows are written in a system's notation or are not a value of this system's
+#	chosen them; {} for a sheet that came from somewhere else (Open), whose rows
+#	are written in a system's notation or are not a value of this system's
 #Returns: Nothing; all work done in function
 #Notes: One pass over the rows: a labelled row is a capability the label names, a
 #	capacity panel is a capability with a panel's own fields. A percentile sheet
 #	is read straight into the backend values it is kept as; a system sheet is read
-#	in its own notation and converted by GSP.char_sheet_converter, which is how an
-#	imported sheet becomes backend values too. Either way the character is left
-#	with the values a game reads beside its sheet: the conversion writes the
-#	backend values and no derived one, so the derived ones are added after it
-#	(playerCharacterTemplate.ensure_derived).
+#	in its own notation and converted by GSP.char_sheet_converter, which is how a
+#	document another table wrote becomes backend values too. Either way the
+#	character is left with the values a game reads beside its sheet: the
+#	conversion writes the backend values and no derived one, so the derived ones
+#	are added after it (playerCharacterTemplate.ensure_derived).
 #	A rolled row shows the number its dice came to, and the sheet has no column for
 #	the dice behind it: the dice are the character's own record of how it was made,
 #	and they are what the conversion reads. So the roll hands back what it dealt,
@@ -995,7 +962,7 @@ func _save_data_to_csv() -> void:
 	# if we ARE in the browser, we write a temp file, then prompt the user where to save it
 	var file_path = "user://" + file_name
 	if OS.has_feature('JavaScript'):
-		file_path = CSV_TEMP_PATH
+		file_path = EXPORT_TEMP_PATH
 
 	var file = File.new()
 	if file.open(file_path, File.WRITE) == OK:
@@ -1075,8 +1042,8 @@ func _add_capability_button() -> void:
 #	is played with two keys (Tab and Enter), so nothing in it may be reachable
 #	only by mouse, and a player who rolls a character they do not like is one
 #	press from rolling another. It is wired as a chain by hand rather than left
-#	to control order, so the order is the same for a blank sheet, an opened
-#	document and a csv sheet alike. Re-run whenever rows are added or removed, so
+#	to control order, so the order is the same for a blank sheet and an opened
+#	document alike. Re-run whenever rows are added or removed, so
 #	no control is left pointing at one that is gone.
 func _wire_row_focus() -> void:
 	var cycle = _action_controls()

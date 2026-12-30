@@ -47,7 +47,7 @@ rect_min_size = Vector2( 400, 140 )
 window_title = "Open a File"
 mode = 0
 access = 2
-filters = PoolStringArray( "*.json, *.csv ; Character documents and sheets" )
+filters = PoolStringArray( "*.json ; Character documents" )
 script = ExtResource( 5 )
 __meta__ = {
 "_edit_use_anchors_": false
@@ -84,7 +84,7 @@ text = "Roll Character"
 margin_top = 50.0
 margin_right = 176.0
 margin_bottom = 94.0
-hint_tooltip = "Open a character document, or a CSV sheet to import"
+hint_tooltip = "Open a character document"
 clip_text = true
 size_flags_horizontal = 3
 text = "Open"
