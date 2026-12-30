@@ -1648,12 +1648,16 @@ could look at and not drink would be a misreading of a kind the source names pla
 `Cast Spell` item property (property 15), whose subtype names the spell, and the converter reads
 it into the use's `effect` with the amount in the play's percentile units — the three healing
 potions carry Health at 10, 19 and 100 points (Cure Light Wounds, Cure Moderate Wounds, Heal;
-`nwn_to_module.py`, `HEALING_BY_SPELL`, `ItemSchemas.md` §11 q28). The fourth potion the source
-ships is a beer, whose effect lowers Intelligence for a while. The play keeps `IN` — one of its
-thirteen capabilities — but applies no effect but Health (`Game._apply_use`), and measures no
-time at all, so even an applied decrease would have no moment to be undone: nothing today knows
-how or when to restore it. That is `ItemSchemas.md` §11 q29, and until a passage of time exists
-the beer is drunk, does nothing, and the run says why.
+`nwn_to_module.py`, `HEALING_BY_SPELL`, `ItemSchemas.md` §11 q28). Each potion also says what
+drinking it feels like when the use comes off — `You feel healthier.`, `You feel much better.`
+or `You feel whole again.` — in the converter's own words, because the source states none: its
+impact scripts play the base game's line and no more (`SAID_BY_SPELL`, `ItemSchemas.md` §11 q30).
+The message is said on use only; what a potion is stays its name, which here is the source's
+`a potion` for all four. The fourth potion is a beer, whose effect lowers Intelligence for a
+while. The play keeps `IN` — one of its thirteen capabilities — but applies no effect but Health
+(`Game._apply_use`), and measures no time at all, so even an applied decrease would have no
+moment to be undone: nothing today knows how or when to restore it (`ItemSchemas.md` §11 q29).
+So the beer is drunk, says `You feel woozy.`, and nothing changes but the bottle being gone.
  Everything else the request's items need
 is the source's own, and the form that writes a potion's use is the toolset's: `uses` were authorable
 before this work, with the charges a use spends drawn on the card beside the verb, and the card now

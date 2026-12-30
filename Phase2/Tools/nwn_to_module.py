@@ -546,7 +546,8 @@ def _a_number(struct, label):
 # (NWN's itempropdef.2da). Row 1 is "Armor", which the game itself shows as
 # "Armor Bonus:" - a thing that makes its wearer harder to hit - and its
 # CostValue is how many points of it there are. Row 15 is "Cast Spell", which is
-# a potion's whole magic and whose Subtype names the spell (HEALING_BY_SPELL).
+# a potion's whole magic and whose Subtype names the spell (HEALING_BY_SPELL,
+# SAID_BY_SPELL).
 # Every other property number is reported rather than read, so the next one is
 # visible instead of silent.
 ARMOUR_BONUS_PROPERTY = 1
@@ -568,24 +569,51 @@ CAST_SPELL_PROPERTY = 15
 # Light Wounds' 1D8+5 comes to 10, Cure Moderate Wounds' 2D8+10 to 19, and
 # Heal, which restores every hit point the target has lost, to the whole pool
 # (100, and never past health_max). Those three cover every healing potion this
-# module ships; anything else the source casts is reported rather than guessed
+# module ships; a spell this table has no reading for carries no effect, and if
+# SAID_BY_SPELL has no words for it either it is reported rather than guessed
 # at, the rule every property number follows.
 #
 # The fourth potion module 004 ships casts Special_Alcohol_Beer, which lowers
-# Intelligence for a while: the play keeps IN among its thirteen capabilities,
-# but applies no effect but Health and measures no time, so nothing would know
-# when to undo the decrease (ItemSchemas.md §11 q29). It is one of the reported
-# ones rather than a row here.
+# Intelligence for a while: the play keeps IN among its thirteen capabilities
+# but applies no effect but Health, and measures no time, so nothing would know
+# when to undo the decrease (ItemSchemas.md §11 q29). It carries words here and
+# no effect.
 #
 # Keyed by number rather than by the spell's name for the reason
 # TENTHS_BY_BASE_ITEM is: the names live in NWN's data files
-# (iprp_spells.2da's Cure_Light_Wounds, Cure_Moderate_Wounds, Heal), which a
-# conversion is not given.
+# (iprp_spells.2da's Cure_Light_Wounds, Cure_Moderate_Wounds, Heal,
+# Special_Alcohol_Beer), which a conversion is not given.
 HEALING_BY_SPELL = {
     66: {"raw": "1D8+5", "backend": 10},     # Cure_Light_Wounds
     69: {"raw": "2D8+10", "backend": 19},    # Cure_Moderate_Wounds
     139: {"raw": "100", "backend": 100},     # Heal, every point the target lost
 }
+
+
+# What a spell says drinking it feels like, by the same Subtype, written on the
+# use as its success message (uses[].description.success).
+#
+# These are this tool's own words, as `drink` (VERBS_BY_KIND), the names table
+# (NAMES) and the lines this tool writes over a thing it was given no words for
+# (ITEM_TEXT) are: places where the author wrote nothing and the module still
+# has to say something. The source states no success message for a potion: its
+# blueprint's words are about the bottle, and what the engine says when one is
+# drunk is the base game's
+# - the beer's impact script speaks straight out of the shared text table
+# (strref 10499, "*Burp*") - which is the engine's interface and stays out of a
+# module, the way the rest of it does (ItemSchemas.md §11 q30). Nothing here is
+# the author's writing, so every line is said plainly and can be changed in the
+# toolset like any other use text.
+#
+# The beer says what it feels like though its effect is not carried: the
+# decrease waits on a passage of time the play has not (ItemSchemas.md §11 q29),
+# and the words tell a player what the source's own animation does.
+SAID_BY_SPELL = {
+    66: "You feel healthier.",     # Cure_Light_Wounds
+    69: "You feel much better.",   # Cure_Moderate_Wounds
+    139: "You feel whole again.",  # Heal
+    330: "You feel woozy.",        # Special_Alcohol_Beer, the one potion here
+}                                  #   whose effect is not carried
 
 
 # Where a wearable thing is worn, by the number the source gives its base item
@@ -664,7 +692,7 @@ def _equip_from_the_source(base_item, properties, report, identifier):
             if isinstance(cost, int) and cost > 0:
                 bonus = cost
         elif one.get("name") == CAST_SPELL_PROPERTY:
-            # A spell is not the thing's wearing; _healing_from_the_source reads
+            # A spell is not the thing's wearing; _cast_from_the_source reads
             # it, and names the ones this tool has no reading for.
             continue
         elif one.get("name") is not None:
@@ -684,30 +712,37 @@ def _equip_from_the_source(base_item, properties, report, identifier):
     return equip
 
 
-def _healing_from_the_source(properties, report, identifier):
-    """What the source's property list says a use of the thing does.
+def _cast_from_the_source(properties, report, identifier):
+    """What the source's property list says a use of the thing does, and says.
 
     A potion's whole magic is one Cast Spell entry, whose Subtype names the spell
-    (HEALING_BY_SPELL). Returns the uses[].effect record to write, or None where
-    the source states no healing on the thing. A spell this table has no reading
-    for is named in the run's report rather than guessed at, the rule
+    (HEALING_BY_SPELL's amounts, SAID_BY_SPELL's words). Returns
+    {"success": the words, "effect": the uses[].effect record or None}, or None
+    where the source states no spell on the thing. A spell neither table has a
+    reading for is named in the run's report rather than guessed at, the rule
     _equip_from_the_source states for its own property.
 
-    The record is the shape ItemSchemas.md §4 states for one: the capability the
+    The effect is the shape ItemSchemas.md §4 states for one: the capability the
     use moves and how much. Health is the only one the play resolves
-    (Game._apply_use), so it is the only one this reads.
+    (Game._apply_use), so it is the only one this reads. The words are the use's
+    success message - this tool's own, since the source states none (see
+    SAID_BY_SPELL) - and are carried even where the effect is not, so a potion
+    the play cannot work out still tells a player what it tasted like.
     """
-    healing = None
+    cast = None
     for one in properties or []:
         if one.get("name") != CAST_SPELL_PROPERTY:
             continue
         amount = HEALING_BY_SPELL.get(one.get("subtype"))
-        if amount is None:
+        words = SAID_BY_SPELL.get(one.get("subtype"))
+        if amount is None and words is None:
             report["properties_not_read"].add(
                 "%s (property %s)" % (identifier, one["name"]))
             continue
-        healing = {"stats": ["Health"], "amount": dict(amount)}
-    return healing
+        cast = {"success": words, "effect": None}
+        if amount is not None:
+            cast["effect"] = {"stats": ["Health"], "amount": dict(amount)}
+    return cast
 
 
 def read_module_ifo(data):
@@ -3090,29 +3125,30 @@ def _catalogue(blueprints, contents, report):
             next(iter(stated[resref])))
         report["equip_from_the_source"].add(identifier)
 
-    # What the source says a use of the thing does: a potion's Cast Spell
-    # property is the whole of its magic (CAST_SPELL_PROPERTY,
-    # HEALING_BY_SPELL). Collected the way the armour bonus is - off the
-    # blueprint and off every placement, because which of the two carries it is
-    # the module's business - and attached to a use below, once the uses are
-    # known. Placements that disagree about the spell leave the definition
-    # without an effect and are reported, the same rule the bonus follows.
-    healing = {}
+    # What the source says a use of the thing does, and says: a potion's Cast
+    # Spell property is the whole of its magic (CAST_SPELL_PROPERTY,
+    # HEALING_BY_SPELL, SAID_BY_SPELL). Collected the way the armour bonus is -
+    # off the blueprint and off every placement, because which of the two
+    # carries it is the module's business - and attached to a use below, once
+    # the uses are known. Placements that disagree about the spell leave the
+    # definition without either and are reported, the same rule the bonus
+    # follows.
+    casts = {}
     for resref in sorted(blueprints):
-        effect = _healing_from_the_source(
+        cast = _cast_from_the_source(
             blueprints[resref].get("properties"), report,
             by_resref.get(resref) or _safe_id(resref))
-        if effect is not None:
-            healing.setdefault(resref, set()).add(json.dumps(effect, sort_keys=True))
+        if cast is not None:
+            casts.setdefault(resref, set()).add(json.dumps(cast, sort_keys=True))
     for resref in sorted(contents):
         for thing in _placements_in(contents[resref]):
             tpl = str(thing.get("TemplateResRef") or "").strip().lower()
             if not tpl:
                 continue
-            effect = _healing_from_the_source(
+            cast = _cast_from_the_source(
                 thing.get("properties"), report, by_resref.get(tpl) or _safe_id(tpl))
-            if effect is not None:
-                healing.setdefault(tpl, set()).add(json.dumps(effect, sort_keys=True))
+            if cast is not None:
+                casts.setdefault(tpl, set()).add(json.dumps(cast, sort_keys=True))
 
     # What the original offered on each thing besides looking at it, carried as
     # the definition's own uses (_verbs_the_source_offers). Read off the
@@ -3228,22 +3264,25 @@ def _catalogue(blueprints, contents, report):
         stated.append(dict(use))
         report["verbs_from_the_kind"] += 1
 
-    # What a use of the thing does, now that its uses are known: the effect goes
-    # on the use it belongs to rather than standing beside them, because a use is
-    # a verb with its own effect and one definition may carry several
+    # What a use of the thing does, and says, now that its uses are known: they
+    # go on the use they belong to rather than standing beside them, because a
+    # use is a verb with its own effect and one definition may carry several
     # (ItemSchemas.md §8). The source states one spell per thing, so it is the
     # drink the kind's own palette named where there is one, or a definition's
-    # only use where there is one, and a definition with no single use to put it
-    # on is named in the run rather than guessed at.
-    for resref in sorted(healing):
+    # only use where there is one, and a definition with no single use to put
+    # them on is named in the run rather than guessed at. The words are the
+    # use's success message, so a player meets them when the use comes off and
+    # not before: what a potion is stays its name and description, which this
+    # tool does not write from a spell.
+    for resref in sorted(casts):
         identifier = by_resref.get(resref)
         definition = definitions.get(identifier) if identifier else None
         if definition is None:
             continue
-        if len(healing[resref]) > 1:
-            report["healing_two_ways"].add(identifier)
+        if len(casts[resref]) > 1:
+            report["casts_two_ways"].add(identifier)
             continue
-        effect = json.loads(next(iter(healing[resref])))
+        cast = json.loads(next(iter(casts[resref])))
         uses = definition.get("uses") or []
         target = None
         for use in uses:
@@ -3253,10 +3292,18 @@ def _catalogue(blueprints, contents, report):
         if target is None and len(uses) == 1:
             target = uses[0]
         if target is None:
-            report["healing_with_no_use"].add(identifier)
+            report["casts_with_no_use"].add(identifier)
             continue
-        target["effect"] = effect
-        report["healing_carried"].add(identifier)
+        if cast.get("effect") is not None:
+            target["effect"] = cast["effect"]
+            report["healing_carried"].add(identifier)
+        if cast.get("success"):
+            described = target.get("description")
+            if not isinstance(described, dict):
+                described = {}
+            described["success"] = {"default": cast["success"]}
+            target["description"] = described
+            report["words_carried"].add(identifier)
 
     # The words the script behind a use would have said, where the scene says
     # them plainly enough that this tool can (WORDS). Most uses have none.
@@ -4149,12 +4196,13 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # for the place of, and every property number it has no reading for.
         "equip_from_the_source": set(), "equip_two_ways": set(),
         "no_word_for_where_it_is_worn": set(), "properties_not_read": set(),
-        # And what a use of a thing does, read off the same lists (see
-        # _healing_from_the_source): the definitions given an effect, the things
-        # placed more than once whose spells disagree, and the things that heal
-        # but state no one use to put it on.
-        "healing_carried": set(), "healing_two_ways": set(),
-        "healing_with_no_use": set(),
+        # And what a use of a thing does, and says, read off the same lists (see
+        # _cast_from_the_source): the definitions given words (the success
+        # message), the definitions given an effect, the things placed more than
+        # once whose spells disagree, and the things that cast but state no one
+        # use to put either on.
+        "words_carried": set(), "healing_carried": set(),
+        "casts_two_ways": set(), "casts_with_no_use": set(),
         # What a bash would take off a placed thing, where the area stated it
         # (see _catalogue): the definitions written with `aspects.breakable`, and
         # the things placed more than once whose numbers disagree.
@@ -6146,19 +6194,26 @@ def main(argv=None):
         print("      NWN wears a pair of bracers and a pair of gloves on the arms, and "
               "hand, finger, head, neck, ear, body, back, waist, leg and foot are the "
               "whole vocabulary (ItemSchemas.md #5)")
-    if report["healing_carried"]:
-        print("  things a use of which heals, carried from the source's own Cast Spell "
+    if report["words_carried"]:
+        print("  things a use of which is a spell, carried from the source's own Cast Spell "
               "property (itempropdef.2da row %d) onto the use: %s"
-              % (CAST_SPELL_PROPERTY, ", ".join(sorted(report["healing_carried"]))))
-        print("      the source's spell as the author wrote it, beside the number the game "
-              "reads: what it heals in percentile points of Health, which is the one "
-              "effect this play resolves (HEALING_BY_SPELL, ItemSchemas.md #4)")
-    if report["healing_two_ways"]:
-        print("  things placed more than once whose spells disagree, so given no effect: %s"
-              % ", ".join(sorted(report["healing_two_ways"])))
-    if report["healing_with_no_use"]:
-        print("  things that heal but state no one use to put it on, so given no effect: %s"
-              % ", ".join(sorted(report["healing_with_no_use"])))
+              % (CAST_SPELL_PROPERTY, ", ".join(sorted(report["words_carried"]))))
+        print("      what drinking it feels like is this tool's own words (SAID_BY_SPELL), "
+              "the source's line being the base game's; the words are the use's success "
+              "message, so a player reads them when the use comes off, not before")
+    if report["healing_carried"]:
+        print("      the healing ones also carry what they heal, in percentile points of "
+              "Health, the one effect this play resolves (HEALING_BY_SPELL, "
+              "ItemSchemas.md #4): %s"
+              % ", ".join(sorted(report["healing_carried"])))
+    if report["casts_two_ways"]:
+        print("  things placed more than once whose spells disagree, so given neither "
+              "effect nor words: %s"
+              % ", ".join(sorted(report["casts_two_ways"])))
+    if report["casts_with_no_use"]:
+        print("  things that cast but state no one use to put it on, so given neither "
+              "effect nor words: %s"
+              % ", ".join(sorted(report["casts_with_no_use"])))
     if report["equip_two_ways"]:
         print("  things placed more than once whose armour bonuses disagree, so defined "
               "without the aspect rather than with one of them: %s"
@@ -6179,7 +6234,7 @@ def main(argv=None):
               % "; ".join(sorted(report["properties_not_read"])))
         print("      the source writes a property as a number into itempropdef.2da "
               "(a potion's spell is 15, a weapon's damage bonus is 16); the tool reads "
-              "the armour bonus and the healing spells, and what the rest are worth is "
+              "the armour bonus and the spells a use casts, and what the rest are worth is "
               "the source's own number with no place in the items subschema yet (#122)")
     print("  things a room offers to look at, their definition carrying words the "
           "room's own text does not say: %d" % report["definitions_with_a_description"])

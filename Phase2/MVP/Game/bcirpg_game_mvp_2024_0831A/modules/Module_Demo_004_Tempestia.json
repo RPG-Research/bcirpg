@@ -1651,6 +1651,11 @@
               "stats": [
                 "Health"
               ]
+            },
+            "description": {
+              "success": {
+                "default": "You feel healthier."
+              }
             }
           }
         ],
@@ -1679,6 +1684,11 @@
               "stats": [
                 "Health"
               ]
+            },
+            "description": {
+              "success": {
+                "default": "You feel much better."
+              }
             }
           }
         ],
@@ -1744,7 +1754,12 @@
         "uses": [
           {
             "id": "drink",
-            "consumes": true
+            "consumes": true,
+            "description": {
+              "success": {
+                "default": "You feel woozy."
+              }
+            }
           }
         ],
         "name": {
@@ -1772,6 +1787,11 @@
               "stats": [
                 "Health"
               ]
+            },
+            "description": {
+              "success": {
+                "default": "You feel whole again."
+              }
             }
           }
         ],
