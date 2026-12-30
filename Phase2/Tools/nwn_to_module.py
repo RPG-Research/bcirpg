@@ -2730,6 +2730,14 @@ def _catalogue(blueprints, contents, report):
     * a blueprint the module ships (.uti) is a definition whether or not it is
       placed: the castle key is shipped for a script to look up, and never put in
       a room;
+    * whether the kind is a player's to pick up at all is stated on the
+      definition, and the source draws that line by object type: an item
+      blueprint is a thing of the hand, while a container or a piece of scenery
+      the area places is a piece of the place. So `takeable` is written on what
+      the module ships as a .uti and on what is found held inside something, and
+      not on a container, a door or scenery. A placement states its own answer
+      over the kind's where the source held the thing inside something, and the
+      economy hangs on this answer (ItemSchemas.md §4, ModuleSchemas.md §4);
     * a container the module places is a definition too, because a container's
       contents are placements inside it and a placement names a definition. NWN
       ships no blueprint for this module's chests, so the thing placed is the only
@@ -2798,7 +2806,8 @@ def _catalogue(blueprints, contents, report):
 
     definitions, by_resref = {}, {}
 
-    def define(identifier, name="", description="", container=False, plot=False):
+    def define(identifier, name="", description="", container=False, plot=False,
+               takeable=False):
         if not identifier:
             return
         record = definitions.setdefault(identifier, {"id": identifier})
@@ -2806,8 +2815,17 @@ def _catalogue(blueprints, contents, report):
             record["name"] = {"default": name}
         if description and "description" not in record:
             record["description"] = {"default": description}
-        if container or plot:
+        if container or plot or takeable:
             aspects = record.setdefault("aspects", {})
+            # Whether the kind is a player's to pick up at all. The source draws
+            # this line by object type - an item blueprint is a thing of the hand,
+            # a container or a piece of scenery the area places is a piece of the
+            # place - so it is written once on the kind (ItemSchemas.md §4,
+            # ModuleSchemas.md §4). A definition defined twice keeps its first
+            # answer, which is the blueprint's where a container is also an item.
+            if takeable and "takeable" not in aspects:
+                aspects["takeable"] = True
+                report["takeable_definitions"] += 1
             if container:
                 aspects["container"] = {}
             if plot:
@@ -2819,7 +2837,8 @@ def _catalogue(blueprints, contents, report):
         define(identifier,
                name=agreed(names, resref) or _authored(blueprint["name"], blueprint["tag"]),
                description=agreed(descriptions, resref) or blueprint["description"],
-               plot=blueprint["plot"])
+               plot=blueprint["plot"],
+               takeable=True)
         by_resref[resref] = identifier
 
     for resref in sorted(contents):
@@ -2882,7 +2901,8 @@ def _catalogue(blueprints, contents, report):
             tpl = str(thing.get("TemplateResRef") or "").strip().lower()
             define(identifier,
                    name=agreed(names, tpl),
-                   description=agreed(descriptions, tpl))
+                   description=agreed(descriptions, tpl),
+                   takeable=True)
             if tpl:
                 by_resref[tpl] = identifier
             report["stock_blueprints"] += 1
@@ -3973,6 +3993,10 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # placeable: a thing held inside something is a player's to pick up
         # (`takeable`), and one the area placed stands where it is.
         "takeable": 0,
+        # The kinds a player may pick up at all, out of the definitions above -
+        # the same line, read off the object type rather than the placement, and
+        # the one the economy hangs on (see _catalogue).
+        "takeable_definitions": 0,
         "undefined_blueprints": set(),
         # The same, for the creatures subschema (see _creature_catalogue): what
         # the module defines about a person, and how much of it is NWN's palette
@@ -5866,6 +5890,9 @@ def main(argv=None):
               report["definitions"], report["shipped_blueprints"], report["containers"],
               len(report["scenery_a_space_holds"]), report["stock_blueprints"],
               report["definitions_without_a_name"]))
+    print("  kinds a player may pick up at all: %d of them (aspects.takeable) - what the "
+          "source shipped as an item or held inside something, where a container, a door "
+          "or a piece of scenery is a piece of the place" % report["takeable_definitions"])
     if report["named_from_the_table"]:
         print("  named from this tool's names table, the source having no words for them: %d"
               % report["named_from_the_table"])

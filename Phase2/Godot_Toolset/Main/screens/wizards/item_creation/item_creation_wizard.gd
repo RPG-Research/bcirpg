@@ -544,7 +544,12 @@ func _on_add_item() -> void:
 		return
 	var id = Ids.fresh(session.doc, "item")
 	writing = true
-	session.merge(id, {"id": id, "name": {"default": "New item"}})
+	# A new record is an item, and the catalogue holds two kinds of thing: its
+	# `aspects.takeable` is what says so, and what the economy rows hang on
+	# (ItemSchemas.md §4, ModuleSchemas.md §4). A piece of scenery is made by
+	# unticking the box in its own window.
+	session.merge(id, {"id": id, "name": {"default": "New item"},
+		"aspects": {"takeable": true}})
 	writing = false
 	_mark_modified()
 	_show_document(id)

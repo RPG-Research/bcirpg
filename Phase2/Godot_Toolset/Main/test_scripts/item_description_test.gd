@@ -477,6 +477,24 @@ func _ready() -> void:
 		"and greys its rows rather than taking them away")
 	form.gate_check.pressed = true
 
+	# Whether the kind is a player's to pick up at all: the first thing said about
+	#	what a thing is, because the three numbers below it are a thing in a hand's
+	#	and nothing else's (ItemSchemas.md §3-4). A flag like plot, and the three
+	#	rows greyed rather than taken away while it is off.
+	_check(form.takeable_check.pressed, "the form shows that the kind is a player's to pick up")
+	form.takeable_check.pressed = false
+	_check(form.cost_row.modulate.a < 1.0 and not form.cost_spin.editable
+		and form.weight_row.modulate.a < 1.0 and form.resale_row.modulate.a < 1.0,
+		"unticking it greys the price, the weight and the resale rather than taking them away")
+	var scenery = form.record([])
+	_check(not scenery["aspects"].has("takeable") and not scenery.has("economy"),
+		"and a piece of the place states neither the kind nor an economy: " + str(scenery))
+	form.takeable_check.pressed = true
+	_check(form.cost_spin.value == 25 and form.record([]).has("economy"),
+		"ticking it again gives the numbers back, held while the box was off")
+	_check(form.record([])["aspects"]["takeable"] == true,
+		"and writes the kind as takeable when it is")
+
 	# What the thing is worth: three plain numbers with no unit settled yet
 	#	(#120), each written whole and each left out when it is 0.
 	_check(form.cost_spin.value == 25 and form.weight_spin.value == 1
@@ -870,6 +888,7 @@ func _wand() -> Dictionary:
 			"container": {"slots": 4},
 			"charges": {"max": 3, "recharge": "dawn"},
 			"breakable": {"hp": 15, "hardness": 5, "cracked": true},
+			"takeable": true,
 			"plot": true,
 			"scripts": ["wand_equip"],
 		},

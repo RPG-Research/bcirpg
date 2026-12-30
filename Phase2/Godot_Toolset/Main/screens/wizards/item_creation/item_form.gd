@@ -84,6 +84,7 @@ onready var desc_edit = get_node("Rows/DescRow/DescEdit")
 onready var overrides_container = get_node("Rows/OverridesContainer")
 onready var add_override_button = get_node("Rows/OverridesHeader/AddOverrideButton")
 
+onready var takeable_check = get_node("Rows/TakeableCheck")
 onready var weapon_check = get_node("Rows/WeaponCheck")
 onready var weapon_fields = get_node("Rows/WeaponFields")
 onready var damage_edit = get_node("Rows/WeaponFields/DamageEdit")
@@ -126,6 +127,9 @@ onready var gate_level_spin = get_node("Rows/GateLevelRow/GateLevelSpin")
 onready var gate_refusal_row = get_node("Rows/GateRefusalRow")
 onready var gate_refusal_edit = get_node("Rows/GateRefusalRow/GateRefusalEdit")
 
+onready var cost_row = get_node("Rows/CostRow")
+onready var weight_row = get_node("Rows/WeightRow")
+onready var resale_row = get_node("Rows/ResaleRow")
 onready var cost_spin = get_node("Rows/CostRow/CostSpin")
 onready var weight_spin = get_node("Rows/WeightRow/WeightSpin")
 onready var resale_spin = get_node("Rows/ResaleRow/ResaleSpin")
@@ -161,7 +165,7 @@ func _ready() -> void:
 	slot_option.connect("item_selected", self, "_on_changed")
 	range_option.connect("item_selected", self, "_on_range_picked")
 	for switch in [weapon_check, equip_check, container_check, charges_check, breakable_check,
-			stackable_check, plot_check, gate_check]:
+			stackable_check, plot_check, gate_check, takeable_check]:
 		switch.connect("toggled", self, "_on_switch_toggled")
 	_refresh_aspect_rows()
 
@@ -253,6 +257,10 @@ func populate(definition: Dictionary, taken := []) -> void:
 			_add_use_card(use)
 
 	var aspects = definition.get("aspects", {})
+	# The kind's own answer first: whether it is a player's to pick up at all,
+	# which is what the three economy rows hang on (_refresh_aspect_rows). A
+	# definition that states nothing is a piece of the place.
+	takeable_check.pressed = _is_true(aspects.get("takeable"))
 	weapon_check.pressed = aspects.has("weapon")
 	damage_edit.text = ""
 	damage_backend_spin.value = 0
@@ -327,6 +335,7 @@ func clear() -> void:
 	extra_genres = []
 	override_cards.clear()
 	use_cards.clear()
+	takeable_check.pressed = false
 	weapon_check.pressed = false
 	damage_edit.text = ""
 	damage_backend_spin.value = 0
@@ -450,7 +459,9 @@ func _collect_gate(errors: Array) -> Dictionary:
 #Returns: the three numbers the economy block holds, in the schema's own names
 #Notes: Three plain numbers with no unit settled yet (#120). 0 is the form's
 #	"none", the way a 0 hardness is: a thing whose price nobody has written states
-#	no price rather than a 0 the author did not write.
+#	no price rather than a 0 the author did not write. The block reaches the record
+#	only while the kind is takeable, because the three are a thing in a hand's
+#	(_build_definition, and the rows' own gate in _refresh_aspect_rows).
 func _collect_economy() -> Dictionary:
 	return {
 		"cost": int(cost_spin.value),
@@ -521,6 +532,7 @@ func record(errors: Array) -> Dictionary:
 	#	field.
 	var values = {
 		"stackable": stackable_check.pressed,
+		"takeable": takeable_check.pressed,
 		"plot": plot_check.pressed,
 		"range_type": _range_type(),
 		"max_range": int(max_range_spin.value),
@@ -587,6 +599,13 @@ func _build_definition(id, display_name, overrides_records, uses, values: Dictio
 	var aspects = definition.get("aspects", {})
 	if typeof(aspects) != TYPE_DICTIONARY:
 		aspects = {}
+	# Whether the kind is a player's to pick up at all. A flag, written while the
+	# box is ticked and taken out where it is not, the way plot is; a definition
+	# that states nothing is a piece of the place (ModuleSchemas.md §4).
+	if values["takeable"]:
+		aspects["takeable"] = true
+	else:
+		aspects.erase("takeable")
 	if weapon_check.pressed:
 		var weapon = _object_at(aspects, "weapon")
 		var damage = _object_at(weapon, "damage")
@@ -682,16 +701,21 @@ func _build_definition(id, display_name, overrides_records, uses, values: Dictio
 		definition.erase("skill_gate")
 
 	# The three numbers, merged the way an aspect is so that a key this form does
-	# not know is not thrown away, and each 0 left out.
-	var economy = definition.get("economy", {})
-	if typeof(economy) != TYPE_DICTIONARY:
-		economy = {}
-	var prices = values["economy"]
-	for field in ECONOMY_FIELDS:
-		if int(prices[field]) != 0:
-			economy[field] = int(prices[field])
-		else:
-			economy.erase(field)
+	# not know is not thrown away, and each 0 left out. They are a thing in a
+	# hand's, so a kind that is not takeable states none of them: the whole block
+	# comes out rather than staying behind from the record the form was filled
+	# from, which is the pair the document refuses (_validate_definition).
+	var economy = {}
+	if values["takeable"]:
+		economy = definition.get("economy", {})
+		if typeof(economy) != TYPE_DICTIONARY:
+			economy = {}
+		var prices = values["economy"]
+		for field in ECONOMY_FIELDS:
+			if int(prices[field]) != 0:
+				economy[field] = int(prices[field])
+			else:
+				economy.erase(field)
 	if economy.empty():
 		definition.erase("economy")
 	else:
@@ -747,6 +771,13 @@ func _refresh_aspect_rows() -> void:
 	RowState.enabled(gate_row, gate_check.pressed)
 	RowState.enabled(gate_level_row, gate_check.pressed)
 	RowState.enabled(gate_refusal_row, gate_check.pressed)
+	# Cost, weight and resale value are a thing in a hand's: a kind nobody may
+	# pick up has none of the three, so the rows grey and stop taking the keyboard
+	# while Takeable? is off (ItemSchemas.md §3's dependency table). What is in
+	# them is kept, so ticking the box again brings the numbers back.
+	RowState.enabled(cost_row, takeable_check.pressed)
+	RowState.enabled(weight_row, takeable_check.pressed)
+	RowState.enabled(resale_row, takeable_check.pressed)
 	# Max range is a second-level question: it waits for a weapon and for a range
 	# that reaches to a distance. The row's own fade already covers the weapon
 	# being off, so the distance dims on its own only while the weapon is on and

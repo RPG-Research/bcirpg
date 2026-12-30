@@ -123,6 +123,7 @@ module document
             │   ├── resolution       auto | check | contested
             │   └── description      { success, failure, empty }, each genre-mapped
             ├── aspects
+            │   ├── takeable         (flag)
             │   ├── weapon           damage, damage_modifier, range
             │   ├── equip            slot, defense
             │   ├── container        slots
@@ -146,10 +147,20 @@ the source states on a placeable is the pair that was missing from the format. I
 other toggles because it is the same kind of fact — what the thing *is* — and is its own group
 rather than a field of the `bash` use for the same reason `equip` is not a field of a verb.
 
+`takeable` is the toolset's too, and first in the aspects, because it is the first question the
+source asks of a thing: whether it is a player's to pick up at all. The wireframe draws *Cost*,
+*Weight* and *Resale value* unconditionally, but they describe a thing in a hand, and a chest, a
+barrel or a tree the area places is a piece of the place — it has no price, no weight and nothing
+to resell. Stated on the definition it is the kind's answer, which is the same everywhere the
+kind stands; the source draws the line by object type (`.uti` item versus placed placeable or
+door), which is what the converter reads. A provision may still state its own answer over it,
+since a placement is the nearer word about that one copy (§5).
+
 Dependency rules:
 
 | field | requires |
 | --- | --- |
+| `economy.cost`, `weight`, `resale_value` | aspect `takeable` |
 | `weapon.damage`, `damage_modifier`, `range` | aspect `weapon` |
 | `range.max_range` | `range.type` is `ranged` or `thrown` |
 | `equip.defense`, `equip.slot` | aspect `equip` |
@@ -183,7 +194,7 @@ and a record that carries one of them anyway keeps it — see §6.
 | `name.overrides[]` | per-genre name | §7 |
 | `description.default` | fallback catalogue text, [Base Desc] | |
 | `description.overrides[]` | per-genre description | §7 |
-| `economy.cost`, `weight`, `resale_value` | metadata | authored by the wizard as three plain whole numbers — *Cost*, *Weight* and *Resale value* — and read by nothing at play yet: currency and units are still open (§11 q8), which is a question about the unit rather than about whether the field can be written. 0 is the form's "none", the way a 0 hardness is, so a number cleared to nothing leaves the key out |
+| `economy.cost`, `weight`, `resale_value` | metadata | authored by the wizard as three plain whole numbers — *Cost*, *Weight* and *Resale value* — and read by nothing at play yet: currency and units are still open (§11 q8), which is a question about the unit rather than about whether the field can be written. 0 is the form's "none", the way a 0 hardness is, so a number cleared to nothing leaves the key out. Written only on a takeable kind (§3's dependency table): a thing a player cannot pick up has no price, no weight and nothing to resell, so the three rows are greyed without `aspects.takeable` and a record that states them anyway is refused |
 | `skill_gate.skill` | character capability consulted to use the item, [Skill Used] | a capability by name, e.g. `Melee Combat`, `Weapons` |
 | `skill_gate.required_level` | minimum to use, [Required Skill Level] | a pre-check, not a roll: the capability's score is compared before the attempt. Whether falling short hides the use or only refuses it is open (§11 q4) |
 | `skill_gate.refusal` | text shown when the pre-check fails | has no wireframe field; the wireframe's *Used Desc* is the success message. Neither `failure` nor `empty` — the attempt never happened, and it is the character that falls short |
@@ -203,6 +214,7 @@ and a record that carries one of them anyway keeps it — see §6.
 | `equip.defense` | defence contribution, [Armor Class] | written in `system` notation (§6) |
 | `container.slots` | [Number Of Inventory Slots] | ambiguous: capacity of the container, or slots the item occupies. A container that states no count is given one when the document is read and written — the most things any one placement of it holds, or 1 when nothing is placed in it — because NWN says only that a placeable is a container (`HasInventory`), never how much it holds; a count that is there but not a number is still refused |
 | `charges.max` | [Use(s)] | the pool all uses draw on; `uses_current` is instance state, not part of the definition |
+| `aspects.takeable` | whether the kind is a player's to pick up at all, [Takeable?] | absent means no: a chest, a barrel or a tree the area places is a piece of the place, and has neither a price, a weight nor a resale value — which is what ties `economy` to it (§3's dependency table). The converter writes it on what the module ships as a `.uti` and on what the source held inside something, and not on a container, a door or scenery. A placement's own `takeable` is the nearer answer over it where that copy may not be carried off (`ModuleSchemas.md` §4) |
 | `aspects.plot` | [Is Plot Item?] | cannot be sold or dropped; no runtime support |
 | `aspects.scripts` | [Script(s) To Attach] | undefined; nothing in the repo uses the phrase |
 | `breakable.hp` | what a bash takes off it, [Hit Points] | the source's own number, in the units a bash already works in, so nothing is restated — unlike a creature's `fight.hp`, which is the play's number with the source's kept beside it in `as_written` (ModuleSchemas.md §3, the creatures subschema) |
@@ -234,6 +246,12 @@ begins. A provision is a relation between a holder and a definition, and it is k
 holder rather than with either end: the space, a placed container, or — in time — a character's
 starting kit. Under the module document that means the space (`ModuleSchemas.md` §4); the
 definition holds no placements, and the catalogue knows nothing about places.
+
+A provision may state `takeable` too, and it is the nearer answer over the definition's
+`aspects.takeable`: the definition says whether the *kind* is a player's to pick up at all, and
+the provision says whether *this* copy may be carried off where it stands. The instance is made
+from the provision's answer, so the game reads the placement; the definition's answer is what the
+form shows as the kind's own and what the economy hangs on.
 
 **Instance** — created at run time, from a provision or a grant: `{ id, definition_id,
 source_module, quantity, charges_current, equipped, takeable, container_contents, snapshot,
@@ -288,6 +306,7 @@ leaves the records' where they were.
     "item_definitions": [{
       "id": "wand_of_sparking",
       "aspects": {
+        "takeable": true,
         "weapon": {
           "damage": { "raw": "STR+1D", "backend": null }
         }
@@ -816,6 +835,7 @@ module document it writes.
 | 24 | `equip.slot` says where an item goes, never how many go there. Two hands, ten fingers, two feet and one head are the wearer's — a creature with none has none — so do counts live as a capacity per slot on the character, and what does an item that fills two places (a two-handed sword, a robe) say: a count on the item, or a list of slots? | #126 |
 | 25 | **Decided: the catalogue is edited as one list; a definition is edited as a node of that tree, never through a placement.** A definition is one record of the module's `items` array, so the window that opens on the file owns that whole section: `ItemDocument.write_path` merges by section and refuses a section changed by another writer (§9), and what keeps that true is the session the window owns — the tree, the file it was read from, the revision, the mark and the save are `middleware/items/ItemSession.gd`, which declares the sections the tree changed by diffing it against the document **as it was read**. Declaring the tree against a copy of itself instead names the header fields and never `items`, and a save on a moved file then takes the other writer's sections and drops this run's edit without a word: the section a save claims has to be worked out from what the file held, not from what the tree has become. A window opened on one node is a different thing from a window owning a section: **on the items side** it is handed the session, loads that node from the tree, and **merges its result back into the tree when it closes** — so it never writes the file and never holds a copy of a section. The merge is a replace of that node's subtree, which is total because a node's pane writes its own fields and its child list and nothing a child owns (`ModuleEditor.md` §8 q14), so two windows on two different nodes cannot collide and two on the same node is answered by the window's key rather than by a rule about who saves. One node is on the form at a time and the session holds the edits to the rest, all written by the one Save; a node that is gone when its window closes — removed in the list, or a reload that pulled another file — is asked about rather than silently re-added or silently dropped. The module tree's item row opens the window on that item alone (`screens/wizards/item_creation/item_description.gd`), keyed by the tag so a second double-click raises the window rather than stacking one, and raises no items window beside it — a row is a way in rather than a claim on the file. The item window is then the same pair's first half one noun over from the creature window: when no window holds the file it reads the file itself, joins the session when one is held (a section window opened later joins that same session rather than reading over it), holds the session for the run, and the app's File > Save writes the items section through the same session save the items window uses. The creatures side is the same pair one noun over — the creatures window (`screens/creatures_editor`) is `creatures`'s list, and the window on a person (`screens/creature_editor`) is where that record is typed — and its creature row opens only that window too, reading the file itself and saving the creatures section the same way. A close never writes: it merges into the session's tree, and the frame keeps that session for the run (`ItemSession.hold`), so what a window merged on its way out is still the file's tree when another window opens it, or when choosing a module or quitting writes it. A Save is a save of the module in memory, so it first asks every open window to keep what it still holds and merges all of them into the one tree (`ItemSession.merge_open_windows`) before validating and writing; the section window still puts the node windows it opened away when it goes, since they were opened from its list. Choosing another module or leaving the app writes every file the run holds — the same merge, then each held session's own validation and save (`ItemSession.flush`) — and a change the rules refuse is not written: the transition is not made *by itself*, since the refusal is put to the author as a question — quitting or opening another module names what would not go and offers to leave without it, and answering Stay is the work still being there for an explicit Save — so a fault that cannot be fixed, another writer's section above all, no longer holds the author in the app, while a fault the file already had is reported rather than keeping the author from leaving the module. A module change then closes the windows open on the module it leaves, since they are windows on a file that is no longer current; the module tree is the frame's own window and follows the module in place. The module tree is one window on that same instance: when a session is held it draws the in-memory tree and redraws on each commit, so a change in any window is a change in all of them. Which window loses nothing on a close is a different flag in each: the session's mark is unwritten work in the tree, while what a node window holds is typing the tree has not been given (its `draft`), which is why a close asks about that and not about the mark. Inside the editors the levels follow §5's own shapes: the items window is the section's child list and nothing else — add, remove, select — while a record is typed in its own window and nowhere else, which is why Add makes the record and opens that window at once; and the fields that belong to the file rather than to any item — module, system, notes — are the module window's (`screens/module_editor`), a window on the header rather than on `items` that joins the same session, so one tree is written by the File menu's Save wherever the author is standing; that window also carries the way on to what the module holds — the Module Tree's own row opens it, and its three buttons open or raise the items, creatures and regions editors beside it, each joining the same session — so the module is navigated from its own window as well as from the View menu. A child earns a pane of its own when it can hold children of its own; a `use`, an `option` and a genre override never nest, so they stay rows of the form they appear in. And since a placement is a relation held by its holder, no pane that shows a container's `contents` writes the definition behind it: that is what "the definition holds no placements, and the catalogue knows nothing about places" means read from the editor's side. | #120, #125 |
 | 26 | **Decided: every field the schema registers is drawn by the form that owns it.** A field a document may state is a field an author may set, unless the registry itself says no editor reads it or nobody can yet say what it means. The audit that settled this listed the fields the shipped module carries whole no window could change, and each was left out for a reason that had stopped being true: `stackable`, `aspects.plot`, both `skill_gate`s, `uses[].resolution`, the failure and empty messages and the per-genre text behind all three, `uses[].consumes.quantity`, `weapon.damage.backend`, `range.type` beyond `ranged`, and a creature's `description.overrides[]`. Three kinds of field are not drawn, and each is deliberate. **Meaning undefined** — `aspects.scripts`, `charges.recharge`, `charges.reload`, which nothing in the repo can define, so they are held and written back exactly as the file had them rather than given a widget that would invent a meaning. **Nobody's field** — `version`, which is the writer's own stamp on the file and is shown read-only in the module window the way `module` is, and a creature's `fight.as_written`, which is the converter's receipt for its own restatement and is shown read-only for the same reason. **Unit open** — `economy.*`, `effect.duration` and a damage backend are authored now as plain numbers, because a spinner takes a number without deciding what the number means; the unit questions in q2 and q8 stay open. So the two registries move the four unit-open rows from `deferred` to `planned` — a status records whether a consumer is built, not whether the unit is settled — and `module_schema.json` gains the `occupants[].hidden` row it was missing, which module 004 demonstrates and the module window draws. | #120, #122 |
+| 27 | **Decided: whether a thing is a player's to pick up at all is stated on the definition, as `aspects.takeable`.** Takeability is an inherent property of the kind, not of one placement: a kind no one may pick up in this module is not a thing of the hand in another, so the answer belongs beside the other aspects ("the bag of what a thing is"; `equip` is the precedent for reading a fact off the placements and writing it on the definition), and the source's own line between an item and a placeable is what the converter reads to write it. The name is `takeable`, the word the provision and the instance already use, rather than `carryable`: one fact, one word, and "carry" already names the state after taking. The three economy rows hang on it — a chest or a barrel has no price, no weight and nothing to resell — so they are drawn greyed without it and refused beside it. The two answers are the one question at two reaches rather than a fallback the game reads: a provision's `takeable` is the nearer word about that one copy and stays what a room reads (`ModuleSchemas.md` §4), while the kind's is what says whether the placement could have been stateable at all — and what the form shows. | #120, #126 |
 
 ## 12. The runtime inventory
 
@@ -919,9 +939,9 @@ for the pool an instance starts with, `uses[].effect.stats` + `amount` for what 
 `uses[].consumes` for what it costs — `charges` or `quantity` off what the thing holds, or
 `true` for a use that is the thing's own last, which takes the instance with it and needs no
 pool to run out first (`Game._spend_use`) — `equip` for whether a thing is worn at all,
-`skill_gate.skill` for which capability a weapon is used with, `takeable` for whether the room
-offers Take, and `name`, `description`, `uses[].description` and `uses[].description.empty` as
-the words.
+`skill_gate.skill` for which capability a weapon is used with, `takeable` — the provision's
+answer over the definition's — for whether the room offers Take, and `name`, `description`,
+`uses[].description` and `uses[].description.empty` as the words.
 
 Nothing reads `weapon.damage`, `range`, `equip.slot`, `impact_*`, `use_range`, `duration`,
 `recharge` or `reload`, nor `attack` on a sheet row — the forms write them and the game does not

@@ -37,7 +37,8 @@ const VERSION = "module-schema-draft-1"
 
 const SECTIONS = ["version", "module", "system", "_notes", "regions", "items", "creatures"]
 
-const ASPECTS = ["weapon", "equip", "container", "charges", "plot", "scripts", "breakable"]
+const ASPECTS = ["takeable", "weapon", "equip", "container", "charges", "plot", "scripts",
+	"breakable"]
 
 const RESOLUTIONS = ItemResolutions.IDS
 
@@ -601,6 +602,16 @@ func _validate_definition(definition: Dictionary, path: String) -> Array:
 	# convert: the schema registers each as an int, and a scale that is not
 	# decided is a question about what the number means, not about its shape.
 	if definition.has("economy"):
+		# A price and a weight are a thing in a hand's: a chest, a barrel or a
+		# tree has no price and nothing to pack, so where a definition states the
+		# three numbers its kind must be a player's to pick up. The pair is
+		# checked once here rather than field by field, because it is one rule
+		# (aspects.takeable, ModuleSchemas.md §4).
+		var aspects = definition.get("aspects", {})
+		var carried = aspects.get("takeable") if typeof(aspects) == TYPE_DICTIONARY else null
+		if typeof(carried) != TYPE_BOOL or not carried:
+			errors.append(path + ".economy: a thing a player cannot pick up has no cost, "
+				+ "weight or resale value")
 		var economy = definition["economy"]
 		if typeof(economy) != TYPE_DICTIONARY:
 			errors.append(path + ".economy: not an object")
@@ -760,6 +771,12 @@ func _validate_aspects(aspects, path: String) -> Array:
 					errors.append(path + ".breakable.hardness: not an int")
 				elif int(breakable["hardness"]) < 0:
 					errors.append(path + ".breakable.hardness: not a hardness (0 or more)")
+	# Whether the kind is a player's to pick up at all: the line the source itself
+	# draws between an item and a placeable, stated on the definition (the
+	# converter reads it there, and ModuleSchemas.md §4 says what a placement's
+	# own `takeable` does beside it). A flag, so the only fault is not being one.
+	if aspects.has("takeable") and typeof(aspects["takeable"]) != TYPE_BOOL:
+		errors.append(path + ".takeable: not a bool")
 	if aspects.has("plot") and typeof(aspects["plot"]) != TYPE_BOOL:
 		errors.append(path + ".plot: not a bool")
 	if aspects.has("scripts") and typeof(aspects["scripts"]) != TYPE_ARRAY:

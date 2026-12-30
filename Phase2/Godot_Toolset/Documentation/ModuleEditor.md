@@ -946,16 +946,19 @@ field-coverage pass added to them, and their own suites are where those fields a
   switched-off field does to the record, the two kinds of card, the two numbers a fight reads off
   what is worn, the effect and cost a use carries, and the record the form hands back with every
   field it does not draw left as the file had it. What the form had left out is drawn now, and
-  checked with it: whether the item stacks at all, the capability the item asks for before it can
-  be used with the words of the refusal, whether it is a plot item, what it is worth as three plain
-  numbers (`#120`'s unit still open), the weapon's damage number beside its dice, the range named
-  `melee`, `thrown` or `ranged` — where a `Ranged?` box could say only `ranged` — with the distance
-  live for the two that reach and `(none)` taking the whole of the range out of the record, the
-  length of a use's effect, the quantity a use consumes, the same gate group one level down on a
-  use, how the attempt is decided with a `check`'s own skill and modifier (and `auto`, which is
-  absent, writing no `resolution` key at all), and one card per genre holding that genre's three
-  messages. A key of an aspect no row draws rides through a save as it came, and a damage number
-  the file wrote as words reads as no number and is written as `null` — 197 checks;
+  checked with it: whether the item stacks at all, whether the kind is a player's to pick up at
+  all — the first of the aspects, and the one the three economy rows hang on, greyed without it
+  and taken out of the record with it (`ItemSchemas.md` §3-4), the capability the item asks for
+  before it can be used with the words of the refusal, whether it is a plot item, what it is worth
+  as three plain numbers (`#120`'s unit still open), the weapon's damage number beside its dice,
+  the range named `melee`, `thrown` or `ranged` — where a `Ranged?` box could say only `ranged` —
+  with the distance live for the two that reach and `(none)` taking the whole of the range out of
+  the record, the length of a use's effect, the quantity a use consumes, the same gate group one
+  level down on a use, how the attempt is decided with a `check`'s own skill and modifier (and
+  `auto`, which is absent, writing no `resolution` key at all), and one card per genre holding
+  that genre's three messages. A key of an aspect no row draws rides through a save as it came,
+  and a damage number the file wrote as words reads as no number and is written as `null` —
+  202 checks;
 - a `module_editor_test` for the window that holds the file's own fields: the module read off the
   file's name, the system picker with an id the toolset's list does not name kept, the notes typed
   one per line, the save that writes the file from the tree, the session the items window joins,

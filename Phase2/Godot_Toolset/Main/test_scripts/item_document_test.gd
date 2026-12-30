@@ -301,6 +301,20 @@ func _run() -> void:
 	_check(api.validate(priced, true).empty(),
 		"while the three numbers the form writes validate")
 
+	# A piece of the place has none of the three: a chest, a barrel or a tree is
+	#	not a thing in a hand, so an economy stated beside the absence of the kind
+	#	is one rule's two halves disagreeing (ItemSchemas.md §3-4).
+	var place_economy = api.empty_document()
+	var priced_barrel = _wand()
+	priced_barrel["id"] = "barrel"
+	priced_barrel["aspects"].erase("takeable")
+	priced_barrel["economy"] = {"cost": 25, "weight": 1, "resale_value": 10}
+	api.definitions_of(place_economy).append(priced_barrel)
+	_check(_same(api.validate(place_economy, true),
+		["items.item_definitions[0].economy: a thing a player cannot pick up has no cost, "
+			+ "weight or resale value"]),
+		"and an economy on a kind a player cannot pick up is refused")
+
 	# A check's own adjustment, in the fight's percentile scale the way a weapon's
 	#	flat modifier is: a bare number, so one written as anything else is refused.
 	var odd_modifier = api.empty_document()
@@ -430,6 +444,17 @@ func _run() -> void:
 	api.definitions_of(strange).append(odd_wand)
 	_check(_contains(api.validate(strange, true), "aspects: unknown aspect bendy"),
 		"and an aspect the tool has no rule for is still refused")
+
+	# Whether the kind is a player's to pick up at all: a flag, so the only fault is
+	#	not being one (ItemSchemas.md §4).
+	var worded = api.empty_document()
+	var perhaps_wand = _wand()
+	perhaps_wand["id"] = "perhaps"
+	perhaps_wand["aspects"]["takeable"] = "yes"
+	api.definitions_of(worded).append(perhaps_wand)
+	_check(_same(api.validate(worded, true),
+		["items.item_definitions[0].aspects.takeable: not a bool"]),
+		"a takeable written as anything but a flag is refused")
 
 	# A genre is one genre: the shape the design note writes, and the only one
 	# the wizard can author. A list of them is refused rather than half read.
@@ -808,6 +833,7 @@ func _wand() -> Dictionary:
 		"name": {"default": "Wand of Sparking"},
 		"stackable": false,
 		"aspects": {
+			"takeable": true,
 			"weapon": {
 				"damage": {"raw": "2D", "backend": null},
 				"damage_modifier": 2,

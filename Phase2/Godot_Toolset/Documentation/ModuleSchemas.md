@@ -417,6 +417,13 @@ author wrote about, the tracks somebody can follow — is scenery and furniture,
 for the second and for nothing else (`nwn_to_module.py`'s `_placement`), which is why a converted
 module offers Take on the club in the sack and not on the sack.
 
+The same line is stated on the definition too, as `aspects.takeable`
+(`ItemSchemas.md` §3-4): whether the *kind* is a player's to pick up at all, which is what the
+economy hangs on — a chest has no price, no weight and nothing to resell. That is the kind's answer
+and the same wherever the kind stands; the provision's is the nearer word about *this* copy — a
+placement may say the one thing there may not be carried off — and it is the provision's answer the
+room reads, since that is the one the game meets.
+
 Why the holder and not either end, or a list of its own:
 
 - The holder side cannot break: a placement inside a space cannot name a space that does not

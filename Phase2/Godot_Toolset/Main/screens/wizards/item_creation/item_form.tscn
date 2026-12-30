@@ -66,6 +66,10 @@ text = "Add override"
 [node name="OverridesContainer" type="VBoxContainer" parent="Rows"]
 size_flags_horizontal = 3
 
+[node name="TakeableCheck" type="CheckBox" parent="Rows"]
+text = "Takeable?"
+hint_tooltip = "A player may pick it up at all: the kind's own answer\nUnticked, it is a piece of the place - a chest, a barrel, a tree - and has no cost, weight or resale value\nA placement may state its own answer over this one"
+
 [node name="WeaponCheck" type="CheckBox" parent="Rows"]
 text = "Weapon?"
 hint_tooltip = "Is this item a weapon?\nIf so, add weapon-related attributes."
