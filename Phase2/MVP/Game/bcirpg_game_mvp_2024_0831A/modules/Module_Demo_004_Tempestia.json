@@ -1258,18 +1258,27 @@
     "item_definitions": [
       {
         "id": "castlekey",
+        "aspects": {
+          "takeable": true
+        },
         "name": {
           "default": "a castle key"
         }
       },
       {
         "id": "nw_it_creitem005",
+        "aspects": {
+          "takeable": true
+        },
         "name": {
           "default": "a creature's kit"
         }
       },
       {
         "id": "nw_it_crewps031",
+        "aspects": {
+          "takeable": true
+        },
         "name": {
           "default": "a creature's weapon"
         }
@@ -1278,6 +1287,9 @@
         "id": "p1d10sebsclub",
         "name": {
           "default": "Sebastian's Rage"
+        },
+        "aspects": {
+          "takeable": true
         }
       },
       {
@@ -1287,12 +1299,18 @@
         },
         "description": {
           "default": "This is a large bronze key, oddly flat, as if it fits together with something else."
+        },
+        "aspects": {
+          "takeable": true
         }
       },
       {
         "id": "b11plotjournal",
         "name": {
           "default": "Odd Journal"
+        },
+        "aspects": {
+          "takeable": true
         }
       },
       {
@@ -1568,18 +1586,27 @@
       },
       {
         "id": "nw_it_gem012",
+        "aspects": {
+          "takeable": true
+        },
         "name": {
           "default": "a gem"
         }
       },
       {
         "id": "nw_it_gem010",
+        "aspects": {
+          "takeable": true
+        },
         "name": {
           "default": "a gem"
         }
       },
       {
         "id": "nw_it_mpotion001",
+        "aspects": {
+          "takeable": true
+        },
         "uses": [
           {
             "id": "drink",
@@ -1592,6 +1619,9 @@
       },
       {
         "id": "nw_it_mpotion020",
+        "aspects": {
+          "takeable": true
+        },
         "uses": [
           {
             "id": "drink",
@@ -1605,6 +1635,7 @@
       {
         "id": "nw_it_mring001",
         "aspects": {
+          "takeable": true,
           "equip": {
             "defense": {
               "backend": 10,
@@ -1623,6 +1654,7 @@
       {
         "id": "nw_it_mneck001",
         "aspects": {
+          "takeable": true,
           "equip": {
             "defense": {
               "backend": 10,
@@ -1640,6 +1672,9 @@
       },
       {
         "id": "nw_it_mpotion021",
+        "aspects": {
+          "takeable": true
+        },
         "uses": [
           {
             "id": "drink",
@@ -1652,6 +1687,9 @@
       },
       {
         "id": "nw_it_mpotion012",
+        "aspects": {
+          "takeable": true
+        },
         "uses": [
           {
             "id": "drink",
@@ -1665,6 +1703,7 @@
       {
         "id": "nw_it_mbracer007",
         "aspects": {
+          "takeable": true,
           "equip": {
             "defense": {
               "backend": 20,
@@ -1681,24 +1720,36 @@
       },
       {
         "id": "nw_it_gem006",
+        "aspects": {
+          "takeable": true
+        },
         "name": {
           "default": "a gem"
         }
       },
       {
         "id": "nw_it_gem005",
+        "aspects": {
+          "takeable": true
+        },
         "name": {
           "default": "a gem"
         }
       },
       {
         "id": "nw_it_gem009",
+        "aspects": {
+          "takeable": true
+        },
         "name": {
           "default": "a gem"
         }
       },
       {
         "id": "nw_it_creitem201",
+        "aspects": {
+          "takeable": true
+        },
         "name": {
           "default": "a creature's kit"
         }
@@ -1710,6 +1761,9 @@
         },
         "description": {
           "default": "A strange object"
+        },
+        "aspects": {
+          "takeable": true
         }
       }
     ]
