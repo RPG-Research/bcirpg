@@ -1261,6 +1261,9 @@
         "aspects": {
           "takeable": true
         },
+        "economy": {
+          "weight": 1
+        },
         "name": {
           "default": "a castle key"
         }
@@ -1270,6 +1273,10 @@
         "aspects": {
           "takeable": true
         },
+        "economy": {
+          "cost": 9000,
+          "weight": 1
+        },
         "name": {
           "default": "a creature's kit"
         }
@@ -1278,6 +1285,10 @@
         "id": "nw_it_crewps031",
         "aspects": {
           "takeable": true
+        },
+        "economy": {
+          "cost": 18000,
+          "weight": 1
         },
         "name": {
           "default": "a creature's weapon"
@@ -1290,6 +1301,10 @@
         },
         "aspects": {
           "takeable": true
+        },
+        "economy": {
+          "cost": 552,
+          "weight": 30
         }
       },
       {
@@ -1302,6 +1317,9 @@
         },
         "aspects": {
           "takeable": true
+        },
+        "economy": {
+          "weight": 1
         }
       },
       {
@@ -1311,6 +1329,10 @@
         },
         "aspects": {
           "takeable": true
+        },
+        "economy": {
+          "cost": 1,
+          "weight": 10
         }
       },
       {
@@ -1589,6 +1611,9 @@
         "aspects": {
           "takeable": true
         },
+        "economy": {
+          "cost": 4000
+        },
         "name": {
           "default": "a gem"
         }
@@ -1598,6 +1623,9 @@
         "aspects": {
           "takeable": true
         },
+        "economy": {
+          "cost": 250
+        },
         "name": {
           "default": "a gem"
         }
@@ -1606,6 +1634,10 @@
         "id": "nw_it_mpotion001",
         "aspects": {
           "takeable": true
+        },
+        "economy": {
+          "cost": 20,
+          "weight": 1
         },
         "uses": [
           {
@@ -1621,6 +1653,10 @@
         "id": "nw_it_mpotion020",
         "aspects": {
           "takeable": true
+        },
+        "economy": {
+          "cost": 33,
+          "weight": 1
         },
         "uses": [
           {
@@ -1644,6 +1680,10 @@
             "slot": "finger"
           }
         },
+        "economy": {
+          "cost": 821,
+          "weight": 1
+        },
         "name": {
           "default": "a ring"
         },
@@ -1663,6 +1703,10 @@
             "slot": "neck"
           }
         },
+        "economy": {
+          "cost": 657,
+          "weight": 5
+        },
         "name": {
           "default": "a necklace"
         },
@@ -1674,6 +1718,10 @@
         "id": "nw_it_mpotion021",
         "aspects": {
           "takeable": true
+        },
+        "economy": {
+          "cost": 2,
+          "weight": 1
         },
         "uses": [
           {
@@ -1689,6 +1737,10 @@
         "id": "nw_it_mpotion012",
         "aspects": {
           "takeable": true
+        },
+        "economy": {
+          "cost": 1320,
+          "weight": 1
         },
         "uses": [
           {
@@ -1711,6 +1763,10 @@
             }
           }
         },
+        "economy": {
+          "cost": 2925,
+          "weight": 10
+        },
         "name": {
           "default": "a pair of bracers"
         },
@@ -1723,6 +1779,9 @@
         "aspects": {
           "takeable": true
         },
+        "economy": {
+          "cost": 3000
+        },
         "name": {
           "default": "a gem"
         }
@@ -1731,6 +1790,9 @@
         "id": "nw_it_gem005",
         "aspects": {
           "takeable": true
+        },
+        "economy": {
+          "cost": 2000
         },
         "name": {
           "default": "a gem"
@@ -1741,6 +1803,9 @@
         "aspects": {
           "takeable": true
         },
+        "economy": {
+          "cost": 1500
+        },
         "name": {
           "default": "a gem"
         }
@@ -1749,6 +1814,10 @@
         "id": "nw_it_creitem201",
         "aspects": {
           "takeable": true
+        },
+        "economy": {
+          "cost": 1,
+          "weight": 5
         },
         "name": {
           "default": "a creature's kit"
@@ -1764,6 +1833,10 @@
         },
         "aspects": {
           "takeable": true
+        },
+        "economy": {
+          "cost": 499,
+          "weight": 1
         }
       }
     ]
