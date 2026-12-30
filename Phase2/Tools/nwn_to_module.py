@@ -571,6 +571,12 @@ CAST_SPELL_PROPERTY = 15
 # module ships; anything else the source casts is reported rather than guessed
 # at, the rule every property number follows.
 #
+# The fourth potion module 004 ships casts Special_Alcohol_Beer, which lowers
+# Intelligence for a while: the play keeps IN among its thirteen capabilities,
+# but applies no effect but Health and measures no time, so nothing would know
+# when to undo the decrease (ItemSchemas.md §11 q29). It is one of the reported
+# ones rather than a row here.
+#
 # Keyed by number rather than by the spell's name for the reason
 # TENTHS_BY_BASE_ITEM is: the names live in NWN's data files
 # (iprp_spells.2da's Cure_Light_Wounds, Cure_Moderate_Wounds, Heal), which a

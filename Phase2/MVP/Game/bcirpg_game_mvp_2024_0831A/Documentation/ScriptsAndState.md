@@ -1649,8 +1649,11 @@ could look at and not drink would be a misreading of a kind the source names pla
 it into the use's `effect` with the amount in the play's percentile units — the three healing
 potions carry Health at 10, 19 and 100 points (Cure Light Wounds, Cure Moderate Wounds, Heal;
 `nwn_to_module.py`, `HEALING_BY_SPELL`, `ItemSchemas.md` §11 q28). The fourth potion the source
-ships is a beer, whose effect lowers a capability the play keeps nothing of, so it is drunk and
-does nothing and the run says why.
+ships is a beer, whose effect lowers Intelligence for a while. The play keeps `IN` — one of its
+thirteen capabilities — but applies no effect but Health (`Game._apply_use`), and measures no
+time at all, so even an applied decrease would have no moment to be undone: nothing today knows
+how or when to restore it. That is `ItemSchemas.md` §11 q29, and until a passage of time exists
+the beer is drunk, does nothing, and the run says why.
  Everything else the request's items need
 is the source's own, and the form that writes a potion's use is the toolset's: `uses` were authorable
 before this work, with the charges a use spends drawn on the card beside the verb, and the card now
