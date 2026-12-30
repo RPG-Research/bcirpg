@@ -348,6 +348,14 @@ func _run() -> void:
 	_roll_character()
 	_check(_panel_named("FIREBALL") != null and _value_for("SD") != "140",
 		"rolling an opened character rolls its sheet again and keeps its capacities")
+	#The row that adds a capacity is an Option, and an Option draws its words on
+	#	the Label inside it and leaves the button's own text empty
+	#	(UserInterface/Option.gd): written on the button instead, the words and the
+	#	scene's own "Option # " are drawn on one another.
+	var add_cap = editor.add_cap_button
+	_check(add_cap != null and add_cap.words() == "Add New Capacity" and
+			add_cap.text == "",
+		"the row that adds a capacity says its words on its own label, not on the button")
 
 	#A document somebody else wrote: the sheet it describes is a row per
 	#capability, and only a capability that carries a use's fields is a panel.

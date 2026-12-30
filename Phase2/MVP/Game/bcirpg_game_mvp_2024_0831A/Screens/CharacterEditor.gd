@@ -1053,7 +1053,12 @@ func _on_new_cap_pressed(NA: String) -> void:
 func _add_capability_button() -> void:
 	#Add a button to add new capacities at the bottom:
 	var add_cap_but = Cap_New_Button.instance()
-	add_cap_but.text = "Add New Capacity"
+	#The words, not the text: this row is an Option, and an Option draws its words
+	#	on the Label inside it and leaves the button's own text empty
+	#	(UserInterface/Option.gd) - so a button whose text is set instead draws
+	#	those words over the scene's own "Option # " and the row reads as two
+	#	labels on one another.
+	add_cap_but.set_words("Add New Capacity")
 	add_cap_but.destinationLabel = "NA"
 	$ScrollContainer/VBoxContainer.add_child(add_cap_but)
 	add_cap_but.connect("option_pressed", self, "_on_new_cap_pressed")
