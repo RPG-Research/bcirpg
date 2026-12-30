@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=2]
+[gd_scene load_steps=3 format=2]
 
 [ext_resource path="res://screens/wizards/item_creation/use_card.gd" type="Script" id=1]
+[ext_resource path="res://user_interface/gated_group.gd" type="Script" id=2]
 
 [node name="UseCard" type="PanelContainer"]
 script = ExtResource( 1 )
@@ -23,57 +24,67 @@ size_flags_horizontal = 3
 [node name="RemoveButton" type="Button" parent="VBox/VerbRow"]
 text = "Remove"
 
-[node name="GateCheck" type="CheckBox" parent="VBox"]
+[node name="GatePanel" type="PanelContainer" parent="VBox"]
+size_flags_horizontal = 3
+script = ExtResource( 2 )
+
+[node name="Box" type="VBoxContainer" parent="VBox/GatePanel"]
+size_flags_horizontal = 3
+
+[node name="Gate" type="CheckBox" parent="VBox/GatePanel/Box"]
 text = "Needs a capability?"
 hint_tooltip = "A second gate, beside the item's own: a capability this one use wants
 Both gates apply, the item's first"
 
-[node name="GateRow" type="HBoxContainer" parent="VBox"]
+[node name="Fields" type="VBoxContainer" parent="VBox/GatePanel/Box"]
 size_flags_horizontal = 3
 
-[node name="GateLabel" type="Label" parent="VBox/GateRow"]
+[node name="GateRow" type="HBoxContainer" parent="VBox/GatePanel/Box/Fields"]
+size_flags_horizontal = 3
+
+[node name="GateLabel" type="Label" parent="VBox/GatePanel/Box/Fields/GateRow"]
 rect_min_size = Vector2( 120, 0 )
 text = "Capability"
 hint_tooltip = "Character capability consulted before this use, by name, like Arcana"
 mouse_filter = 0
 
-[node name="GateSkillEdit" type="LineEdit" parent="VBox/GateRow"]
+[node name="GateSkillEdit" type="LineEdit" parent="VBox/GatePanel/Box/Fields/GateRow"]
 size_flags_horizontal = 3
 
-[node name="GateLevelRow" type="HBoxContainer" parent="VBox"]
+[node name="GateLevelRow" type="HBoxContainer" parent="VBox/GatePanel/Box/Fields"]
 size_flags_horizontal = 3
 
-[node name="GateLevelLabel" type="Label" parent="VBox/GateLevelRow"]
+[node name="GateLevelLabel" type="Label" parent="VBox/GatePanel/Box/Fields/GateLevelRow"]
 rect_min_size = Vector2( 120, 0 )
 text = "Needs level"
 hint_tooltip = "Minimum the capability must reach - a pre-check, not a roll\nLike 3 or +3"
 mouse_filter = 0
 
-[node name="GateLevelEdit" type="LineEdit" parent="VBox/GateLevelRow"]
+[node name="GateLevelEdit" type="LineEdit" parent="VBox/GatePanel/Box/Fields/GateLevelRow"]
 size_flags_horizontal = 3
 
-[node name="GateNumberLabel" type="Label" parent="VBox/GateLevelRow"]
+[node name="GateNumberLabel" type="Label" parent="VBox/GatePanel/Box/Fields/GateLevelRow"]
 rect_min_size = Vector2( 90, 0 )
 text = "Number"
 hint_tooltip = "The number the game compares, entered by hand until the scale is settled (#120)\n0 means no number yet"
 mouse_filter = 0
 
-[node name="GateLevelSpin" type="SpinBox" parent="VBox/GateLevelRow"]
+[node name="GateLevelSpin" type="SpinBox" parent="VBox/GatePanel/Box/Fields/GateLevelRow"]
 rect_min_size = Vector2( 78, 0 )
 min_value = 0.0
 max_value = 100.0
 step = 1.0
 
-[node name="GateRefusalRow" type="HBoxContainer" parent="VBox"]
+[node name="GateRefusalRow" type="HBoxContainer" parent="VBox/GatePanel/Box/Fields"]
 size_flags_horizontal = 3
 
-[node name="GateRefusalLabel" type="Label" parent="VBox/GateRefusalRow"]
+[node name="GateRefusalLabel" type="Label" parent="VBox/GatePanel/Box/Fields/GateRefusalRow"]
 rect_min_size = Vector2( 120, 0 )
 text = "Refused with"
 hint_tooltip = "Shown when the character falls short, before the attempt is made"
 mouse_filter = 0
 
-[node name="GateRefusalEdit" type="LineEdit" parent="VBox/GateRefusalRow"]
+[node name="GateRefusalEdit" type="LineEdit" parent="VBox/GatePanel/Box/Fields/GateRefusalRow"]
 size_flags_horizontal = 3
 
 [node name="ResolutionRow" type="HBoxContainer" parent="VBox"]
@@ -228,37 +239,45 @@ min_value = 0.0
 max_value = 1000.0
 step = 1.0
 
-[node name="ChargesRow" type="HBoxContainer" parent="VBox"]
+[node name="ItselfPanel" type="PanelContainer" parent="VBox"]
+size_flags_horizontal = 3
+script = ExtResource( 2 )
+live_when_ticked = false
+
+[node name="Box" type="VBoxContainer" parent="VBox/ItselfPanel"]
 size_flags_horizontal = 3
 
-[node name="ChargesLabel" type="Label" parent="VBox/ChargesRow"]
+[node name="Gate" type="CheckBox" parent="VBox/ItselfPanel/Box"]
+text = "Spends the item"
+hint_tooltip = "Ticked, this use is the item's own last: the item is gone when the use comes off, whatever charges it holds - what a potion is drunk as
+Unticked, the use draws on the charges or the quantity beside it, if any"
+
+[node name="Fields" type="VBoxContainer" parent="VBox/ItselfPanel/Box"]
+size_flags_horizontal = 3
+
+[node name="ChargesRow" type="HBoxContainer" parent="VBox/ItselfPanel/Box/Fields"]
+size_flags_horizontal = 3
+
+[node name="ChargesLabel" type="Label" parent="VBox/ItselfPanel/Box/Fields/ChargesRow"]
 rect_min_size = Vector2( 120, 0 )
 text = "Charges spent"
 hint_tooltip = "Charges this use takes from the item's pool\n0 means none"
 mouse_filter = 0
 
-[node name="ChargesSpentSpin" type="SpinBox" parent="VBox/ChargesRow"]
+[node name="ChargesSpentSpin" type="SpinBox" parent="VBox/ItselfPanel/Box/Fields/ChargesRow"]
 rect_min_size = Vector2( 78, 0 )
 min_value = 0.0
 max_value = 1000.0
 step = 1.0
 
-[node name="QuantityLabel" type="Label" parent="VBox/ChargesRow"]
+[node name="QuantityLabel" type="Label" parent="VBox/ItselfPanel/Box/Fields/ChargesRow"]
 rect_min_size = Vector2( 90, 0 )
 text = "Quantity"
 hint_tooltip = "How many of a stackable item the use consumes\n0 means none"
 mouse_filter = 0
 
-[node name="QuantitySpin" type="SpinBox" parent="VBox/ChargesRow"]
+[node name="QuantitySpin" type="SpinBox" parent="VBox/ItselfPanel/Box/Fields/ChargesRow"]
 rect_min_size = Vector2( 78, 0 )
 min_value = 0.0
 max_value = 1000.0
 step = 1.0
-
-[node name="ItselfRow" type="HBoxContainer" parent="VBox"]
-size_flags_horizontal = 3
-
-[node name="ItselfCheck" type="CheckBox" parent="VBox/ItselfRow"]
-text = "Spends the item"
-hint_tooltip = "Ticked, this use is the item's own last: the item is gone when the use comes off, whatever charges it holds - what a potion is drunk as
-Unticked, the use draws on the charges or the quantity beside it, if any"

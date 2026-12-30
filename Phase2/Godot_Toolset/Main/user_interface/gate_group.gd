@@ -3,8 +3,8 @@
 #	capability, the threshold it is compared against, and the words said when it
 #	falls short. Held as a group because the same four are drawn twice - on the
 #	item and on a use - and a gate is one field, so both places read and write it
-#	the same way. What the switch looks like, and when the rows beside it grey out,
-#	stays with the screen that holds them.
+#	the same way. The switch and the rows it decides are drawn by gated_group.gd,
+#	the same as every other aspect a form turns on and off.
 #
 #	A gate is a capability the character must have, a threshold they are compared
 #	against - no roll - and what they are told when they fall short

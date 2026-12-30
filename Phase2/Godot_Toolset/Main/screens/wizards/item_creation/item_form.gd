@@ -1,6 +1,7 @@
 #ITEM FORM:
-#	The detail pane of the item editor: one definition in a set of fields, drawn
-#	in groups that stay in place and grey out rather than vanish.
+#	The detail pane of the item editor: one definition in a set of fields. Every
+#	aspect that can be turned on and off is a panel its switch heads, and what
+#	"off" looks like is gated_group.gd's one decision.
 #	The form draws part of a definition, so it keeps the record it was filled
 #	from and merges the fields it owns onto it: every key the form has no widget
 #	for survives an edit - an older file's own system key, the parts of a drawn
@@ -84,55 +85,66 @@ onready var desc_edit = get_node("Rows/DescRow/DescEdit")
 onready var overrides_container = get_node("Rows/OverridesContainer")
 onready var add_override_button = get_node("Rows/OverridesHeader/AddOverrideButton")
 
-onready var takeable_check = get_node("Rows/TakeablePanel/TakeableBox/TakeableCheck")
-onready var weapon_check = get_node("Rows/WeaponCheck")
-onready var weapon_fields = get_node("Rows/WeaponFields")
-onready var damage_edit = get_node("Rows/WeaponFields/DamageEdit")
-onready var damage_backend_spin = get_node("Rows/WeaponFields/DamageBackendSpin")
-onready var range_row = get_node("Rows/RangeRow")
-onready var range_option = get_node("Rows/RangeRow/RangeOption")
-onready var range_label = get_node("Rows/RangeRow/RangeLabel")
-onready var max_range_spin = get_node("Rows/RangeRow/MaxRangeSpin")
-onready var damage_mod_row = get_node("Rows/DamageModRow")
-onready var damage_mod_spin = get_node("Rows/DamageModRow/DamageModSpin")
+# Each aspect is a panel whose heading is its switch, with the rows it decides
+# below it (gated_group.gd): the switch row and the rows it gates are one group,
+# so the form never reaches a gated row itself - it calls the group's refresh and
+# what "off" means is the component's one decision.
+onready var takeable_panel = get_node("Rows/TakeablePanel")
+onready var takeable_check = get_node("Rows/TakeablePanel/Box/Gate")
+onready var weapon_panel = get_node("Rows/WeaponPanel")
+onready var weapon_check = get_node("Rows/WeaponPanel/Box/Gate")
+onready var weapon_fields = get_node("Rows/WeaponPanel/Box/Fields/WeaponFields")
+onready var damage_edit = get_node("Rows/WeaponPanel/Box/Fields/WeaponFields/DamageEdit")
+onready var damage_backend_spin = get_node("Rows/WeaponPanel/Box/Fields/WeaponFields/DamageBackendSpin")
+onready var range_row = get_node("Rows/WeaponPanel/Box/Fields/RangeRow")
+onready var range_option = get_node("Rows/WeaponPanel/Box/Fields/RangeRow/RangeOption")
+onready var range_label = get_node("Rows/WeaponPanel/Box/Fields/RangeRow/RangeLabel")
+onready var max_range_spin = get_node("Rows/WeaponPanel/Box/Fields/RangeRow/MaxRangeSpin")
+onready var damage_mod_row = get_node("Rows/WeaponPanel/Box/Fields/DamageModRow")
+onready var damage_mod_spin = get_node("Rows/WeaponPanel/Box/Fields/DamageModRow/DamageModSpin")
 
-onready var equip_check = get_node("Rows/EquipCheck")
-onready var equip_fields = get_node("Rows/EquipFields")
-onready var slot_option = get_node("Rows/EquipFields/SlotOption")
-onready var defense_row = get_node("Rows/DefenseRow")
-onready var defense_edit = get_node("Rows/DefenseRow/DefenseEdit")
-onready var defense_backend_spin = get_node("Rows/DefenseRow/DefenseBackendSpin")
+onready var equip_panel = get_node("Rows/EquipPanel")
+onready var equip_check = get_node("Rows/EquipPanel/Box/Gate")
+onready var equip_fields = get_node("Rows/EquipPanel/Box/Fields/EquipFields")
+onready var slot_option = get_node("Rows/EquipPanel/Box/Fields/EquipFields/SlotOption")
+onready var defense_row = get_node("Rows/EquipPanel/Box/Fields/DefenseRow")
+onready var defense_edit = get_node("Rows/EquipPanel/Box/Fields/DefenseRow/DefenseEdit")
+onready var defense_backend_spin = get_node("Rows/EquipPanel/Box/Fields/DefenseRow/DefenseBackendSpin")
 
-onready var container_check = get_node("Rows/ContainerCheck")
-onready var container_fields = get_node("Rows/ContainerFields")
-onready var slots_spin = get_node("Rows/ContainerFields/SlotsSpin")
+onready var container_panel = get_node("Rows/ContainerPanel")
+onready var container_check = get_node("Rows/ContainerPanel/Box/Gate")
+onready var container_fields = get_node("Rows/ContainerPanel/Box/Fields/ContainerFields")
+onready var slots_spin = get_node("Rows/ContainerPanel/Box/Fields/ContainerFields/SlotsSpin")
 
-onready var charges_check = get_node("Rows/ChargesCheck")
-onready var charges_fields = get_node("Rows/ChargesFields")
-onready var charges_spin = get_node("Rows/ChargesFields/ChargesSpin")
+onready var charges_panel = get_node("Rows/ChargesPanel")
+onready var charges_check = get_node("Rows/ChargesPanel/Box/Gate")
+onready var charges_fields = get_node("Rows/ChargesPanel/Box/Fields/ChargesFields")
+onready var charges_spin = get_node("Rows/ChargesPanel/Box/Fields/ChargesFields/ChargesSpin")
 
 onready var plot_check = get_node("Rows/PlotCheck")
 
-onready var breakable_check = get_node("Rows/BreakableCheck")
-onready var breakable_fields = get_node("Rows/BreakableFields")
-onready var hit_points_spin = get_node("Rows/BreakableFields/HitPointsSpin")
-onready var hardness_spin = get_node("Rows/BreakableFields/HardnessSpin")
+onready var breakable_panel = get_node("Rows/BreakablePanel")
+onready var breakable_check = get_node("Rows/BreakablePanel/Box/Gate")
+onready var breakable_fields = get_node("Rows/BreakablePanel/Box/Fields/BreakableFields")
+onready var hit_points_spin = get_node("Rows/BreakablePanel/Box/Fields/BreakableFields/HitPointsSpin")
+onready var hardness_spin = get_node("Rows/BreakablePanel/Box/Fields/BreakableFields/HardnessSpin")
 
-onready var gate_check = get_node("Rows/GateCheck")
-onready var gate_row = get_node("Rows/GateRow")
-onready var gate_skill_edit = get_node("Rows/GateRow/GateSkillEdit")
-onready var gate_level_row = get_node("Rows/GateLevelRow")
-onready var gate_level_edit = get_node("Rows/GateLevelRow/GateLevelEdit")
-onready var gate_level_spin = get_node("Rows/GateLevelRow/GateLevelSpin")
-onready var gate_refusal_row = get_node("Rows/GateRefusalRow")
-onready var gate_refusal_edit = get_node("Rows/GateRefusalRow/GateRefusalEdit")
+onready var gate_panel = get_node("Rows/GatePanel")
+onready var gate_check = get_node("Rows/GatePanel/Box/Gate")
+onready var gate_row = get_node("Rows/GatePanel/Box/Fields/GateRow")
+onready var gate_skill_edit = get_node("Rows/GatePanel/Box/Fields/GateRow/GateSkillEdit")
+onready var gate_level_row = get_node("Rows/GatePanel/Box/Fields/GateLevelRow")
+onready var gate_level_edit = get_node("Rows/GatePanel/Box/Fields/GateLevelRow/GateLevelEdit")
+onready var gate_level_spin = get_node("Rows/GatePanel/Box/Fields/GateLevelRow/GateLevelSpin")
+onready var gate_refusal_row = get_node("Rows/GatePanel/Box/Fields/GateRefusalRow")
+onready var gate_refusal_edit = get_node("Rows/GatePanel/Box/Fields/GateRefusalRow/GateRefusalEdit")
 
-onready var cost_row = get_node("Rows/TakeablePanel/TakeableBox/CostRow")
-onready var weight_row = get_node("Rows/TakeablePanel/TakeableBox/WeightRow")
-onready var resale_row = get_node("Rows/TakeablePanel/TakeableBox/ResaleRow")
-onready var cost_spin = get_node("Rows/TakeablePanel/TakeableBox/CostRow/CostSpin")
-onready var weight_spin = get_node("Rows/TakeablePanel/TakeableBox/WeightRow/WeightSpin")
-onready var resale_spin = get_node("Rows/TakeablePanel/TakeableBox/ResaleRow/ResaleSpin")
+onready var cost_row = get_node("Rows/TakeablePanel/Box/Fields/CostRow")
+onready var weight_row = get_node("Rows/TakeablePanel/Box/Fields/WeightRow")
+onready var resale_row = get_node("Rows/TakeablePanel/Box/Fields/ResaleRow")
+onready var cost_spin = get_node("Rows/TakeablePanel/Box/Fields/CostRow/CostSpin")
+onready var weight_spin = get_node("Rows/TakeablePanel/Box/Fields/WeightRow/WeightSpin")
+onready var resale_spin = get_node("Rows/TakeablePanel/Box/Fields/ResaleRow/ResaleSpin")
 
 onready var uses_container = get_node("Rows/UsesContainer")
 onready var add_use_button = get_node("Rows/UsesHeader/AddUseButton")
@@ -760,24 +772,13 @@ func _object_at(parent: Dictionary, key: String) -> Dictionary:
 
 func _refresh_aspect_rows() -> void:
 	var weapon_on = weapon_check.pressed
-	RowState.enabled(weapon_fields, weapon_on)
-	RowState.enabled(range_row, weapon_on)
-	RowState.enabled(damage_mod_row, weapon_on)
-	RowState.enabled(equip_fields, equip_check.pressed)
-	RowState.enabled(defense_row, equip_check.pressed)
-	RowState.enabled(container_fields, container_check.pressed)
-	RowState.enabled(charges_fields, charges_check.pressed)
-	RowState.enabled(breakable_fields, breakable_check.pressed)
-	RowState.enabled(gate_row, gate_check.pressed)
-	RowState.enabled(gate_level_row, gate_check.pressed)
-	RowState.enabled(gate_refusal_row, gate_check.pressed)
-	# Cost, weight and resale value are a thing in a hand's: a kind nobody may
-	# pick up has none of the three, so the rows grey and stop taking the keyboard
-	# while Takeable? is off (ItemSchemas.md §3's dependency table). What is in
-	# them is kept, so ticking the box again brings the numbers back.
-	RowState.enabled(cost_row, takeable_check.pressed)
-	RowState.enabled(weight_row, takeable_check.pressed)
-	RowState.enabled(resale_row, takeable_check.pressed)
+	# Each aspect is one panel holding its switch and the rows it decides, and it
+	# reads itself: the form asks the group, never a row inside it, so what "off"
+	# means - faint and out of reach today, or out of the form if that changes -
+	# is the one decision gated_group.gd states for every aspect here and on a use.
+	for panel in [weapon_panel, equip_panel, container_panel, charges_panel,
+			breakable_panel, gate_panel, takeable_panel]:
+		panel.refresh()
 	# Max range is a second-level question: it waits for a weapon and for a range
 	# that reaches to a distance. The row's own fade already covers the weapon
 	# being off, so the distance dims on its own only while the weapon is on and

@@ -14,7 +14,8 @@
 #	per-genre words behind a gate's refusal, an unknown key, an older file's own.
 #
 #	The fields that are out of reach while another field says otherwise grey rather
-#	than vanish, and a field that is out of reach is written by nothing: the failure
+#	than vanish - that is gated_group.gd's one decision, made the same way here as on
+#	the item form - and a field that is out of reach is written by nothing: the failure
 #	message belongs to a use that can fail, a check's skill and its modifier to a
 #	check, and the gates' rows to a gate that is asked for. The item-itself box and
 #	the two pools beside it are one field's forms: the box ticked writes `consumes`
@@ -44,14 +45,15 @@ signal changed
 signal remove_requested(card)
 
 onready var verb_edit = get_node("VBox/VerbRow/VerbEdit")
-onready var gate_check = get_node("VBox/GateCheck")
-onready var gate_row = get_node("VBox/GateRow")
-onready var gate_skill_edit = get_node("VBox/GateRow/GateSkillEdit")
-onready var gate_level_row = get_node("VBox/GateLevelRow")
-onready var gate_level_edit = get_node("VBox/GateLevelRow/GateLevelEdit")
-onready var gate_level_spin = get_node("VBox/GateLevelRow/GateLevelSpin")
-onready var gate_refusal_row = get_node("VBox/GateRefusalRow")
-onready var gate_refusal_edit = get_node("VBox/GateRefusalRow/GateRefusalEdit")
+onready var gate_panel = get_node("VBox/GatePanel")
+onready var gate_check = get_node("VBox/GatePanel/Box/Gate")
+onready var gate_row = get_node("VBox/GatePanel/Box/Fields/GateRow")
+onready var gate_skill_edit = get_node("VBox/GatePanel/Box/Fields/GateRow/GateSkillEdit")
+onready var gate_level_row = get_node("VBox/GatePanel/Box/Fields/GateLevelRow")
+onready var gate_level_edit = get_node("VBox/GatePanel/Box/Fields/GateLevelRow/GateLevelEdit")
+onready var gate_level_spin = get_node("VBox/GatePanel/Box/Fields/GateLevelRow/GateLevelSpin")
+onready var gate_refusal_row = get_node("VBox/GatePanel/Box/Fields/GateRefusalRow")
+onready var gate_refusal_edit = get_node("VBox/GatePanel/Box/Fields/GateRefusalRow/GateRefusalEdit")
 onready var resolution_option = get_node("VBox/ResolutionRow/ResolutionOption")
 onready var resolution_skill_row = get_node("VBox/ResolutionSkillRow")
 onready var resolution_skill_edit = get_node("VBox/ResolutionSkillRow/ResolutionSkillEdit")
@@ -67,11 +69,12 @@ onready var amount_edit = get_node("VBox/AmountRow/AmountEdit")
 onready var amount_backend_spin = get_node("VBox/AmountRow/AmountBackendSpin")
 onready var duration_edit = get_node("VBox/DurationRow/DurationEdit")
 onready var duration_backend_spin = get_node("VBox/DurationRow/DurationBackendSpin")
-onready var charges_label = get_node("VBox/ChargesRow/ChargesLabel")
-onready var charges_spent_spin = get_node("VBox/ChargesRow/ChargesSpentSpin")
-onready var quantity_label = get_node("VBox/ChargesRow/QuantityLabel")
-onready var quantity_spin = get_node("VBox/ChargesRow/QuantitySpin")
-onready var itself_check = get_node("VBox/ItselfRow/ItselfCheck")
+onready var itself_panel = get_node("VBox/ItselfPanel")
+onready var charges_label = get_node("VBox/ItselfPanel/Box/Fields/ChargesRow/ChargesLabel")
+onready var charges_spent_spin = get_node("VBox/ItselfPanel/Box/Fields/ChargesRow/ChargesSpentSpin")
+onready var quantity_label = get_node("VBox/ItselfPanel/Box/Fields/ChargesRow/QuantityLabel")
+onready var quantity_spin = get_node("VBox/ItselfPanel/Box/Fields/ChargesRow/QuantitySpin")
+onready var itself_check = get_node("VBox/ItselfPanel/Box/Gate")
 onready var remove_button = get_node("VBox/VerbRow/RemoveButton")
 onready var vbox = get_node("VBox")
 
@@ -335,15 +338,12 @@ func _write_consumes(use: Dictionary) -> void:
 
 
 #FUNCTION: The charges and the quantity, following the item-itself box (internal)
-#Notes: The box and the two pools are one field's forms, so both spinners are left
-#	out of reach while the box is ticked rather than being allowed to say two things
-#	at once. Their numbers are kept, so unticking brings back what the author last
-#	entered.
-func _on_itself_toggled(pressed: bool) -> void:
-	for control in [charges_label, charges_spent_spin, quantity_label, quantity_spin]:
-		RowState.faded(control, not pressed)
-	RowState.editable(charges_spent_spin, not pressed)
-	RowState.editable(quantity_spin, not pressed)
+#Notes: The box and the two pools are one field's forms, so the charges row lives
+#	in the box's panel and is out of reach while the box is ticked rather than
+#	being allowed to say two things at once (gated_group.gd's inverted group). The
+#	numbers are kept, so unticking brings back what the author last entered.
+func _on_itself_toggled(_pressed: bool) -> void:
+	itself_panel.refresh()
 	emit_signal("changed")
 
 
@@ -365,9 +365,10 @@ func _on_resolution_picked(_index: int) -> void:
 
 func _refresh_rows() -> void:
 	var kind = _resolution_kind()
-	RowState.enabled(gate_row, gate_check.pressed)
-	RowState.enabled(gate_level_row, gate_check.pressed)
-	RowState.enabled(gate_refusal_row, gate_check.pressed)
+	# The capability gate is one panel holding its switch and its three rows, and
+	# it reads itself (gated_group.gd): the card asks the group, never a row
+	# inside it, so "off" means the same here as on the item's own gate.
+	gate_panel.refresh()
 	RowState.enabled(resolution_skill_row, kind == ItemResolutions.ROLLED)
 	RowState.enabled(failure_row, _failure_reachable())
 	for card in message_cards.cards():

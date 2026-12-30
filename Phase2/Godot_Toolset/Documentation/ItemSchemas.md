@@ -156,6 +156,15 @@ kind stands; the source draws the line by object type (`.uti` item versus placed
 door), which is what the converter reads. A provision may still state its own answer over it,
 since a placement is the nearer word about that one copy (§5).
 
+Every field in the table below is drawn as one panel headed by its own switch: the switch is the
+group's name, and the rows it decides sit inside the panel, so the dependency is visible in the
+form's shape rather than implied by proximity. What an unticked switch does to those rows —
+grey them and put them out of reach, or take them out of the form — is one decision, stated once
+in `user_interface/gated_group.gd` (`WHEN_CLOSED`, `disable` today), so every aspect on the item
+form and on a use card follows the same rule and changing the rule is one word. A flag with no
+rows behind it — `stackable`, `aspects.plot` — stays an ordinary checkbox, since a switch that
+heads nothing has no group to say it with.
+
 Dependency rules:
 
 | field | requires |

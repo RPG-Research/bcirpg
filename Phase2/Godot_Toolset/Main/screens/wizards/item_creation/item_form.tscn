@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=2]
+[gd_scene load_steps=3 format=2]
 
 [ext_resource path="res://screens/wizards/item_creation/item_form.gd" type="Script" id=1]
+[ext_resource path="res://user_interface/gated_group.gd" type="Script" id=2]
 
 [node name="Form" type="MarginContainer"]
 size_flags_horizontal = 3
@@ -66,146 +67,186 @@ text = "Add override"
 [node name="OverridesContainer" type="VBoxContainer" parent="Rows"]
 size_flags_horizontal = 3
 
-[node name="WeaponCheck" type="CheckBox" parent="Rows"]
+[node name="WeaponPanel" type="PanelContainer" parent="Rows"]
+size_flags_horizontal = 3
+script = ExtResource( 2 )
+
+[node name="Box" type="VBoxContainer" parent="Rows/WeaponPanel"]
+size_flags_horizontal = 3
+
+[node name="Gate" type="CheckBox" parent="Rows/WeaponPanel/Box"]
 text = "Weapon?"
 hint_tooltip = "Is this item a weapon?\nIf so, add weapon-related attributes."
 
-[node name="WeaponFields" type="HBoxContainer" parent="Rows"]
+[node name="Fields" type="VBoxContainer" parent="Rows/WeaponPanel/Box"]
 size_flags_horizontal = 3
 
-[node name="DamageLabel" type="Label" parent="Rows/WeaponFields"]
+[node name="WeaponFields" type="HBoxContainer" parent="Rows/WeaponPanel/Box/Fields"]
+size_flags_horizontal = 3
+
+[node name="DamageLabel" type="Label" parent="Rows/WeaponPanel/Box/Fields/WeaponFields"]
 rect_min_size = Vector2( 180, 0 )
 text = "Damage dice"
 hint_tooltip = "Dice and modifier, like 2D6+1"
 mouse_filter = 0
 
-[node name="DamageEdit" type="LineEdit" parent="Rows/WeaponFields"]
+[node name="DamageEdit" type="LineEdit" parent="Rows/WeaponPanel/Box/Fields/WeaponFields"]
 size_flags_horizontal = 3
 
-[node name="DamageNumberLabel" type="Label" parent="Rows/WeaponFields"]
+[node name="DamageNumberLabel" type="Label" parent="Rows/WeaponPanel/Box/Fields/WeaponFields"]
 rect_min_size = Vector2( 100, 0 )
 text = "Number"
 hint_tooltip = "The number the game reads, in the game's own damage scale\nEntered by hand until that scale is settled (#122)\n0 means no number yet"
 mouse_filter = 0
 
-[node name="DamageBackendSpin" type="SpinBox" parent="Rows/WeaponFields"]
+[node name="DamageBackendSpin" type="SpinBox" parent="Rows/WeaponPanel/Box/Fields/WeaponFields"]
 rect_min_size = Vector2( 78, 0 )
 min_value = 0.0
 max_value = 1000.0
 step = 1.0
 
-[node name="RangeRow" type="HBoxContainer" parent="Rows"]
+[node name="RangeRow" type="HBoxContainer" parent="Rows/WeaponPanel/Box/Fields"]
 size_flags_horizontal = 3
 
-[node name="RangeTypeLabel" type="Label" parent="Rows/RangeRow"]
+[node name="RangeTypeLabel" type="Label" parent="Rows/WeaponPanel/Box/Fields/RangeRow"]
 rect_min_size = Vector2( 180, 0 )
 text = "Range"
 hint_tooltip = "How far the weapon reaches\n(none) writes no range at all"
 mouse_filter = 0
 
-[node name="RangeOption" type="OptionButton" parent="Rows/RangeRow"]
+[node name="RangeOption" type="OptionButton" parent="Rows/WeaponPanel/Box/Fields/RangeRow"]
 size_flags_horizontal = 3
 
-[node name="RangeLabel" type="Label" parent="Rows/RangeRow"]
+[node name="RangeLabel" type="Label" parent="Rows/WeaponPanel/Box/Fields/RangeRow"]
 rect_min_size = Vector2( 100, 0 )
 text = "Max range"
 hint_tooltip = "Distance in the map's units\nOnly a thrown or ranged weapon reaches to one"
 mouse_filter = 0
 
-[node name="MaxRangeSpin" type="SpinBox" parent="Rows/RangeRow"]
+[node name="MaxRangeSpin" type="SpinBox" parent="Rows/WeaponPanel/Box/Fields/RangeRow"]
 rect_min_size = Vector2( 78, 0 )
 min_value = 0.0
 max_value = 100000.0
 step = 1.0
 
-[node name="DamageModRow" type="HBoxContainer" parent="Rows"]
+[node name="DamageModRow" type="HBoxContainer" parent="Rows/WeaponPanel/Box/Fields"]
 size_flags_horizontal = 3
 
-[node name="DamageModLabel" type="Label" parent="Rows/DamageModRow"]
+[node name="DamageModLabel" type="Label" parent="Rows/WeaponPanel/Box/Fields/DamageModRow"]
 rect_min_size = Vector2( 180, 0 )
 text = "Damage modifier"
 hint_tooltip = "Flat number the fight adds to this weapon's attack\nIn the character's percentile scale, where ten points are one point of the twenty-sided roll a fight makes\n0 means none"
 mouse_filter = 0
 
-[node name="DamageModSpin" type="SpinBox" parent="Rows/DamageModRow"]
+[node name="DamageModSpin" type="SpinBox" parent="Rows/WeaponPanel/Box/Fields/DamageModRow"]
 rect_min_size = Vector2( 78, 0 )
 min_value = -100.0
 max_value = 100.0
 step = 1.0
 
-[node name="EquipCheck" type="CheckBox" parent="Rows"]
+[node name="EquipPanel" type="PanelContainer" parent="Rows"]
+size_flags_horizontal = 3
+script = ExtResource( 2 )
+
+[node name="Box" type="VBoxContainer" parent="Rows/EquipPanel"]
+size_flags_horizontal = 3
+
+[node name="Gate" type="CheckBox" parent="Rows/EquipPanel/Box"]
 text = "Equippable?"
 hint_tooltip = "Lets a character wear or carry it in a slot"
 
-[node name="EquipFields" type="HBoxContainer" parent="Rows"]
+[node name="Fields" type="VBoxContainer" parent="Rows/EquipPanel/Box"]
 size_flags_horizontal = 3
 
-[node name="SlotLabel" type="Label" parent="Rows/EquipFields"]
+[node name="EquipFields" type="HBoxContainer" parent="Rows/EquipPanel/Box/Fields"]
+size_flags_horizontal = 3
+
+[node name="SlotLabel" type="Label" parent="Rows/EquipPanel/Box/Fields/EquipFields"]
 rect_min_size = Vector2( 180, 0 )
 text = "Slot"
 hint_tooltip = "Body slot it occupies while equipped"
 mouse_filter = 0
 
-[node name="SlotOption" type="OptionButton" parent="Rows/EquipFields"]
+[node name="SlotOption" type="OptionButton" parent="Rows/EquipPanel/Box/Fields/EquipFields"]
 size_flags_horizontal = 3
 
-[node name="DefenseRow" type="HBoxContainer" parent="Rows"]
+[node name="DefenseRow" type="HBoxContainer" parent="Rows/EquipPanel/Box/Fields"]
 size_flags_horizontal = 3
 
-[node name="DefenseLabel" type="Label" parent="Rows/DefenseRow"]
+[node name="DefenseLabel" type="Label" parent="Rows/EquipPanel/Box/Fields/DefenseRow"]
 rect_min_size = Vector2( 180, 0 )
 text = "Defence"
 hint_tooltip = "Armour class while worn, in the author's notation\nLike +2 or 1D4"
 mouse_filter = 0
 
-[node name="DefenseEdit" type="LineEdit" parent="Rows/DefenseRow"]
+[node name="DefenseEdit" type="LineEdit" parent="Rows/EquipPanel/Box/Fields/DefenseRow"]
 size_flags_horizontal = 3
 
-[node name="DefenseNumberLabel" type="Label" parent="Rows/DefenseRow"]
+[node name="DefenseNumberLabel" type="Label" parent="Rows/EquipPanel/Box/Fields/DefenseRow"]
 rect_min_size = Vector2( 100, 0 )
 text = "Number"
 hint_tooltip = "The number the game reads, in the character's percentile scale\nTen points there are one point of the twenty-sided roll a fight makes, so a shield's +2 is 20\nEntered by hand until the defence scale is settled"
 mouse_filter = 0
 
-[node name="DefenseBackendSpin" type="SpinBox" parent="Rows/DefenseRow"]
+[node name="DefenseBackendSpin" type="SpinBox" parent="Rows/EquipPanel/Box/Fields/DefenseRow"]
 rect_min_size = Vector2( 78, 0 )
 min_value = -100.0
 max_value = 100.0
 step = 1.0
 
-[node name="ContainerCheck" type="CheckBox" parent="Rows"]
+[node name="ContainerPanel" type="PanelContainer" parent="Rows"]
+size_flags_horizontal = 3
+script = ExtResource( 2 )
+
+[node name="Box" type="VBoxContainer" parent="Rows/ContainerPanel"]
+size_flags_horizontal = 3
+
+[node name="Gate" type="CheckBox" parent="Rows/ContainerPanel/Box"]
 text = "Container?"
 hint_tooltip = "Gives it an inventory that holds other items"
 
-[node name="ContainerFields" type="HBoxContainer" parent="Rows"]
+[node name="Fields" type="VBoxContainer" parent="Rows/ContainerPanel/Box"]
 size_flags_horizontal = 3
 
-[node name="SlotsLabel" type="Label" parent="Rows/ContainerFields"]
+[node name="ContainerFields" type="HBoxContainer" parent="Rows/ContainerPanel/Box/Fields"]
+size_flags_horizontal = 3
+
+[node name="SlotsLabel" type="Label" parent="Rows/ContainerPanel/Box/Fields/ContainerFields"]
 rect_min_size = Vector2( 180, 0 )
 text = "Inventory slots"
 hint_tooltip = "How many items it can hold"
 mouse_filter = 0
 
-[node name="SlotsSpin" type="SpinBox" parent="Rows/ContainerFields"]
+[node name="SlotsSpin" type="SpinBox" parent="Rows/ContainerPanel/Box/Fields/ContainerFields"]
 rect_min_size = Vector2( 78, 0 )
 min_value = 1.0
 max_value = 1000.0
 step = 1.0
 
-[node name="ChargesCheck" type="CheckBox" parent="Rows"]
+[node name="ChargesPanel" type="PanelContainer" parent="Rows"]
+size_flags_horizontal = 3
+script = ExtResource( 2 )
+
+[node name="Box" type="VBoxContainer" parent="Rows/ChargesPanel"]
+size_flags_horizontal = 3
+
+[node name="Gate" type="CheckBox" parent="Rows/ChargesPanel/Box"]
 text = "Consumable by charges?"
 hint_tooltip = "Spends a charge each time a use fires"
 
-[node name="ChargesFields" type="HBoxContainer" parent="Rows"]
+[node name="Fields" type="VBoxContainer" parent="Rows/ChargesPanel/Box"]
 size_flags_horizontal = 3
 
-[node name="ChargesLabel" type="Label" parent="Rows/ChargesFields"]
+[node name="ChargesFields" type="HBoxContainer" parent="Rows/ChargesPanel/Box/Fields"]
+size_flags_horizontal = 3
+
+[node name="ChargesLabel" type="Label" parent="Rows/ChargesPanel/Box/Fields/ChargesFields"]
 rect_min_size = Vector2( 180, 0 )
 text = "Charges max"
 hint_tooltip = "Charges it carries before it is spent"
 mouse_filter = 0
 
-[node name="ChargesSpin" type="SpinBox" parent="Rows/ChargesFields"]
+[node name="ChargesSpin" type="SpinBox" parent="Rows/ChargesPanel/Box/Fields/ChargesFields"]
 rect_min_size = Vector2( 78, 0 )
 min_value = 1.0
 max_value = 1000.0
@@ -215,139 +256,163 @@ step = 1.0
 text = "Plot item?"
 hint_tooltip = "Cannot be sold or dropped: it stays with the character who has it\nThe story's own thing rather than the player's to trade away"
 
-[node name="BreakableCheck" type="CheckBox" parent="Rows"]
+[node name="BreakablePanel" type="PanelContainer" parent="Rows"]
+size_flags_horizontal = 3
+script = ExtResource( 2 )
+
+[node name="Box" type="VBoxContainer" parent="Rows/BreakablePanel"]
+size_flags_horizontal = 3
+
+[node name="Gate" type="CheckBox" parent="Rows/BreakablePanel/Box"]
 text = "Breakable?"
 hint_tooltip = "Wears down under a bash, in the source's own numbers\nWhether a thing can be bashed at all is said by its Bash use, not here\nAuthored here; nothing reads them at play yet (#128)"
 
-[node name="BreakableFields" type="HBoxContainer" parent="Rows"]
+[node name="Fields" type="VBoxContainer" parent="Rows/BreakablePanel/Box"]
 size_flags_horizontal = 3
 
-[node name="HitPointsLabel" type="Label" parent="Rows/BreakableFields"]
+[node name="BreakableFields" type="HBoxContainer" parent="Rows/BreakablePanel/Box/Fields"]
+size_flags_horizontal = 3
+
+[node name="HitPointsLabel" type="Label" parent="Rows/BreakablePanel/Box/Fields/BreakableFields"]
 rect_min_size = Vector2( 180, 0 )
 text = "Hit points"
 hint_tooltip = "What a bash takes off it, hardness first\nThe source's own number, and the one a bash already works in"
 mouse_filter = 0
 
-[node name="HitPointsSpin" type="SpinBox" parent="Rows/BreakableFields"]
+[node name="HitPointsSpin" type="SpinBox" parent="Rows/BreakablePanel/Box/Fields/BreakableFields"]
 rect_min_size = Vector2( 78, 0 )
 min_value = 1.0
 max_value = 9999.0
 step = 1.0
 
-[node name="HardnessLabel" type="Label" parent="Rows/BreakableFields"]
+[node name="HardnessLabel" type="Label" parent="Rows/BreakablePanel/Box/Fields/BreakableFields"]
 rect_min_size = Vector2( 100, 0 )
 text = "Hardness"
 hint_tooltip = "Taken off every blow before the hit points are\n0 means the damage is not blunted at all"
 mouse_filter = 0
 
-[node name="HardnessSpin" type="SpinBox" parent="Rows/BreakableFields"]
+[node name="HardnessSpin" type="SpinBox" parent="Rows/BreakablePanel/Box/Fields/BreakableFields"]
 rect_min_size = Vector2( 78, 0 )
 min_value = 0.0
 max_value = 9999.0
 step = 1.0
 
-[node name="GateCheck" type="CheckBox" parent="Rows"]
+[node name="GatePanel" type="PanelContainer" parent="Rows"]
+size_flags_horizontal = 3
+script = ExtResource( 2 )
+
+[node name="Box" type="VBoxContainer" parent="Rows/GatePanel"]
+size_flags_horizontal = 3
+
+[node name="Gate" type="CheckBox" parent="Rows/GatePanel/Box"]
 text = "Needs a capability?"
 hint_tooltip = "A pre-check on the character holding it: may they use this thing at all\nAsked before any of its uses are, and never as a roll"
 
-[node name="GateRow" type="HBoxContainer" parent="Rows"]
+[node name="Fields" type="VBoxContainer" parent="Rows/GatePanel/Box"]
 size_flags_horizontal = 3
 
-[node name="GateLabel" type="Label" parent="Rows/GateRow"]
+[node name="GateRow" type="HBoxContainer" parent="Rows/GatePanel/Box/Fields"]
+size_flags_horizontal = 3
+
+[node name="GateLabel" type="Label" parent="Rows/GatePanel/Box/Fields/GateRow"]
 rect_min_size = Vector2( 180, 0 )
 text = "Capability"
 hint_tooltip = "The capability consulted, like Melee Combat, Arcana or Lores"
 mouse_filter = 0
 
-[node name="GateSkillEdit" type="LineEdit" parent="Rows/GateRow"]
+[node name="GateSkillEdit" type="LineEdit" parent="Rows/GatePanel/Box/Fields/GateRow"]
 size_flags_horizontal = 3
 
-[node name="GateLevelRow" type="HBoxContainer" parent="Rows"]
+[node name="GateLevelRow" type="HBoxContainer" parent="Rows/GatePanel/Box/Fields"]
 size_flags_horizontal = 3
 
-[node name="GateLevelLabel" type="Label" parent="Rows/GateLevelRow"]
+[node name="GateLevelLabel" type="Label" parent="Rows/GatePanel/Box/Fields/GateLevelRow"]
 rect_min_size = Vector2( 180, 0 )
 text = "Required level"
 hint_tooltip = "The threshold to reach, compared and never rolled against\nWritten as the author writes it, with the number the game reads beside it"
 mouse_filter = 0
 
-[node name="GateLevelEdit" type="LineEdit" parent="Rows/GateLevelRow"]
+[node name="GateLevelEdit" type="LineEdit" parent="Rows/GatePanel/Box/Fields/GateLevelRow"]
 size_flags_horizontal = 3
 
-[node name="GateNumberLabel" type="Label" parent="Rows/GateLevelRow"]
+[node name="GateNumberLabel" type="Label" parent="Rows/GatePanel/Box/Fields/GateLevelRow"]
 rect_min_size = Vector2( 100, 0 )
 text = "Number"
 hint_tooltip = "The number the game reads, in the capability's own percentile scale\n0 means no number yet"
 mouse_filter = 0
 
-[node name="GateLevelSpin" type="SpinBox" parent="Rows/GateLevelRow"]
+[node name="GateLevelSpin" type="SpinBox" parent="Rows/GatePanel/Box/Fields/GateLevelRow"]
 rect_min_size = Vector2( 78, 0 )
 min_value = 0.0
 max_value = 100.0
 step = 1.0
 
-[node name="GateRefusalRow" type="HBoxContainer" parent="Rows"]
+[node name="GateRefusalRow" type="HBoxContainer" parent="Rows/GatePanel/Box/Fields"]
 size_flags_horizontal = 3
 
-[node name="GateRefusalLabel" type="Label" parent="Rows/GateRefusalRow"]
+[node name="GateRefusalLabel" type="Label" parent="Rows/GatePanel/Box/Fields/GateRefusalRow"]
 rect_min_size = Vector2( 180, 0 )
 text = "Refusal"
 hint_tooltip = "Said when the pre-check fails\nNot an outcome and not empty: what the character is told instead of using it"
 mouse_filter = 0
 
-[node name="GateRefusalEdit" type="LineEdit" parent="Rows/GateRefusalRow"]
+[node name="GateRefusalEdit" type="LineEdit" parent="Rows/GatePanel/Box/Fields/GateRefusalRow"]
 size_flags_horizontal = 3
 
 [node name="TakeablePanel" type="PanelContainer" parent="Rows"]
 size_flags_horizontal = 3
+script = ExtResource( 2 )
 
-[node name="TakeableBox" type="VBoxContainer" parent="Rows/TakeablePanel"]
+[node name="Box" type="VBoxContainer" parent="Rows/TakeablePanel"]
 size_flags_horizontal = 3
 
-[node name="TakeableCheck" type="CheckBox" parent="Rows/TakeablePanel/TakeableBox"]
+[node name="Gate" type="CheckBox" parent="Rows/TakeablePanel/Box"]
 text = "Takeable?"
 hint_tooltip = "A player may pick it up at all: the kind's own answer\nUnticked, it is a piece of the place - a chest, a barrel, a tree - and has no cost, weight or resale value\nA placement may state its own answer over this one"
 
-[node name="CostRow" type="HBoxContainer" parent="Rows/TakeablePanel/TakeableBox"]
+[node name="Fields" type="VBoxContainer" parent="Rows/TakeablePanel/Box"]
 size_flags_horizontal = 3
 
-[node name="CostLabel" type="Label" parent="Rows/TakeablePanel/TakeableBox/CostRow"]
+[node name="CostRow" type="HBoxContainer" parent="Rows/TakeablePanel/Box/Fields"]
+size_flags_horizontal = 3
+
+[node name="CostLabel" type="Label" parent="Rows/TakeablePanel/Box/Fields/CostRow"]
 rect_min_size = Vector2( 180, 0 )
 text = "Cost"
 hint_tooltip = "What it costs to buy\nThe unit is not settled yet (#120); 0 means none"
 mouse_filter = 0
 
-[node name="CostSpin" type="SpinBox" parent="Rows/TakeablePanel/TakeableBox/CostRow"]
+[node name="CostSpin" type="SpinBox" parent="Rows/TakeablePanel/Box/Fields/CostRow"]
 rect_min_size = Vector2( 78, 0 )
 min_value = 0.0
 max_value = 1000000.0
 step = 1.0
 
-[node name="WeightRow" type="HBoxContainer" parent="Rows/TakeablePanel/TakeableBox"]
+[node name="WeightRow" type="HBoxContainer" parent="Rows/TakeablePanel/Box/Fields"]
 size_flags_horizontal = 3
 
-[node name="WeightLabel" type="Label" parent="Rows/TakeablePanel/TakeableBox/WeightRow"]
+[node name="WeightLabel" type="Label" parent="Rows/TakeablePanel/Box/Fields/WeightRow"]
 rect_min_size = Vector2( 180, 0 )
 text = "Weight"
 hint_tooltip = "What it weighs\nThe unit is not settled yet (#120); 0 means none"
 mouse_filter = 0
 
-[node name="WeightSpin" type="SpinBox" parent="Rows/TakeablePanel/TakeableBox/WeightRow"]
+[node name="WeightSpin" type="SpinBox" parent="Rows/TakeablePanel/Box/Fields/WeightRow"]
 rect_min_size = Vector2( 78, 0 )
 min_value = 0.0
 max_value = 1000000.0
 step = 1.0
 
-[node name="ResaleRow" type="HBoxContainer" parent="Rows/TakeablePanel/TakeableBox"]
+[node name="ResaleRow" type="HBoxContainer" parent="Rows/TakeablePanel/Box/Fields"]
 size_flags_horizontal = 3
 
-[node name="ResaleLabel" type="Label" parent="Rows/TakeablePanel/TakeableBox/ResaleRow"]
+[node name="ResaleLabel" type="Label" parent="Rows/TakeablePanel/Box/Fields/ResaleRow"]
 rect_min_size = Vector2( 180, 0 )
 text = "Resale value"
 hint_tooltip = "What it is worth selling back\nThe unit is not settled yet (#120); 0 means none"
 mouse_filter = 0
 
-[node name="ResaleSpin" type="SpinBox" parent="Rows/TakeablePanel/TakeableBox/ResaleRow"]
+[node name="ResaleSpin" type="SpinBox" parent="Rows/TakeablePanel/Box/Fields/ResaleRow"]
 rect_min_size = Vector2( 78, 0 )
 min_value = 0.0
 max_value = 1000000.0
