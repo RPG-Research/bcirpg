@@ -66,10 +66,6 @@ text = "Add override"
 [node name="OverridesContainer" type="VBoxContainer" parent="Rows"]
 size_flags_horizontal = 3
 
-[node name="TakeableCheck" type="CheckBox" parent="Rows"]
-text = "Takeable?"
-hint_tooltip = "A player may pick it up at all: the kind's own answer\nUnticked, it is a piece of the place - a chest, a barrel, a tree - and has no cost, weight or resale value\nA placement may state its own answer over this one"
-
 [node name="WeaponCheck" type="CheckBox" parent="Rows"]
 text = "Weapon?"
 hint_tooltip = "Is this item a weapon?\nIf so, add weapon-related attributes."
@@ -302,46 +298,56 @@ mouse_filter = 0
 [node name="GateRefusalEdit" type="LineEdit" parent="Rows/GateRefusalRow"]
 size_flags_horizontal = 3
 
-[node name="CostRow" type="HBoxContainer" parent="Rows"]
+[node name="TakeablePanel" type="PanelContainer" parent="Rows"]
 size_flags_horizontal = 3
 
-[node name="CostLabel" type="Label" parent="Rows/CostRow"]
+[node name="TakeableBox" type="VBoxContainer" parent="Rows/TakeablePanel"]
+size_flags_horizontal = 3
+
+[node name="TakeableCheck" type="CheckBox" parent="Rows/TakeablePanel/TakeableBox"]
+text = "Takeable?"
+hint_tooltip = "A player may pick it up at all: the kind's own answer\nUnticked, it is a piece of the place - a chest, a barrel, a tree - and has no cost, weight or resale value\nA placement may state its own answer over this one"
+
+[node name="CostRow" type="HBoxContainer" parent="Rows/TakeablePanel/TakeableBox"]
+size_flags_horizontal = 3
+
+[node name="CostLabel" type="Label" parent="Rows/TakeablePanel/TakeableBox/CostRow"]
 rect_min_size = Vector2( 180, 0 )
 text = "Cost"
 hint_tooltip = "What it costs to buy\nThe unit is not settled yet (#120); 0 means none"
 mouse_filter = 0
 
-[node name="CostSpin" type="SpinBox" parent="Rows/CostRow"]
+[node name="CostSpin" type="SpinBox" parent="Rows/TakeablePanel/TakeableBox/CostRow"]
 rect_min_size = Vector2( 78, 0 )
 min_value = 0.0
 max_value = 1000000.0
 step = 1.0
 
-[node name="WeightRow" type="HBoxContainer" parent="Rows"]
+[node name="WeightRow" type="HBoxContainer" parent="Rows/TakeablePanel/TakeableBox"]
 size_flags_horizontal = 3
 
-[node name="WeightLabel" type="Label" parent="Rows/WeightRow"]
+[node name="WeightLabel" type="Label" parent="Rows/TakeablePanel/TakeableBox/WeightRow"]
 rect_min_size = Vector2( 180, 0 )
 text = "Weight"
 hint_tooltip = "What it weighs\nThe unit is not settled yet (#120); 0 means none"
 mouse_filter = 0
 
-[node name="WeightSpin" type="SpinBox" parent="Rows/WeightRow"]
+[node name="WeightSpin" type="SpinBox" parent="Rows/TakeablePanel/TakeableBox/WeightRow"]
 rect_min_size = Vector2( 78, 0 )
 min_value = 0.0
 max_value = 1000000.0
 step = 1.0
 
-[node name="ResaleRow" type="HBoxContainer" parent="Rows"]
+[node name="ResaleRow" type="HBoxContainer" parent="Rows/TakeablePanel/TakeableBox"]
 size_flags_horizontal = 3
 
-[node name="ResaleLabel" type="Label" parent="Rows/ResaleRow"]
+[node name="ResaleLabel" type="Label" parent="Rows/TakeablePanel/TakeableBox/ResaleRow"]
 rect_min_size = Vector2( 180, 0 )
 text = "Resale value"
 hint_tooltip = "What it is worth selling back\nThe unit is not settled yet (#120); 0 means none"
 mouse_filter = 0
 
-[node name="ResaleSpin" type="SpinBox" parent="Rows/ResaleRow"]
+[node name="ResaleSpin" type="SpinBox" parent="Rows/TakeablePanel/TakeableBox/ResaleRow"]
 rect_min_size = Vector2( 78, 0 )
 min_value = 0.0
 max_value = 1000000.0
