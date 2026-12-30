@@ -1644,8 +1644,14 @@ something carries no box of its own — an item in a chest is a resref and four 
 names is in NWN's data files — so nothing in the source offers a potion a verb, and a potion a player
 could look at and not drink would be a misreading of a kind the source names plainly in its resref
 (`nw_it_mpotion*`, the same series `NAMES` reads "a potion"). The use is the thing's last
-(`consumes: true`), and what it does is not written, because how much a potion heals is in NWN's data
-files and the items subschema's units are undefined (#122). Everything else the request's items need
+(`consumes: true`), and what it does is the source's own: the potion's whole magic is one
+`Cast Spell` item property (property 15), whose subtype names the spell, and the converter reads
+it into the use's `effect` with the amount in the play's percentile units — the three healing
+potions carry Health at 10, 19 and 100 points (Cure Light Wounds, Cure Moderate Wounds, Heal;
+`nwn_to_module.py`, `HEALING_BY_SPELL`, `ItemSchemas.md` §11 q28). The fourth potion the source
+ships is a beer, whose effect lowers a capability the play keeps nothing of, so it is drunk and
+does nothing and the run says why.
+ Everything else the request's items need
 is the source's own, and the form that writes a potion's use is the toolset's: `uses` were authorable
 before this work, with the charges a use spends drawn on the card beside the verb, and the card now
 draws the other form of a cost as well — the box that spends the item itself

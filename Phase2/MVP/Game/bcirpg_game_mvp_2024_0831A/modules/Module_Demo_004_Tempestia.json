@@ -1642,7 +1642,16 @@
         "uses": [
           {
             "id": "drink",
-            "consumes": true
+            "consumes": true,
+            "effect": {
+              "amount": {
+                "backend": 10,
+                "raw": "1D8+5"
+              },
+              "stats": [
+                "Health"
+              ]
+            }
           }
         ],
         "name": {
@@ -1661,7 +1670,16 @@
         "uses": [
           {
             "id": "drink",
-            "consumes": true
+            "consumes": true,
+            "effect": {
+              "amount": {
+                "backend": 19,
+                "raw": "2D8+10"
+              },
+              "stats": [
+                "Health"
+              ]
+            }
           }
         ],
         "name": {
@@ -1745,7 +1763,16 @@
         "uses": [
           {
             "id": "drink",
-            "consumes": true
+            "consumes": true,
+            "effect": {
+              "amount": {
+                "backend": 100,
+                "raw": "100"
+              },
+              "stats": [
+                "Health"
+              ]
+            }
           }
         ],
         "name": {
