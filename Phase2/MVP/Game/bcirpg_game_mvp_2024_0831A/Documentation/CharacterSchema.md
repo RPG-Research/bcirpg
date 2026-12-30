@@ -179,10 +179,11 @@ format that could be trusted: a csv sheet has no column for the system its value
 in and no place for identity, charges or inventory, so the same bytes mean different things
 depending on what the picker happens to be set to — a percentile `60` read as OpenD6 becomes
 sixty dice, and an OpenD6 `2D+1` read as percentile is a score of 21. The samples in
-`_userFiles/characterFiles_2025_1123ABU/` are the specimens that showed this: one header row
+`_toArchive/characterFiles_2025_1123ABU/` are the specimens that showed this: one header row
 and one value row per system, and one of them (`Sir Test von Testerly_incorrectFormatTest.csv`)
-kept in the tree precisely because its shape is wrong. Nothing reads them now; they are kept as
-the record of what the format could not say.
+kept in the tree precisely because its shape is wrong. Nothing reads them now, and they were
+moved out of `_userFiles/` on **2026-12-30** so that the app's own file area holds only what
+the app still uses; they are kept as the record of what the format could not say.
 
 What remains is the way out. **Export CSV** writes the sheet in the notation it is in, for
 handing to another table, named after the character's id rather than the typed display name —
