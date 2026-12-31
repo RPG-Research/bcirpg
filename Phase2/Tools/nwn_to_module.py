@@ -102,6 +102,86 @@ KEYS_THE_PLAY_HAS_NOT = (
     "To open your map, press 'M' and press 'I' to open up your inventory.",
 )
 
+# An entry whose whole line is an instruction for the machine the original ran on.
+# The table above takes a sentence out and leaves the entry standing, which is
+# right where the author said other things beside it - Trinculo's "Why yes I can."
+# is his own and stays. These are the entries that say nothing else: the entry
+# goes, and every link that led to it closes over it, a run of them followed to
+# the first entry that stands or to nowhere, which is the talk ending where the
+# run does. An entry with more than one way on is left alone and the run names it,
+# since closing over it would mean taking one of its branches and losing the
+# other.
+#
+# Written out rather than matched by pattern, for the reason given above: what
+# these lines have in common is that the author was instructing a player in NWN's
+# own screens, and a rule for reading that would reach any line that happened to
+# mention a mouse. Keyed by the conversation and the position of the entry in it,
+# as GIVEN_BY_THE_WORDS is.
+LINES_THE_PLAY_HAS_NOT = {
+    # Sebastian's lesson, and all three steps of it: "First, go into your
+    # inventory and make sure that you have weapons equipped into your weapon
+    # slot." / "Then after making sure you have equipped it, then you right click
+    # on the thing you want to attack and select the "fight" option." / "If you
+    # can use spells, you can also cast a spell on things that you want as well,
+    # just right click and select the "cast spell" option". What is left of his
+    # lesson is his own, and it is the why: "It's more of a last resort than
+    # anything else. It's important to know how to defend yourself."
+    "p1_g1_tut_sebtin": {3, 4, 5},
+    # The module's own how-to-play, and the whole of it: "Here is how you speak
+    # to people: you can click on them using the Left Mouse button, or Right Click
+    # on them and find the "Talk" option." Nothing in the source starts this
+    # conversation - the converter keeps it in its Unplaced conversations room for
+    # exactly that reason - so the entry going leaves a conversation with no
+    # entries, and the conversation goes with it. The line the author wrote is in
+    # the .mod and in the source walk; the run and the module's notes say it went.
+    "p1_g9_tut_trin": {0},
+}
+
+# What the play says where the source taught the original's own machine, keyed by
+# the conversation and the position of the entry whose reply it answers. It is put
+# between that reply and where the reply led, which is where a narration entry
+# goes and for the same reason: what the player is being told is not a word of the
+# author's, and it stands on the way to what answers them.
+#
+# The words are this tool's writing and not the author's, which the module's own
+# notes say (build_module, _notes) and the run names every one of
+# (report["lessons_the_play_teaches"]). They are here because the instruction the
+# author wrote at this spot was how to work the machine he was writing for: this
+# play is played with two keys, and has no inventory screen and no right-click
+# menu, so his lesson is one a player of this play cannot follow, and the play's
+# own lesson stands where his stood.
+#
+# Each row is (the id the entry is named by, its words). The ids are named rather
+# than numbered, as a narration entry's are, so that a re-run of this tool names
+# the same entry again however the dialogue's lines moved.
+LESSONS_THE_PLAY_TEACHES = {
+    "p1_g1_tut2_trink": {1: (
+        # Trinculo has just said he can teach the player something, which is
+        # where the author put the map and inventory keys. The four things a
+        # player of this play has to know, in the order they need them: the two
+        # keys, what a room offers, what a fight offers, and the row of the
+        # game's own buttons along the top (TwoKeyInterface.md).
+        ("lesson_tab_and_enter",
+         "Tab moves and Enter chooses; that is the whole of it. Tab walks you "
+         "from one thing to the next, and Enter takes whatever you have walked "
+         "to."),
+        ("lesson_a_room",
+         "The ways on, and the people worth speaking to, are written under what a "
+         "place says of itself. Walk to the one you want and press Enter, and you "
+         "will go there, or say your say."),
+        ("lesson_a_fight",
+         "If it comes to blows the fight takes the list over. Your turn gives you "
+         "a move and one thing to do with it - Attack, or Hide, or Dodge - and "
+         "Flee if you have a mind to leave. It is over when one of you has had "
+         "enough."),
+        ("lesson_the_screens",
+         "The row along the top is the game and not the world. Save writes this "
+         "down and stops it here; History reads back what has happened; Settings "
+         "is how it looks; and Menu sets the play aside without ending it - "
+         "Single player will offer it back to you."),
+    )},
+}
+
 # The source's own slips of the pen, as its author left them: a word misspelt, a
 # comma where a full stop belongs, and one word that is a word either way. The
 # original was written in a toolset that underlined nothing, and this is what
@@ -616,6 +696,24 @@ SAID_BY_SPELL = {
 }                                  #   whose effect is not carried
 
 
+# What a potion looks like, by the same Subtype, written on the definition as
+# its description - the thing itself, where the words above are the use's.
+#
+# The label says the bottle and never the effect: a player learns what a potion
+# does by drinking it, not by reading what it is (ItemSchemas.md §11 q30). The
+# words are this tool's own for the reason SAID_BY_SPELL's are - the stock
+# potion's real description lives in the base game's data, which a conversion is
+# not given - and each is said plainly, so an author can change it on the form
+# like any other description. A thing the author described keeps the author's
+# words: this is written only where the definition has none.
+LOOK_BY_SPELL = {
+    66: "A cloudy green draught.",               # Cure_Light_Wounds
+    69: "A clear blue draught.",                 # Cure_Moderate_Wounds
+    139: "A golden draught, warm to the touch.",  # Heal
+    330: "A foaming mug of dark ale.",           # Special_Alcohol_Beer
+}
+
+
 # Where a wearable thing is worn, by the number the source gives its base item
 # (NWN's baseitems.2da), in the ten words ItemSchemas.md §5 states for
 # aspects.equip.slot.
@@ -713,33 +811,38 @@ def _equip_from_the_source(base_item, properties, report, identifier):
 
 
 def _cast_from_the_source(properties, report, identifier):
-    """What the source's property list says a use of the thing does, and says.
+    """What the source's property list says a use of the thing does and says,
+    and what the thing looks like.
 
     A potion's whole magic is one Cast Spell entry, whose Subtype names the spell
-    (HEALING_BY_SPELL's amounts, SAID_BY_SPELL's words). Returns
-    {"success": the words, "effect": the uses[].effect record or None}, or None
-    where the source states no spell on the thing. A spell neither table has a
-    reading for is named in the run's report rather than guessed at, the rule
-    _equip_from_the_source states for its own property.
+    (HEALING_BY_SPELL's amounts, SAID_BY_SPELL's words, LOOK_BY_SPELL's look).
+    Returns {"success": the words, "look": what it looks like, "effect": the
+    uses[].effect record or None}, or None where the source states no spell on
+    the thing. A spell none of the tables has a reading for is named in the
+    run's report rather than guessed at, the rule _equip_from_the_source states
+    for its own property.
 
     The effect is the shape ItemSchemas.md §4 states for one: the capability the
     use moves and how much. Health is the only one the play resolves
     (Game._apply_use), so it is the only one this reads. The words are the use's
     success message - this tool's own, since the source states none (see
     SAID_BY_SPELL) - and are carried even where the effect is not, so a potion
-    the play cannot work out still tells a player what it tasted like.
+    the play cannot work out still tells a player what it tasted like. The look
+    is the thing's description and says nothing about the effect.
     """
     cast = None
     for one in properties or []:
         if one.get("name") != CAST_SPELL_PROPERTY:
             continue
-        amount = HEALING_BY_SPELL.get(one.get("subtype"))
-        words = SAID_BY_SPELL.get(one.get("subtype"))
-        if amount is None and words is None:
+        subtype = one.get("subtype")
+        amount = HEALING_BY_SPELL.get(subtype)
+        words = SAID_BY_SPELL.get(subtype)
+        look = LOOK_BY_SPELL.get(subtype)
+        if amount is None and words is None and look is None:
             report["properties_not_read"].add(
                 "%s (property %s)" % (identifier, one["name"]))
             continue
-        cast = {"success": words, "effect": None}
+        cast = {"success": words, "look": look, "effect": None}
         if amount is not None:
             cast["effect"] = {"stats": ["Health"], "amount": dict(amount)}
     return cast
@@ -3304,6 +3407,12 @@ def _catalogue(blueprints, contents, report):
             described["success"] = {"default": cast["success"]}
             target["description"] = described
             report["words_carried"].add(identifier)
+        if cast.get("look") and not definition.get("description"):
+            # The thing's own words, and only where the author wrote none: what
+            # a potion looks like, never what it does, so the drinking is where
+            # a player learns the effect (LOOK_BY_SPELL).
+            definition["description"] = {"default": cast["look"]}
+            report["looks_carried"].add(identifier)
 
     # The words the script behind a use would have said, where the scene says
     # them plainly enough that this tool can (WORDS). Most uses have none.
@@ -4196,12 +4305,13 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # for the place of, and every property number it has no reading for.
         "equip_from_the_source": set(), "equip_two_ways": set(),
         "no_word_for_where_it_is_worn": set(), "properties_not_read": set(),
-        # And what a use of a thing does, and says, read off the same lists (see
-        # _cast_from_the_source): the definitions given words (the success
-        # message), the definitions given an effect, the things placed more than
-        # once whose spells disagree, and the things that cast but state no one
-        # use to put either on.
-        "words_carried": set(), "healing_carried": set(),
+        # And what a use of a thing does, says and looks like, read off the same
+        # lists (see _cast_from_the_source): the definitions given words (the
+        # success message), the definitions given a look (the description), the
+        # definitions given an effect, the things placed more than once whose
+        # spells disagree, and the things that cast but state no one use to put
+        # any of it on.
+        "words_carried": set(), "looks_carried": set(), "healing_carried": set(),
         "casts_two_ways": set(), "casts_with_no_use": set(),
         # What a bash would take off a placed thing, where the area stated it
         # (see _catalogue): the definitions written with `aspects.breakable`, and
@@ -6201,6 +6311,10 @@ def main(argv=None):
         print("      what drinking it feels like is this tool's own words (SAID_BY_SPELL), "
               "the source's line being the base game's; the words are the use's success "
               "message, so a player reads them when the use comes off, not before")
+    if report["looks_carried"]:
+        print("      and what each looks like, said on the definition and never the "
+              "effect, so the drinking is where a player learns what it does "
+              "(LOOK_BY_SPELL): %s" % ", ".join(sorted(report["looks_carried"])))
     if report["healing_carried"]:
         print("      the healing ones also carry what they heal, in percentile points of "
               "Health, the one effect this play resolves (HEALING_BY_SPELL, "

@@ -728,8 +728,9 @@ func _run() -> void:
 	# (nwn_to_module.py, WORDS) - as the thing's own words, since that script has
 	# nothing else in it here: the definition's description, which is what a room
 	# offers a player looking at the tracks, and no verb beside it
-	# (READ_AS_WORDS). Every other converted use is wordless, and the game answers
-	# it in its own voice (Game.NOTHING_YET).
+	# (READ_AS_WORDS). The two uses probed here are wordless, and the game answers
+	# them in its own voice (Game.NOTHING_YET); the converted uses that do carry
+	# words are a potion's drink, said as its success message (SAID_BY_SPELL).
 	var items = _item_index(definitions)
 	_check(ModuleText.examine_text("tracks", items) == \
 			"The tracks are fresh, and small: a dog's, and a rope has dragged beside them. They run between here and the camp." \
@@ -762,15 +763,20 @@ func _run() -> void:
 			and str(in_bath_offered.get("nw_it_mneck001")) == str(["examine"]),
 		"the ring and the necklace in the bath chest are described by the converter, so they are offered to look at where they lie")
 	_check(str(in_jail_offered.get("nw_it_mbracer007")) == str(["examine"]) \
-			and str(in_jail_offered.get("nw_it_mpotion021")) == str(["drink"]) \
+			and str(in_jail_offered.get("nw_it_mpotion021")) == str(["examine", "drink"]) \
 			and in_jail_offered.size() == 3,
-		"and the bracers in the jail chest are looked at, the two potions beside them asked for by the kind of thing they are, and the three gems left prose")
+		"and the bracers in the jail chest are looked at, the potions beside them looked at and drunk - what each looks like being the converter's own line about the bottle, never its effect (LOOK_BY_SPELL) - and the three gems left prose")
 	_check(ModuleText.examine_text("nw_it_mring001", items) \
 			== "A plain silver band, worn thin on the inside where a hand has turned it. It was made to turn a blow aside." \
 			and ModuleText.examine_text("nw_it_mbracer007", items) \
 			== "Two stiff leather bracers, tooled with a pattern worn nearly smooth. They were made to catch a blade." \
 			and ModuleText.examine_text("nw_it_gem006", items) == "",
 		"the words being the converter's own, written in the module's voice, and a thing it has none for being left as prose")
+	_check(ModuleText.examine_text("nw_it_mpotion021", items) == "A foaming mug of dark ale." \
+			and ModuleText.examine_text("nw_it_mpotion012", items) == "A golden draught, warm to the touch." \
+			and ModuleText.use_text("nw_it_mpotion021", "drink", items) == "You feel woozy." \
+			and ModuleText.use_text("nw_it_mpotion012", "drink", items) == "You feel whole again.",
+		"a potion's bottle and its drinking line being the converter's own words too - so a player can tell the potions apart by looking, and learns what each does only by drinking it (LOOK_BY_SPELL, SAID_BY_SPELL)")
 
 	# -- the dog: what a conversation's own scripts leave in the document
 	#

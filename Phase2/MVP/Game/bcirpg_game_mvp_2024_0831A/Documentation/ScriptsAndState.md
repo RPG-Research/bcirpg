@@ -1652,9 +1652,12 @@ potions carry Health at 10, 19 and 100 points (Cure Light Wounds, Cure Moderate 
 drinking it feels like when the use comes off — `You feel healthier.`, `You feel much better.`
 or `You feel whole again.` — in the converter's own words, because the source states none: its
 impact scripts play the base game's line and no more (`SAID_BY_SPELL`, `ItemSchemas.md` §11 q30).
-The message is said on use only; what a potion is stays its name, which here is the source's
-`a potion` for all four. The fourth potion is a beer, whose effect lowers Intelligence for a
-while. The play keeps `IN` — one of its thirteen capabilities — but applies no effect but Health
+The message is said on use only. What a potion is stays its look: the converter writes each one a
+line about the bottle and never its effect (`LOOK_BY_SPELL` — a cloudy green draught, a clear
+blue one, a golden one warm to the touch, a foaming mug of dark ale), so a player learns what a
+potion does by drinking it. The name is the source's `a potion` for all four. The fourth potion
+is a beer, whose effect lowers Intelligence for a while. The play keeps `IN` — one of its
+thirteen capabilities — but applies no effect but Health
 (`Game._apply_use`), and measures no time at all, so even an applied decrease would have no
 moment to be undone: nothing today knows how or when to restore it (`ItemSchemas.md` §11 q29).
 So the beer is drunk, says `You feel woozy.`, and nothing changes but the bottle being gone.

@@ -1659,6 +1659,9 @@
             }
           }
         ],
+        "description": {
+          "default": "A cloudy green draught."
+        },
         "name": {
           "default": "a potion"
         }
@@ -1692,6 +1695,9 @@
             }
           }
         ],
+        "description": {
+          "default": "A clear blue draught."
+        },
         "name": {
           "default": "a potion"
         }
@@ -1762,6 +1768,9 @@
             }
           }
         ],
+        "description": {
+          "default": "A foaming mug of dark ale."
+        },
         "name": {
           "default": "a potion"
         }
@@ -1795,6 +1804,9 @@
             }
           }
         ],
+        "description": {
+          "default": "A golden draught, warm to the touch."
+        },
         "name": {
           "default": "a potion"
         }
