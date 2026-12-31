@@ -144,7 +144,7 @@ func _build_form() -> void:
 	_add_field(carried_column, "Quantity", "How many:", "")
 	#The Remove button and the button that adds a use are the scene's own
 	#	connections: the first is handed back to the screen that removes the panel
-	#	(CharacterEditor._wire_item), the way a capacity's is (_wire_capacity), and
+	#	(CharacterEditor._wire_item), the way a capability's is (_wire_capability), and
 	#	the second is this panel's own.
 	_box("ItemName").connect("text_changed", self, "_on_name_typed")
 	_box("Defense").connect("text_changed", self, "_on_defense_typed")

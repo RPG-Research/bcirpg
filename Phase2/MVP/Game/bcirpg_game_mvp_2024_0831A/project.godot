@@ -20,9 +20,9 @@ _global_script_classes=[ {
 "path": "res://globalScripts/Convert_BFRPG.gd"
 }, {
 "base": "PanelContainer",
-"class": "Capacity",
+"class": "Capability",
 "language": "GDScript",
-"path": "res://UserInterface/Capacity.gd"
+"path": "res://UserInterface/Capability.gd"
 }, {
 "base": "Reference",
 "class": "Char_Capability",
@@ -102,7 +102,7 @@ _global_script_classes=[ {
 _global_script_class_icons={
 "AbilityChecks": "",
 "BFRPG_Converter": "",
-"Capacity": "",
+"Capability": "",
 "Char_Capability": "",
 "Character_Roller": "",
 "CheckResult": "",

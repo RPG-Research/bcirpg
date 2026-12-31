@@ -7,7 +7,7 @@ the rules it states are the ones the screens are checked against
 `game_options_test.gd`, `character_picker_test.gd`).
 
 **Status:** implemented. The editor's own redesign — rows as label-and-field pairs, and buttons
-for adding a character or a capacity — is not part of this.
+for adding a character or a capability — is not part of this.
 
 ## The menu
 

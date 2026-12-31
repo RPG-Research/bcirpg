@@ -3,7 +3,7 @@
 [ext_resource path="res://UserInterface/Locale.gd" type="Script" id=1]
 [ext_resource path="res://UserInterface/But_RemCap.gd" type="Script" id=2]
 
-[node name="Capacity" type="PanelContainer"]
+[node name="Capability" type="PanelContainer"]
 margin_right = 250.001
 margin_bottom = 200.0
 rect_min_size = Vector2( 250, 200 )
@@ -35,12 +35,12 @@ margin_bottom = 20.0
 size_flags_horizontal = 3
 size_flags_vertical = 4
 autowrap = true
-text = "Added Capacity"
+text = "Added Capability"
 
 [node name="But_RemCap" type="Button" parent="MarginContainer/Rows/Head"]
 margin_right = 236.0
 margin_bottom = 20.0
-text = "Remove Capacity"
+text = "Remove Capability"
 script = ExtResource( 2 )
 
 [node name="L_CapName" type="Label" parent="MarginContainer/Rows"]

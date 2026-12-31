@@ -34,7 +34,7 @@ var character = null
 #	screen with no path back belongs.
 const MENU_SCENE = "res://Screens/MenuScreen.tscn"
 
-const Perc_Cap = preload("res://UserInterface/Capacity.tscn")
+const Perc_Cap = preload("res://UserInterface/Capability.tscn")
 const Cap_New_Button = preload("res://UserInterface/Option.tscn")
 const Perc_Item = preload("res://UserInterface/ItemPanel.tscn")
 const Item_New_Button = preload("res://UserInterface/Option.tscn")
@@ -56,16 +56,16 @@ onready var roller = Roller_Source.new()
 #	shows the number its dice came to instead of the dice.
 const NOT_ROLLED = -1
 
-#What a capacity panel and a thing's panel are made of, under the panel itself:
+#What a capability panel and a thing's panel are made of, under the panel itself:
 #	the head row that opens and closes it (the button, the words naming what it
 #	holds, and the panel's own controls), and the button under the fields that
-#	closes it again (UserInterface/Capacity.tscn, UserInterface/ItemPanel.tscn).
+#	closes it again (UserInterface/Capability.tscn, UserInterface/ItemPanel.tscn).
 #	Both panels are drawn to this shape, so one reading of it serves both.
 const PANEL_HEAD = "MarginContainer/Rows/Head"
 const PANEL_OPEN = "MarginContainer/Rows/Head/But_Open"
 const PANEL_KEY = "MarginContainer/Rows/Head/PanelKey"
 const PANEL_OPEN_END = "MarginContainer/Rows/But_OpenEnd"
-#Where a panel's own name is written: a capacity's row, or a thing's
+#Where a panel's own name is written: a capability's row, or a thing's
 #	(ItemPanel._build_form). What a panel with no name of its own is shown by is
 #	the words its own scene draws on the panel's row, kept when the panel is
 #	wired (_wire_panel).
@@ -76,7 +76,7 @@ const ITEM_NAME = "ItemName"
 #one, else the player's setting. The picker changes it.
 var editor_system = ""
 
-#The "Add New Capacity" button, so a capacity made later lands where it belongs
+#The "Add New Capability" button, so a capability made later lands where it belongs
 var add_cap_button = null
 
 #The "Add New Item" button, so a thing made later lands where it belongs
@@ -260,8 +260,8 @@ func _populate_output_character_format():
 			#sheet is read, so it is not a row the player edits
 			if str(pc_cap.Game_Name) == "NA":
 				continue
-			if _is_capacity(pc_cap):
-				_add_capacity_panel(pc_cap)
+			if _is_capability(pc_cap):
+				_add_capability_panel(pc_cap)
 			else:
 				_add_ability_row(_row_label(pc_cap), _row_value(pc_cap),
 					_row_notation(pc_cap))
@@ -372,14 +372,14 @@ func _row_notation(pc_cap) -> String:
 	return notation
 
 
-#FUNCTION: Is this capability one a capacity panel holds?
+#FUNCTION: Is this capability one a capability panel holds?
 #Params: the capability
 #Returns: true when it carries a field only a panel writes
 #Notes: A row writes none of these and the panel writes all of them, starting
 #	with a duration the template leaves at -1. `score`, `modifier`, `defend` and
 #	`attack` are ordinary capability fields that play reads, so they do not
 #	decide this: a character's ability with a modifier is still a row.
-func _is_capacity(pc_cap) -> bool:
+func _is_capability(pc_cap) -> bool:
 	return pc_cap.recharge || pc_cap.reload || pc_cap.use_range != 0 || \
 		pc_cap.duration != -1 || pc_cap.impact_amount != 0 || \
 		pc_cap.uses_max != 0 || pc_cap.uses_current != 0 || \
@@ -636,12 +636,12 @@ func _set_row_value(key: String, value: String) -> bool:
 	return false
 
 
-#FUNCTION: Add one capacity panel, filled in
+#FUNCTION: Add one capability panel, filled in
 #Params: the capability it describes
 #Returns: Nothing; all work done in function
-#Notes: The same panel "Add New Capacity" makes, so a character's capacities come
+#Notes: The same panel "Add New Capability" makes, so a character's capabilities come
 #	back the way they went in.
-func _add_capacity_panel(pc_cap) -> void:
+func _add_capability_panel(pc_cap) -> void:
 	var rows = "MarginContainer/Rows/"
 	var panel = Perc_Cap.instance()
 	$ScrollContainer/VBoxContainer.add_child(panel)
@@ -658,13 +658,13 @@ func _add_capacity_panel(pc_cap) -> void:
 	panel.get_node(rows + "Recharge").pressed = pc_cap.recharge
 	panel.get_node(rows + "Reload").pressed = pc_cap.reload
 	panel.get_node(rows + "Modifier").text = str(pc_cap.modifier)
-	_wire_capacity(panel)
+	_wire_capability(panel)
 
 
-#FUNCTION: Connect a capacity's Remove button to this screen
-#Params: the capacity panel, and whether it is shown open
+#FUNCTION: Connect a capability's Remove button to this screen
+#Params: the capability panel, and whether it is shown open
 #Returns: Nothing; all work done in function
-func _wire_capacity(panel, open: bool = false) -> void:
+func _wire_capability(panel, open: bool = false) -> void:
 	var remove_button = panel.get_node("MarginContainer/Rows/Head/But_RemCap")
 	remove_button.cap_setting = panel
 	remove_button.connect("rem_cap_pressed", self, "_on_rem_cap_pressed")
@@ -719,7 +719,7 @@ func _on_open_pressed(panel) -> void:
 #	panels when it is saved (_read_sheet_into_character, _read_items_into_character),
 #	so a panel the author never opened is written exactly as it came in. A shut
 #	panel is one press of Tab, which is the point of it - a character with nine
-#	capacities is nine rows to walk past rather than a hundred fields - and the
+#	capabilities is nine rows to walk past rather than a hundred fields - and the
 #	room it takes is the room of the row it is shut to (_wire_panel).
 func _panel_open(panel, on: bool) -> void:
 	panel.set_meta("open", on)
@@ -836,7 +836,7 @@ func _save_character_document() -> void:
 #	are written in a system's notation or are not a value of this system's
 #Returns: Nothing; all work done in function
 #Notes: One pass over the rows: a labelled row is a capability the label names, a
-#	capacity panel is a capability with a panel's own fields. A percentile sheet
+#	capability panel is a capability with a panel's own fields. A percentile sheet
 #	is read straight into the backend values it is kept as; a system sheet is read
 #	in its own notation and converted by GSP.char_sheet_converter, which is how a
 #	document another table wrote becomes backend values too. Either way the
@@ -869,11 +869,11 @@ func _read_sheet_into_character(pools: Dictionary = {}) -> void:
 			#A thing the character carries: read with the other things, below
 			continue
 		if child_box.get_class() == "PanelContainer":
-			character.player_capabilities.append(_read_capacity(child_box))
+			character.player_capabilities.append(_read_capability(child_box))
 			continue
 		#A row is read by what it is, not by the words it shows: its label carries
 		#	the id and its value box holds the value. Anything else in the sheet --
-		#	the button that adds a capacity, the heading over the items -- is
+		#	the button that adds a capability, the heading over the items -- is
 		#	neither and is passed over.
 		var row_value = child_box.get_node_or_null("Row_Value")
 		var key = _row_key_of(child_box)
@@ -1027,18 +1027,18 @@ func _capability_named(cap_name: String):
 	return null
 
 
-#FUNCTION: Read one capacity panel
+#FUNCTION: Read one capability panel
 #Params: the panel the player filled in
 #Returns: the capability it describes
 #Notes: A percentile panel's score is the backend value itself; a system panel's
 #	score is written in that system's notation, and the conversion fills the
 #	backend in (Game_toDisplay = false keeps it out of the sheet's own output).
-func _read_capacity(panel):
+func _read_capability(panel):
 	var pc_cap = character.Capability_Source.new()
 	for cap_item in panel.get_node("MarginContainer/Rows").get_children():
-		#The panel's own furniture, which says nothing a capacity is: a Label is
+		#The panel's own furniture, which says nothing a capability is: a Label is
 		#	a word beside a box, and the head row and the button that shuts the
-		#	panel are the panel's rather than the capacity's. Read while the panel
+		#	panel are the panel's rather than the capability's. Read while the panel
 		#	is shut as well as while it is open: what a panel holds is read off it
 		#	whether or not the author had it on the screen.
 		if cap_item.get_class() == "Label" || cap_item.get_name() == "Head" \
@@ -1138,8 +1138,8 @@ func _save_data_to_csv() -> void:
 #FUNCTION helper rem cap pressed
 #Params: the parent node of the remove button being pressed
 #Returns: Nothing; all work done in function
-#Notes: Connecting to a capacity's internal button signal, this function's goal is
-#	to remove the capacity on the button pressed from the character sheet.
+#Notes: Connecting to a capability's internal button signal, this function's goal is
+#	to remove the capability on the button pressed from the character sheet.
 func _on_rem_cap_pressed(cap_par: Node) -> void:
 	$ScrollContainer/VBoxContainer.remove_child(cap_par)
 	cap_par.queue_free()
@@ -1149,15 +1149,15 @@ func _on_rem_cap_pressed(cap_par: Node) -> void:
 #FUNCTION helper add cap pressed
 #Params: NA, this is currently un-used. Retained to salvage the options button
 #Returns: Nothing; all work done in function
-#Notes: Adds a new capacity at the bottom of the character sheet, saving the parent node
-#	so it can be removed regardless of order. It is shown open, where a capacity
+#Notes: Adds a new capability at the bottom of the character sheet, saving the parent node
+#	so it can be removed regardless of order. It is shown open, where a capability
 #	read in from a document is shown shut: a panel the author has just asked for
 #	is a panel they have asked to fill in.
 func _on_new_cap_pressed(NA: String) -> void:
 	var new_cap = Perc_Cap.instance()
 	$ScrollContainer/VBoxContainer.add_child(new_cap)
-	_wire_capacity(new_cap, true)
-	#Capacities are made where the button that makes them is
+	_wire_capability(new_cap, true)
+	#Capabilities are made where the button that makes them is
 	if add_cap_button != null:
 		$ScrollContainer/VBoxContainer.move_child(new_cap, add_cap_button.get_index())
 	#A new panel brings new controls into the sheet, so the focus chain is remade
@@ -1178,7 +1178,7 @@ func _on_rem_item_pressed(item_par: Node) -> void:
 
 
 #FUNCTION helper add item pressed
-#Params: NA, as the button that makes a capacity (see _on_new_cap_pressed)
+#Params: NA, as the button that makes a capability (see _on_new_cap_pressed)
 #Returns: Nothing; all work done in function
 #Notes: A new thing is a blank one: no name, no aspect and no use, because a
 #	thing the author has to fill in is a thing they get to say. It is read by
@@ -1197,14 +1197,14 @@ func _on_new_item_pressed(NA: String) -> void:
 
 
 func _add_capability_button() -> void:
-	#Add a button to add new capacities at the bottom:
+	#Add a button to add new capabilities at the bottom:
 	var add_cap_but = Cap_New_Button.instance()
 	#The words, not the text: this row is an Option, and an Option draws its words
 	#	on the Label inside it and leaves the button's own text empty
 	#	(UserInterface/Option.gd) - so a button whose text is set instead draws
 	#	those words over the scene's own "Option # " and the row reads as two
 	#	labels on one another.
-	add_cap_but.set_words("Add New Capacity")
+	add_cap_but.set_words("Add New Capability")
 	add_cap_but.destinationLabel = "NA"
 	$ScrollContainer/VBoxContainer.add_child(add_cap_but)
 	add_cap_but.connect("option_pressed", self, "_on_new_cap_pressed")
@@ -1228,7 +1228,7 @@ func _add_items_heading() -> void:
 #FUNCTION: Add the button that makes a new thing
 #Params: None
 #Returns: Nothing; all work done in function
-#Notes: Built the way the button that adds a capacity is (see _add_capability_button
+#Notes: Built the way the button that adds a capability is (see _add_capability_button
 #	for why these rows are Options and why the words are set rather than typed).
 func _add_item_button() -> void:
 	var add_item_but = Item_New_Button.instance()
@@ -1255,7 +1255,7 @@ func _add_item_panel(record: Dictionary, open: bool = false) -> void:
 #FUNCTION: Connect a thing's Remove button to this screen
 #Params: the item panel, and whether it is shown open
 #Returns: Nothing; all work done in function
-#Notes: The capacity panel's own wiring, one panel over (_wire_capacity): the
+#Notes: The capability panel's own wiring, one panel over (_wire_capability): the
 #	button hands back the panel it belongs to, so the screen is told which thing
 #	to take off rather than having to find it. The panel's own head is wired the
 #	same way again (_wire_panel), so both panels are opened and closed alike.
@@ -1289,7 +1289,7 @@ func _read_items_into_character() -> void:
 #Params: None
 #Returns: the panels, in the order they are shown
 #Notes: An item panel is asked for by what it is - it reads a record back - and
-#	not by what it is made of: the capacity panel beside it is a PanelContainer
+#	not by what it is made of: the capability panel beside it is a PanelContainer
 #	too, and the one that holds a thing is the one that answers for it.
 func _item_panels() -> Array:
 	var panels = []
@@ -1318,7 +1318,7 @@ func _free_id(base: String, taken: Dictionary) -> String:
 #	controls, then back to the first button
 #Notes: Every control on this screen that takes focus, in a closed cycle: the
 #	button that rolls a character, the file buttons under it, then every row and
-#	every capacity panel of the sheet, then round to the roll again. This screen
+#	every capability panel of the sheet, then round to the roll again. This screen
 #	is played with two keys (Tab and Enter), so nothing in it may be reachable
 #	only by mouse, and a player who rolls a character they do not like is one
 #	press from rolling another. It is wired as a chain by hand rather than left

@@ -293,7 +293,7 @@ func _run() -> void:
 	for i in range(scores.size()):
 		_set_value(scores[i], str((i + 1) * 10))
 		expected[scores[i]] = str((i + 1) * 10)
-	#A capacity is a panel rather than a row, and keeps its own fields.
+	#A capability is a panel rather than a row, and keeps its own fields.
 	editor._on_new_cap_pressed("NA")
 	var panel = _panel_named("")
 	var rows = "MarginContainer/Rows/"
@@ -332,7 +332,7 @@ func _run() -> void:
 		_says_for("HEALTH") == "HEALTH",
 		"a value the sheet derives is no ability of the system's, so no rule generates it")
 	panel = _panel_named("FIREBALL")
-	_check(panel != null, "the capacity comes back as a panel, not as a row")
+	_check(panel != null, "the capability comes back as a panel, not as a row")
 	if panel != null:
 		_check(panel.get_node(rows + "Score").text == "55" and
 			panel.get_node(rows + "Uses_Max").text == "3" and
@@ -348,19 +348,19 @@ func _run() -> void:
 			panel.get_node(rows + "Impact_Target").text == "one target",
 			"and its range, duration and impact")
 	#Rolling a character that was opened rolls the whole sheet again, and what the
-	#	character carries is the character's: the sheet is rebuilt, so a capacity
+	#	character carries is the character's: the sheet is rebuilt, so a capability
 	#	has to come back as the panel it went in as.
 	_roll_character()
 	_check(_panel_named("FIREBALL") != null and _value_for("SD") != "140",
-		"rolling an opened character rolls its sheet again and keeps its capacities")
-	#The row that adds a capacity is an Option, and an Option draws its words on
+		"rolling an opened character rolls its sheet again and keeps its capabilities")
+	#The row that adds a capability is an Option, and an Option draws its words on
 	#	the Label inside it and leaves the button's own text empty
 	#	(UserInterface/Option.gd): written on the button instead, the words and the
 	#	scene's own "Option # " are drawn on one another.
 	var add_cap = editor.add_cap_button
-	_check(add_cap != null and add_cap.words() == "Add New Capacity" and
+	_check(add_cap != null and add_cap.words() == "Add New Capability" and
 			add_cap.text == "",
-		"the row that adds a capacity says its words on its own label, not on the button")
+		"the row that adds a capability says its words on its own label, not on the button")
 
 	#A document somebody else wrote: the sheet it describes is a row per
 	#capability, and only a capability that carries a use's fields is a panel.
@@ -663,7 +663,7 @@ func _run() -> void:
 		"Tab still reaches every control of the screen with a thing's own on it")
 
 	#A panel is a form the author opens, not a hundred fields to walk through: a
-	#	character who came in with a capacity and a thing opens as two rows, and
+	#	character who came in with a capability and a thing opens as two rows, and
 	#	the fields of each are reached only by opening it. This screen is played
 	#	with two keys, so a form nobody wants is a form nobody has to walk.
 	yield(_new_character(), "completed")
@@ -674,7 +674,7 @@ func _run() -> void:
 	panel = _panel_named("GREAT SWORD")
 	thing = _item_panels().back()
 	_check(panel != null and thing != null,
-		"a character opened with a capacity and a thing shows a panel for each")
+		"a character opened with a capability and a thing shows a panel for each")
 	_check(panel != null and thing != null and _shut(panel) and _shut(thing),
 		"and both come up shut, which is one press of Tab each and nothing more")
 	_check(_panel_row(panel) == "Great Sword" and _panel_row(thing) == "Unnamed Item" and
@@ -1227,8 +1227,8 @@ func _tab_walks_the_screen() -> bool:
 	return true
 
 
-#The first capacity panel whose name matches, upper case; "" matches a new one.
-#	A capacity panel is asked for by the name it carries: the panel that holds a
+#The first capability panel whose name matches, upper case; "" matches a new one.
+#	A capability panel is asked for by the name it carries: the panel that holds a
 #	thing the character carries is a PanelContainer too, and is not one of these
 #	(_item_panels).
 func _panel_named(cap_name: String):

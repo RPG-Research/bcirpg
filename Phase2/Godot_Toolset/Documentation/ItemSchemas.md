@@ -975,7 +975,7 @@ TempFolderForDatabases/player.db` (`Actor(..., items INTEGER, gold INTEGER)` —
 archived sandbox) and `_toArchive/ImportCharacter_Legacy.gd`, which once had
 `pSingleton.weapon` and `pSingleton.armor` fields. An imported item is still flattened into a
 capability with its score baked into the sheet: carrying a thing and being one are two different
-models, and only the first is implemented. `Capacity.tscn` is the form that creates such a
+models, and only the first is implemented. `Capability.tscn` is the form that creates such a
 capability by hand.
 
 ## 13. What the runtime reads today
