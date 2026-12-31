@@ -425,6 +425,14 @@ func _run() -> void:
 	#	because an aspect's presence is a fact of its own -- a weapon with no
 	#	attack modifier is still a weapon -- and a switch that is off is shown
 	#	faint rather than left looking live.
+	#Worn is a fact about a thing that can be worn, so the switch over the equip
+	#	aspect decides the carried column's "Worn now?" as it decides the slot and
+	#	the defence - the word on it is the toolset's own (ItemSchemas.md §3), so
+	#	an author meets one word for one question in either form.
+	_check(_boxed(thing, "EquipBox").text == "Equippable?",
+		"the switch over the equip aspect asks what the thing can do, in the toolset's own word")
+	_check(_boxed(thing, "EquippedBox").get_parent().modulate.a < 1.0,
+		"and a thing that cannot be worn is not worn now: that box is faint with the slot and the defence")
 	_boxed(thing, "EquipSlot").text = "hand"
 	_boxed(thing, "Defense").text = "3"
 	_boxed(thing, "DamageMod").text = "2"
@@ -434,6 +442,7 @@ func _run() -> void:
 	_boxed(thing, "WeaponBox").pressed = true
 	_boxed(thing, "EquippedBox").pressed = true
 	_check(_boxed(thing, "Defense").get_parent().modulate.a == 1.0 and
+		_boxed(thing, "EquippedBox").get_parent().modulate.a == 1.0 and
 		_boxed(thing, "Slots").get_parent().modulate.a < 1.0,
 		"the field of an aspect the thing has is live, and one it has not is faint")
 	#A thing may be asked several things, so a use is a row of its own
@@ -516,6 +525,25 @@ func _run() -> void:
 	var again = CharacterDocument.load_path(carried_path)
 	_check(again.ok and JSON.print(again.doc.get("inventory")) == JSON.print(kept_items),
 		"and saving what was opened writes the same thing, so a round trip changes nothing")
+
+	#Worn is a fact about a thing that can be worn, so the box under the switch is
+	#	written only while the switch is on: a thing nothing can put on is written
+	#	unworn, whatever the carried column says. The play asks the same question of
+	#	the same two records (ItemProjection), so the form cannot state a thing the
+	#	game will not do.
+	_boxed(thing, "EquipBox").pressed = false
+	_boxed(thing, "EquippedBox").pressed = true
+	editor._on_Save_Button_pressed()
+	var unwearable = CharacterDocument.load_path(carried_path)
+	var unwearable_items = unwearable.doc.get("inventory")
+	var unwearable_thing = {}
+	if typeof(unwearable_items) == TYPE_ARRAY and unwearable_items.size() == 1:
+		unwearable_thing = unwearable_items[0]
+	var unwearable_aspects = _under_at(unwearable_thing, ["snapshot", "aspects"])
+	_check(unwearable.ok and not unwearable_thing.has("equipped") and
+		typeof(unwearable_aspects) == TYPE_DICTIONARY and
+		not unwearable_aspects.has("equip") and unwearable_aspects.has("weapon"),
+		"a thing the author says cannot be worn is written unworn, with the weapon it still is")
 
 	#A thing the character picked up in play is read by the id its module gave it,
 	#	and the panel keeps that: the id is what a use asks after, and only a thing

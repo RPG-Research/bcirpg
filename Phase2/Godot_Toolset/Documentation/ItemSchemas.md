@@ -921,7 +921,9 @@ From the current MVP (`Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A`):
   of a stack, an effect on a stat this play-through keeps nothing of — is said rather than
   pretended (#128's tail, #126).
 - **The projection.** `gamePlay/ItemProjection.gd` is §5's fifth layer in code: the
-  capabilities a *worn* thing is worth, derived on demand and written nowhere. A `weapon` aspect
+  capabilities a *worn* thing is worth — worn in a place on the body, which is what `equip` names,
+  so a definition with no `equip` aspect is a thing nothing can put on and projects nothing however
+  its record reads — derived on demand and written nowhere. A `weapon` aspect
   projects a capability carrying `attack` (the character supplies its `score`, from the
   definition's `skill_gate.skill`; `weapon.damage_modifier` is its `modifier`) and an `equip`
   aspect one carrying `defend`, named `<id>_defense`. `PcConflictStats` reads the sheet **and**

@@ -15,8 +15,13 @@
 #	because one number cannot be both a bash accuracy and a defence contribution;
 #	§5 names the second with a suffix, so a small shield is `small_shield` and
 #	`small_shield_defense`.
-#	Only a thing that is worn projects: `equipped` is the instance's flag and the
-#	whole of the question (Game._equip).
+#	Only a thing that is worn and can be worn projects. The two halves are the two
+#	records: `equip` names the place on the body the definition gives the kind,
+#	and `equipped` is the instance's flag saying this copy is in it
+#	(Game._can_equip, Game._equip). A definition with no place to be worn in is a
+#	thing nothing can put on, so a record that says it is worn anyway - written by
+#	hand, or by a form that let the two disagree - projects nothing: a kind says
+#	what can be done with it, and one copy cannot state what its kind cannot.
 #	The numbers a definition writes are read for the backend the author entered
 #	(§6). The damage and defence scales are not decided yet (#122), so a level
 #	with no backend contributes nothing rather than whatever int() makes of the
@@ -61,13 +66,19 @@ static func project(definition: Dictionary, record: Dictionary, character) -> Ar
 	var aspects = definition.get("aspects")
 	if typeof(aspects) != TYPE_DICTIONARY:
 		return caps
+	#Worn is a place on the body, and `equip` is what names it: a thing with no
+	#	place to be worn in is a thing nothing can put on (Game._can_equip), so a
+	#	record that says it is worn projects nothing. Asked here and not left to
+	#	whoever wrote the record, because a save and a hand-edited file both
+	#	reach this without passing a form.
+	var equip = aspects.get("equip")
+	if typeof(equip) != TYPE_DICTIONARY:
+		return caps
 	var definition_id = str(definition.get("id", ""))
 	var weapon = aspects.get("weapon")
 	if typeof(weapon) == TYPE_DICTIONARY:
 		caps.append(_weapon_capability(definition_id, definition, weapon, character))
-	var equip = aspects.get("equip")
-	if typeof(equip) == TYPE_DICTIONARY:
-		caps.append(_defense_capability(definition_id, equip))
+	caps.append(_defense_capability(definition_id, equip))
 	return caps
 
 

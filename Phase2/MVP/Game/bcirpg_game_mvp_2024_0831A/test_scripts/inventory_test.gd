@@ -44,6 +44,7 @@ const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
 const CharacterTemplate = preload("res://globalScripts/playerCharacterTemplate.gd")
 const Capability = preload("res://globalScripts/Char_Capability.gd")
 const PcConflictStats = preload("res://gamePlay/conflict/PcConflictStats.gd")
+const ItemProjection = preload("res://gamePlay/ItemProjection.gd")
 
 const DIR = "user://inventory_test"
 const MODULE_PATH = DIR + "/Inventory_Test.json"
@@ -415,6 +416,26 @@ func _run() -> void:
 		"its defence tally being the character's Agility plus the shield's own number")
 	_check(worn.attack_percent() == ST + SHIELD_ATTACK + ME,
 		"and its attack tally the character's Strength plus what is held: the shield's own adjustment and the blade's score, which is the character's own skill at it")
+	#A thing worn that cannot be worn is not worn: `equip` is what says the kind has
+	#	a place on the body, so a record that says this copy is in one anyway - a
+	#	file written by hand, or one saved before the form asked the two together -
+	#	is worth nothing to a fight. Play cannot reach this state (Equip is offered
+	#	only where the aspect is, Game._holder_verbs), which is why it is asked of
+	#	the projection itself rather than by pressing anything.
+	var loose_blade = {"id": "loose_blade", "name": {"default": "a loose blade"},
+		"aspects": {"weapon": {"damage_modifier": SHIELD_ATTACK}}}
+	_check(ItemProjection.project(loose_blade, {"equipped": true}, game.pSingleton.pc).empty(),
+		"a weapon with no place to be worn in projects nothing, however its record reads")
+	_check(ItemProjection.project(loose_blade, {}, game.pSingleton.pc).empty(),
+		"and one that is not worn projects nothing either")
+	var held_blade = {"id": "held_blade",
+		"aspects": {"weapon": {"damage_modifier": SHIELD_ATTACK},
+			"equip": {"slot": "hand"}}}
+	var held_caps = ItemProjection.project(held_blade, {"equipped": true}, game.pSingleton.pc)
+	_check(held_caps.size() == 2 and str(held_caps[0].name) == "held_blade" and
+		held_caps[0].attack and int(held_caps[0].modifier) == SHIELD_ATTACK and
+		held_caps[1].defend,
+		"while the same weapon with a place to be worn in projects both capabilities, worn")
 	_press(game, "Back")
 	yield(get_tree(), "idle_frame")
 

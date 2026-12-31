@@ -393,7 +393,12 @@ and the sheet beside it:
   per thing a thing may be asked to do. An aspect is a switch and the fields under it, because an
   aspect's presence is a fact of its own — a weapon with no attack modifier is still a weapon — and
   a switch that is off is shown faint rather than left looking live, since a number typed beside it
-  would otherwise be dropped without a word. What the panel does not draw it does not touch: a
+  would otherwise be dropped without a word. The equip aspect's switch is **Equippable?**, the word
+  the toolset's own item form uses, and the rows it decides are the slot, the defence and the
+  carried column's **Worn now?**: `equip` is what says the kind has a place on the body, so a thing
+  with none is a thing nothing can put on, and the document is written unworn whatever that box
+  says. The play asks the same question of the same two records (`ItemProjection`), so a form
+  cannot state a thing the game will not do. What the panel does not draw it does not touch: a
   `scripts` aspect, a pool's `recharge` and `reload`, an `economy`, an unknown key and a genre the
   library does not list are kept exactly as the record had them (the toolset's own merge rule,
   `ItemSchemas.md` q26). A thing is read by its `definition_id` where it has one — a thing picked

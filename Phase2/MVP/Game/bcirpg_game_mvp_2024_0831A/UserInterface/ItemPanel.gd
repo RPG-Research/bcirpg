@@ -23,6 +23,13 @@
 #	aspect whose switch is off is not an aspect at all. A switch turned off
 #	states nothing rather than stating false, so `equipped` is never written as
 #	false - the schema reads absent and false alike.
+#	Worn is a fact about a thing that can be worn: `equip` says the kind has a
+#	place on the body, and `equipped` that this copy is in it. So the switch the
+#	left column heads with - Equippable? - decides the carried column's "Worn
+#	now?" too, and a thing that cannot be worn is written unworn whatever that
+#	box says. The game asks the same two questions of the same two records
+#	(ItemProjection, Game._can_equip), so a form cannot state a thing the play
+#	will not do.
 #	Nothing outside itself is touched, so a headless run can instance the panel
 #	and read back what it wrote (test_scripts/character_editor_test.gd).
 
@@ -85,7 +92,11 @@ func _build_form() -> void:
 	_add_field(definition_column, "ItemDesc", "Description:", "")
 	for genre in _genres():
 		_add_field(definition_column, _word_row("description", genre), _genre_label(genre) + ":", "")
-	_add_check(definition_column, "EquipBox", "Worn (equip)?")
+	#The word is the toolset's own (Main/screens/wizards/item_creation/item_form.tscn,
+	#	ItemSchemas.md §3), because the item schema is one and the two forms are
+	#	its two homes: the switch states the capability, and the carried column's
+	#	"Worn now?" the state.
+	_add_check(definition_column, "EquipBox", "Equippable?")
 	_add_field(definition_column, "EquipSlot", "Slot:", "")
 	_add_field(definition_column, "Defense", "Defence:", "")
 	_add_check(definition_column, "WeaponBox", "A weapon?")
@@ -193,7 +204,12 @@ func _fill() -> void:
 	var charges = _object_in(aspects, "charges")
 	_check("ChargesBox").pressed = aspects.has("charges")
 	_box("ChargesMax").text = _number_text(charges.get("max"))
-	_check("EquippedBox").pressed = entry.get("equipped") == true
+	#Worn is a fact about a thing that can be worn (_write_carried), so a record
+	#	that says it is worn while the thing has no place to be worn in - a file
+	#	written by hand, or one saved before the two were asked together - is shown
+	#	the way the next Save will write it.
+	_check("EquippedBox").pressed = \
+		aspects.has("equip") and entry.get("equipped") == true
 	_box("ChargesLeft").text = _number_text(entry.get("charges_current"))
 	_box("Quantity").text = _number_text(entry.get("quantity"))
 	_fill_uses(definition.get("uses"))
@@ -303,8 +319,13 @@ func _write_aspect(definition: Dictionary, name: String, on: bool,
 #FUNCTION: Write the three values the instance keeps of its own
 #Params: the record being written
 #Returns: Nothing; a value the form says nothing about comes out of the record
+#Notes: Worn is written only for a thing that can be worn, because `equip` is
+#	what says the kind has a place on the body: a thing with none is a thing
+#	nothing can put on, and the game reads it exactly so (ItemProjection). The
+#	switch over it is the gate, the way it is over the slot and the defence, so a
+#	form cannot write a thing the play will not do.
 func _write_carried(kept: Dictionary) -> void:
-	if _check("EquippedBox").pressed:
+	if _check("EquipBox").pressed and _check("EquippedBox").pressed:
 		kept["equipped"] = true
 	else:
 		kept.erase("equipped")
@@ -466,20 +487,23 @@ func _show_id() -> void:
 	$MarginContainer/Rows/Head/ItemKey.text = "read as " + definition_id()
 
 
-#FUNCTION: Fade the rows of an aspect the form says the thing has not got
+#FUNCTION: Fade the rows an aspect decides while the form says the thing has not got it
 #Params: None
-#Returns: Nothing; the fields of a switch that is off are faint
-#Notes: A field under a switch that is off is not read, so it is shown faint
-#	rather than left looking live: a value typed beside an unticked switch would
+#Returns: Nothing; the rows of a switch that is off are faint
+#Notes: A row under a switch that is off is not read, so it is shown faint rather
+#	than left looking live: a value typed beside an unticked switch would
 #	otherwise be dropped without a word (the toolset's own RowState.faded).
+#	The carried column's "Worn now?" is one of Equippable?'s rows and fades with
+#	the slot and the defence: it is a switch of its own, in a row of its own, and
+#	what it says is only written while the thing can be worn (_write_carried).
 func _refresh_aspects() -> void:
-	for aspect in [["EquipBox", ["EquipSlot", "Defense"]],
+	for aspect in [["EquipBox", ["EquipSlot", "Defense", "EquippedBox"]],
 			["WeaponBox", ["DamageMod"]],
 			["ContainerBox", ["Slots"]],
 			["ChargesBox", ["ChargesMax"]]]:
 		var live = _check(aspect[0]).pressed
 		for box_name in aspect[1]:
-			_box(box_name).get_parent().modulate.a = 1.0 if live else 0.4
+			_drawn(box_name).get_parent().modulate.a = 1.0 if live else 0.4
 
 
 #FUNCTION: The name was typed in
@@ -528,11 +552,15 @@ func _add_field(parent: Node, box_name: String, label: String, said: String) -> 
 #FUNCTION: A switch, added to a column of the form
 #Params: the column, the name it is read back by, and the words on it
 #Returns: the switch
+#Notes: In a row of its own, the shape a field is drawn in, so a switch that is
+#	one switch's row is faded and reached the same way (_refresh_aspects).
 func _add_check(parent: Node, box_name: String, label: String) -> CheckBox:
+	var row = HBoxContainer.new()
+	parent.add_child(row)
 	var box = CheckBox.new()
 	box.name = box_name
 	box.text = label
-	parent.add_child(box)
+	row.add_child(box)
 	return box
 
 
@@ -565,6 +593,15 @@ func _box_in(row: Node, box_name: String) -> LineEdit:
 
 func _check(box_name: String) -> CheckBox:
 	return find_node(box_name, true, false) as CheckBox
+
+
+#FUNCTION: A row's control, whatever kind it is (internal)
+#Params: the name it is read back by
+#Returns: the box or the switch
+#Notes: The rows a switch decides are fields and their kind only matters where the
+#	value is read: fading one is fading whatever is drawn there.
+func _drawn(box_name: String) -> Control:
+	return find_node(box_name, true, false) as Control
 
 
 func _option_in(row: Node, box_name: String) -> OptionButton:
