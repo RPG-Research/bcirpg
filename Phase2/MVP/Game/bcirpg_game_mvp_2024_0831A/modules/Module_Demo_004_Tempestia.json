@@ -9,6 +9,8 @@
     "NWN areas carry no prose, so an area's line is synthesised and its description is empty. The dialogue is the original text.",
     "Empty dialogue lines in the source became '\u2026' for text and '[Continue]' for a label.",
     "A line that told the player to press a key - 'M' for the original's map, 'I' for its inventory - loses the sentence that says so: the play has no map screen and no inventory screen, and neither key. The author's own words in the line stand.",
+    "Where the whole of a line was an instruction for the machine the original ran on, the line goes entire and every way to it is closed over it. Four go: Sebastian's three steps, which are to put your weapons in your weapon slot, to right-click what you mean to fight, and to right-click again to cast on it; and the one line of the conversation that taught the original's own way of speaking to people ('Here is how you speak to people: you can click on them using the Left Mouse button, or Right Click on them and find the \"Talk\" option.'), which was that conversation's only line, so the conversation goes with it. What is left of Sebastian's lesson is his own, and is the why of it: knowing how to defend yourself is worth knowing. This play has no inventory screen, no right-click menu and no mouse, so a line about them teaches a player of it nothing; the run names every line that went, and what went is in the source.",
+    "The play's own lesson, standing in Trinculo's mouth where the author taught the original's keys, is this tool's writing and not the author's. It is the whole of how this play is played - the two keys and nothing else, the ways on and the people written under what a place says of itself, what a fight offers a turn, and the row of the game's own buttons along the top - and the run lists all four of its entries.",
     "A word the author misspelt, and a comma he left where a full stop belongs, are mended, and a line break he left in the middle of a sentence is closed for the same reason - this play wraps a line itself, so a break inside one is his editor's window rather than a line he chose. What he wrote is in the source; the run counts what was mended.",
     "What the original placed is placed here: the chests and bags an area holds, with what is inside them, the scenery the author made something of - wrote words about or gave a verb to - and the people standing in it. A thing's verbs are the toolset's own boxes rather than the author's prose, so a converted use carries no words, and a room offers the verb all the same. Every blueprint anything was placed from is defined here too, including the stock NWN ones the module does not ship, whose ids are the source's own resrefs and whose records carry only what the source says about them.",
     "A thing the source put inside something carries no box of its own, so one kind of thing is given the verb it is: a potion is drunk, its resref being the whole of what NWN's stock palette says about it. Drinking it is its last - the potion is gone when it goes down - and what it does is not written, because how much a potion heals is in NWN's data files and not in this module.",
@@ -1236,11 +1238,6 @@
                 {
                   "label": "Entering this door will take you back to the ship.",
                   "conversation": "door",
-                  "entry": "e00"
-                },
-                {
-                  "label": "Here is how you speak to people: you can click on them using...",
-                  "conversation": "p1_g9_tut_trin",
                   "entry": "e00"
                 },
                 {
@@ -2674,7 +2671,7 @@
             "options": [
               {
                 "label": "Thank you. Anything else?",
-                "goto": "e02"
+                "goto": "lesson_tab_and_enter"
               }
             ]
           },
@@ -2684,6 +2681,46 @@
             "options": [
               {
                 "label": "[Continue]"
+              }
+            ]
+          },
+          {
+            "id": "lesson_tab_and_enter",
+            "text": "Tab moves and Enter chooses; that is the whole of it. Tab walks you from one thing to the next, and Enter takes whatever you have walked to.",
+            "options": [
+              {
+                "label": "[Continue]",
+                "goto": "lesson_a_room"
+              }
+            ]
+          },
+          {
+            "id": "lesson_a_room",
+            "text": "The ways on, and the people worth speaking to, are written under what a place says of itself. Walk to the one you want and press Enter, and you will go there, or say your say.",
+            "options": [
+              {
+                "label": "[Continue]",
+                "goto": "lesson_a_fight"
+              }
+            ]
+          },
+          {
+            "id": "lesson_a_fight",
+            "text": "If it comes to blows the fight takes the list over. Your turn gives you a move and one thing to do with it - Attack, or Hide, or Dodge - and Flee if you have a mind to leave. It is over when one of you has had enough.",
+            "options": [
+              {
+                "label": "[Continue]",
+                "goto": "lesson_the_screens"
+              }
+            ]
+          },
+          {
+            "id": "lesson_the_screens",
+            "text": "The row along the top is the game and not the world. Save writes this down and stops it here; History reads back what has happened; Settings is how it looks; and Menu sets the play aside without ending it - Single player will offer it back to you.",
+            "options": [
+              {
+                "label": "[Continue]",
+                "goto": "e02"
               }
             ]
           }
@@ -2717,37 +2754,7 @@
             "text": "It's more of a last resort than anything else. It's important to know how to defend yourself.",
             "options": [
               {
-                "label": "What do I do then?",
-                "goto": "e03"
-              }
-            ]
-          },
-          {
-            "id": "e03",
-            "text": "First, go into your inventory and make sure that you have weapons equipped into your weapon slot.",
-            "options": [
-              {
-                "label": "[NEXT]",
-                "goto": "e04"
-              }
-            ]
-          },
-          {
-            "id": "e04",
-            "text": "Then after making sure you have equipped it, then you right click on the thing you want to attack and select the \"fight\" option.",
-            "options": [
-              {
-                "label": "[NEXT]",
-                "goto": "e05"
-              }
-            ]
-          },
-          {
-            "id": "e05",
-            "text": "If you can use spells, you can also cast a spell on things that you want as well, just right click and select the \"cast spell\" option",
-            "options": [
-              {
-                "label": "[Continue]"
+                "label": "What do I do then?"
               }
             ]
           }
@@ -2792,20 +2799,6 @@
           {
             "id": "e03",
             "text": "I see. Why don't you take that door behind you to go to the top of the deck?",
-            "options": [
-              {
-                "label": "[Continue]"
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "id": "p1_g9_tut_trin",
-        "entries": [
-          {
-            "id": "e00",
-            "text": "Here is how you speak to people: you can click on them using the Left Mouse button, or Right Click on them and find the \"Talk\" option.",
             "options": [
               {
                 "label": "[Continue]"

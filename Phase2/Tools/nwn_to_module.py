@@ -3862,6 +3862,21 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
     where that reply leads, since what a player saw is not an effect a document
     can run: the words are this tool's and the module's notes say so.
 
+    An entry whose whole line is an instruction for the machine the original ran
+    on is not written at all, and the links that led to it are closed over it
+    (LINES_THE_PLAY_HAS_NOT): the entry a link lands on is the first after the run
+    of them that stands, or the link leads nowhere and the talk ends where the run
+    does. A line that leaves the player a choice of ways on is left standing and
+    named in the report, since closing over it would follow one branch and lose the
+    other. A conversation left with no entries at all returns None, and the caller
+    takes it out of the document.
+
+    Where the play has a lesson of its own to teach at one of these lines
+    (LESSONS_THE_PLAY_TEACHES), its entries are written here, each leading to the
+    next and the last to what the line's reply led to, so the lesson stands where a
+    narration entry does. Those words are this tool's writing, as a narration
+    entry's are, and the module's notes and the run both say so.
+
     `leaving` is the id of the person who carries the conversation, where one
     does: it is whose leaving script moves them, and a conversation a thing
     carries has none - nothing in the document moves a thing yet. A conversation
@@ -3871,6 +3886,61 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
     """
     def entry_id(i):
         return "e%02d" % i
+
+    # The entries this play has not (LINES_THE_PLAY_HAS_NOT): a whole line of the
+    # author's that is an instruction for the machine the original ran on, and says
+    # nothing else. The line goes and every link that led to it is closed over it:
+    # followed through the run of them to the first entry that stands, or to
+    # nowhere, which is where the run ends and the talk with it.
+    gone = set(LINES_THE_PLAY_HAS_NOT.get(resref, set()))
+
+    def the_entry_a_link_lands_on(target):
+        """Where a link that led to `target` lands once the play's absent entries
+        are gone: the first entry at or after it that stands, or None where the run
+        of them reaches the end of the dialogue and the talk ends there.
+
+        Followed forwards only, since a line's way on is a later line: a link that
+        led back to an earlier entry the play has not was written to lead there,
+        and the run it lands in is the one from where the link points.
+        """
+        while target in gone:
+            target += 1
+            if target >= len(dialogue["entries"]):
+                return None
+        return target
+
+    def the_ways_on(at):
+        """The entries the lines at `at` lead to, each counted once and in the
+        order the replies of it offer them, once the play's absent entries are
+        closed over. Where the run of them is followed to nowhere the way on is
+        not one, and it is left out: the reply that offered it ends the talk.
+        """
+        if not 0 <= at < len(dialogue["entries"]):
+            return []
+        ways = []
+        for reply_index in dialogue["entries"][at]["replies"]:
+            for target in dialogue["replies"][reply_index]["targets"]:
+                if not 0 <= target < len(dialogue["entries"]):
+                    continue
+                landet = the_entry_a_link_lands_on(target)
+                if landet is not None and landet not in ways:
+                    ways.append(landet)
+        return ways
+
+    # A line the play has not whose own line leaves the player a choice is left
+    # standing, and the run names it: closing over it would mean following one of
+    # its branches and losing the other, which is not this tool's to choose. The
+    # author's line then stands and is read as any line of his is.
+    for at in sorted(gone):
+        if not 0 <= at < len(dialogue["entries"]):
+            report["lines_the_play_has_not_refused"].append(
+                "%s_%s (no such entry in the dialogue)" % (resref, entry_id(at)))
+            gone.discard(at)
+        elif len(the_ways_on(at)) > 1:
+            report["lines_the_play_has_not_refused"].append(
+                "%s_%s (the line leaves a choice of %d ways on)" % (
+                    resref, entry_id(at), len(the_ways_on(at))))
+            gone.discard(at)
 
     # What a reply's own script shows, and the entry that shows it. A script read
     # as "shows" (CONVERSATION_SCRIPTS) is one whose whole effect a player watched
@@ -4002,9 +4072,54 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
             report["end_effects_with_nowhere_to_go"].append(where)
         return ("", "")
 
+    # The lesson this play teaches where the source taught the original's machine
+    # (LESSONS_THE_PLAY_TEACHES): the entries written out here, each leading to the
+    # next and the last to what the line's reply led to, so the lesson stands
+    # between what the player chose and what answers them - which is where a
+    # narration entry goes, and for the same reason. The words are this tool's and
+    # not the author's: the module's own notes say so and the run names every one.
+    lessons = {}
+    for at, told in sorted(LESSONS_THE_PLAY_TEACHES.get(resref, {}).items()):
+        ways = the_ways_on(at)
+        if at in gone or len(ways) != 1:
+            # A lesson has to stand on the way from one line to the next: two ways
+            # on would have it stand on both, or on neither, and the tool does not
+            # choose which. Named as the game plays it, so a reader finds it.
+            report["lessons_nowhere_to_stand"].append("%s_%s (with %d ways on)" % (
+                resref, entry_id(at), len(ways)))
+            continue
+        if any(_script_of_the_table(dialogue["replies"][r].get("script")).get("shows")
+               for r in dialogue["entries"][at]["replies"]):
+            # A narration entry already stands between that reply and where it
+            # leads, and the lesson would take its place: what the player watched
+            # happen is not the tool's to drop, so the lesson is not written.
+            report["lessons_nowhere_to_stand"].append(
+                "%s_%s (the reply shows something)" % (resref, entry_id(at)))
+            continue
+        onward = entry_id(ways[0])
+        writing = []
+        for n, (identifier, words) in enumerate(told):
+            answer = {"label": CONTINUE_LABEL,
+                      "goto": told[n + 1][0] if n + 1 < len(told) else onward}
+            writing.append({"id": identifier, "text": words, "options": [answer],
+                            "actions": []})
+        lessons[at] = writing
+        for identifier, words in told:
+            report["lessons_the_play_teaches"].append("%s in %s, before %s: %s" % (
+                identifier, resref, onward, words))
+
     entries = []
     reached = set()
     for i, entry in enumerate(dialogue["entries"]):
+        if i in gone:
+            # The whole line is the source's instruction for the machine it ran on,
+            # and the play has neither that machine nor the keys: the entry is not
+            # written, and every link that led to it lands past it (above). The
+            # words are named in the run as the author wrote them, so a reader can
+            # find the line again in the .mod and in the source walk.
+            report["lines_the_play_has_not"].append("%s_%s: %s" % (
+                resref, entry_id(i), " ".join(str(entry["text"]).split())))
+            continue
         text = _as_this_play_says_it(entry["text"], report)
         if not text:
             report["empty_entry_texts"] += 1
@@ -4024,16 +4139,26 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
                 offered = offered_guards[at]
                 target_guards = _the_guards_beside(reply, "target_guards",
                                                    len(reply["targets"]))
-                ways = [(t, g) for t, g in zip(reply["targets"], target_guards)
-                        if 0 <= t < len(dialogue["entries"])]
+                ways = [(landet, g) for landet, g in
+                        ((the_entry_a_link_lands_on(t), g)
+                         for t, g in zip(reply["targets"], target_guards)
+                         if 0 <= t < len(dialogue["entries"]))
+                        if landet is not None]
                 if len(ways) > 1:
                     report["multi_target_replies"] += 1
                 where = "%s_%s" % (resref, entry_id(i))
                 for n, (target, target_guard) in enumerate(ways):
                     reached.add(target)
                     answer = {"label": label if n == 0 else "%s (%d)" % (label, n + 1)}
+                    told = lessons.get(i)
                     shown = the_showing_entry(reply, entry_id(target))
-                    if shown:
+                    if told:
+                        # The play's own lesson answers this line's reply, and the
+                        # line the reply led to follows it: the lesson stands where
+                        # a narration entry would, between what the player chose and
+                        # what answers them.
+                        answer["goto"] = told[0]["id"]
+                    elif shown:
                         answer["goto"] = shown
                     condition = _the_condition_of_links(
                         [offered, target_guard], where, report)
@@ -4132,6 +4257,11 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
     # source showed between two of them comes after. They were made while the
     # replies were built, since a reply is what leads into one.
     entries.extend(narration)
+    # The lesson the play teaches, after both: it answers a reply, so it comes
+    # after the line that reply was offered on, and after what the player watched
+    # happen, since being told about a thing follows seeing it.
+    for at in sorted(lessons):
+        entries.extend(lessons[at])
 
     # A line that takes the person away where the conversation's end does not: a
     # reply's own script (CONVERSATION_SCRIPTS, "takes"), which the engine runs as
@@ -4158,7 +4288,15 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
                 # find in the module's spaces.
                 report["end_effects_with_nowhere_to_go"].append("%s_%s" % (resref, entry_id(i)))
                 continue
-            onward = by_id[entry_id(targets[0])]
+            landet = the_entry_a_link_lands_on(targets[0])
+            if landet is None:
+                # The reply leads into a run of the play's absent entries and out
+                # of the dialogue: the person is gone and there is no line for the
+                # going to be written on, which the run says rather than moving
+                # somebody on an entry the play never reaches.
+                report["end_effects_with_nowhere_to_go"].append("%s_%s" % (resref, entry_id(i)))
+                continue
+            onward = by_id[entry_id(landet)]
             # The move is one action of that entry's own, after whatever the
             # entry already does: the line that answers the player is the line
             # the person is gone by, and it says so however much else it says.
@@ -4167,7 +4305,7 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
                 leaving, dialogue.get("resref"), reply.get("script")))
 
     report["unreachable_entries"] += sum(
-        1 for i in range(len(dialogue["entries"])) if i not in reached)
+        1 for i in range(len(dialogue["entries"])) if i not in reached and i not in gone)
 
     # A line that does nothing but say its words states no action at all: the game
     # reads a record stating none as ShowText, which does nothing but show the
@@ -4180,6 +4318,17 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
     for record in entries:
         if not record.get("actions"):
             record.pop("actions", None)
+
+    # A conversation every line of which the play has not is no conversation. The
+    # module's own how-to-play is the one this happens to: nothing in the source
+    # starts it (the converter keeps it in the room of conversations nothing
+    # carries for that reason), and its only line is the original's instruction for
+    # talking to people. It goes with its line, and the caller takes it out of the
+    # document and out of the conversations nothing carries - named in the run,
+    # with the line, since this repo keeps what it is done with rather than letting
+    # it go quiet.
+    if not entries:
+        return None
 
     return {"id": resref, "entries": entries}
 
@@ -4200,6 +4349,16 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "areas": [], "dialogues": [], "creatures": [],
         "empty_entry_texts": 0, "empty_reply_labels": 0,
         "key_hints_dropped": 0, "typos_mended": 0, "breaks_closed": 0,
+        # What the play has not of the original's own teaching: the lines that went
+        # out of the module whole because the whole line was an instruction for the
+        # machine the original ran on (LINES_THE_PLAY_HAS_NOT), the lines the
+        # reading left standing rather than close over (one that leaves the player a
+        # choice, or one no dialogue holds), the conversations that went with them,
+        # and the lesson this tool wrote in their place (LESSONS_THE_PLAY_TEACHES),
+        # with anywhere that lesson could not stand.
+        "lines_the_play_has_not": [], "lines_the_play_has_not_refused": [],
+        "conversations_the_play_has_not": set(),
+        "lessons_the_play_teaches": [], "lessons_nowhere_to_stand": [],
         "renamed_locations": [], "multi_target_replies": 0,
         "unreachable_entries": 0,
         "entry_area": "", "door_links": 0, "self_links": 0,
@@ -5091,8 +5250,15 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             # and nowhere in the play.
             continue
         _record_scripts(dialogues[resref], report)
-        conversation_definitions.append(_conversation_definition(
-            dialogues[resref], resref, report, carrier.get(resref, "")))
+        definition = _conversation_definition(
+            dialogues[resref], resref, report, carrier.get(resref, ""))
+        if definition is None:
+            # Every line of it is one the play has not (LINES_THE_PLAY_HAS_NOT),
+            # so there is nothing in it to play: it goes, and it leaves the room of
+            # conversations nothing carries below with it.
+            report["conversations_the_play_has_not"].add(resref)
+            continue
+        conversation_definitions.append(definition)
 
     # A conversation nothing carries, which the module's own words place: offered
     # in the area the scene happens in, by its opening line, unguarded - which is
@@ -5122,7 +5288,8 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     # Keep it rather than drop the text, in a place that says so and is reached
     # from the entry area.
     unplaced = [r for r in sorted(dialogues)
-                if r not in placed and r not in spoken_as_words]
+                if r not in placed and r not in spoken_as_words
+                and r not in report["conversations_the_play_has_not"]]
     report["unplaced_conversations"] = unplaced
     if unplaced:
         u_name = "Unplaced conversations"
@@ -5245,6 +5412,26 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             "'I' for its inventory - loses the sentence that says so: the play has no "
             "map screen and no inventory screen, and neither key. The author's own "
             "words in the line stand.",
+            "Where the whole of a line was an instruction for the machine the original "
+            "ran on, the line goes entire and every way to it is closed over it. Four "
+            "go: Sebastian's three steps, which are to put your weapons in your weapon "
+            "slot, to right-click what you mean to fight, and to right-click again to "
+            "cast on it; and the one line of the conversation that taught the "
+            "original's own way of speaking to people ('Here is how you speak to "
+            "people: you can click on them using the Left Mouse button, or Right "
+            "Click on them and find the \"Talk\" option.'), which was that "
+            "conversation's only line, so the conversation goes with it. What is left "
+            "of Sebastian's lesson is his own, and is the why of it: knowing how to "
+            "defend yourself is worth knowing. This play has no inventory screen, no "
+            "right-click menu and no mouse, so a line about them teaches a player of "
+            "it nothing; the run names every line that went, and what went is in the "
+            "source.",
+            "The play's own lesson, standing in Trinculo's mouth where the author "
+            "taught the original's keys, is this tool's writing and not the author's. "
+            "It is the whole of how this play is played - the two keys and nothing "
+            "else, the ways on and the people written under what a place says of "
+            "itself, what a fight offers a turn, and the row of the game's own buttons "
+            "along the top - and the run lists all four of its entries.",
             "A word the author misspelt, and a comma he left where a full stop belongs, "
             "are mended, and a line break he left in the middle of a sentence is closed "
             "for the same reason - this play wraps a line itself, so a break inside one "
@@ -6057,6 +6244,17 @@ def main(argv=None):
     if report["breaks_closed"]:
         print("  line breaks the source left inside a sentence, closed because "
               "this play wraps the line itself: %d" % report["breaks_closed"])
+    for line in report["lines_the_play_has_not"]:
+        print("  a line that taught the original's own machine, gone whole: %s" % line)
+    for line in report["lines_the_play_has_not_refused"]:
+        print("  a line that taught the original's own machine, left standing: %s" % line)
+    for resref in sorted(report["conversations_the_play_has_not"]):
+        print("  a conversation left with nothing the play has, gone with its "
+              "line: %s" % resref)
+    for line in report["lessons_the_play_teaches"]:
+        print("  the lesson this play teaches, written by this tool: %s" % line)
+    for line in report["lessons_nowhere_to_stand"]:
+        print("  a lesson this play would teach, with nowhere to stand: %s" % line)
     if report["conversations_with_things"]:
         print("  conversations carried by a thing rather than a person: %d (%s)"
               % (len(report["conversations_with_things"]),
