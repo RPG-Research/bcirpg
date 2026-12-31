@@ -44,6 +44,37 @@ player's own, taken from game to game. So the character's file *is* the characte
 one checkpoint of a play: the world's state, and the character as that checkpoint had them
 (`CharacterSchema.md`).
 
+## Every entity's mutable state
+
+The rule this document follows, stated by the player on 2026-12-31: **a save carries every entity's
+mutable state, and an entity's immutable state stays in the module.** What a thing *is* — its name,
+what it weighs, which definition it is — is the module's and is never copied here; what play can
+change about anything is here and nowhere else. So a save is not a snapshot of the world: it is the
+difference the play-through has made to it, which is why a save with an empty `flags` and an empty
+`moves` opens on the module document itself.
+
+| the entity | what play can change, and where it is kept | what it cannot, and where that lives |
+| --- | --- | --- |
+| the character | `character_state` — `{ hp }` today, and where any second current value would go | the sheet and the character's own values, the ceiling a heal stops at (`health_max()`, derived from them), the name and the id |
+| a person the module places | where they are and that they are dead (`moves`); a flag about them (`flags`); **hit points, decided and not built (q2)**; what they carry, not modelled yet (q2) | the tag, the blueprint, the conversation, and the words the placement puts over them |
+| a place | `visited` (`places`) | the space's id, its own text, and the ways on |
+| a thing | the `instances` record — `quantity`, `charges_current`, `equipped`, `container_contents`, `placement` — and `uses_current`/`uses_max` for what the character carries | its definition: the name, the words, the weight (`economy.weight`), the cost |
+| the world | nothing: a module is initial state and is never rewritten | everything |
+
+Two things about that table are worth more than the table. `visited` is not bookkeeping: an arrival
+action guarded `visited: false` fires **once** because the save keeps the mark (`ARIEL_E9`'s arrival
+is one), so a place's mutable state is load-bearing exactly as a person's is. And a flag that is
+*about* somebody is a naming convention rather than a structure — the injured animal's `WeMet` and
+Sebastian's `iTalkedToSebastian` are entries in one map like any other, and nothing in the save says
+whose a flag is. That is a question of its own (q3).
+
+The rule is also how a new state finds its home rather than a new block: the author's breakable
+things already carry hit points and hardness the source stated and nothing reads yet (#128), and when
+a bash can take them the number left is the `instances` record's next field, the way a person's hit
+points are the record q2 decides and a second current statistic would be another field of
+`character_state` beside `hp`. The save is shape-driven that way throughout: one block per entity,
+and a new fact about that entity is a field of its record rather than a block beside it.
+
 ## The document
 
 ```json
@@ -191,6 +222,9 @@ one checkpoint of a play: the world's state, and the character as that checkpoin
   a fight's turns through `PcConflictStats.take_damage()`, so a blow that lands harder than what is
   left leaves 0 and not a negative number. The block is optional like
   `player`, and an empty one is read the way an absent one is: the character starts whole.
+  A block of its own **beside** this one is where the other side's condition goes — the same kind of
+  state, one person over rather than the character, and keyed by the person because that is who it is
+  about — decided 2026-12-30 and not built (q2).
 - **instances** are the **world's** placements, following `ItemSchemas.md` §5:
   `{ id, definition_id, source_module, quantity, charges_current, equipped,
   container_contents, snapshot, placement }`. `placement` is one of
@@ -268,21 +302,23 @@ the game offers no options, so nothing is half-loaded.
   play-through — the game records every response it shows in the `History` singleton, and the
   history viewer pages through those same responses — but nothing writes it into a save, and a
   new game or a loaded save starts with an empty history. A conflict is not resumed either: what a
-  fight leaves on the character is `character_state`, but whose turn it was, how many rounds have
-  passed and what the other side has left of its hit points are not written, and a save taken
-  mid-fight opens on the space the fight started in (q2).
+  fight leaves on the character is `character_state` and what it leaves on the other side has a home
+  decided and no code in it yet (q2), while whose turn it was, how many rounds have passed and the
+  fight's own bookkeeping are not written at all, so a save taken mid-fight opens on the space the
+  fight started in.
 - What has happened **to** the things in the world, which is the same kind of state a place now
   carries: nothing records a condition *on* an occupant — a space's `occupants` are carried from
   the module verbatim, and what a play-through changes about them is a `moves` record (where they
-  went, or that they are dead) and, for having met someone, a flag, rather than a field on the
-  placement — and an instance records no
-  condition beyond `quantity` and `charges_current`, so an open chest or a broken thing has nowhere
-  to be said. A place's record is the shape the first belongs in, and an instance is where the
-  second would go; both are `ScriptsAndState.md` §4 q8's other half.
+  went, or that they are dead) and, for having met someone, a flag. Where an occupant's condition is
+  to go is settled and not built: **with the person**, in a block beside `character_state`, and not a
+  field on the placement (q2). And an instance records no condition beyond `quantity` and
+  `charges_current` either, so an open chest or a broken thing has nowhere to be said, and an
+  instance is where that would go. Both are `ScriptsAndState.md` §4 q8's other half.
 
 ## Open questions
 
 | # | question |
 | --- | --- |
 | 1 | A multiplayer session has several characters and one save; this document carries one `character` block. When that arrives it becomes `characters`, with a `save_version` bump and the reader keeping the old shape as a single participant (the way `ItemDocument._normalize` lifts the old items file). `character_state` would go with it — its hit points are that character's play-through, not the game's. |
-| 2 | A fight is not resumed. What a play-through has spent of its own hit points is `character_state`, but whose turn it was, how many rounds have passed and what the other side has left are not written: a save taken mid-fight opens on the space the fight started in. The other side's condition has no home yet — an occupant's record in `places` or a block of its own beside `character_state` — and until one is chosen, no fight can outlive the save before it. |
+| 2 | A fight is not resumed, and the other side's condition had no home. **Answered (2026-12-30): the condition travels with the person, in a block of its own beside `character_state`.** "i would like to be able to flee and come back, and have the NPC in the same condition as was left. i would like to save the game, and restore another time and have the npc in that same condition, and it (s)he moved from one place to another, that (s)he be in the place (s)he moved to" (the player, 2026-12-30) — a wound that outlives the fight that dealt it, and the whole of why this block is wanted. It is keyed by the person's tag, the same handle a condition names and `moves` already uses, and written **as it stands** the way `flags` is rather than as an ordered log the way `moves` is; a person the block does not hold is as the module places them, so every save written before it loads as it always has. **Not a field on the occupant in `places`**: a place's record is keyed by place and a person who moves is what `moves` exists for, so a condition kept on a placement would have to be carried by every move that changes one, and a space's `occupants` are the module's own words. Death stays `moves`' `dead` and is not said a second time here. What the block holds today is `{ hp }`; what a person *carries* is not in it — "it is possible that those npc have inventory, which we can deal with later" (the player, 2026-12-30) — and a record being one person's, that arrives as a field added to it rather than a second block put beside it. The location half of the requirement is **already met**: a person who moved is restored where they moved to, because a move is replayed onto the module in order ("Save and load in the game", below). **Building it takes two things:** a fight writing the opponent's number through as each blow lands, the way the player's own is written through on every blow (`PcConflictStats.take_damage()`), which is what makes a save taken mid-fight carry the live number; and `Game._opponent_for()` reading the block where the play-through has a record and the fight definition's `fight.hp` where it has not, so a fight re-entered starts the person as they were left. **None of it is built yet**, and it does not make a fight resumable: whose turn it was and how many rounds have passed are still not written, so a save taken mid-fight still opens on the space the fight started in with the other side merely carrying their wound. Nor does it settle what a *defeat* leaves behind — no fight marks its loser dead (`ScriptsAndState.md` §8, "Dead, not gone"), so an opponent whose number reached 0 stands there at 0, and whether a beating is a death is a question this row does not answer. |
+| 3 | Is a flag anyone's? Every flag the module's `SetFlag` writes goes into one map for the play-through — including the ones that are facts about a person: the injured animal's `WeMet`, Sebastian's `iTalkedToSebastian` and `trinculoQuest`, and `nFirstTimeTalked`, which talking to `KingAlanso` sets and which does not name him. Nothing is lost, the source kept them the same way (`SetLocalInt(GetPCSpeaker(), …)` — on the player, a module having nowhere else to put it), and the link a save would need is already the module's: a condition names the person it is about beside the flag it reads (`requires { occupant, flag, is }`). What is open is whether a save should keep that link too — a person's own flags inside the record q2 decides, or the one map with the person's name in the flag's — and nothing depends on the answer while the flags themselves are kept. |
