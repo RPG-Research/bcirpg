@@ -27,6 +27,10 @@
 #	  * a save and a load bring back the world's instances, what is carried, the
 #	    equipped flag, the charges spent and the hit points - and a loaded save
 #	    does not lay the module's provisions out again
+#	  * a thing carried off a module is read by the copy it took with it - its
+#	    name, its words, its uses and what it is worth in a fight - so the same
+#	    thing reads the same in a module that has never heard of it, which is §5's
+#	    portability and what a character carrying their own items means
 #	Run from this project:
 #	  XDG_DATA_HOME=$(mktemp -d) DRI_PRIME= godot3 --no-window --path . \
 #	    res://test_scripts/inventory_test.tscn
@@ -45,9 +49,16 @@ const DIR = "user://inventory_test"
 const MODULE_PATH = DIR + "/Inventory_Test.json"
 const SAVE_PATH = DIR + "/carry_save.json"
 const THIN_PATH = DIR + "/thin_save.json"
+#A second module the play arrives in with things carried from the first: the same
+#	place names, so a save written in the test's own module restores into it, and
+#	no items at all.
+const ELSEWHERE_ID = "InventoryTestElsewhere"
+const ELSEWHERE_MODULE_PATH = DIR + "/Inventory_Test_Elsewhere.json"
+const ELSEWHERE_PATH = DIR + "/elsewhere_save.json"
 
 const ROOM_TEXT = "A room with things in it."
 const YARD_TEXT = "A bare yard."
+const ELSEWHERE_TEXT = "A bare room in another module."
 const SEE_LINE = "You can see: "
 const CARRY_LINE = "You are carrying: "
 #What the room holds at the moments it is read out as the play empties it: all
@@ -146,8 +157,11 @@ func _run() -> void:
 	_check(carried.size() != 0, "it is what the character carries")
 	_check(carried.size() != 0 and not carried.has("placement"),
 		"with no placement of its own, the character being the container")
-	_check(str(carried.get("snapshot", {}).get("name", "")) == "a lantern",
-		"and keeping the words the module gave it, as §5 says an instance does")
+	var kept = carried.get("snapshot")
+	_check(typeof(kept) == TYPE_DICTIONARY and
+		str(kept.get("name", {}).get("default", "")) == "a lantern" and
+		str(carried.get("source_module", "")) == "InventoryTest",
+		"and taking the module's own definition of it with it, which is §5's snapshot - the copy a thing is read by once it has left")
 	_check(_text_of(game).find(ROOM_HOLDS_LESS_LANTERN) >= 0,
 		"the room no longer says it is here")
 	_check(not _has_option(game, "Take a lantern"), "nor offers it again")
@@ -472,10 +486,52 @@ func _run() -> void:
 		_check(game.instances.empty() and _text_of(game).find(SEE_LINE) < 0,
 			"and loading it leaves the world holding nothing, the module's provisions not standing in for what the save does not have")
 
+	# -- what a character carries into a module that has never heard of it: the
+	#	copies they took with them are the whole of what their things are (ItemSchemas.md
+	#	§5's Portability), which is what a character who owns their own items means
+	var elsewhere_path = _write_elsewhere_module()
+	var elsewhere = saved.doc.duplicate(true)
+	elsewhere["module"] = {"id": ELSEWHERE_ID, "path": elsewhere_path, "version": "1.0"}
+	elsewhere["instances"] = []
+	var moved = GameSave.save_to(ELSEWHERE_PATH, elsewhere)
+	_check(moved.ok, "a save carries a character's things into a module that holds none of them")
+	if moved.ok:
+		var carried_before = JSON.print(_inventory())
+		game.load_game_save(ELSEWHERE_PATH)
+		yield(get_tree(), "idle_frame")
+		_check(game._item_definition("scroll").empty() and
+			game._item_definition("shield").empty(),
+			"the module the play is standing in now defines none of the things it is carrying")
+		_check(JSON.print(_inventory()) == carried_before,
+			"which came through the load exactly as they were, copies and worn flags and all")
+		_press(game, "Inventory")
+		yield(get_tree(), "idle_frame")
+		_check(_has_option(game, "a scroll") and _has_option(game, "a shield"),
+			"and are still offered by the names their copies give them")
+		_press(game, "a scroll")
+		yield(get_tree(), "idle_frame")
+		_check(_text_of(game) == "A scroll of the test's own.",
+			"described by the copy, where this module has nothing to say about it")
+		_check(_has_option(game, "Read"), "with the use the copy kept")
+		_press(game, "Read")
+		yield(get_tree(), "idle_frame")
+		_check(_text_of(game) == "You read the scroll aloud.",
+			"answered in the same words the module it came from wrote")
+		_press(game, "Back")
+		yield(get_tree(), "idle_frame")
+		var elsewhere_worn = PcConflictStats.new(game.pSingleton.pc, game.character_state,
+			game._worn_capabilities())
+		_check(elsewhere_worn.has_cap("shield_defense") and
+			elsewhere_worn.attack_percent() == ST + SHIELD_ATTACK + ME and
+			elsewhere_worn.defence_percent() == AG + SHIELD_DEFENSE,
+			"and still worth in a fight exactly what they were, this module having no other answer about them")
+
 	session.end_session()
 	_remove(GameSave.autosave_path())
 	_remove(SAVE_PATH)
 	_remove(THIN_PATH)
+	_remove(ELSEWHERE_PATH)
+	_remove(elsewhere_path)
 	_remove(character_path)
 	_remove(module_path)
 	yield(get_tree(), "idle_frame")
@@ -670,6 +726,7 @@ func _write_module() -> String:
 			{"id": "flask", "name": {"default": "a flask"},
 				"uses": [{"id": "drink", "consumes": true}]},
 			{"id": "scroll", "name": {"default": "a scroll"},
+				"description": {"default": "A scroll of the test's own."},
 				"uses": [{"id": "read",
 					"description": {"success": {"default": "You read the scroll aloud."}}}]},
 			{"id": "shield", "name": {"default": "a shield"},
@@ -699,6 +756,37 @@ func _write_module() -> String:
 	file.store_string(JSON.print(doc, "  "))
 	file.close()
 	return MODULE_PATH
+
+
+# A second module, standing in for one the play arrives in with things carried
+#	from elsewhere: the same place names, so a save written in the test's own
+#	module restores into it, and no items at all - so everything the character
+#	carries is read by the copy it took with it and by nothing else.
+func _write_elsewhere_module() -> String:
+	Directory.new().make_dir_recursive(DIR)
+	var doc = {
+		"version": "1.0",
+		"module": ELSEWHERE_ID,
+		"system": "OPEND6",
+		"regions": [{
+			"name": "Testland",
+			"description": "A region written for the inventory test.",
+			"locations": [{
+				"name": "The Room",
+				"spaces": [
+					{"id": "hub", "action": "ShowText", "action_params": [], "start": true,
+						"text": ELSEWHERE_TEXT, "options": []},
+				],
+			}],
+		}],
+		"items": {"item_definitions": []},
+		"creatures": {"creature_definitions": []},
+	}
+	var file = File.new()
+	file.open(ELSEWHERE_MODULE_PATH, File.WRITE)
+	file.store_string(JSON.print(doc, "  "))
+	file.close()
+	return ELSEWHERE_MODULE_PATH
 
 
 # The character as its system's sheet states it, over the values a conflict

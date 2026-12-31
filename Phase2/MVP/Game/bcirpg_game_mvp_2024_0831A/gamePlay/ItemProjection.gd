@@ -46,10 +46,11 @@ const NOT_A_ROW := "NA"
 #Returns: an Array of Char_Capability, empty for a thing that is not worn and for
 #	one whose definition states nothing to project
 #Notes: New objects every time, so nothing can write one back into a character by
-#	accident. The definition is the module's own record, and a thing carried in
-#	from another module has none here: §5's portability keeps its words in the
-#	instance's snapshot and not yet what it is worth, so such a thing projects
-#	nothing until the snapshot carries its numerals too.
+#	accident. The definition is the one the thing is read by, which for a thing
+#	carried off a module is the copy it took with it rather than what the loaded
+#	module says now (Game._definition_of): so a thing carried in from another
+#	module - or one the character wrote for themselves - is worth what §5's
+#	snapshot states, and what the module says only where the copy is silent.
 static func project(definition: Dictionary, record: Dictionary, character) -> Array:
 	var caps = []
 	if typeof(definition) != TYPE_DICTIONARY or typeof(record) != TYPE_DICTIONARY:

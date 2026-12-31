@@ -7,7 +7,19 @@
 #	container, so an entry states no placement) and during a save's world
 #	placements (a space or another instance holds it). Both the character
 #	document and the save validate through here so the two cannot drift apart.
-#	Nothing here touches the scene tree, so a headless MainLoop can exercise it.
+#	`source_module` is where a thing was placed from, so a world placement has
+#	one and a thing the character holds need not: a character may carry a thing
+#	no module ever held (§5's layers, the starting kit a character writes for
+#	themselves). One of theirs that is put down comes to state the module it is
+#	put down in, that being the placement's own module and the only one a save
+#	resolves a placement by (Game._placed_record) - and it is still read by the
+#	copy it kept, which wins over that module's map (Game._definitions_for).
+#	`snapshot` is the definition the thing took with it when it left
+#	that module — an item definition, read by Game._definition_of and checked by
+#	ModuleDocument.validate_item_definition — which is what it is read by where
+#	the module playing holds nothing by that id.
+#	Nothing here touches the scene tree, so a headless MainLoop can exercise it
+#	(test_scripts/).
 
 extends Reference
 
@@ -34,7 +46,11 @@ static func validate(record, path: String, ids: Dictionary, errors: Array,
 		ids[id] = true
 	if not non_empty_string(record.get("definition_id")):
 		errors.append(path + ".definition_id: missing or not a non-empty string")
-	if not non_empty_string(record.get("source_module")):
+	#Where it came from. A thing standing in the world was placed there by a
+	#	module's provision, so the module that made it is part of the placement;
+	#	a thing the character carries may have been written by the character
+	#	themselves and come from no module at all (ItemSchemas.md §5's layers).
+	if world and not non_empty_string(record.get("source_module")):
 		errors.append(path + ".source_module: missing or not a non-empty string")
 	if record.has("quantity") and not is_number(record["quantity"]):
 		errors.append(path + ".quantity: not a number")
@@ -49,11 +65,15 @@ static func validate(record, path: String, ids: Dictionary, errors: Array,
 	#	again (Game._holder_verbs).
 	if record.has("takeable") and typeof(record["takeable"]) != TYPE_BOOL:
 		errors.append(path + ".takeable: not a bool")
+	#The definition the thing kept when it left its module, which is what it is
+	#	read by (Game._definition_of). An item definition, checked where the
+	#	document holding the entry can read it as one (CharacterDocument.
+	#	_validate_inventory, GameSave's character block).
 	if record.has("snapshot") and typeof(record["snapshot"]) != TYPE_DICTIONARY:
 		errors.append(path + ".snapshot: not an object")
 	if record.has("container_contents"):
 		_validate_contents(record["container_contents"],
-			path + ".container_contents", errors)
+			path + ".container_contents", errors, world)
 	if world:
 		_validate_placement(record.get("placement"), path + ".placement",
 			targets, errors)
@@ -63,13 +83,17 @@ static func validate(record, path: String, ids: Dictionary, errors: Array,
 
 
 #FUNCTION: Check a container's contents
-#Params: the list, its JSON path, the errors array
+#Params: the list, its JSON path, the errors array, and whether the container
+#	they lie in is a world placement
 #Returns: Nothing
 #Notes: Contents are inline records — nothing addresses them, so they need no
 #	id and state no placement of their own. What one of them holds is the same
 #	kind of list one level in (a chest's contents may hold a box of its own), so
-#	this is checked the same way there as here.
-static func _validate_contents(contents, path: String, errors: Array) -> void:
+#	this is checked the same way there as here — and where the container came
+#	from is where they came from, so what a character carries may hold what they
+#	wrote for themselves (source_module, ItemInstance.validate).
+static func _validate_contents(contents, path: String, errors: Array,
+		world: bool) -> void:
 	if typeof(contents) != TYPE_ARRAY:
 		errors.append(path + ": not an array")
 		return
@@ -81,7 +105,7 @@ static func _validate_contents(contents, path: String, errors: Array) -> void:
 			continue
 		if not non_empty_string(record.get("definition_id")):
 			errors.append(item_path + ".definition_id: missing or not a non-empty string")
-		if not non_empty_string(record.get("source_module")):
+		if world and not non_empty_string(record.get("source_module")):
 			errors.append(item_path + ".source_module: missing or not a non-empty string")
 		for field in ["quantity", "charges_current"]:
 			if record.has(field) and not is_number(record[field]):
@@ -90,7 +114,7 @@ static func _validate_contents(contents, path: String, errors: Array) -> void:
 			errors.append(item_path + ".takeable: not a bool")
 		if record.has("container_contents"):
 			_validate_contents(record["container_contents"],
-				item_path + ".container_contents", errors)
+				item_path + ".container_contents", errors, world)
 
 
 static func _validate_placement(placement, path: String, targets: Array,

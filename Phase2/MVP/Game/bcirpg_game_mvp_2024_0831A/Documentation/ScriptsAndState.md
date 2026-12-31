@@ -1588,8 +1588,9 @@ and `ItemSchemas.md` §12 is the same answer from the format's side.
   instances standing in the container's instance rather than in the room. The record is
   `ItemSchemas.md` §5's instance, the shape `gamePlay/ItemInstance.gd` states and
   `CharacterDocument._validate_inventory` already checked: what the definition's `charges.max` starts
-  the pool with, and a `snapshot` of the words the module writes now, so editing a definition does not
-  change a game already being played. A game **resumed** from a save never comes here — the save's
+  the pool with, and no `snapshot` — a thing standing where the module put it is the module's, and it
+  takes the copy of its definition with it on the day it leaves. A game **resumed** from a save never
+  comes here — the save's
   `instances` is the truth for it — which is what stops a provision becoming two things, and why the
   start is `_instance_of`'s only caller.
 - **What the module says about carrying a thing away is `takeable`.** A provision may carry the flag
@@ -1604,8 +1605,22 @@ and `ItemSchemas.md` §12 is the same answer from the format's side.
   pair of functions, so the two lists can never both hold an instance: `Game._take_record` lifts a
   record out of the holder it lay in, `_carried_record` moves it onto the character (its `placement`
   comes off, because the character is the container it lies in and `ItemInstance.validate` refuses the
-  pair, and it gains the `id` and `snapshot` nothing addressed it by while it lay in a chest), and
-  `_placed_record` puts it down in the space the character stands in.
+  pair, and it gains the `id` and the copy of its definition nothing addressed it by while it lay in a
+  chest), and `_placed_record` puts it down in the space the character stands in.
+- **A carried thing is read by the copy it took with it.** `ItemSchemas.md` §5's Portability, filled
+  in at last: the definition a record is read by is `Game._definition_of(record)` — the module's own
+  record for the record's `definition_id`, with the record's `snapshot` laid over it — and every
+  reader of a thing is handed the map that comes out of that (`Game._definitions_for(holder)`: the
+  module's items, with the holder's own records' copies winning), so `ModuleText` and `ItemProjection`
+  read one map whichever kind of thing they are looking at rather than one map for the module and none
+  for the character. A thing standing where the module put it keeps no copy and reads the module
+  exactly as before; a thing taken off a module carries that module's whole definition, so what it is
+  — its name, its words, its uses, what it is worth in a fight — is what it was when it left, whatever
+  the module says now and wherever the play has carried it since; and a thing the character wrote for
+  themselves, which no module ever held, is read by its own `snapshot` with nothing under it. A
+  character can therefore be handed a kit in one module and play it in the next, which is what the
+  other half of the request asked for ("items that are defined within the character file that did not
+  previously belong to the module").
 - **A page in the room, and the two keys hold.** The room offers **Inventory** where anything is
   carried, and `Game.show_inventory()` draws it the way `show_contents()` draws a container — a line
   per carried thing through `ModuleText.what_lines`, each a button, the same `Back` — so Tab reaches it

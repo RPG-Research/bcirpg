@@ -17,6 +17,7 @@
 extends Reference
 
 const ItemInstance = preload("res://gamePlay/ItemInstance.gd")
+const ModuleDocument = preload("res://gamePlay/ModuleDocument.gd")
 const FileNames = preload("res://gamePlay/FileNames.gd")
 
 const SUPPORTED_VERSION = 1
@@ -120,13 +121,37 @@ static func _validate_capabilities(caps, p: String, errors: Array) -> void:
 				errors.append(cap_path + ".%s: not a number" % field)
 
 
+# What a character carries: the instances themselves (ItemInstance), and - where
+#	a thing kept one - the copy of the definition it took with it when it left its
+#	module, checked as the item definition it is (ItemSchemas.md §5's snapshot,
+#	ModuleDocument.validate_item_definition). The item's own id is the entry's
+#	`definition_id` and is already checked there, so a snapshot is not asked for
+#	one.
+# The ids a use of a snapshot may ask after are the ids the character carries:
+#	a thing of theirs can ask to be used only beside something they have, since
+#	what is in the module is not known where a character is written.
 static func _validate_inventory(items, p: String, errors: Array) -> void:
 	if typeof(items) != TYPE_ARRAY:
 		errors.append(p + "inventory: missing or not an array")
 		return
 	var ids = {}
+	var carried_ids = {}
+	for item in items:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var named = item.get("definition_id")
+		if ItemInstance.non_empty_string(named):
+			carried_ids[named] = true
 	for i in range(items.size()):
-		ItemInstance.validate(items[i], p + "inventory[%d]" % i, ids, errors, false)
+		var path = p + "inventory[%d]" % i
+		ItemInstance.validate(items[i], path, ids, errors, false)
+		if typeof(items[i]) != TYPE_DICTIONARY:
+			continue
+		var snapshot = items[i].get("snapshot")
+		if typeof(snapshot) == TYPE_DICTIONARY:
+			ModuleDocument.validate_item_definition(
+				ModuleDocument.kept_as_definition(snapshot), path + ".snapshot",
+				carried_ids, errors)
 
 
 #FUNCTION: Write a character document

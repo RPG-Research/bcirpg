@@ -5,12 +5,16 @@ Design note for the file a character is kept in. One JSON document per character
 save embeds as its `character` block (`SaveSchema.md`), so a character has one shape wherever it
 appears: on its own, or inside a save.
 
-**Status:** implemented, with the character editor (`Screens/CharacterEditor`) as its only
-author — the one screen that writes this file, and it writes a character of its own rather than
-the one a game is playing. Instances in `inventory` are carried and validated, but nothing in play
-grants, uses or shows one yet — #125 places items in the world and #126 gives the character an
-inventory to look at, and the write-back below lands with them. `Char_Capability` serialization
-and the save that embeds this document are #127.
+**Status:** implemented, with the character editor (`Screens/CharacterEditor`) as its author —
+the one screen that writes this file, and it writes a character of its own rather than the one a
+game is playing. What a character carries is played with: since #126 the items in `inventory` are
+offered beside what a module places, named and described and used as the things they are, and
+worth what they are worth in a fight while worn — and a thing the character wrote for themselves,
+which no module ever held, is read as the thing it is wherever it is carried, because a carried
+thing is read by the copy it took with it (the Inventory bullet below). The editor does not author
+that list yet: a starting kit is written into the document by hand until the panel that authors
+one lands. Nothing in play writes the document back either — what a play does to what a character
+carries is the save's until the write-back below lands.
 
 **Related:** #111 (the two character screens this merges), #120/#125/#126 (item definitions,
 placement and inventory), #127 (`SaveSchema.md`), #121 (the system id, renamed to `OPEND6`
@@ -49,8 +53,10 @@ character that later sessions have moved on. That stamp is not in the document y
 the write-back. A character who died in a play is the other case to decide deliberately rather than
 by default.
 
-Until #125 and #126 land, none of the write-back is written: nothing in play changes a sheet or an
-inventory, and the editor is still the file's only author. What stands here now is the rule, so the
+None of the write-back is written yet: #125 and #126 have landed, so a play does change what a
+character carries — a thing is taken, dropped, worn, and its charge spent — but every one of those
+changes is kept in the save's `character` block and none is handed back to the character's own
+file. The editor is still the file's only author. What stands here now is the rule, so the
 mechanics that do change a character land in this shape rather than inventing one.
 
 ## The document
@@ -77,7 +83,19 @@ mechanics that do change a character land in this shape rather than inventing on
   ],
   "inventory": [
     { "id": "ring_1", "definition_id": "one_ring", "source_module": "Module_Demo_003_Loc",
-      "quantity": 1, "charges_current": 2, "equipped": true, "snapshot": { } }
+      "quantity": 1, "charges_current": 2, "equipped": true,
+      "snapshot": {
+        "name": { "default": "a gold ring" },
+        "aspects": { "equip": { "slot": "finger",
+          "defense": { "raw": "+3", "backend": 3 } } }
+      } },
+    { "id": "sword_1", "definition_id": "a_sword_from_home", "quantity": 1, "equipped": true,
+      "snapshot": {
+        "name": { "default": "a sword from home" },
+        "description": { "default": "It was your father's." },
+        "aspects": { "weapon": { "damage_modifier": 2 },
+          "equip": { "slot": "hand", "defense": { "raw": "+1", "backend": 1 } } }
+      } }
   ]
 }
 ```
@@ -148,6 +166,28 @@ mechanics that do change a character land in this shape rather than inventing on
   repeating it in every record would be redundant. World placements (holder `space` or
   `instance`) are the save's, and `GameSave.validate()` refuses a character-held instance in a
   save's `instances` list, pointing at the character document instead.
+  A thing the character wrote for themselves is an ordinary instance whose `snapshot` **is** the
+  item: the same definition shape a module's items section holds and modgod's item editor authors
+  (`ItemSchemas.md` §4), so one schema has two homes and nothing has to be kept in step — a copy
+  is not a reference. `definition_id` is the thing's own machine key, the name made safe the way a
+  character's `id` is (`CharacterDocument.default_id`), and `source_module` is absent — which is
+  what a carried entry alone is allowed: a world placement states a module whatever it came from,
+  being a placement made from a module's provision or one dropped in a module's room
+  (`ItemInstance.validate`, `Game._placed_record`).
+  The definition a carried thing is read by is the copy it kept, laid over the module's. A record
+  whose `definition_id` names something the loaded module defines and whose `snapshot` is silent
+  reads the module's, and a thing taken off a module carries that module's whole definition as its
+  snapshot and is read by it for good. Every reader of a thing takes its definition from there
+  (`Game._definition_of`, handed per holder by `Game._definitions_for`), so the same thing is
+  named, described, used, and worth what it is worth in a fight, identically in a module that has
+  never heard of it — and editing a module's definition afterwards does not retroactively change a
+  thing already carried off, which is why the copy is taken when a thing leaves its module rather
+  than reconciled afterwards.
+  A snapshot is checked as the item definition it is, by the module's own validator
+  (`ModuleDocument.validate_item_definition`), so a thing the character authored is held to
+  exactly what §4 registers and the game reads; a snapshot in the older words-alone form —
+  `{name: "a lantern"}` — is read rather than refused (`ModuleDocument.kept_as_definition`), since
+  it is what a save already on disk carries.
 - **The template's own fields.** `output_labels`, `output_scores_A`/`B`,
   `output_extras`, `output_A_label`, `is_output_B` and `source_backend_capabilities` are the
   template's presentation state, carried so a converted sheet can be rendered again without
@@ -359,11 +399,13 @@ and the sheet beside it:
 
 ## Not here yet
 
-- Anything that grants or uses an item: pickup, drop, equip and the use verbs are #126's, and
-  what a use projects onto a capability is `ItemSchemas.md` §5's.
+- The editor authoring a kit: the panel that writes `inventory`, so a starting kit is made on a
+  screen rather than typed into the file. The schema above is what it writes.
+- Handing the character back after a play (the write-back above), which is what carries a thing
+  picked up in one game into the next.
 - Currency, if it is not an item (`ItemSchemas.md` §11).
-- A character's starting kit: a provision on the character rather than in a module
-  (`ItemSchemas.md` §5), which needs the holder to exist first.
+- A character's things that they own and do not carry: what a character holds is what they have,
+  so a catalogue of things left behind is a section of its own and not this one.
 
 ## Open questions
 

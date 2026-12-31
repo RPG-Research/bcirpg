@@ -186,27 +186,65 @@ static func _validate_items(doc: Dictionary, errors: Array) -> Dictionary:
 	if typeof(definitions) != TYPE_ARRAY:
 		errors.append("items.item_definitions: missing or not an array")
 		return ids
-	for i in range(definitions.size()):
-		var path = "items.item_definitions[%d]" % i
-		var definition = definitions[i]
-		if typeof(definition) != TYPE_DICTIONARY:
-			errors.append(path + ": not an object")
-			continue
-		var id = definition.get("id")
-		if typeof(id) != TYPE_STRING or id == "":
-			errors.append(path + ".id: missing or not a non-empty string")
-		elif ids.has(id):
-			errors.append(path + ".id: duplicate item id '" + id + "'")
-		else:
-			ids[id] = true
-		_validate_definition_words(definition, path, errors)
-	# The uses are read once every id is in: a use may ask after a thing the
+	# The ids first, and every one of them: a use may ask after a thing the
 	# document defines below the one that asks (Game.show_verb), which is the
 	# same order-independence a goto has.
 	for i in range(definitions.size()):
+		var definition = definitions[i]
+		if typeof(definition) != TYPE_DICTIONARY:
+			errors.append("items.item_definitions[%d]: not an object" % i)
+			continue
+		var id = definition.get("id")
+		if typeof(id) != TYPE_STRING or id == "":
+			errors.append("items.item_definitions[%d].id: missing or not a non-empty string" % i)
+		elif ids.has(id):
+			errors.append("items.item_definitions[%d].id: duplicate item id '%s'" % [i, id])
+		else:
+			ids[id] = true
+	for i in range(definitions.size()):
 		if typeof(definitions[i]) == TYPE_DICTIONARY:
-			_validate_uses(definitions[i], "items.item_definitions[%d]" % i, ids, errors)
+			validate_item_definition(definitions[i], "items.item_definitions[%d]" % i, ids, errors)
 	return ids
+
+
+#FUNCTION: What a carried thing kept, as the definition it stands for
+#Params: the snapshot - the record a thing took with it when it left a module
+#Returns: the same record, with the two fields an older snapshot wrote as bare
+#	strings read as the texts a definition states them in
+#Notes: A snapshot written before a snapshot was the whole definition is the two
+#	words alone, and as strings: that is what the game gave at the time
+#	(Game._snapshot_of wrote {name: "a lantern"}). A definition states both as
+#	{default, overrides?} (item_schema.json's `text` grammar), so nothing that
+#	reads a definition can read that form - and it is what a save already on disk
+#	carries, so it is read rather than refused. Both readers of a snapshot come
+#	through here: the game, which lays it over the module's own definition of the
+#	thing (Game._definition_of), and the character document's check of it
+#	(CharacterDocument._validate_inventory).
+static func kept_as_definition(kept: Dictionary) -> Dictionary:
+	var definition = kept.duplicate(true)
+	for field in ["name", "description"]:
+		if typeof(definition.get(field)) == TYPE_STRING:
+			definition[field] = {"default": definition[field]}
+	return definition
+
+
+# One item definition, read by both homes of one: the module's own items section,
+# and the definition a thing carried off the module kept beside it (ItemSchemas.md
+# §5's snapshot, Game._kept_definition).
+# Params: the definition, the JSON path it is read at, {id: true} for every id a
+#	use of it may ask after, and the errors array
+# Returns: Nothing; a problem carries the path it is about
+# Notes: The definition's own id is not read here: the module's ids are what its
+#	own pass collects, and a thing the character carries is named by the entry's
+#	`definition_id` (ItemInstance.validate) - whose snapshot, in a save written
+#	before this rule, is words alone. Everything else a definition states is
+#	checked here, so a thing a
+#	character wrote for themselves is held to exactly what the module's own items
+#	are held to.
+static func validate_item_definition(definition: Dictionary, path: String,
+		item_ids: Dictionary, errors: Array) -> void:
+	_validate_definition_words(definition, path, errors)
+	_validate_uses(definition, path, item_ids, errors)
 
 
 # What a thing can be asked to do, as a use the game reads: an `id`, which is the
@@ -799,10 +837,13 @@ static func _validate_reply(option, path: String, known: Dictionary,
 #
 # `carries` asks about the play-through rather than about the world - what the
 # character has in hand - which is what a converted guard script asking HasItem
-# comes to. It names a thing definition, so the module has to hold it: a
-# condition asking after a thing nothing defines could never hold, and the
-# player would be shown a room with a way through it missing. `item_ids` is the
-# same self-containment rule an occupant's creature is read by.
+# comes to. It names a thing definition, so the document the use is written in
+# has to hold it: a condition asking after a thing nothing defines could never
+# hold, and the player would be shown a room with a way through it missing.
+# `item_ids` is the same self-containment rule an occupant's creature is read by
+# - the module's own definitions where a module is being read, and what the
+# character carries where it is a thing of theirs (ModuleDocument.
+# validate_item_definition).
 static func _validate_requires(requires, path: String, item_ids: Dictionary,
 		errors: Array) -> void:
 	if typeof(requires) != TYPE_DICTIONARY:
@@ -817,7 +858,7 @@ static func _validate_requires(requires, path: String, item_ids: Dictionary,
 			errors.append(path + ".carries: not a non-empty string")
 		elif not item_ids.has(carried):
 			errors.append(path + ".carries: '" + carried +
-				"' is not a definition this module holds")
+				"' is not a definition the document holds")
 	# Whether the place has been shown before this arrival: what an action asks
 	# about to happen once rather than every time the player walks in
 	# (Game._requires_holds). A choice may ask it too - it is the same reader -

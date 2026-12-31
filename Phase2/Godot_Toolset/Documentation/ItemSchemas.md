@@ -252,9 +252,12 @@ genre-parameterised, no mutable state.
 with. It says what *may* exist there. It is not an instance: a room "having" a quiver of ten
 arrows means ten arrows can be found there, not that ten arrow objects exist before play
 begins. A provision is a relation between a holder and a definition, and it is kept with the
-holder rather than with either end: the space, a placed container, or — in time — a character's
-starting kit. Under the module document that means the space (`ModuleSchemas.md` §4); the
-definition holds no placements, and the catalogue knows nothing about places.
+holder rather than with either end: the space, or a placed container. A character's own things are
+not provisions: a character holds *instances*, each carrying the definition it is read by
+(`CharacterSchema.md`, its `inventory`), because a provision says what a module may place and a
+character's kit is not the module's to place. Under the module document a provision means the
+space (`ModuleSchemas.md` §4); the definition holds no placements, and the catalogue knows nothing
+about places.
 
 A provision may state `takeable` too, and it is the nearer answer over the definition's
 `aspects.takeable`: the definition says whether the *kind* is a player's to pick up at all, and
@@ -284,9 +287,19 @@ instance. The item supplies damage, range, defence and charges; the character su
 
 **Portability.** A definition is module-scoped, but an instance can leave the module on a
 character. So the instance records `{ definition_id, source_module }` and a snapshot of the
-runtime-relevant values it needs — name, damage, defence, uses — taken at pickup. Editing a
-definition then does not retroactively change items already picked up, which is usually the
-behaviour you want: a blueprint fix should not alter an existing save file silently.
+definition it is read by — §5's whole record, not a handful of values — and it is taken the
+moment a thing leaves its module rather than when it is made, so a thing standing where the module
+put it is the module's and a thing picked up is its own (`Game._carried_record`). From then on
+what the thing *is* — its name and words, its `uses`, what it is worth in a fight — is read from
+the snapshot laid over the module's definition of the same id (`Game._definition_of`, handed per
+holder by `Game._definitions_for`). Editing a definition therefore does not retroactively change
+items already picked up, which is usually the behaviour you want: a blueprint fix should not alter
+an existing save file silently. It is also what lets a thing be carried from one module into
+another, and what lets a thing be written at all for a module that has never heard of it: a
+snapshot with no definition under it *is* the definition, which is how a character can own a thing
+no module holds. A snapshot in the older words-alone form —
+`{name: "a lantern"}` — is read as the texts a definition states
+(`ModuleDocument.kept_as_definition`).
 
 **Consequence of composition:** an item with both `weapon` and `equip` cannot project onto a
 single capability. `set_defense()` sums `score + modifier` over capabilities with `defend`,
@@ -866,9 +879,27 @@ From the current MVP (`Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A`):
   document already had and `GameSave` already wrote, and one pair of functions owns the move:
   `Game._take_record` lifts a record out of the list it lay in, `Game._carried_record` moves it
   onto the character (its `placement` comes off, because the character is the container it lies
-  in, and it gains the `id` and `snapshot` nothing addressed it by while it lay in a chest), and
+  in, and it gains the `id` and the copy of its definition nothing addressed it by while it lay in
+  a chest), and
   `Game._placed_record` puts it down in a room with `takeable` written on it, so what is put
   down can be picked up again. An instance is never in both lists.
+- **Reading a carried thing, which is §5's Portability in code.** The definition a record is read
+  by is `Game._definition_of(record)`: the module's own record for its `definition_id`, with the
+  record's `snapshot` laid over it. Every reader of a thing takes its definition from there —
+  `Game._definitions_for(holder)` hands `ModuleText` and `ItemProjection` the module's items with
+  that holder's own records' copies winning — so a thing standing in a room still reads the module
+  exactly as it did, and a thing picked up reads the copy it took with it: the same thing would
+  read the same in a module that has never heard of it. Nothing in either reader's signature
+  changed to allow this, which is the point of doing it as one map.
+- **A thing the character wrote for themselves.** `inventory` may hold an instance that names no
+  module: `source_module` absent (which `gamePlay/ItemInstance.gd` allows of a carried entry and
+  of a world placement never), `definition_id` the thing's own id — its name made safe the way a
+  character's is — and `snapshot` the whole definition, so the thing *is* the record and the id is
+  only how it is addressed. Validated by the module's own validator
+  (`ModuleDocument.validate_item_definition`), so a thing a player wrote for themselves is held to
+  exactly what §4 registers. That is what lets a character start a game with armour, a weapon and
+  a potion, and with things the module they are playing has never heard of
+  (`CharacterSchema.md`).
 - **A page in the room.** The room offers **Inventory** where anything is carried, and
   `Game.show_inventory()` draws it as a container's page is drawn — a line per carried thing
   through `ModuleText.what_lines`, each a button, with the same way back. It is drawn with the
@@ -904,6 +935,11 @@ From the current MVP (`Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A`):
   save (#126's second half).
 
 What is still missing:
+
+- **Nothing authors a character's own items.** The game reads a kit written into a character
+  document; the character editor has no panel for one yet, and no play writes the changed
+  character back into its file, so a thing picked up in a game lives in that save until the
+  write-back lands (`CharacterSchema.md`).
 
 - **No module action removes one.** `GiveThing` grants one — a space's arrival hands the play a
   thing definition the module holds (`ScriptsAndState.md` §11), which is how a converted module

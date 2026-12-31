@@ -237,6 +237,18 @@ than a block beside it.
   character carries is not here: the character is its own container, so those instances live in
   the character document's `inventory`, and `holder: "character"` is refused wherever it
   appears.
+  A world instance is read by the module the save names: it was placed from that module's
+  provision, its `source_module` is that module, and its definition is the module's
+  (`Game._item_definition`) — which is why it carries no `snapshot` while it stands where the
+  module put it. A thing gains one by being picked up: the copy `ItemSchemas.md` §5 gives it is
+  taken as it leaves the module, and the carried thing is read by that copy rather than by what
+  the module says now (`Game._definition_of`, `CharacterSchema.md`'s inventory bullet). So the
+  `character` block above is where a save keeps what the character owns — each thing as its own
+  definition — and it is that which lets a save resume in a module that has never heard of a thing
+  picked up in another one. A thing the character puts down lies in a module's room and states
+  that module, whether or not it came from one (`Game._placed_record`); what it *is* is still the
+  copy it kept, so a world instance may carry a `snapshot` of its own — what a thing taken off a
+  module's floor and put back down again does.
 
 ## Validation
 

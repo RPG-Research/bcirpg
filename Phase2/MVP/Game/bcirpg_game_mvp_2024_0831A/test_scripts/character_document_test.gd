@@ -49,14 +49,29 @@ func _run() -> void:
 	ring.Game_Name = "The One Ring"
 	pc.player_capabilities.append(ring)
 	pc.inventory = [
+		# What a thing carried off a module keeps: the copy of the definition it
+		#	left (ItemSchemas.md §5). Written here in the form a save made before
+		#	the copy was the whole definition carries it - the two words as bare
+		#	strings - which is read as the texts a definition states them in.
 		{"id": "ring_1", "definition_id": "one_ring",
 			"source_module": "Module_Demo_003_Loc", "quantity": 1,
 			"charges_current": 2, "equipped": true,
-			"snapshot": {"name": "The One Ring", "uses": 3}},
+			"snapshot": {"name": "The One Ring", "description": "A ring of power."}},
 		{"id": "bag_1", "definition_id": "bag", "source_module": "Module_Demo_003_Loc",
 			"quantity": 1, "container_contents": [
 				{"definition_id": "coin", "source_module": "Module_Demo_003_Loc",
-					"quantity": 42}]}
+					"quantity": 42}]},
+		# A thing the character wrote for themselves: no module holds it, so
+		#	nothing is stated about where it came from, and the copy is the whole
+		#	of what it is. Its own id is its name made safe, the way a character's
+		#	id is made from theirs (CharacterDocument.default_id).
+		{"id": "moon_1", "definition_id": CharacterDocument.default_id("A Moon Blade"),
+			"quantity": 1, "equipped": true,
+			"snapshot": {
+				"name": {"default": "A Moon Blade"},
+				"description": {"default": "It answers to moonlight."},
+				"aspects": {"equip": {"slot": "hand",
+					"defense": {"raw": "+1", "backend": 1}}}}},
 	]
 
 	var doc = CharacterDocument.document(pc)
@@ -84,6 +99,10 @@ func _run() -> void:
 	_check(loaded.inventory[1].container_contents[0].quantity == 42 or
 		float(loaded.inventory[1].container_contents[0].quantity) == 42.0,
 		"and a container keeps what it holds")
+	_check(loaded.inventory.size() == 3 and
+		not loaded.inventory[2].has("source_module") and
+		str(loaded.inventory[2].definition_id) == "a_moon_blade",
+		"and a thing the character wrote for themselves comes back, from no module, under the id its name makes")
 
 	# Malformed documents say which field is wrong.
 	var no_id = doc.duplicate(true)
@@ -123,6 +142,37 @@ func _run() -> void:
 	duplicate_item["inventory"][1]["id"] = "ring_1"
 	_check(_mentions(CharacterDocument_errors(duplicate_item), "duplicate instance id"),
 		"two carried items with one id are refused")
+	# The copy a thing keeps of its definition is checked as the definition it is
+	#	(ItemSchemas.md §5's snapshot, ModuleDocument.validate_item_definition),
+	#	so a thing written into a character is held to what a module's own items
+	#	are held to.
+	var bad_copy = doc.duplicate(true)
+	bad_copy["inventory"][2]["snapshot"]["uses"] = "swing"
+	_check(_mentions(CharacterDocument_errors(bad_copy), ".snapshot.uses: not an array"),
+		"a carried thing whose copy of its definition is not one is refused")
+	var bad_words = doc.duplicate(true)
+	bad_words["inventory"][2]["snapshot"]["description"] = 7
+	_check(_mentions(CharacterDocument_errors(bad_words), ".snapshot.description: not {default"),
+		"and one whose words are neither the text a definition states nor the string an older copy carries")
+	var not_a_copy = doc.duplicate(true)
+	not_a_copy["inventory"][2]["snapshot"] = "A Moon Blade"
+	_check(_mentions(CharacterDocument_errors(not_a_copy), ".snapshot: not an object"),
+		"while a thing keeping something that is not a copy at all is refused")
+	var dangling_use = doc.duplicate(true)
+	dangling_use["inventory"][2]["snapshot"]["uses"] = [
+		{"id": "swing", "requires": {"carries": "the_key"}}]
+	_check(_mentions(CharacterDocument_errors(dangling_use), "not a definition the document holds"),
+		"and a use of a carried thing may ask after only what the character carries")
+	var carrying_use = doc.duplicate(true)
+	carrying_use["inventory"][2]["snapshot"]["uses"] = [
+		{"id": "swing", "requires": {"carries": "one_ring"}}]
+	_check(CharacterDocument_errors(carrying_use).empty(),
+		"which is the ids the inventory itself holds, whether the thing came from a module or not")
+	var placed_item = doc.duplicate(true)
+	placed_item["inventory"][2]["placement"] = {"holder": "space", "region": "R",
+		"location": "L", "space": "S"}
+	_check(_mentions(CharacterDocument_errors(placed_item), "states no placement"),
+		"and a thing the character wrote for themselves states no placement either")
 	var tolerant = doc.duplicate(true)
 	tolerant["future_key"] = {"anything": true}
 	_check(CharacterDocument_errors(tolerant).empty(), "unknown keys are carried, not refused")
