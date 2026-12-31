@@ -1,0 +1,21 @@
+[gd_scene load_steps=2 format=2]
+
+[ext_resource path="res://UserInterface/GatedGroup.gd" type="Script" id=1]
+
+[node name="GatedGroup" type="PanelContainer"]
+script = ExtResource( 1 )
+
+[node name="Margin" type="MarginContainer" parent="."]
+margin_left = 7.0
+margin_top = 7.0
+margin_right = 7.0
+margin_bottom = 7.0
+
+[node name="Box" type="VBoxContainer" parent="Margin"]
+custom_constants/separation = 4
+
+[node name="Gate" type="CheckBox" parent="Margin/Box"]
+
+[node name="Fields" type="VBoxContainer" parent="Margin/Box"]
+size_flags_horizontal = 3
+custom_constants/separation = 4

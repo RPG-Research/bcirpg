@@ -388,26 +388,30 @@ and the sheet beside it:
   is filled from a carried record and read back as one, so what it holds is what is written. The
   definition is drawn on the left of the form — a name and a description, each with a row per genre
   the library lists, and the four aspects the game reads (`equip` with its slot and defence,
-  `weapon` with its damage modifier, `container` slots, `charges` max) — and how the character
-  carries it on the right (worn now, charges left, how many). The uses are rows of their own, one
-  per thing a thing may be asked to do. An aspect is a switch and the fields under it, because an
-  aspect's presence is a fact of its own — a weapon with no attack modifier is still a weapon — and
-  a switch that is off is shown faint rather than left looking live, since a number typed beside it
-  would otherwise be dropped without a word. The equip aspect's switch is **Equippable?**, the word
-  the toolset's own item form uses, and the rows it decides are the slot, the defence and the
-  carried column's **Worn now?**: `equip` is what says the kind has a place on the body, so a thing
-  with none is a thing nothing can put on, and the document is written unworn whatever that box
-  says. The play asks the same question of the same two records (`ItemProjection`), so a form
-  cannot state a thing the game will not do. What the panel does not draw it does not touch: a
-  `scripts` aspect, a pool's `recharge` and `reload`, an `economy`, an unknown key and a genre the
-  library does not list are kept exactly as the record had them (the toolset's own merge rule,
-  `ItemSchemas.md` q26). A thing is read by its `definition_id` where it has one — a thing picked
-  up in play keeps the id its module gave it however the author renames it — and only a thing made
-  here, with no id yet, is read by its name made safe (`CharacterDocument.default_id`, and `item`
-  where there is no name at all). Two things of one kind are two instances, so the screen moves a
-  repeated instance id on a number (`a_sword_2`) as it reads the panels, and the panel's own
-  **Remove Item** button is what takes a thing out of the document: what is read at Save is what
-  the panels show, and a thing with no panel is not written.
+  `weapon` with its damage modifier, `container` slots, `charges` max) — and what the character
+  carries of the thing on the right (what is left in it, and how many). The uses are rows of their
+  own, one per thing a thing may be asked to do. **An aspect is one panel, and its switch is the
+  heading** (`UserInterface/GatedGroup`, the shape the toolset's own item form gives every aspect):
+  an aspect's presence is a fact of its own — a weapon with no attack modifier is still a weapon —
+  and the rows behind the switch are live exactly while it is on. Off, they are drawn faint and put
+  out of reach — not editable, and not a stop on the way through the screen — rather than taken out
+  of the form, so the shape does not move under an author reading down it; a hide-the-rows paradigm
+  is that component's `WHEN_CLOSED`, one word, because one place decides what off means for every
+  switch on every form. A number typed beside a switch that is off would otherwise be dropped
+  without a word. The equip aspect's switch is **Equippable?**, the word the toolset's own item form
+  uses, and the three rows it heads are the slot, the defence and **Worn now?**: `equip` is what
+  says the kind has a place on the body, so a thing with none is a thing nothing can put on, and the
+  document is written unworn whatever that box says. The play asks the same question of the same two
+  records (`ItemProjection`), so a form cannot state a thing the game will not do. What the panel
+  does not draw it does not touch: a `scripts` aspect, a pool's `recharge` and `reload`, an
+  `economy`, an unknown key and a genre the library does not list are kept exactly as the record had
+  them (the toolset's own merge rule, `ItemSchemas.md` q26). A thing is read by its `definition_id`
+  where it has one — a thing picked up in play keeps the id its module gave it however the author
+  renames it — and only a thing made here, with no id yet, is read by its name made safe
+  (`CharacterDocument.default_id`, and `item` where there is no name at all). Two things of one kind
+  are two instances, so the screen moves a repeated instance id on a number (`a_sword_2`) as it
+  reads the panels, and the panel's own **Remove Item** button is what takes a thing out of the
+  document: what is read at Save is what the panels show, and a thing with no panel is not written.
 - **Every panel opens and closes, and a shut one is one press of Tab.** A capacity panel and a
   thing's panel are the same shape at the head — the button that opens the form, the words saying
   what it holds, and the panel's own controls (**Remove Capacity**, **Remove Item**, and for a

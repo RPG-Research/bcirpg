@@ -421,18 +421,25 @@ func _run() -> void:
 	_boxed(thing, "ItemName").emit_signal("text_changed", "Sun Blade")
 	_check(_panel_key(thing) == "read as sun_blade",
 		"a thing with no id yet is read by the name it is given, made safe the way a character is")
-	#The fields the game reads: an aspect is a switch and the numbers under it,
-	#	because an aspect's presence is a fact of its own -- a weapon with no
-	#	attack modifier is still a weapon -- and a switch that is off is shown
-	#	faint rather than left looking live.
-	#Worn is a fact about a thing that can be worn, so the switch over the equip
-	#	aspect decides the carried column's "Worn now?" as it decides the slot and
-	#	the defence - the word on it is the toolset's own (ItemSchemas.md §3), so
-	#	an author meets one word for one question in either form.
-	_check(_boxed(thing, "EquipBox").text == "Equippable?",
-		"the switch over the equip aspect asks what the thing can do, in the toolset's own word")
-	_check(_boxed(thing, "EquippedBox").get_parent().modulate.a < 1.0,
-		"and a thing that cannot be worn is not worn now: that box is faint with the slot and the defence")
+	#The fields the game reads: an aspect is one switch and the rows behind it,
+	#	drawn as one panel (UserInterface/GatedGroup.tscn), because an aspect's
+	#	presence is a fact of its own -- a weapon with no attack modifier is still a
+	#	weapon -- and a row behind a switch that is off says nothing: it is faint,
+	#	out of the author's reach, and no stop on the way through the screen.
+	#Worn is a fact about a thing that can be worn, so Equippable? heads all three
+	#	answers to that one question - the slot, the defence and "Worn now?" - and
+	#	the word on it is the toolset's own (ItemSchemas.md §3), so an author meets
+	#	one word for one question in either form.
+	var equip_panel = _group_of(thing, "EquipBox")
+	_check(_boxed(thing, "EquipBox").text == "Equippable?" and equip_panel != null and
+		equip_panel.fields.get_child_count() == 3,
+		"the switch over the equip aspect asks what the thing can do, in the toolset's own word, and heads the three rows that answer for it")
+	_check(_out_of_reach(thing, "EquippedBox") and _out_of_reach(thing, "EquipSlot") and
+		_out_of_reach(thing, "Defense"),
+		"and a thing that cannot be worn is not worn now: the slot, the defence and that box are out of reach together")
+	_check(_out_of_reach(thing, "DamageMod") and _out_of_reach(thing, "Slots") and
+		_out_of_reach(thing, "ChargesMax"),
+		"as is what every other switch on the form holds, each behind its own")
 	_boxed(thing, "EquipSlot").text = "hand"
 	_boxed(thing, "Defense").text = "3"
 	_boxed(thing, "DamageMod").text = "2"
@@ -441,10 +448,11 @@ func _run() -> void:
 	_boxed(thing, "EquipBox").pressed = true
 	_boxed(thing, "WeaponBox").pressed = true
 	_boxed(thing, "EquippedBox").pressed = true
-	_check(_boxed(thing, "Defense").get_parent().modulate.a == 1.0 and
-		_boxed(thing, "EquippedBox").get_parent().modulate.a == 1.0 and
-		_boxed(thing, "Slots").get_parent().modulate.a < 1.0,
+	_check(_in_reach(thing, "Defense") and _in_reach(thing, "EquippedBox") and
+		_in_reach(thing, "DamageMod") and _out_of_reach(thing, "Slots"),
 		"the field of an aspect the thing has is live, and one it has not is faint")
+	_check(_tab_walks_the_screen(),
+		"and the screen is still walked with Tab once the switches have been turned")
 	#A thing may be asked several things, so a use is a row of its own
 	thing._on_But_AddUse_pressed()
 	var use_rows = thing.uses_rows.get_children()
@@ -1182,6 +1190,40 @@ func _item_panels() -> Array:
 #A box of a panel, or of one of its use rows, by the name the panel reads it by
 func _boxed(panel, box_name: String):
 	return panel.find_node(box_name, true, false)
+
+
+#The group a switch heads: the nearest ancestor holding both the switch and the
+#	rows it decides (UserInterface/GatedGroup.gd)
+func _group_of(panel, gate_name: String):
+	var at = _boxed(panel, gate_name)
+	while at != null and at.get("fields") == null:
+		at = at.get_parent()
+	return at
+
+
+#Whether a row of a panel takes input at all: the box can be typed in, or the
+#	switch can be pressed
+func _takes_input(panel, box_name: String) -> bool:
+	var box = _boxed(panel, box_name)
+	if box is BaseButton:
+		return not box.disabled
+	return box.editable
+
+
+#Whether a row of a panel is out of the author's reach, asked the way a player
+#	meets it: what is on the row takes no input, the row is drawn faint, and it is
+#	no stop on the way through the screen (UserInterface/GatedGroup.gd)
+func _out_of_reach(panel, box_name: String) -> bool:
+	var box = _boxed(panel, box_name)
+	return not _takes_input(panel, box_name) and \
+		box.focus_mode == Control.FOCUS_NONE and box.get_parent().modulate.a < 1.0
+
+
+#Whether a row is live: the other half of the same question
+func _in_reach(panel, box_name: String) -> bool:
+	var box = _boxed(panel, box_name)
+	return _takes_input(panel, box_name) and \
+		box.focus_mode != Control.FOCUS_NONE and box.get_parent().modulate.a == 1.0
 
 
 #What the row beside a thing's Remove button says: which id it is read by

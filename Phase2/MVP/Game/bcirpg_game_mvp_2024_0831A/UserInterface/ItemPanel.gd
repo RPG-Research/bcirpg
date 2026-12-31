@@ -15,8 +15,9 @@
 #	the toolset's own item form and the merge it makes). Drawn: the words a
 #	player reads (a name and a description, each with a row per genre the library
 #	lists), the four aspects the game reads (equip, weapon, container, charges),
-#	the uses, and the three values an instance keeps of its own (worn, charges
-#	left, how many). Held: everything else - a scripts aspect, a charge pool's
+#	the uses, and the values an instance keeps of its own (whether this copy is
+#	worn - drawn in the panel its switch heads - what is left in it, how many).
+#	Held: everything else - a scripts aspect, a charge pool's
 #	recharge, an economy, a skill gate, a genre this library does not list, a key
 #	this form has never heard of.
 #	A field is worth what is said in it: a box left empty states nothing, and an
@@ -24,12 +25,16 @@
 #	states nothing rather than stating false, so `equipped` is never written as
 #	false - the schema reads absent and false alike.
 #	Worn is a fact about a thing that can be worn: `equip` says the kind has a
-#	place on the body, and `equipped` that this copy is in it. So the switch the
-#	left column heads with - Equippable? - decides the carried column's "Worn
-#	now?" too, and a thing that cannot be worn is written unworn whatever that
-#	box says. The game asks the same two questions of the same two records
-#	(ItemProjection, Game._can_equip), so a form cannot state a thing the play
-#	will not do.
+#	place on the body, and `equipped` that this copy is in it. So Equippable?
+#	heads one panel holding all three answers to that one question - the slot, the
+#	defence, and "Worn now?" - and a thing that cannot be worn is written unworn
+#	whatever that box says. The game asks the same two questions of the same two
+#	records (ItemProjection, Game._can_equip), so a form cannot state a thing the
+#	play will not do.
+#	Every switch on this form heads a panel of its own (GatedGroup): the rows
+#	behind it are live exactly while it is on, and what "off" means is that
+#	component's one word rather than this form's. This form never reaches a gated
+#	row itself - it asks the group (GatedGroup.refresh).
 #	Nothing outside itself is touched, so a headless run can instance the panel
 #	and read back what it wrote (test_scripts/character_editor_test.gd).
 
@@ -42,6 +47,7 @@ signal rows_changed
 const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
 const ModuleDocument = preload("res://gamePlay/ModuleDocument.gd")
 const ItemInstance = preload("res://gamePlay/ItemInstance.gd")
+const Gated_Group := preload("res://UserInterface/GatedGroup.tscn")
 const Genre_Layer := preload("res://globalScripts/GAL_Lookups.gd")
 onready var GAL = Genre_Layer.new()
 
@@ -60,6 +66,10 @@ const UNNAMED_ID = "item"
 #The record the panel was filled from: what it reads back is this, with the
 #	fields it draws written onto it.
 var entry = {}
+
+#The panels this form's switches head, in the order they were drawn: each holds
+#	its own rows and is asked for their state rather than told it (GatedGroup).
+var groups = []
 
 #How many use rows have been made, so each has a name of its own even after one
 #	of them has been removed.
@@ -92,20 +102,24 @@ func _build_form() -> void:
 	_add_field(definition_column, "ItemDesc", "Description:", "")
 	for genre in _genres():
 		_add_field(definition_column, _word_row("description", genre), _genre_label(genre) + ":", "")
-	#The word is the toolset's own (Main/screens/wizards/item_creation/item_form.tscn,
-	#	ItemSchemas.md §3), because the item schema is one and the two forms are
-	#	its two homes: the switch states the capability, and the carried column's
-	#	"Worn now?" the state.
-	_add_check(definition_column, "EquipBox", "Equippable?")
-	_add_field(definition_column, "EquipSlot", "Slot:", "")
-	_add_field(definition_column, "Defense", "Defence:", "")
-	_add_check(definition_column, "WeaponBox", "A weapon?")
-	_add_field(definition_column, "DamageMod", "Attack modifier:", "")
-	_add_check(definition_column, "ContainerBox", "Holds things?")
-	_add_field(definition_column, "Slots", "Slots:", "")
-	_add_check(definition_column, "ChargesBox", "Has charges?")
-	_add_field(definition_column, "ChargesMax", "Charges:", "")
-	_add_check(carried_column, "EquippedBox", "Worn now?")
+	#Every aspect the game reads is one switch and the rows behind it, in a panel
+	#	of its own (GatedGroup): an aspect is one fact rather than a switch and a
+	#	number in two places, so the rows are live exactly while the switch is on.
+	#	The word Equippable? is the toolset's own
+	#	(Main/screens/wizards/item_creation/item_form.tscn, ItemSchemas.md §3),
+	#	because the item schema is one and the two forms are its two homes: the
+	#	switch says the kind has a place on the body, and the three rows under it
+	#	say where, what it is worth there, and whether this copy is in it.
+	var equip = _add_group(definition_column, "EquipBox", "Equippable?")
+	_add_field(equip.fields, "EquipSlot", "Slot:", "")
+	_add_field(equip.fields, "Defense", "Defence:", "")
+	_add_check(equip.fields, "EquippedBox", "Worn now?")
+	var weapon = _add_group(definition_column, "WeaponBox", "A weapon?")
+	_add_field(weapon.fields, "DamageMod", "Attack modifier:", "")
+	var container = _add_group(definition_column, "ContainerBox", "Holds things?")
+	_add_field(container.fields, "Slots", "Slots:", "")
+	var charges = _add_group(definition_column, "ChargesBox", "Has charges?")
+	_add_field(charges.fields, "ChargesMax", "Charges:", "")
 	_add_field(carried_column, "ChargesLeft", "Charges left:", "")
 	_add_field(carried_column, "Quantity", "How many:", "")
 	#The Remove button and the button that adds a use are the scene's own
@@ -113,8 +127,6 @@ func _build_form() -> void:
 	#	(CharacterEditor._wire_item), the way a capacity's is (_wire_capacity), and
 	#	the second is this panel's own.
 	_box("ItemName").connect("text_changed", self, "_on_name_typed")
-	for gate in ["EquipBox", "WeaponBox", "ContainerBox", "ChargesBox"]:
-		_check(gate).connect("toggled", self, "_on_aspect_toggled", [gate])
 
 
 #FUNCTION: Fill the form from a record
@@ -487,23 +499,18 @@ func _show_id() -> void:
 	$MarginContainer/Rows/Head/ItemKey.text = "read as " + definition_id()
 
 
-#FUNCTION: Fade the rows an aspect decides while the form says the thing has not got it
+#FUNCTION: Show the rows of every aspect as its switch says (internal)
 #Params: None
-#Returns: Nothing; the rows of a switch that is off are faint
-#Notes: A row under a switch that is off is not read, so it is shown faint rather
-#	than left looking live: a value typed beside an unticked switch would
-#	otherwise be dropped without a word (the toolset's own RowState.faded).
-#	The carried column's "Worn now?" is one of Equippable?'s rows and fades with
-#	the slot and the defence: it is a switch of its own, in a row of its own, and
-#	what it says is only written while the thing can be worn (_write_carried).
+#Returns: Nothing; every group is asked to read itself
+#Notes: The form asks the group and never a row inside it (GatedGroup.refresh):
+#	which rows a switch decides, and what being off does to them, is the
+#	component's one reading, so a row cannot be left live under a switch that is
+#	off or out of reach under one that is on. Called once the form is filled from
+#	a record, whichever way each switch's state arrived there - and by the group
+#	itself when a switch is turned.
 func _refresh_aspects() -> void:
-	for aspect in [["EquipBox", ["EquipSlot", "Defense", "EquippedBox"]],
-			["WeaponBox", ["DamageMod"]],
-			["ContainerBox", ["Slots"]],
-			["ChargesBox", ["ChargesMax"]]]:
-		var live = _check(aspect[0]).pressed
-		for box_name in aspect[1]:
-			_drawn(box_name).get_parent().modulate.a = 1.0 if live else 0.4
+	for group in groups:
+		group.refresh()
 
 
 #FUNCTION: The name was typed in
@@ -515,8 +522,8 @@ func _on_name_typed(_said: String) -> void:
 		_show_id()
 
 
-func _on_aspect_toggled(_pressed: bool, _gate: String) -> void:
-	_refresh_aspects()
+func _on_group_changed() -> void:
+	emit_signal("rows_changed")
 
 
 func _on_But_AddUse_pressed() -> void:
@@ -528,6 +535,24 @@ func _on_rem_use_pressed(row: Node) -> void:
 	uses_rows.remove_child(row)
 	row.queue_free()
 	emit_signal("rows_changed")
+
+
+#FUNCTION: A switch and the rows it decides, added to a column of the form
+#Params: the column, the name the switch is read back by, and the words on it
+#Returns: the group, whose `fields` are where its rows are added
+#Notes: The panel is a scene of its own (UserInterface/GatedGroup.tscn), so what
+#	being off does is stated in one place for every switch on every form that has
+#	one. The group holds its rows and hands them their state; the form reads them
+#	back by name and never reaches in to set them.
+func _add_group(parent: Node, gate_name: String, gate_words: String):
+	var group = Gated_Group.instance()
+	group.name = gate_name + "Panel"
+	parent.add_child(group)
+	group.gate.name = gate_name
+	group.gate.text = gate_words
+	group.connect("rows_changed", self, "_on_group_changed")
+	groups.append(group)
+	return group
 
 
 #FUNCTION: A labelled box, added to a column of the form
@@ -552,8 +577,9 @@ func _add_field(parent: Node, box_name: String, label: String, said: String) -> 
 #FUNCTION: A switch, added to a column of the form
 #Params: the column, the name it is read back by, and the words on it
 #Returns: the switch
-#Notes: In a row of its own, the shape a field is drawn in, so a switch that is
-#	one switch's row is faded and reached the same way (_refresh_aspects).
+#Notes: In a row of its own, the shape a field is drawn in, because a switch
+#	behind another switch is a row of a group like any other: it is faded and put
+#	out of reach with the fields beside it (GatedGroup).
 func _add_check(parent: Node, box_name: String, label: String) -> CheckBox:
 	var row = HBoxContainer.new()
 	parent.add_child(row)
@@ -593,15 +619,6 @@ func _box_in(row: Node, box_name: String) -> LineEdit:
 
 func _check(box_name: String) -> CheckBox:
 	return find_node(box_name, true, false) as CheckBox
-
-
-#FUNCTION: A row's control, whatever kind it is (internal)
-#Params: the name it is read back by
-#Returns: the box or the switch
-#Notes: The rows a switch decides are fields and their kind only matters where the
-#	value is read: fading one is fading whatever is drawn there.
-func _drawn(box_name: String) -> Control:
-	return find_node(box_name, true, false) as Control
 
 
 func _option_in(row: Node, box_name: String) -> OptionButton:
