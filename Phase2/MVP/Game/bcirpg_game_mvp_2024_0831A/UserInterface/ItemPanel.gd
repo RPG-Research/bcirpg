@@ -31,6 +31,13 @@
 #	whatever that box says. The game asks the same two questions of the same two
 #	records (ItemProjection, Game._can_equip), so a form cannot state a thing the
 #	play will not do.
+#	A defence is the one number this form derives rather than types. The box holds
+#	the notation a defence is written in - the words a module's own items carry,
+#	"+2" and "-1" - and the number the game reads is derived from it at
+#	POINTS_PER_ROLL_POINT points a point (ItemSchemas.md §6; a shield whose
+#	notation says "+2" is carried as 20). Every other box holds the play's own
+#	number, and so does this one where the author types a number with no sign in
+#	it, so a box that was right before this reading is read the same way after it.
 #	Every switch on this form heads a panel of its own (GatedGroup): the rows
 #	behind it are live exactly while it is on, and what "off" means is that
 #	component's one word rather than this form's. This form never reaches a gated
@@ -62,6 +69,12 @@ const SPENDS_CHARGES = 2
 #	.default_id), and a thing with no name at all is an item rather than a
 #	character.
 const UNNAMED_ID = "item"
+
+#How many percentile points a defence's notation is worth by the point: the
+#	play's own scale, and the reason a thing written "+2" is carried as the 20 a
+#	fight reads (ItemSchemas.md §6: ten percentile points are one point of the
+#	twenty-sided roll).
+const POINTS_PER_ROLL_POINT := 10
 
 #The record the panel was filled from: what it reads back is this, with the
 #	fields it draws written onto it.
@@ -206,7 +219,7 @@ func _fill() -> void:
 	var equip = _object_in(aspects, "equip")
 	_check("EquipBox").pressed = aspects.has("equip")
 	_box("EquipSlot").text = str(equip.get("slot", ""))
-	_box("Defense").text = _number_text(equip.get("defense"))
+	_box("Defense").text = _defense_text(equip.get("defense"))
 	var weapon = _object_in(aspects, "weapon")
 	_check("WeaponBox").pressed = aspects.has("weapon")
 	_box("DamageMod").text = _number_text(weapon.get("damage_modifier"))
@@ -290,7 +303,7 @@ func _write_aspects(definition: Dictionary) -> void:
 	var charges = _box("ChargesMax").text
 	_write_aspect(definition, "equip", _check("EquipBox").pressed, {
 		"slot": str(_box("EquipSlot").text).strip_edges(),
-		"defense": _level_field(_object_in(held, "equip").get("defense"),
+		"defense": _defense_field(_object_in(held, "equip").get("defense"),
 			_box("Defense").text),
 	})
 	_write_aspect(definition, "weapon", _check("WeaponBox").pressed, {
@@ -727,6 +740,73 @@ func _level_field(had, said: String):
 			and int(had["backend"]) == number:
 		return had.duplicate(true)
 	var level = {"raw": str(number).strip_edges(), "backend": number}
+	if typeof(had) == TYPE_DICTIONARY:
+		for key in had:
+			if key != "raw" and key != "backend":
+				level[key] = had[key]
+	return level
+
+
+#FUNCTION: A defence, as a record states it, in the words this form shows it in
+#Params: what the record holds under the key - a level, a number, or nothing
+#Returns: the notation the record carries, or the play's number where it carries
+#	no words of its own, or "" where it says nothing at all
+#Notes: The author's own words win over the number, so a thing a module wrote
+#	shows as it was written - "+2", or a notation this form cannot derive a
+#	number from - rather than being restated in this form's own terms, and a
+#	notation that states no number still reads back to the author instead of
+#	disappearing. Every other box on this form holds the play's number, which is
+#	what a record with no words of its own is shown as.
+func _defense_text(written) -> String:
+	if typeof(written) == TYPE_DICTIONARY:
+		var said = str(written.get("raw", "")).strip_edges()
+		if said != "":
+			return said
+	return _number_text(written)
+
+
+#FUNCTION: The number a defence written in the notation comes to
+#Params: what the box says
+#Returns: the number the game reads, or null where the box says what no scale
+#	here can read
+#Notes: A defence is written in the notation and the sign is what says so: "+2"
+#	and "-1" are the words a module's own items carry, and a point of that
+#	notation is POINTS_PER_ROLL_POINT points of the play's own scale - §6's
+#	arithmetic and not this form's invention, §6 putting a shield's "+2" at 20 and
+#	calling the scale the one the fight rolls against.
+#	A number with no sign in it is left as the play's number, the way every other
+#	box on this form holds one, so a defence that was entered here before this
+#	reading is read the same way after it.
+#	Anything else is words no scale here can read - a defence another system
+#	writes as dice, "+1D+2", which is #122's converter to read and nothing does
+#	yet - and comes to null rather than to whatever int() makes of the dice, the
+#	rule ItemProjection.level_number follows for a level it cannot read.
+func _points_of_notation(said: String):
+	var text = said.strip_edges()
+	if text == "":
+		return null
+	if not text.begins_with("+") and not text.begins_with("-"):
+		return _number_in(text)
+	var points = _number_in(text.substr(1, text.length() - 1))
+	return null if points == null else points * POINTS_PER_ROLL_POINT
+
+
+#FUNCTION: A defence, as this form writes one
+#Params: what the record had under the key, and what the box says
+#Returns: the level, or null where the box is empty
+#Notes: A level the box has not changed is kept exactly as it was, words and
+#	number alike, so opening a thing and saving it restates no notation and takes
+#	no number away from one this form cannot derive: the number a record already
+#	carried is never replaced by a number nobody wrote. What the author types
+#	instead is the notation, kept as `raw`, with the number the game reads derived
+#	from it (_points_of_notation).
+func _defense_field(had, said: String):
+	var text = said.strip_edges()
+	if text == "":
+		return null
+	if typeof(had) == TYPE_DICTIONARY and text == _defense_text(had):
+		return had.duplicate(true)
+	var level = {"raw": text, "backend": _points_of_notation(text)}
 	if typeof(had) == TYPE_DICTIONARY:
 		for key in had:
 			if key != "raw" and key != "backend":

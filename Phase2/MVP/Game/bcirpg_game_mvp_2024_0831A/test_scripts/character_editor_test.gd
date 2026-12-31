@@ -472,9 +472,7 @@ func _run() -> void:
 	var carried = CharacterDocument.load_path(carried_path)
 	_check(carried.ok, "a character carrying a thing of their own is saved")
 	var kept_items = carried.doc.get("inventory")
-	var kept_thing = {}
-	if typeof(kept_items) == TYPE_ARRAY and kept_items.size() == 1:
-		kept_thing = kept_items[0]
+	var kept_thing = _only_thing(carried)
 	_check(typeof(kept_items) == TYPE_ARRAY and kept_items.size() == 1 and
 		str(kept_thing.get("id", "")) == "sun_blade" and
 		str(kept_thing.get("definition_id", "")) == "sun_blade" and
@@ -533,6 +531,40 @@ func _run() -> void:
 	var again = CharacterDocument.load_path(carried_path)
 	_check(again.ok and JSON.print(again.doc.get("inventory")) == JSON.print(kept_items),
 		"and saving what was opened writes the same thing, so a round trip changes nothing")
+	#A defence is the one number this form derives rather than types: the box holds
+	#	the notation a defence is written in and the number the game reads comes out
+	#	of it, at ten percentile points a point of the twenty-sided roll a fight
+	#	makes (ItemSchemas.md §6 - the scale the module's own small shield puts its
+	#	"+2" at 20 on). Every other box holds the play's number, and so does this one
+	#	for a number with no sign in it, which is what the round trip above shows.
+	_boxed(thing, "Defense").text = "+2"
+	editor._on_Save_Button_pressed()
+	var notated = CharacterDocument.load_path(carried_path)
+	var notated_thing = _only_thing(notated)
+	_check(notated.ok and
+		_under(notated_thing, ["snapshot", "aspects", "equip", "defense", "raw"]) == "+2" and
+		int(_under(notated_thing, ["snapshot", "aspects", "equip", "defense", "backend"])) == 20,
+		"a defence written in the notation keeps the author's words and carries the number the game reads: \"+2\" is 20 points of the roll")
+	#Words no scale here can read are held rather than dropped, and state no number
+	#	rather than one nobody wrote - the place §6 leaves a level no converter
+	#	reads, which is #122's, so a defence another system writes as dice is neither
+	#	lost nor guessed at.
+	_boxed(thing, "Defense").text = "+1D+2"
+	editor._on_Save_Button_pressed()
+	var unread = CharacterDocument.load_path(carried_path)
+	var unread_thing = _only_thing(unread)
+	_check(unread.ok and
+		_under(unread_thing, ["snapshot", "aspects", "equip", "defense", "raw"]) == "+1D+2" and
+		_under_at(unread_thing, ["snapshot", "aspects", "equip", "defense", "backend"]) == null,
+		"and a notation this form cannot derive from is kept as the author wrote it, stating no number")
+	thing.set_entry(unread_thing)
+	_check(_boxed(thing, "Defense").text == "+1D+2",
+		"which is what the box shows when the thing is opened back, rather than a blank")
+	editor._on_Save_Button_pressed()
+	var restated = CharacterDocument.load_path(carried_path)
+	_check(restated.ok and JSON.print(restated.doc.get("inventory")) ==
+		JSON.print(unread.doc.get("inventory")),
+		"so a thing the form is only showing is written back as it stood, words and all")
 
 	#Worn is a fact about a thing that can be worn, so the box under the switch is
 	#	written only while the switch is on: a thing nothing can put on is written
@@ -543,10 +575,7 @@ func _run() -> void:
 	_boxed(thing, "EquippedBox").pressed = true
 	editor._on_Save_Button_pressed()
 	var unwearable = CharacterDocument.load_path(carried_path)
-	var unwearable_items = unwearable.doc.get("inventory")
-	var unwearable_thing = {}
-	if typeof(unwearable_items) == TYPE_ARRAY and unwearable_items.size() == 1:
-		unwearable_thing = unwearable_items[0]
+	var unwearable_thing = _only_thing(unwearable)
 	var unwearable_aspects = _under_at(unwearable_thing, ["snapshot", "aspects"])
 	_check(unwearable.ok and not unwearable_thing.has("equipped") and
 		typeof(unwearable_aspects) == TYPE_DICTIONARY and
@@ -1260,6 +1289,15 @@ func _under_at(record: Dictionary, path: Array):
 			return null
 		here = here[step]
 	return here
+
+
+#The one thing a character document carries: what every reading of a saved
+#	inventory asks for, and {} where it carries none or more than one
+func _only_thing(loaded: Dictionary) -> Dictionary:
+	var items = loaded.doc.get("inventory")
+	if typeof(items) == TYPE_ARRAY and items.size() == 1:
+		return items[0]
+	return {}
 
 
 #The same, as the words a check can compare: "" where the way there is not walked

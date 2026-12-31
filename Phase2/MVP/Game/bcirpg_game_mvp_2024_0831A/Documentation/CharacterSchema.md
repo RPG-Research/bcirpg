@@ -401,7 +401,16 @@ and the sheet beside it:
   without a word. The equip aspect's switch is **Equippable?**, the word the toolset's own item form
   uses, and the three rows it heads are the slot, the defence and **Worn now?**: `equip` is what
   says the kind has a place on the body, so a thing with none is a thing nothing can put on, and the
-  document is written unworn whatever that box says. The play asks the same question of the same two
+  document is written unworn whatever that box says. **A defence's box is the one number this form
+  derives rather than types**: it holds the notation a defence is written in — `+2`, the words a
+  module's own items carry — and the number the game reads comes out of it at ten percentile points
+  a point of the twenty-sided roll (`ItemPanel.POINTS_PER_ROLL_POINT`, `ItemSchemas.md` §6), so an
+  author writing a shield up writes the shield and not the play's arithmetic. A number with no sign
+  in it is left as the play's own number, which is what every other box on this form holds, and words
+  this form cannot derive from — a defence another system writes as dice — are kept as the author
+  wrote them with no number stated, the place §6 leaves a level no converter reads (#122); a level
+  the box has not changed is kept exactly as it was, so opening a thing and saving it restates
+  nothing and takes no number away. The play asks the same question of the same two
   records (`ItemProjection`), so a form cannot state a thing the game will not do. What the panel
   does not draw it does not touch: a `scripts` aspect, a pool's `recharge` and `reload`, an
   `economy`, an unknown key and a genre the library does not list are kept exactly as the record had
