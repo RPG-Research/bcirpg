@@ -46,7 +46,8 @@ One JSON file per module. Its keys are the module's own, once, at the top:
   "regions": [ … ],
   "items": { "item_definitions": [ … ] },
   "creatures": { "creature_definitions": [ … ] },
-  "conversations": { "conversation_definitions": [ … ] }
+  "conversations": { "conversation_definitions": [ … ] },
+  "flags": { "flag_definitions": [ … ] }
 }
 ```
 
@@ -57,11 +58,13 @@ One JSON file per module. Its keys are the module's own, once, at the top:
 - `system` is the one system every number in the module is written in, hoisted from the items
   file (§6 of `ItemSchemas.md`), which is why the items subschema does not repeat it.
 - `_notes` are the module's author notes and belong to neither subschema.
-- `regions` and the three definition sections — `items`, `creatures` and `conversations` — are
-  the subschemas: the world, what a thing is, what a person is, and what a dialogue says. `regions`
+- `regions` and the four definition sections — `items`, `creatures`, `conversations` and `flags` —
+  are the subschemas: the world, what a thing is, what a person is, what a dialogue says, and whose
+  state a flag is (§3). `regions`
   is the only one a module must have content in; a document written before the creatures or
   conversations sections existed simply carries none, as the transformed
-  `Module_Demo_003_Loc.json` does.
+  `Module_Demo_003_Loc.json` does, and one written before `flags` did carries no declarations,
+  which leaves every flag it states the world's, as every flag reads today.
 
 The frame's Module Tree window browses the subschemas read-only — the items by tag and
 default name, the creatures the same way, the conversations by resref with their entries, the
@@ -214,7 +217,7 @@ destination.
 **A choice may ask before it is offered.** `requires` is what the play-through must have for the
 choice to be there at all: `occupant`, the tag of a person who must be standing in the space;
 `carries`, the id of a thing definition the module holds which the play must be carrying; and
-`flag` with `is`, the number one of the play-through's own flags must equal. All are optional — an
+`flag` with `is`, the number one of the module's flags must hold. All are optional — an
 option stating none of them is offered always, which is every choice of a module written before the
 field existed — and the two flag fields are asked together or not at all, since a flag with nothing to
 compare it to would be a condition the reader has to invent an answer for. Asking several things at
@@ -222,17 +225,19 @@ once is `flags`, a list of those tests every one of which must hold: it is what 
 conversation's openings are written as — each option states the whole of the state its opening
 belongs to, so exactly one of them is offered and which one does not depend on the order the choices
 are in — and a condition states `flags` or `flag` with `is`, never both, having otherwise two
-spellings and no rule for which stands. Nothing in the module
-defines the flag: a flag is the play-through's own, set as it goes by a space's `SetFlag`, and one
-nothing has set reads as 0, so a choice asking for it appears once the play has been somewhere that
-set it. A condition on a person is asked of the space the player is in, so a person who has moved on
-is asked for in vain.
+spellings and no rule for which stands. A flag's *name* is the whole of it here and nothing has to
+declare it; what the module may state is **whose** it is, in `flags` (§3), and a flag nothing
+declares is the world's, which is what every flag in a converted module is today. A flag is set as
+the play goes by a space's `SetFlag`, and one nothing has set reads as 0, so a choice asking for it
+appears once the play has been somewhere that set it. A condition on a person is asked of the space
+the player is in, so a person who has moved on is asked for in vain.
 
 **What a space does when it is pressed.** `ShowText` shows the prose and nothing more, which is what
 most spaces do, and `ChangeLocation` moves the player on (§ above). The four the play-through's own
 state is changed by stand where `ShowText` stands, and each takes the one thing it needs to be
-runnable. `SetFlag` takes `[flag, number]` and gives the
-play-through's own flag that number. `MovePerson` takes `[person]` — and the person is out of the
+runnable. `SetFlag` takes `[flag, number]` and gives that flag that number, wherever the flag is
+kept: one the module declares in `flags` (§3) is the state of the entity the declaration names, and
+one it does not declare is the world's. `MovePerson` takes `[person]` — and the person is out of the
 module, which is what the source's `EscapeArea` did — or `[person, region, location, space]`, and
 they are standing there instead. `KillPerson` takes `[person]` and takes them out of the module by
 dying, which is a departure a save tells apart from a move, so a person killed is dead rather than
@@ -246,12 +251,14 @@ written onto that person's definition (§3, `fight`).
 
 ## 3. The definitions subschemas
 
-The document carries three sections of definitions — `items`, what a thing is; `creatures`,
-what a person is; and `conversations`, what a dialogue says. Each is a list of records under one
+The document carries four sections of definitions — `items`, what a thing is; `creatures`,
+what a person is; `conversations`, what a dialogue says; and `flags`, whose state a flag is. Each
+is a list of records under one
 `*_definitions` key. The items and creatures records carry an `id` in the item schema's safe
 alphabet, and are named by the placements in the world; a conversation's `id` is the dialogue's
-resref, and a space's choice names it with an option's own `conversation` field (§2). A
-definition describes a kind, not a count and not a place.
+resref, and a space's choice names it with an option's own `conversation` field (§2); a flag's
+record is its name, and what names it is a `SetFlag` action and every condition that asks about it.
+A definition describes a kind, not a count and not a place.
 
 **A module is self-contained.** A definition may exist with no placement — the module's castle
 key is shipped for a script to look up — but never the other way round: a provision or an
@@ -395,6 +402,75 @@ conversation's reply still names it — and a conversation's own window
 (`screens/conversations_editor/conversation_editor.gd`) types its entries and replies. Both join
 the session the frame holds, and every Save merges the typing still held in every open window
 first (`ItemSession.merge_open_windows`).
+
+### The flags subschema
+
+`flags` holds `flag_definitions`: one record for each flag whose state is somebody's — the flag's
+name, and whose it is.
+
+```json
+"flags": { "flag_definitions": [
+  { "name": "iTalkedToSebastian", "of": "character" },
+  { "name": "iGoneToBoat", "of": "character" },
+  { "name": "nFirstTimeTalked", "of": "character" } ] }
+```
+
+- `name` is the name a `SetFlag` action gives a number and a condition asks about, written once:
+  the section holds no two records of one name.
+- `of` is whose state the flag is, spelled `<kind>:<name>`: `character`, the play-through's own —
+  the character the save carries a `character_state` for; `occupant:<tag>`, a person the module
+  places, named by the tag the module placed them under, which is what a condition's `occupant`
+  names and what `MovePerson` moves; `space:<id>`, a place, named by the space's id; and `world`, a
+  fact nobody owns. An absent `of` says `world`, and so does a flag the section does not name at
+  all.
+
+**A flag is the state of the entity it is about.** That is the rule this section exists to let the
+module state (`SaveSchema.md` q3, answered 2026-12-31): a flag is not one map of the play-through's
+own but the state of one entity — the world's, the character's, a person's, a place's — and the
+save keeps it with that entity, so a document that cannot say whose a flag is leaves the save
+unable to place its number. It is what the source's own machinery did: a NWScript local variable
+lives on an *object*, `SetLocalInt(oObject, sVarName, nValue)`, which may be the module itself, a
+creature or a placeable, and the converted module's five flags are all `SetLocalInt` on the
+*player* — a fact about the character, not about the world. The document had nowhere to say so, so
+they were written as the world's. A declaration is that missing half.
+
+Why a section of its own, rather than a subject at each use:
+
+- A flag is named where it is set **once** and where it is asked **many times** — a converted
+  conversation guards several of its openings on the same flag — so a subject at every use is one
+  fact repeated, and a single use spelling it differently splits one flag into two states that
+  never meet. Declared once, every use names the same one.
+- It is a definition in this document's sense of the word: a record the module holds, named by
+  other records all over the world, exactly as an item or a conversation is, with the same rule
+  that its name is unique.
+- A save cannot supply it. The document is the whole of what a module is and a save follows it: in
+  which entity's record a flag's number is kept — the world's block in `flags`, the character's own
+  state, a person's record beside their condition, a place's — is read out of this section and
+  nowhere else.
+- As a field on the entity instead — a person's flags under their occupant record, a place's under
+  the space — the fact would be written where the *mention* is rather than where its holder is. §4
+  keeps a provision with its holder because a placed thing has no being apart from a placement; a
+  flag has one, the entity whose state it is, and that entity may be mentioned in a conversation's
+  option and set by a room's action a region away. So a section of its own is the one place it can
+  be declared.
+
+**A thing may not be a subject.** A placed thing has no name of its own — `provisions[].id` is its
+*definition's* id, and one definition may stand in several places — so a flag could not address one,
+and a thing's own state is not a flag in the first place: its charges, its being broken, are the
+save's record of the instance (`SaveSchema.md`, every entity's mutable state). The four kinds above
+are the ones a document can name.
+
+**An undeclared flag is not a fault.** The section names the flags that belong to somebody; one it
+does not name is the world's, which is what every flag meant before the section existed. So a
+document that declares nothing — every converted module today — is read exactly as it was, and no
+name has to be declared before it can be set.
+
+**Nothing yet reads or writes it.** No example file carries a `flags` section, no consumer exists for
+any field of it in the checked-in MVP, and the converter writes none: it reads every flag out of a
+source script as the world's, which is all the document could say before this section existed. The
+declarations the converted module would carry are there to be read out of the table it already
+keeps (`nwn_to_module.py`'s `CONVERSATION_SCRIPTS`, whose own note at `:2125` says the flags it
+writes are `SetLocalInt` on the player), and writing them is the converter's half.
 
 ## 4. Provisions: held by the holder
 
@@ -555,6 +631,7 @@ Its model is what this document borrows:
 | an area: its properties and the objects placed in it | a location, with its spaces |
 | a placed object in an area, referencing a blueprint by name | a provision, referencing a definition by id; or an occupant, referencing a creature definition |
 | a blueprint (item `.uti`, creature `.utc`, placeable `.utp`, …), shared from the palette | a definition in `items` or in `creatures` |
+| the local variables of an object — the module's own, a creature's, a placeable's (`SetLocalInt(oObject, …)`) | a flag, and the entity it is the state of (§3) |
 | a runtime object created from a placed object | an instance, held by the save |
 
 Two differences to keep in view. Aurora's areas are continuous maps with coordinates, while a
@@ -581,6 +658,9 @@ that separates the two.
 | 6 | Should a container's `contents` be a provision at all, or the container definition's default kit, with per-placement overrides? Today the placement carries them — and the creature side has already answered it that way, since an occupant keeps only the words its own placement supplies. | #125 |
 | 7 | Start: one flagged space, or a module-level `start: {region, location, space}` when the first space and the flagged space may differ? | #120 |
 | 8 | Does the module toolset edit placements, or is a placement its own editor? The holder rule assumes the former. | #125 |
+| 9 | A flag about a *thing* cannot be written: a placement carries its definition's id and no name of its own, so nothing can address one copy — and a thing's own state is the save's instance record anyway (§3). Does a placement ever want an id, or is the answer always the instance? | #125, #127 |
+| 10 | An occupant's tag is the name a person's flag is kept under, and the game answers a condition about them from the space they are being asked in (`Game._person_is_here`). May two placements share one tag — the same person standing in two rooms, or two people the source tagged alike — or does a tag name one person across the module? Nothing refuses a repeated one today. | #125 |
+| 11 | Where the `flags` list is edited: a section window like the conversations editor's, or a list in the module window beside the tree? No other record holds a flag — nothing places one — so nothing else in the document has a reason to carry its row (§3). | #120 |
 
 ## 8. The registry
 
