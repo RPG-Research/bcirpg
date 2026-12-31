@@ -64,7 +64,7 @@ mechanics that do change a character land in this shape rather than inventing on
 
 ```json
 {
-  "character_version": 1,
+  "character_version": 2,
   "id": "gandalf",
   "name": "Gandalf",
   "profession": "Wizard",
@@ -77,10 +77,15 @@ mechanics that do change a character land in this shape rather than inventing on
   "output_labels": ["Agility", "..."],
   "output_scores_A": [3, 1],
   "output_scores_B": [1, 2],
-  "source_backend_capabilities": ["AG", "APP", "..."],
-  "player_capabilities": [
+  "source_backend_abilities": ["AG", "APP", "..."],
+  "player_abilities": [
     { "name": "AG", "score": "60", "modifier": 0, "Game_Name": "AG",
       "Game_Value": "60", "Game_toDisplay": true }
+  ],
+  "player_capabilities": [
+    { "name": "Finger of Doom", "score": "0", "attack": true, "use_range": 2,
+      "duration": 3, "impact_amount": 5, "impact_target": "4",
+      "uses_max": 6, "uses_current": 4, "recharge": true }
   ],
   "inventory": [
     { "id": "ring_1", "definition_id": "one_ring", "source_module": "Module_Demo_003_Loc",
@@ -112,32 +117,45 @@ mechanics that do change a character land in this shape rather than inventing on
   and it drives how the sheet is entered, converted and displayed. Nothing at play reads it as a
   mode, and nothing converts at play: a character brought in from another system keeps its own
   numbers and its own notation.
-- **Sheet.** `player_capabilities` are `Char_Capability` records (`globalScripts/
-  Char_Capability.gd`): `score` holds the backend number, `Game_Raw`/`Game_Name`/`Game_Value`/
-  `Game_Extras` hold the notation the number came from, and `Game_toDisplay` says whether the
-  record is part of the sheet the player sees. A capability the character entered as a form
-  rather than as a number also carries the panel's own fields — `attack`, `defend`,
-  `use_range`, `duration`, `impact_target`, `impact_amount`, `uses_max`, `uses_current`,
-  `recharge`, `reload`, `modifier` — which is how the editor knows to draw a capability panel for
-  it again. Values keep the type they were stored with: an imported score is a string and the
-  callers `int()` it.
-- **Derived values.** `Health`, `Defense` and `Vision` are ordinary capabilities in the document
+- **Abilities.** `player_abilities` are `Char_Ability` records (`globalScripts/Char_Ability.gd`):
+  what the character **is**, a value they were rolled for or dealt rather than something they
+  learned. `score` holds the backend number, `Game_Raw`/`Game_Name`/`Game_Value`/`Game_Extras`
+  hold the notation the number came from, `Game_toDisplay` says whether the record is part of the
+  sheet the player sees, and `Game_Rolled` holds the number a dealt pool came to for a value that
+  was rolled. An ability is not optional: every character and every opponent carries the whole set
+  its system states, a document names that set in `source_backend_abilities`, and the abilities it
+  names are the ones it must carry (the completeness rule under Validation).
+- **Capabilities.** `player_capabilities` are `Char_Capability` records (`globalScripts/
+  Char_Capability.gd`), which are `Char_Ability` records with the panel's own fields beside them:
+  what the character **can do** — a power, a spell, a skill, a thing they have learned or been
+  given. A capability is the optional half of a sheet, so a document need carry none and the key
+  may be absent or empty. Beside an ability's fields, a capability holds `attack`, `defend`,
+  `modifier`, `use_range`, `duration`, `impact_target`, `impact_amount`, `uses_max`,
+  `uses_current`, `recharge` and `reload` — the panel form the editor drew for it, which is how the
+  editor knows to draw it again.
+- **Two lists, one reading.** A document keeps them apart because they are different things: a
+  character cannot be without an ability and may have no capability at all. Readers that look a
+  name up without caring which half it is in ask `playerCharacterTemplate.sheet_values()`, which is
+  `player_abilities + player_capabilities` — the merged view `Health`, `Defense`, `Vision` and
+  everything that names a value by its id is read through. Values keep the type they were stored
+  with: an imported score is a string and the callers `int()` it.
+- **Derived values.** `Health`, `Defense` and `Vision` are ordinary abilities in the document
   like any other, but they are derived, not authored, and every character has them: `Health`
   beyond all, because a conflict requires it and refuses a character without it
   (`gamePlay/conflict/PcConflictStats.gd`), and a character written in another system used to
   reach a fight without one. `playerCharacterTemplate.ensure_derived()` adds whichever of the
   three the sheet does not carry and derives `Health` from `CO` and `Defense` from the defending
-  capabilities; every read of a document passes through it, because `CharacterDocument.apply()`
-  is the one way a document becomes a character. A capability the sheet already carries is left
+  abilities; every read of a document passes through it, because `CharacterDocument.apply()` is the
+  one way a document becomes a character. An ability the sheet already carries is left
   as it is rather than recomputed: that number is the character's, and a `Health` below `CO` is a
   wound, which reading the character back must not heal.
-  Nothing keeps the maximum beside that number — `Health` is one capability whose `score` is the
+  Nothing keeps the maximum beside that number — `Health` is one ability whose `score` is the
   current value — so the ceiling a heal may raise the character to is re-derived from `CO` whenever
   it is asked for (`playerCharacterTemplate.health_max()`): a level that raises `CO` raises the
   ceiling while a wound stays where it is, and the ceiling is never below the `Health` the character
   carries, so a clamp against it cannot take Health away. Nothing asks for it yet — no use's effect
   resolves at play — and the clamp belongs where that resolver lands (open question 9).
-  What a derived value comes to is therefore always asked for and never kept: a capability's `score`
+  What a derived value comes to is therefore always asked for and never kept: an ability's `score`
   is the character's own value — the one they were made with — and its `modifier` is what is active
   on it, an item that raises an attribute adding to the modifier while it is worn or active and
   taking it away when it goes, so the two are summed at the moment a number is needed. Nothing at
@@ -196,10 +214,18 @@ mechanics that do change a character land in this shape rather than inventing on
   being written empty. A record the panel had nothing of its own to write — a thing whose
   definition is still the module's — is written with no `snapshot` key at all.
 - **The template's own fields.** `output_labels`, `output_scores_A`/`B`,
-  `output_extras`, `output_A_label`, `is_output_B` and `source_backend_capabilities` are the
+  `output_extras`, `output_A_label`, `is_output_B` and `source_backend_abilities` are the
   template's presentation state, carried so a converted sheet can be rendered again without
   re-deriving it. They are the one part of the document that is scaffolding rather than the
   character: `SaveSchema.md`'s first version carries the same fields for the same reason.
+  `source_backend_abilities` is the list the conversion wrote and the one the completeness rule
+  below is checked against — the set of names the character was made with, not a value of theirs.
+- **Names.** `source_backend_abilities` is this document's own word and not the source's: the
+  converter and the module schema call the same fourteen values "capabilities", and a module's
+  `fight` block still names them in its `caps` key (`ModuleSchemas.md` §3, the creatures
+  subschema; `Tools/nwn_to_module.py`). Renaming a module field is a change on the toolset's side
+  of the boundary rather than this one's, so it was not made here: the module goes on saying `caps`
+  while a character document says abilities, which is what those values are.
 
 ## Validation
 
@@ -209,17 +235,59 @@ newer than the build reads is refused. Problems carry JSON paths — `character.
 when the document is embedded in a save and the caller passes that prefix — and every problem is
 shown, not just the first.
 
+The one thing it requires of the sheet is the sentence the split rests on: **every character and
+every opponent has all the abilities, and capabilities are optional.** So `player_abilities` must
+be an array and must carry a row for each name in the document's own `source_backend_abilities`,
+while `player_capabilities` may be absent or empty — a key that is not there is a sheet that
+carries no capability, not a malformed document. `Health`, `Defense` and `Vision` are **not**
+required: a document that does not state them is valid, and `apply()` → `ensure_derived()` supplies
+them on the way in (the Derived values bullet above), which is what lets a document written before
+they existed still be read. A record is checked by name and, where it states one, by a numeric
+`uses_max`/`uses_current`; a key a record does not have is not asked of it, so an ability given a
+`uses_max` is held to the number it must be while a capability without one is not asked for one.
+
 `save_to()` writes nothing when the document does not validate, so a broken sheet cannot replace
 a good file. `load_path()` returns the parsed document alongside its errors, so a screen can
 show what it read and what was wrong with it.
 
+### Versions, and reading an older document
+
+`character_version` is **2**. Version 1 kept one list, `player_capabilities`, holding both halves —
+every value was a `Char_Capability` — and named the converted set `source_backend_capabilities`.
+Version 2 splits the list in two and renames that key, because STRENGTH is not a capability
+(`Char_Ability.gd`'s header has the argument), and `source_backend_capabilities` is not what the
+fourteen values are either.
+
+`CharacterDocument.normalize()` makes the older shape read as this one, and both `apply()` and
+`validate()` call it, so every way in passes through it — the two cannot drift apart. It lifts
+`source_backend_capabilities` to `source_backend_abilities` and drops the old key, then, for a
+document older than this build, splits `player_capabilities` in two and stamps the version. A
+document already at 2 is left alone beyond the rename.
+
+What decides which half a version-1 record belonged to is the panel, not the numbers. A key's
+*presence* cannot decide it, and neither can the field list: `to_dict()` writes all eight panel
+keys on every record, capability or not, so only what the keys hold says which it was. So a record
+is a capability where it recharges, reloads, is used at a range, lasts for a time, comes to an
+amount, has uses, or is aimed at something — any one of `recharge`/`reload` true, `use_range`
+other than 0, `duration` other than -1, `impact_amount` other than 0, `uses_max`/`uses_current`
+other than 0, or a non-empty `impact_target`. The values it shares with an ability — `score`,
+`modifier`, `attack`, `defend` — do not decide it, because an ability has them too.
+
+Every document written before this change was version 1, so every save on disk and every character
+file on disk is read through this path rather than sitting beside it. Checked against the
+documents that exist rather than argued: `tester.json`'s two `Finger of Doom` records both carry
+the whole panel and both become capabilities, while its BFRPG rows, its fourteen backend values
+and its `Health`/`Defense`/`Vision` carry the panel's defaults and become abilities — and every
+save in `user://saves` names all fourteen in `source_backend_capabilities` and carries all
+fourteen, so the completeness rule finds nothing to refuse there.
+
 ## The document is the only way in
 
 A character comes into this game as the document above and no other way. A sheet another table
-wrote is a document too — its capabilities are the rows to read in, and a capability this
-system does not name is no value of the system's and comes in as it was written — so Open
-reads a file the same way whoever wrote it, and `GSP.char_sheet_converter(..., char_in: true)`
-maps it to backend values from there.
+wrote is a document too — its abilities are the rows to read in, and an ability this system does
+not name is no value of the system's and comes in as it was written — so Open reads a file the
+same way whoever wrote it, and `GSP.char_sheet_converter(..., char_in: true)` maps it to backend
+values from there.
 
 CSV was read here until **2026-12-29** and is an **export only** now. It was never an input
 format that could be trusted: a csv sheet has no column for the system its values are written
@@ -289,10 +357,10 @@ and the sheet beside it:
   `GENRE_NAMES` in `_userFiles/GAL_test.json`, offered the same way on the new game screen and in
   the settings screen's default.
 - the **sheet** is the chosen system's rows for a blank character (the backend list for
-  percentile, the system's own abilities otherwise) and the character's own rows for a character
-  that already has capabilities, with capability panels for the capabilities that carry panel
-  fields. Converted backend values (`Game_Name` of `NA`) are not rows: the conversion writes them
-  again when the sheet is read.
+  percentile, the system's own abilities otherwise) and the character's own ability rows for a
+  character that already carries them, with a capability panel for each capability that keeps
+  panel fields. Converted backend values (`Game_Name` of `NA`) are not rows: the conversion writes
+  them again when the sheet is read.
 - a **row** of the sheet is the id it is read back by, what the ability means and the format its
   value takes, and the value itself — `ST (Strength)  —  0-99  0`. The id rides along as the label's
   `row_key` metadata rather than being read back out of the words shown, and the value's box is

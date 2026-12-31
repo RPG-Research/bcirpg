@@ -40,7 +40,7 @@ var pc_dodging = false
 func _init(rules_ref, pc_stats_ref, view_ref).(rules_ref, pc_stats_ref, view_ref):
 	pass
 
-func _required_caps() -> Array:
+func _required_values() -> Array:
 	return ["AG", "ST", "IN"]
 
 #FUNCTION: On start

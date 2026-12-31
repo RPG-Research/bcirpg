@@ -25,6 +25,11 @@ _global_script_classes=[ {
 "path": "res://UserInterface/Capability.gd"
 }, {
 "base": "Reference",
+"class": "Char_Ability",
+"language": "GDScript",
+"path": "res://globalScripts/Char_Ability.gd"
+}, {
+"base": "Reference",
 "class": "Char_Capability",
 "language": "GDScript",
 "path": "res://globalScripts/Char_Capability.gd"

@@ -3,8 +3,8 @@
 #	Ning's (PR #86); this file keeps those rules and tries to make them easier to
 #	test and reuse.
 #	What it is meant to do:
-#		- map an intent (talk / move / do / fight) to the capabilities that suit it
-#		- convert a backend percentile capability into a d20 modifier
+#		- map an intent (talk / move / do / fight) to the abilities that suit it
+#		- convert a backend percentile value into a d20 modifier
 #		- run a contested d20 roll and turn the margin into an outcome tier
 #		- build the default NPC used by the demo conflicts
 #	It holds no conflict state. The session classes in res://gamePlay/conflict/
@@ -18,9 +18,11 @@ const D20_Converter_Source := preload("res://globalScripts/D20_Converter.gd")
 #The four intents a combatant can declare in a simple conflict.
 const INTENTS = ["talk", "move", "do", "fight"]
 
-#Capabilities that suit each intent. The "do" group is every backend capability
-#	that a general action could reasonably draw on.
-const INTENT_CAP_GROUPS = {
+#The abilities that suit each intent. The "do" group is every backend ability a
+#	general action could reasonably draw on. (Every backend value is an ability:
+#	what a character *is* rather than something they can do, so these are named
+#	from playerCharacterTemplate.source_backend_abilities.)
+const INTENT_ABILITY_GROUPS = {
 	"talk": ["CH", "PR", "MX", "SD"],
 	"move": ["AG", "MD", "QU"],
 	"fight": ["ST", "AG", "CO"],
@@ -48,29 +50,29 @@ func _init(rng: RandomNumberGenerator = null):
 	else:
 		_rng = rng
 
-#FUNCTION: Intent capability group
+#FUNCTION: Intent ability group
 #Params: intent name (case-insensitive)
-#Returns: Array of capability names that suit the intent
+#Returns: Array of ability names that suit the intent
 #Notes: an unknown intent is a programming or module error, so it is reported
 #	loudly and an empty Array is returned for the caller to handle.
-func intent_cap_group(intent: String) -> Array:
+func intent_ability_group(intent: String) -> Array:
 	var key = intent.to_lower()
-	if not INTENT_CAP_GROUPS.has(key):
+	if not INTENT_ABILITY_GROUPS.has(key):
 		push_error("ConflictManagerD20: unknown intent '%s'; expected one of %s" % [intent, str(INTENTS)])
 		return []
-	return INTENT_CAP_GROUPS[key]
+	return INTENT_ABILITY_GROUPS[key]
 
-#FUNCTION: All intent capabilities
+#FUNCTION: All intent abilities
 #Params: none
-#Returns: Array of every capability used by any intent group, without duplicates
+#Returns: Array of every ability used by any intent group, without duplicates
 #Notes: sessions use this to check up front that the PC has what a conflict needs.
-func all_intent_caps() -> Array:
-	var caps = []
+func all_intent_abilities() -> Array:
+	var abilities = []
 	for intent in INTENTS:
-		for cap_name in INTENT_CAP_GROUPS[intent]:
-			if not caps.has(cap_name):
-				caps.append(cap_name)
-	return caps
+		for ability_name in INTENT_ABILITY_GROUPS[intent]:
+			if not abilities.has(ability_name):
+				abilities.append(ability_name)
+	return abilities
 
 #FUNCTION: Pick NPC intent
 #Params: none
@@ -83,12 +85,20 @@ func pick_npc_intent() -> String:
 #Params: name to give the NPC
 #Returns: Dictionary with name, caps (percentile scores), hp, and status flags
 #Notes: the values are the demo "Bandit" from the original design.
+#	The whole backend set, APP included: every opponent carries the same abilities
+#	a character does (Char_Ability), so an opponent built here is not missing one
+#	the module's own blocks would have. APP takes the same 30 as the other
+#	abilities no intent group asks for.
+#	The block's key is "caps" because that is what a module's `fight` block calls
+#	it (ModuleDocument._validate_fight, written by Tools/nwn_to_module.py) and a
+#	session reads one kind of Dictionary either way (ConflictSession.npc). It is
+#	the module's word for the same thing and is not this change's to rename.
 func make_default_npc(npc_name: String = "Bandit") -> Dictionary:
 	var caps = {
 		"ST": 55, "AG": 50, "CO": 45,
 		"RE": 40, "ME": 40, "IN": 35, "EM": 35,
 		"CH": 30, "PR": 30, "MX": 30, "SD": 30,
-		"MD": 45, "QU": 45
+		"MD": 45, "QU": 45, "APP": 30
 	}
 	return {
 		"name": npc_name,

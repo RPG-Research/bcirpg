@@ -120,7 +120,7 @@ func _run() -> void:
 		"the character's own fields come back")
 	_check(loaded_pc.player_capabilities.size() == pc.player_capabilities.size(),
 		"every capability comes back")
-	var loaded_ring = _capability(loaded_pc, "The One Ring")
+	var loaded_ring = _value(loaded_pc, "The One Ring")
 	_check(loaded_ring != null and str(loaded_ring.score) == "60",
 		"an imported score is kept as it was")
 	_check(loaded_ring != null and int(loaded_ring.uses_max) == 3 and
@@ -380,10 +380,12 @@ func _run() -> void:
 		OS.exit_code = 1
 
 
-func _capability(pc, cap_name: String):
-	for cap in pc.player_capabilities:
-		if cap.name == cap_name:
-			return cap
+#The value the sheet holds under a name, whichever half it is in
+#	(playerCharacterTemplate.sheet_values).
+func _value(pc, value_name: String):
+	for value in pc.sheet_values():
+		if str(value.name) == value_name:
+			return value
 	return null
 
 

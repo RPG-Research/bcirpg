@@ -109,8 +109,8 @@ than a block beside it.
     { "person": "p1_F7_injured_animal", "to": [], "dead": true }
   ],
   "character": { "id": "gandalf", "name": "Gandalf", "profession": "Wizard",
-                 "system": "OPEND6", "player_capabilities": [ ... ],
-                 "inventory": [ ... ] },
+                 "system": "OPEND6", "player_abilities": [ ... ],
+                 "player_capabilities": [ ... ], "inventory": [ ... ] },
   "character_state": { "hp": 34 },
   "instances": [ ... ]
 }
@@ -189,11 +189,14 @@ than a block beside it.
   and only moves that happened are recorded: a move naming nobody is a record of nothing, and the
   save refuses to keep less of the play-through than it holds.
 - **character** *is* the character document (`CharacterSchema.md`), embedded verbatim: the
-  character's identity, the game system its sheet is written in, the sheet itself (the
-  template's own fields plus every `Char_Capability`, including `uses_current`/`uses_max`, so
-  charges survive) and the item instances the character carries. Values keep the type they were
-  stored with; imported scores are strings and the game `int()`s them. It is embedded rather
-  than referenced so a save is one file that can be reloaded on its own, and it is the same
+  character's identity, the game system its sheet is written in, the sheet itself — the template's
+  own fields, every `Char_Ability` that is the character, and every `Char_Capability` that they
+  can do, including `uses_current`/`uses_max`, so charges survive — and the item instances the
+  character carries. Values keep the type they were stored with; imported scores are strings and
+  the game `int()`s them. A save written before the ability/capability split holds a
+  `character_version` of 1 and one list; it is read through `CharacterDocument.normalize()` like
+  any other, which is what lets the saves already on disk still open. It is embedded rather than
+  referenced so a save is one file that can be reloaded on its own, and it is the same
   document `user://characters/<id>.json` holds — which is the character, where this block is the
   character **as this checkpoint had them**. A save is a checkpoint, so playing an old one rewinds
   the character as well as the world, and the file is what a new game starts from. A play that ends

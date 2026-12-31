@@ -223,6 +223,9 @@ func _write_character(name_text: String) -> String:
 	template.id = CharacterDocument.default_id(name_text)
 	template.name = name_text
 	template.system = "OPEND6"
+	#Every character carries all of the abilities, and a document names the backend
+	#	set it was converted into (CharacterDocument.validate), so this one has them.
+	template.populate_default_character()
 	var path = CharacterDocument.file_path(CharacterDocument.DEFAULT_DIR, template.id)
 	var written = CharacterDocument.save_to(path, CharacterDocument.document(template))
 	if not written.ok:

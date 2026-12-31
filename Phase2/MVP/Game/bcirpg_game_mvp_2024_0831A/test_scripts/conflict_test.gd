@@ -37,7 +37,7 @@ const Game_Scene = preload("res://gamePlay/Game.tscn")
 const GameSave = preload("res://gamePlay/GameSave.gd")
 const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
 const CharacterTemplate = preload("res://globalScripts/playerCharacterTemplate.gd")
-const Capability = preload("res://globalScripts/Char_Capability.gd")
+const Ability = preload("res://globalScripts/Char_Ability.gd")
 
 const DIR = "user://conflict_test"
 const MODULE_PATH = DIR + "/Conflict_Test.json"
@@ -316,21 +316,33 @@ func _write_character(name_text: String) -> String:
 	template.name = name_text
 	template.profession = "Fighter"
 	template.system = "BFRPG"
-	for row in BACKEND_ROWS:
-		var backend = Capability.new()
-		backend.name = row[0]
-		backend.score = row[1]
-		template.player_capabilities.append(backend)
-	var health = Capability.new()
+	#Every character carries all of the abilities, so the whole backend set is
+	#	here, and a document names the set it was converted into (validate).
+	for value_name in template.source_backend_abilities:
+		var backend = Ability.new()
+		backend.name = value_name
+		backend.score = _backend_score(value_name)
+		template.player_abilities.append(backend)
+	var health = Ability.new()
 	health.name = "Health"
 	health.score = SHEET_HEALTH
-	template.player_capabilities.append(health)
+	template.player_abilities.append(health)
 	var path = CharacterDocument.file_path(CharacterDocument.DEFAULT_DIR, template.id)
 	var saved = CharacterDocument.save_to(path, CharacterDocument.document(template))
 	if not saved.ok:
 		print("      (the character would not write: " + str(saved.errors) + ")")
 		return ""
 	return path
+
+
+
+#The score this case gives a backend value: what BACKEND_ROWS states for the few
+#	it is about, and 50 for the rest of the set.
+func _backend_score(value_name: String) -> int:
+	for row in BACKEND_ROWS:
+		if row[0] == value_name:
+			return row[1]
+	return 50
 
 
 func _remove(path: String) -> void:

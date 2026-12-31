@@ -49,7 +49,7 @@ func char_sheet_converter (game:String, source_char:playerCharacterTemplate, cha
 func _build_percentile_char (source_char:playerCharacterTemplate)->playerCharacterTemplate:
 	#Prior method
 	#if source_char.output_labels.size() > 0 && source_char.output_labels.size() == source_char.output_scores_A.size():
-	if source_char.player_capabilities.size() > 0:
+	if source_char.player_abilities.size() > 0:
 		get_conversion_rules()
 		var ability_match_dict = conversion_class.get_ability_match()
 		for key_perc_ab in ability_match_dict:
@@ -62,36 +62,39 @@ func _build_percentile_char (source_char:playerCharacterTemplate)->playerCharact
 			if "/" in target_ab:
 					target_ab_1 = target_ab.get_slice("/", 0)
 					target_ab_2 = target_ab.get_slice("/", 1)
-			#Now iterate and find the abilities for conversion:
-			for player_cap in source_char.player_capabilities:
-				#For capabilities added as additional:
+			#Now iterate and find the abilities for conversion. The sheet's own
+			#	rows and the backend values the conversion makes of them are both
+			#	abilities -- what the character is -- so they are read from and
+			#	written to the one list (playerCharacterTemplate.sheet_values).
+			for player_cap in source_char.player_abilities:
+				#For abilities added as additional:
 				if(player_cap.Game_Name == null):
 					player_cap.Game_Name = player_cap.name
 					if(player_cap.Game_Raw == null):
 						player_cap.Game_Raw = str(player_cap.score)
-					var backendCap = source_char.duplicate_core_capability(player_cap)
+					var backendCap = source_char.duplicate_core_ability(player_cap)
 					backendCap.score = conversion_class.FUNC_1(player_cap.Game_Raw)
 					backendCap.Game_Name = "NA"
-					source_char.player_capabilities.append(backendCap)	
+					source_char.player_abilities.append(backendCap)
 					player_cap.Game_toDisplay = false
 				if(player_cap.Game_Name.length() >0 && player_cap.Game_Name.strip_edges(true,true).to_upper() == target_ab.strip_edges(true,true).to_upper()):
 					if (funct.strip_edges(true,true).to_upper() == "FUNC_1"):
-						var backendCap = source_char.Capability_Source.new()
+						var backendCap = source_char.Ability_Source.new()
 						backendCap.score = conversion_class.FUNC_1(player_cap.Game_Raw)
 						backendCap.name = key_perc_ab.strip_edges(true,true).to_upper()
 						backendCap.Game_Name = "NA"
-						source_char.player_capabilities.append(backendCap)
+						source_char.player_abilities.append(backendCap)
 						player_cap.Game_toDisplay = false
 				#For 2 parters, preserve the first and go get the second:
 				elif(player_cap.Game_Name.length() >0 && player_cap.Game_Name.strip_edges(true,true).to_upper() == target_ab_1.strip_edges(true,true).to_upper() && (funct.strip_edges(true,true).to_upper() == "FUNC_2")):
 					var conversion_source1 = player_cap.Game_Raw
-					for player_cap2 in source_char.player_capabilities:
+					for player_cap2 in source_char.player_abilities:
 						if(player_cap2.Game_Name.length() >0 && player_cap2.Game_Name.strip_edges(true,true).to_upper() == target_ab_2.strip_edges(true,true).to_upper()):
-							var backendCap = source_char.Capability_Source.new()
+							var backendCap = source_char.Ability_Source.new()
 							backendCap.score = conversion_class.FUNC_2(conversion_source1, player_cap2.Game_Raw)
 							backendCap.name = key_perc_ab.strip_edges(true,true).to_upper()
 							backendCap.Game_Name = "NA"
-							source_char.player_capabilities.append(backendCap)
+							source_char.player_abilities.append(backendCap)
 							player_cap2.Game_toDisplay = false
 	return source_char
 	

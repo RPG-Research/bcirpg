@@ -36,7 +36,7 @@ const Game_Scene = preload("res://gamePlay/Game.tscn")
 const GameSave = preload("res://gamePlay/GameSave.gd")
 const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
 const CharacterTemplate = preload("res://globalScripts/playerCharacterTemplate.gd")
-const Capability = preload("res://globalScripts/Char_Capability.gd")
+const Ability = preload("res://globalScripts/Char_Ability.gd")
 const PcConflictStats = preload("res://gamePlay/conflict/PcConflictStats.gd")
 
 const DIR = "user://character_kit_test"
@@ -151,8 +151,8 @@ func _run() -> void:
 	_check(_sheet() == sheet_before,
 		"and wearing two things writes nothing into the character's sheet")
 	var worn = PcConflictStats.new(game.pSingleton.pc, game.character_state,
-		game._worn_capabilities())
-	_check(worn.has_cap("sword_defense") and worn.has_cap("ghost_ring_defense"),
+		game._worn_values())
+	_check(worn.has_value("sword_defense") and worn.has_value("ghost_ring_defense"),
 		"a fight knows the capabilities worn things carry by the names §5's suffix gives them")
 	_check(worn.attack_percent() == ST + KIT_BLADE_ATTACK,
 		"the sword's attack tally being the copy's number and not the module's")
@@ -171,7 +171,7 @@ func _run() -> void:
 	_press(game, "Equip")
 	yield(get_tree(), "idle_frame")
 	var charmed = PcConflictStats.new(game.pSingleton.pc, game.character_state,
-		game._worn_capabilities())
+		game._worn_values())
 	_check(charmed.defence_percent() == AG + KIT_BLADE_DEFENSE + RING_DEFENSE + CHARM_DEFENSE,
 		"so what it is worn for comes off the module's own definition of it")
 	_press(game, "Back")
@@ -333,11 +333,12 @@ func _inventory() -> Array:
 
 
 # The character's sheet as it stands, for comparing one moment with another: the
-#	fields a capability persists, in the order the definition writes them.
+#	fields a value persists, in the order the definition writes them, both halves
+#	of the sheet included so that a change to either is a change here.
 func _sheet() -> String:
 	var rows = []
-	for cap in game.pSingleton.pc.player_capabilities:
-		rows.append(cap.to_dict())
+	for value in game.pSingleton.pc.sheet_values():
+		rows.append(value.to_dict())
 	return JSON.print(rows)
 
 
@@ -421,15 +422,17 @@ func _write_character(name_text: String) -> String:
 	template.name = name_text
 	template.profession = "Fighter"
 	template.system = "BFRPG"
-	for row in BACKEND_ROWS:
-		var backend = Capability.new()
-		backend.name = row[0]
-		backend.score = row[1]
-		template.player_capabilities.append(backend)
-	var health = Capability.new()
+	#Every character carries all of the abilities, so the whole backend set is
+	#	here, and a document names the set it was converted into (validate).
+	for value_name in template.source_backend_abilities:
+		var backend = Ability.new()
+		backend.name = value_name
+		backend.score = _backend_score(value_name)
+		template.player_abilities.append(backend)
+	var health = Ability.new()
 	health.name = "Health"
 	health.score = SHEET_HEALTH
-	template.player_capabilities.append(health)
+	template.player_abilities.append(health)
 	template.inventory = [
 		{"id": "sword_1", "definition_id": "sword", "quantity": 1,
 			"snapshot": {
@@ -470,6 +473,16 @@ func _write_character(name_text: String) -> String:
 		print("      (the character would not write: " + str(saved.errors) + ")")
 		return ""
 	return path
+
+
+
+#The score this case gives a backend value: what BACKEND_ROWS states for the few
+#	it is about, and 50 for the rest of the set.
+func _backend_score(value_name: String) -> int:
+	for row in BACKEND_ROWS:
+		if row[0] == value_name:
+			return row[1]
+	return 50
 
 
 func _remove(path: String) -> void:

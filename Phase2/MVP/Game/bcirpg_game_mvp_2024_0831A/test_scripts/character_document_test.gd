@@ -11,6 +11,7 @@ extends MainLoop
 
 const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
 const CharacterSheet = preload("res://globalScripts/playerCharacterTemplate.gd")
+const Ability = preload("res://globalScripts/Char_Ability.gd")
 const Capability = preload("res://globalScripts/Char_Capability.gd")
 const PcConflictStats = preload("res://gamePlay/conflict/PcConflictStats.gd")
 
@@ -75,7 +76,10 @@ func _run() -> void:
 	]
 
 	var doc = CharacterDocument.document(pc)
-	_check(int(doc.get("character_version", 0)) == 1, "the document states its version")
+	_check(int(doc.get("character_version", 0)) == 2, "the document states the version this build writes")
+	_check(typeof(doc.get("player_abilities")) == TYPE_ARRAY and
+		doc["player_abilities"].size() == pc.player_abilities.size(),
+		"and writes what the character is apart from what they can do")
 	var path = CharacterDocument.file_path(DIR, pc.id)
 	var saved = CharacterDocument.save_to(path, doc)
 	_check(saved.ok and saved.errors.empty(), "a valid character is written")
@@ -88,9 +92,11 @@ func _run() -> void:
 		loaded.profession == "Wizard" and loaded.quote == pc.quote,
 		"the identity comes back")
 	_check(loaded.system == "OPEND6", "and the system the sheet is defined in")
+	_check(loaded.player_abilities.size() == pc.player_abilities.size(),
+		"every ability comes back")
 	_check(loaded.player_capabilities.size() == pc.player_capabilities.size(),
-		"every capability comes back")
-	var loaded_ring = _capability(loaded, "The One Ring")
+		"and every capability, in its own list")
+	var loaded_ring = _value(loaded, "The One Ring")
 	_check(loaded_ring != null and int(loaded_ring.uses_max) == 3 and
 		int(loaded_ring.uses_current) == 2, "with its charges")
 	_check(_same(loaded.inventory, pc.inventory), "and the inventory, containers included")
@@ -176,6 +182,24 @@ func _run() -> void:
 	var tolerant = doc.duplicate(true)
 	tolerant["future_key"] = {"anything": true}
 	_check(CharacterDocument_errors(tolerant).empty(), "unknown keys are carried, not refused")
+	#Every character and every opponent has all the abilities; the capabilities
+	#	are the optional half. A document is held to the set it names as its own,
+	#	so half a character is refused where it is written rather than at the fight
+	#	that would have found the value absent (PcConflictStats).
+	var half = doc.duplicate(true)
+	half["player_abilities"].pop_front()
+	_check(_mentions(CharacterDocument_errors(half),
+		"which this document names as an ability of its own"),
+		"a document missing one of the abilities it names is refused")
+	var no_capabilities = doc.duplicate(true)
+	no_capabilities.erase("player_capabilities")
+	_check(CharacterDocument_errors(no_capabilities).empty(),
+		"while a character carrying no capabilities at all is a character")
+	var no_abilities = doc.duplicate(true)
+	no_abilities.erase("player_abilities")
+	_check(_mentions(CharacterDocument_errors(no_abilities),
+		"player_abilities: missing or not an array"),
+		"and one carrying no abilities is not")
 
 	var refused = CharacterDocument.save_to(DIR + "/refused.json", {"name": "x"})
 	_check(not refused.ok and not refused.errors.empty(), "an invalid document is not written")
@@ -229,6 +253,47 @@ func _run() -> void:
 		"and so is a file that is not a .json")
 	_check(File.new().file_exists(DIR + "/notes.txt"), "which is left where it is")
 
+	# A document of the version before the two halves were split: one list held
+	#	what the character is and what they can do, under the same key name the
+	#	backend values were written under. It reads as this build's shape, in
+	#	place, so a save that embeds one is lifted by the same read
+	#	(CharacterDocument.normalize).
+	var old_path = DIR + "/old_hand.json"
+	var old_file = File.new()
+	old_file.open(old_path, File.WRITE)
+	old_file.store_string(JSON.print({
+		"character_version": 1,
+		"id": "old_hand", "name": "Old Hand", "system": "BFRPG",
+		"source_backend_capabilities": ["AG", "CO"],
+		"player_capabilities": [
+			{"name": "Finger of Doom", "score": 0, "recharge": true, "reload": true,
+				"use_range": 2, "duration": 3, "impact_amount": 5, "uses_max": 6,
+				"uses_current": 7, "impact_target": "4"},
+			{"name": "FINGER OF DOOM", "score": 5, "recharge": true, "reload": true,
+				"use_range": 2, "duration": 3, "impact_amount": 5, "uses_max": 6,
+				"uses_current": 7, "impact_target": "4"},
+			{"name": "AG", "score": 55, "recharge": false, "reload": false,
+				"use_range": 0, "duration": -1, "impact_amount": 0, "uses_max": 0,
+				"uses_current": 0, "impact_target": null},
+			{"name": "CO", "score": 80}],
+		"inventory": []}, "  "))
+	old_file.close()
+	var old_read = CharacterDocument.load_path(old_path)
+	_check(old_read.ok and old_read.errors.empty(), "a document of the older version loads")
+	_check(int(old_read.doc.get("character_version", 0)) == 2,
+		"read as the version this build writes")
+	_check(_names(old_read.doc.get("player_abilities")) == ["AG", "CO"],
+		"with the values the character is left in the abilities")
+	_check(_names(old_read.doc.get("player_capabilities")) ==
+		["Finger of Doom", "FINGER OF DOOM"],
+		"and what they can do in the capabilities, told apart by the panel's own fields")
+	_check(old_read.doc.get("source_backend_abilities") == ["AG", "CO"],
+		"and the backend values named under the word this build uses for them")
+	var old_sheet = CharacterSheet.new()
+	CharacterDocument.apply(old_read.doc, old_sheet)
+	_check(_value(old_sheet, "Health") != null and _value(old_sheet, "Vision") != null,
+		"and the values derived from them are given to the character as any read does")
+
 	# The values a game reads beside the sheet. A conversion writes the fourteen
 	#	backend values and nothing else, so Health -- which a conflict requires
 	#	and refuses a character without (PcConflictStats.find_start_problem) --
@@ -239,13 +304,13 @@ func _run() -> void:
 	var foreign_doc = _foreign_character_document()
 	var from_foreign = CharacterSheet.new()
 	CharacterDocument.apply(foreign_doc, from_foreign)
-	var health = _capability(from_foreign, "Health")
+	var health = _value(from_foreign, "Health")
 	_check(health != null and int(health.score) == 80,
 		"a character of another system is given the Health its CO comes to")
 	_check(health != null and str(health.Game_Name) == "NA",
 		"marked as the engine's, not as a row of the system's sheet")
-	_check(_capability(from_foreign, "Defense") != null and
-		_capability(from_foreign, "Vision") != null,
+	_check(_value(from_foreign, "Defense") != null and
+		_value(from_foreign, "Vision") != null,
 		"and Defense and Vision beside it")
 	#The play-through's own state for that character, as the game holds and saves
 	#	it. Nothing of the document is in it: a character is read from whatever
@@ -257,12 +322,12 @@ func _run() -> void:
 	#The wound is the play-through's, so a fight writes the state and not the
 	#	character: the sheet's Health is what the character is, and a new game
 	#	starts from it however this save ended (Game._start_character_state).
-	var sheet_health = int(_capability(from_foreign, "Health").score)
+	var sheet_health = int(_value(from_foreign, "Health").score)
 	var start_hp = int(start_state["hp"])
 	stats.take_damage(12)
 	_check(stats.get_hp() == start_hp - 12 and start_hp == 80,
 		"damage lowers the hit points the play state carries")
-	_check(int(_capability(from_foreign, "Health").score) == sheet_health,
+	_check(int(_value(from_foreign, "Health").score) == sheet_health,
 		"and leaves the character's own Health where it was")
 	#A character at no hit points is refused before the fight starts, from the
 	#	state and not from the sheet.
@@ -273,14 +338,14 @@ func _run() -> void:
 	# A character that carries Health carries the number it has: a Health below
 	#	CO is a wound, and reading the character back must not heal it.
 	var wounded_doc = foreign_doc.duplicate(true)
-	wounded_doc["player_capabilities"].append(_made_cap("HEALTH", 30).to_dict())
+	wounded_doc["player_abilities"].append(_made_ability("HEALTH", 30).to_dict())
 	var wounded = CharacterSheet.new()
 	CharacterDocument.apply(wounded_doc, wounded)
-	var wounded_health = _capability(wounded, "HEALTH")
+	var wounded_health = _value(wounded, "HEALTH")
 	_check(wounded_health != null and int(wounded_health.score) == 30,
 		"a Health the character already carries is left as it is")
-	_check(_capability(wounded, "Health") == null and
-		wounded.player_capabilities.size() == from_foreign.player_capabilities.size(),
+	_check(_value(wounded, "Health") == null and
+		wounded.player_abilities.size() == from_foreign.player_abilities.size(),
 		"and no second one is added beside it, whatever case it is written in")
 
 	# The ceiling a heal asks for, at the moment it heals. Health is one number
@@ -289,32 +354,33 @@ func _run() -> void:
 	#	asked for, while a wound stays where the character left it.
 	_check(wounded.health_max() == 80,
 		"the ceiling is what the sheet's CO comes to, not the Health carried")
-	_capability(wounded, "CO").score = 120
+	_value(wounded, "CO").score = 120
 	_check(wounded.health_max() == 120,
 		"and it is re-derived when a level raises CO")
-	_check(int(_capability(wounded, "HEALTH").score) == 30,
+	_check(int(_value(wounded, "HEALTH").score) == 30,
 		"while the wound is where the character left it")
 
 	# A potion of 10 drunk at 7 Health with 10 CO brings the character to the
 	#	ceiling, 10, and not to 17. Nothing heals yet -- no use's effect
 	#	resolves at play -- so this is the question the clamp will ask.
 	var hurt_doc = _foreign_character_document()
-	hurt_doc["player_capabilities"] = [
-		_made_cap("CON", 10, "CON", false, "10").to_dict(),
-		_made_cap("CO", 10, "NA").to_dict(),
-		_made_cap("HEALTH", 7, "NA").to_dict()]
+	hurt_doc["player_abilities"] = _backend({"CO": 10}) + [
+		_made_ability("CON", 10, "CON", false, "10").to_dict(),
+		_made_ability("HEALTH", 7, "NA").to_dict()]
+	hurt_doc["player_capabilities"] = []
 	var hurt = CharacterSheet.new()
 	CharacterDocument.apply(hurt_doc, hurt)
-	_check(min(int(_capability(hurt, "HEALTH").score) + 10, hurt.health_max()) == 10,
+	_check(min(int(_value(hurt, "HEALTH").score) + 10, hurt.health_max()) == 10,
 		"so a heal of 10 on a character of 7 Health comes to 10, not 17")
 
 	# The ceiling is never below the Health the character carries: a clamp
 	#	against it cannot take Health away, and a sheet carrying Health and no CO
-	#	has no headroom rather than a ceiling of 0 to clamp down to.
-	var own_doc = hurt_doc.duplicate(true)
-	own_doc["player_capabilities"] = [_made_cap("HEALTH", 30, "NA").to_dict()]
+	#	has no headroom rather than a ceiling of 0 to clamp down to. Written on the
+	#	sheet rather than as a document, because a document names the backend
+	#	values it holds and refuses one that is missing CO (validate).
 	var own = CharacterSheet.new()
-	CharacterDocument.apply(own_doc, own)
+	own.player_abilities.append(_made_ability("HEALTH", 30, "NA"))
+	own.ensure_derived(false)
 	_check(own.health_max() == 30,
 		"a sheet carrying its own Health and no CO has no headroom, not 0")
 
@@ -324,7 +390,7 @@ func _run() -> void:
 	engine_doc["system"] = CharacterDocument.NATIVE_SYSTEM
 	var engine_char = CharacterSheet.new()
 	CharacterDocument.apply(engine_doc, engine_char)
-	var engine_health = _capability(engine_char, "Health")
+	var engine_health = _value(engine_char, "Health")
 	_check(engine_health != null and str(engine_health.Game_Name) != "NA",
 		"while on the engine's own sheet the derived value is a row like any other")
 
@@ -344,46 +410,69 @@ func _id_wipe(doc: Dictionary) -> void:
 	doc["id"] = ""
 
 
-func _capability(pc, cap_name: String):
-	for cap in pc.player_capabilities:
-		if str(cap.name) == cap_name:
-			return cap
+#The value the sheet carries under a name, whichever half it is in -- a name is
+#	what a fight reads and what these checks ask after, and a character holds its
+#	own rows, the backend values it was converted into and its capabilities in one
+#	sheet (playerCharacterTemplate.sheet_values).
+func _value(pc, value_name: String):
+	for value in pc.sheet_values():
+		if str(value.name) == value_name:
+			return value
 	return null
+
+
+#The names of a list of records, in the order they are held.
+func _names(records) -> Array:
+	var out = []
+	if typeof(records) != TYPE_ARRAY:
+		return out
+	for record in records:
+		if typeof(record) == TYPE_DICTIONARY:
+			out.append(str(record.get("name", "")))
+	return out
+
+
+#The fourteen backend values a character carries whatever its system, as
+#	populate_default_character gives them, already written as a document holds
+#	them: every character and every opponent has all of the abilities, so a
+#	document written here has them too, and only the scores the case is about are
+#	spelled out.
+func _backend(overrides: Dictionary = {}) -> Array:
+	var records = []
+	for value_name in CharacterSheet.new().source_backend_abilities:
+		records.append(_made_ability(value_name, overrides.get(value_name, 50), "NA").to_dict())
+	return records
 
 
 # A character document of another system, as the editor writes one: the system's
 #	own attribute in its notation, the backend values the conversion made from it
 #	(marked "NA", so the sheet does not show them), and no derived value -- which
-#	is the character a conflict used to refuse. It carries the backend values this
-#	test reads: CO, which Health is derived from, and the three a conflict
-#	requires. A document the editor saves has all fourteen.
+#	is the character a conflict used to refuse. It carries the whole backend set,
+#	because a document that names the set must hold it (validate).
 func _foreign_character_document() -> Dictionary:
 	var pc = CharacterSheet.new()
 	pc.id = "theodred"
 	pc.name = "Theodred"
 	pc.profession = "Fighter"
 	pc.system = "BFRPG"
-	pc.player_capabilities = [
-		_made_cap("CON", 16, "CON", false, "16"),
-		_made_cap("CO", 80, "NA"),
-		_made_cap("AG", 60, "NA"),
-		_made_cap("ST", 70, "NA"),
-		_made_cap("IN", 50, "NA")]
-	return CharacterDocument.document(pc)
+	var doc = CharacterDocument.document(pc)
+	doc["player_abilities"] = _backend({"CO": 80, "AG": 60, "ST": 70, "IN": 50})
+	doc["player_abilities"].append(_made_ability("CON", 16, "CON", false, "16").to_dict())
+	return doc
 
 
-# A capability to write a document with: its name and score, the name the
-#	system's notation gives it (null when the sheet does not show it), whether
-#	the sheet shows it, and the value it was written as.
-func _made_cap(cap_name: String, score, game_name = null, to_display: bool = true,
+# An ability to write a document with: its name and score, the name the system's
+#	notation gives it (null when the sheet does not show it), whether the sheet
+#	shows it, and the value it was written as.
+func _made_ability(value_name: String, score, game_name = null, to_display: bool = true,
 		raw = null):
-	var cap = Capability.new()
-	cap.name = cap_name
-	cap.score = score
-	cap.Game_Name = game_name
-	cap.Game_toDisplay = to_display
-	cap.Game_Raw = raw
-	return cap
+	var ability = Ability.new()
+	ability.name = value_name
+	ability.score = score
+	ability.Game_Name = game_name
+	ability.Game_toDisplay = to_display
+	ability.Game_Raw = raw
+	return ability
 
 
 func _listed(characters: Array, file_name: String):

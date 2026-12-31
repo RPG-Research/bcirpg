@@ -44,13 +44,15 @@ func _init(rules_ref, pc_stats_ref, view_ref):
 #Returns: nothing; shows the first screen of the conflict, or an error screen
 #Notes: `opponent` is what the module says this person is - a Dictionary shaped
 #	like rules.make_default_npc()'s, so {name, caps, hp} and whatever else the
-#	fight reads - where the module defines the person a fight is about. An empty
+#	fight reads, `caps` being the module's own word for the person's percentile
+#	abilities (ModuleDocument._validate_fight) - where the module defines the
+#	person a fight is about. An empty
 #	Dictionary is a module that says nothing about them (every hand-written
 #	module, and the demo's own conflict spaces), and the demo's own opponent is
 #	built from the name instead, which is what this always used to do.
 func start(params: Array, return_to: String, opponent: Dictionary = {}) -> void:
 	return_node = return_to
-	var problem = pc_stats.find_start_problem(_required_caps())
+	var problem = pc_stats.find_start_problem(_required_values())
 	if problem != "":
 		show_error(problem)
 		_show()
@@ -117,10 +119,14 @@ func _show() -> void:
 #The four methods below are for the subclasses to override. The base versions
 #	only report that a subclass forgot one.
 
-#FUNCTION: Required capabilities
-#Returns: Array of capability names the PC must have ("Health" is always added)
-func _required_caps() -> Array:
-	push_error("ConflictSession: subclass did not override _required_caps()")
+#FUNCTION: Required values
+#Returns: Array of value names the PC must have ("Health" is always added)
+#Notes: A value's name, not its half: what these are is abilities (Strength to
+#	attack with, Agility to roll initiative and defend, Intellect to be hidden
+#	from), and they are looked up across both of the sheet's lists
+#	(PcConflictStats._values).
+func _required_values() -> Array:
+	push_error("ConflictSession: subclass did not override _required_values()")
 	return []
 
 #FUNCTION: On start

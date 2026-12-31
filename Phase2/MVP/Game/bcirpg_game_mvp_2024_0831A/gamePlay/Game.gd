@@ -1022,7 +1022,7 @@ func _definition_of(record) -> Dictionary:
 	#	or the copy says: a thing is read as the definition it is addressed by
 	#	everywhere else, and this is the one field a reader reads off the
 	#	definition rather than off the map it was found in
-	#	(ItemProjection.project names the capabilities it makes by it).
+	#	(ItemProjection.project names the values it makes by it).
 	if id != "":
 		definition["id"] = id
 	var kept = record.get("snapshot")
@@ -1635,7 +1635,7 @@ func _drop(holder: Dictionary, definition_id: String) -> String:
 #	states nothing to be worn in
 #Notes: The flag is written on the instance and nowhere else. What the character
 #	is wearing is a fact about the play-through and not about the character's
-#	sheet: a bonus that reached player_capabilities would be written into the
+#	sheet: a bonus that reached the sheet's own lists would be written into the
 #	character by the next save and would outlive the thing that gave it, which is
 #	what §5's projection exists to avoid (ItemProjection). Putting a thing away
 #	removes the flag rather than writing false, so a save says what is worn.
@@ -1653,9 +1653,9 @@ func _equip(holder: Dictionary, definition_id: String, worn: bool) -> String:
 	return (EQUIPPED if worn else UNEQUIPPED) % name_text
 
 
-#FUNCTION: What the character is wearing, as capabilities
+#FUNCTION: What the character is wearing, as values
 #Params: None
-#Returns: an Array of Char_Capability, one or two per thing worn
+#Returns: an Array of Char_Ability, one or two per thing worn
 #Notes: What a fight reads beside the sheet and never writes into it
 #	(ItemProjection): the character is asked what they are carrying and what of it
 #	is on them, and the definition each thing is read by - what it kept where it
@@ -1664,14 +1664,14 @@ func _equip(holder: Dictionary, definition_id: String, worn: bool) -> String:
 #	character wrote for themselves, is worn to the same effect here as the thing
 #	the module holds: §5's portability is the copy's numerals, not a second
 #	answer about what a thing of that name is worth.
-func _worn_capabilities() -> Array:
-	var caps = []
+func _worn_values() -> Array:
+	var worn = []
 	for record in _inventory():
 		if typeof(record) != TYPE_DICTIONARY:
 			continue
-		caps = caps + ItemProjection.project(_definition_of(record),
+		worn = worn + ItemProjection.project(_definition_of(record),
 			record, pSingleton.pc)
-	return caps
+	return worn
 
 
 #FUNCTION: Whether a thing's use may be taken up at all
@@ -2693,7 +2693,7 @@ func _start_conflict(session_source: GDScript, start_locale: Locale) -> void:
 	#	(PcConflictStats, Documentation/CharacterSchema.md q10). What the character
 	#	is wearing is handed over beside them, derived here and never written there.
 	var pc_stats = Pc_Conflict_Stats_Source.new(pSingleton.pc, character_state,
-		_worn_capabilities())
+		_worn_values())
 	active_conflict = session_source.new(rules, pc_stats, self)
 	active_conflict.connect("finished", self, "_on_conflict_finished")
 	active_conflict.start(start_locale.locale_action_params, start_locale.destinations_array[0],

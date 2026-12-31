@@ -1,12 +1,20 @@
-#CHARACTER CAPABILITY: 
-#	Object to handle each character capability. These will be used for backend percentile, to cover any possible attribute, skill, power, spell, key equipment, etc
+#CHARACTER CAPABILITY:
+#	Object to handle each character capability: something the character can do,
+#	rather than something they are (Char_Ability). A capability is the optional
+#	half of a character - a sheet may carry none - and it is what the character
+#	screen's panel form makes: powers, spells, skills and the like, in any game
+#	system, carrying the fields no row of a sheet has. Those are what is added
+#	below: a range it is used at, a duration, what it does to what it is aimed at,
+#	and how many uses are left.
+#	So a value the player rolls for is an ability and never one of these, while a
+#	thing the character has learned or been given is here.
+
+extends "res://globalScripts/Char_Ability.gd"
+#The path rather than the class name, because the name is registered by the
+#	project's own class list and this file must parse without it.
 
 class_name Char_Capability
 
-var name
-var score = 0
-var attack = false
-var defend = false
 var use_range = 0
 var duration = -1
 var impact_target
@@ -15,27 +23,22 @@ var uses_max = 0
 var uses_current = 0
 var recharge = false
 var reload = false
-var modifier = 0
 
-#Game system source/output values:
-var Game_toDisplay = true
-var Game_Raw
-var Game_Name
-var Game_Value = 0
-var Game_Extras
+#The fields a capability carries beside an ability's own
+#	(Char_Ability.PERSISTED_FIELDS).
+const CAPABILITY_FIELDS = ["use_range", "duration", "impact_target",
+	"impact_amount", "uses_max", "uses_current", "recharge", "reload"]
 
-#The number a dealt pool came to, for a value that was rolled: the sheet shows
-#	this in place of the dice, and the dice it came from stay in Game_Raw and
-#	Game_Value, which is what the system's conversion reads. A value that has not
-#	been rolled carries NO_ROLLED, and so does a value typed in by hand.
-const NO_ROLLED = -1
-var Game_Rolled = NO_ROLLED
 
-#The fields a save carries, in one place for to_dict() and from_dict().
-const PERSISTED_FIELDS = ["name", "score", "attack", "defend", "use_range",
-	"duration", "impact_target", "impact_amount", "uses_max", "uses_current",
-	"recharge", "reload", "modifier", "Game_toDisplay", "Game_Raw", "Game_Name",
-	"Game_Value", "Game_Extras", "Game_Rolled"]
+#FUNCTION: The fields this record carries
+#Params: None
+#Returns: an ability's fields, with the panel's own beside them
+#Notes: The parent's to_dict() and from_dict() ask for this, so a capability is
+#	written out whole by that one pair of functions
+#	(Char_Ability.persisted_fields).
+func persisted_fields() -> Array:
+	return PERSISTED_FIELDS + CAPABILITY_FIELDS
+
 
 func to_string() -> String:
 	var output_text = "name:" + str(name)
@@ -49,27 +52,3 @@ func to_string() -> String:
 	output_text = output_text + ",Game_Raw:" + str(Game_Raw) + ",Game_toDisplay:" + str(Game_toDisplay)
 	output_text = output_text + ",Game_Extras:" + str(Game_Extras)
 	return output_text
-
-
-#FUNCTION: As a dictionary
-#Params: None
-#Returns: the fields a save carries
-#Notes: Written out rather than reflected, so a field that is not meant to
-#	persist cannot slip in. from_dict ignores keys it does not know and leaves
-#	each default in place for keys the record does not have; values are kept as
-#	loaded, because imported scores are strings and the callers int() them.
-func to_dict() -> Dictionary:
-	var record = {}
-	for field in PERSISTED_FIELDS:
-		record[field] = get(field)
-	return record
-
-
-#FUNCTION: Load a dictionary into this capability
-#Params: the record to_dict() wrote, or one like it
-#Returns: Nothing; unknown keys are ignored
-func from_dict(data: Dictionary) -> void:
-	for field in PERSISTED_FIELDS:
-		if data.has(field):
-			set(field, data[field])
-	

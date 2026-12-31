@@ -716,6 +716,9 @@ func _write_save(slot_name: String) -> String:
 	template.id = CharacterDocument.default_id("Probe Character")
 	template.name = "Probe Character"
 	template.system = "OPEND6"
+	#Every character carries all of the abilities, and a document names the backend
+	#	set it was converted into (CharacterDocument.validate), so this one has them.
+	template.populate_default_character()
 	var doc = GameSave.build(slot_name,
 		{"id": "Module_Demo_003_Loc", "path": ModuleLocations.DEFAULT_PATH},
 		{"region": "Realm", "location": "Island", "space": "Boat"},

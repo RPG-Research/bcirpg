@@ -42,7 +42,7 @@ const Game_Scene = preload("res://gamePlay/Game.tscn")
 const GameSave = preload("res://gamePlay/GameSave.gd")
 const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
 const CharacterTemplate = preload("res://globalScripts/playerCharacterTemplate.gd")
-const Capability = preload("res://globalScripts/Char_Capability.gd")
+const Ability = preload("res://globalScripts/Char_Ability.gd")
 const PcConflictStats = preload("res://gamePlay/conflict/PcConflictStats.gd")
 const ItemProjection = preload("res://gamePlay/ItemProjection.gd")
 
@@ -399,7 +399,7 @@ func _run() -> void:
 	var bare = PcConflictStats.new(game.pSingleton.pc, game.character_state, [])
 	_check(bare.attack_percent() == ST and bare.defence_percent() == AG,
 		"a fight with nothing handed over rolls the character's own Strength and Agility, as it did before things could be worn")
-	_check(bare.has_cap("shield_defense") == false,
+	_check(bare.has_value("shield_defense") == false,
 		"and knows no capability a thing carries")
 	_press(game, "Inventory")
 	yield(get_tree(), "idle_frame")
@@ -409,8 +409,8 @@ func _run() -> void:
 	yield(get_tree(), "idle_frame")
 	_check(_sheet() == sheet_before, "and a second thing worn writes nothing either")
 	var worn = PcConflictStats.new(game.pSingleton.pc, game.character_state,
-		game._worn_capabilities())
-	_check(worn.has_cap("shield_defense"),
+		game._worn_values())
+	_check(worn.has_value("shield_defense"),
 		"a fight reads a worn thing's defence by the name §5's suffix gives it")
 	_check(worn.defence_percent() == AG + SHIELD_DEFENSE,
 		"its defence tally being the character's Agility plus the shield's own number")
@@ -541,8 +541,8 @@ func _run() -> void:
 		_press(game, "Back")
 		yield(get_tree(), "idle_frame")
 		var elsewhere_worn = PcConflictStats.new(game.pSingleton.pc, game.character_state,
-			game._worn_capabilities())
-		_check(elsewhere_worn.has_cap("shield_defense") and
+			game._worn_values())
+		_check(elsewhere_worn.has_value("shield_defense") and
 			elsewhere_worn.attack_percent() == ST + SHIELD_ATTACK + ME and
 			elsewhere_worn.defence_percent() == AG + SHIELD_DEFENSE,
 			"and still worth in a fight exactly what they were, this module having no other answer about them")
@@ -629,11 +629,12 @@ func _inventory() -> Array:
 
 
 # The character's sheet as it stands, for comparing one moment with another: the
-#	fields a capability persists, in the order the definition writes them.
+#	fields a value persists, in the order the definition writes them, both halves
+#	of the sheet included so that a change to either is a change here.
 func _sheet() -> String:
 	var rows = []
-	for cap in game.pSingleton.pc.player_capabilities:
-		rows.append(cap.to_dict())
+	for value in game.pSingleton.pc.sheet_values():
+		rows.append(value.to_dict())
 	return JSON.print(rows)
 
 
@@ -818,21 +819,33 @@ func _write_character(name_text: String) -> String:
 	template.name = name_text
 	template.profession = "Fighter"
 	template.system = "BFRPG"
-	for row in BACKEND_ROWS:
-		var backend = Capability.new()
-		backend.name = row[0]
-		backend.score = row[1]
-		template.player_capabilities.append(backend)
-	var health = Capability.new()
+	#Every character carries all of the abilities, so the whole backend set is
+	#	here, and a document names the set it was converted into (validate).
+	for value_name in template.source_backend_abilities:
+		var backend = Ability.new()
+		backend.name = value_name
+		backend.score = _backend_score(value_name)
+		template.player_abilities.append(backend)
+	var health = Ability.new()
 	health.name = "Health"
 	health.score = SHEET_HEALTH
-	template.player_capabilities.append(health)
+	template.player_abilities.append(health)
 	var path = CharacterDocument.file_path(CharacterDocument.DEFAULT_DIR, template.id)
 	var saved = CharacterDocument.save_to(path, CharacterDocument.document(template))
 	if not saved.ok:
 		print("      (the character would not write: " + str(saved.errors) + ")")
 		return ""
 	return path
+
+
+
+#The score this case gives a backend value: what BACKEND_ROWS states for the few
+#	it is about, and 50 for the rest of the set.
+func _backend_score(value_name: String) -> int:
+	for row in BACKEND_ROWS:
+		if row[0] == value_name:
+			return row[1]
+	return 50
 
 
 func _remove(path: String) -> void:

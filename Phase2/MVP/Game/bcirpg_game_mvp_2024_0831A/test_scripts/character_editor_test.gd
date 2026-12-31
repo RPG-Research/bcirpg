@@ -148,7 +148,7 @@ func _run() -> void:
 	#	read. Nothing at play cares what dice a value came from: the character keeps
 	#	its backend values as integers, and the dice are how they were arrived at.
 	_check(dealt.size() == 6 and
-		_cap_score(CharacterDocument.document(editor.character), "AG") == (dealt[0] - 1) * 25,
+		_value_score(CharacterDocument.document(editor.character), "AG") == (dealt[0] - 1) * 25,
 		"and a dealt pool converts to the same backend value the hand-typed notation would")
 
 	#A sheet the pool does not fit: eighteen dice across three abilities caps at
@@ -191,16 +191,16 @@ func _run() -> void:
 		"keeping the id the document came with, so a save replaces its own file")
 	_check(read.doc.get("system") == PLAYER_SETTING,
 		"and the system the sheet was edited in")
-	_check(_has_cap(read.doc, "COMEDY") and _has_cap(read.doc, "AGILITY"),
-		"the sheet's own rows are capabilities, a foreign one among them")
-	_check(_cap_score(read.doc, "AG") == 35 and _cap_score(read.doc, "APP") == 75,
+	_check(_has_value(read.doc, "COMEDY") and _has_value(read.doc, "AGILITY"),
+		"the sheet's own rows are abilities, a foreign one among them")
+	_check(_value_score(read.doc, "AG") == 35 and _value_score(read.doc, "APP") == 75,
 		"with the backend values the conversion derives (AGILITY 2D+1, CHARISMA 4D+0)")
-	_check(_displayed_caps(read.doc) == ["COMEDY", "AGILITY", "COORDINATION", "PHYSIQUE",
+	_check(_displayed_values(read.doc) == ["COMEDY", "AGILITY", "COORDINATION", "PHYSIQUE",
 		"CHARISMA", "INTELLECT", "ACUMEN"],
 		"and the converted backend values are marked as not the sheet the player sees")
 
 	#A document opened is a character to edit: its sheet, its system, its rows.
-	var first_save = _cap_summary(read.doc)
+	var first_save = _values_summary(read.doc)
 	editor._on_FileDialog_file_selected(path)
 	_check(_picker_system() == PLAYER_SETTING,
 		"opening a document points the picker at the system it was written in")
@@ -212,7 +212,7 @@ func _run() -> void:
 	_check(_notation_for("AGILITY") == "2D+1" and _notation_for("PHYSIQUE") == "2D+2",
 		"and a row that carries dice says them where the format to type in was")
 	editor._on_Save_Button_pressed()
-	_check(_cap_summary(CharacterDocument.load_path(path).doc) == first_save,
+	_check(_values_summary(CharacterDocument.load_path(path).doc) == first_save,
 		"saving a character that was just opened writes the same document")
 
 	#A character that was rolled is kept as it was rolled: the sheet shows the
@@ -232,8 +232,8 @@ func _run() -> void:
 		"and a rolled character is a character Save writes like any other")
 	var rolled_doc = CharacterDocument.load_path(rolled_path)
 	_check(rolled_doc.ok, "with a document that validates")
-	_check(_cap_pool(rolled_doc.doc, "AGILITY") == rolled_dealt[0] and
-		_cap_rolled(rolled_doc.doc, "AGILITY") == rolled_totals[0],
+	_check(_value_pool(rolled_doc.doc, "AGILITY") == rolled_dealt[0] and
+		_value_rolled(rolled_doc.doc, "AGILITY") == rolled_totals[0],
 		"which carries both the dice the attribute was dealt and the number they came to")
 	editor._on_FileDialog_file_selected(rolled_path)
 	_check(_totals_per_row(OD6_ABILITIES) == rolled_totals,
@@ -247,7 +247,7 @@ func _run() -> void:
 		pools_back.append(str(rolled_dealt[i]) + "D+0")
 	_check(said_back == pools_back,
 		"and each row says those same dice beside the number, as it did when it was rolled")
-	_check(_cap_score(CharacterDocument.document(editor.character), "AG") ==
+	_check(_value_score(CharacterDocument.document(editor.character), "AG") ==
 		(rolled_dealt[0] - 1) * 25,
 		"so the values the game plays with are the same integers they were before the round trip")
 
@@ -318,7 +318,7 @@ func _run() -> void:
 	_check(_sorted_pairs(_label_values(perc.doc, expected.keys())) ==
 		_sorted_pairs(expected),
 		"every percentile score is under the label it was typed under")
-	_check(_cap_score(perc.doc, "HEALTH") == 30,
+	_check(_value_score(perc.doc, "HEALTH") == 30,
 		"with Health derived from CO, which the sheet does not have a row for")
 
 	yield(_new_character(), "completed")
@@ -363,14 +363,15 @@ func _run() -> void:
 		"the row that adds a capability says its words on its own label, not on the button")
 
 	#A document somebody else wrote: the sheet it describes is a row per
-	#capability, and only a capability that carries a use's fields is a panel.
+	#ability, and only a capability that carries a use's fields is a panel.
 	var foreign_path = SHEET_DIR + "/foreign.json"
 	_write_text(foreign_path, _foreign_document())
 	yield(_new_character(), "completed")
 	editor._on_FileDialog_file_selected(foreign_path)
 	_check(_picker_system() == "BFRPG", "a document's own system is the one it is edited in")
-	_check(_labels() == ["NAME", "PROFESSION", "QUOTE", "STR", "DEX", "LUCK"],
-		"with a row for every capability the document names")
+	_check(_labels() == ["NAME", "PROFESSION", "QUOTE", "STR", "DEX", "CON", "INT",
+			"WIS", "CHR", "LUCK"],
+		"with a row for every ability the document names")
 	_check(_value_for("DEX") == "12", "holding the score the document gives")
 	panel = _panel_named("GREAT SWORD")
 	_check(_value_for("STR") == "15" and panel != null,
@@ -742,10 +743,10 @@ func _run() -> void:
 		CharacterDocument.default_id(_value_for("NAME")))
 	editor._on_Save_Button_pressed()
 	var bfrpg = CharacterDocument.load_path(bfrpg_path)
-	_check(bfrpg.ok and _cap_score(bfrpg.doc, "CO") > 0 and
-		_cap_score(bfrpg.doc, "HEALTH") == _cap_score(bfrpg.doc, "CO"),
+	_check(bfrpg.ok and _value_score(bfrpg.doc, "CO") > 0 and
+		_value_score(bfrpg.doc, "HEALTH") == _value_score(bfrpg.doc, "CO"),
 		"a BFRPG character is saved with the Health its converted CO comes to")
-	_check(_cap_score(bfrpg.doc, "DEFENSE") == 0,
+	_check(_value_score(bfrpg.doc, "DEFENSE") == 0,
 		"and with a Defense of nothing, which is what its capabilities defend with")
 	yield(_new_character(), "completed")
 	editor._on_FileDialog_file_selected(bfrpg_path)
@@ -787,7 +788,7 @@ func _run() -> void:
 	pc.id = "in_play"
 	pc.system = PERCENTILE
 	pc.populate_default_character()
-	pc.player_capabilities[0].score = "77"
+	pc.player_abilities[0].score = "77"
 	pc.inventory = [{"id": "in_play_ring", "definition_id": "one_ring",
 		"source_module": "Module_Demo_003_Loc", "quantity": 1,
 		"charges_current": 2, "equipped": true}]
@@ -815,7 +816,7 @@ func _run() -> void:
 		"and both are read once, not left pending for the next screen")
 	_check(str(pc.name) == "In Play" and str(pc.id) == "in_play" and
 		pc.system == PERCENTILE and pc.inventory.size() == 1 and
-		str(pc.player_capabilities[0].score) == "77",
+		str(pc.player_abilities[0].score) == "77",
 		"and the character a game is playing is left as it was")
 
 	#A character to change, asked for the way the picker's Edit... asks for one:
@@ -834,7 +835,7 @@ func _run() -> void:
 	_check(session.edit_character_path == "" and session.return_path == "",
 		"and the hand-over is read once, not left pending for the next screen")
 	_check(str(pc.name) == "In Play" and pc.system == PERCENTILE and
-		pc.inventory.size() == 1 and str(pc.player_capabilities[0].score) == "77",
+		pc.inventory.size() == 1 and str(pc.player_abilities[0].score) == "77",
 		"and the character a game is playing is still left as it was")
 
 	yield(_reopen(), "completed")
@@ -952,7 +953,10 @@ func _short_sheet_document() -> String:
 
 #A character document as something outside this game would write it: no
 #converted values, a modifier on an ordinary ability, one used capability, and an
-#item the character is carrying.
+#item the character is carrying. The sheet is a whole one -- the six abilities
+#BFRPG states, so the conversion beside them can write every backend value the
+#document is kept as (Convert_BFRPG.ability_match) -- with a row of the table's
+#own (LUCK) among them, which no system's rule generates.
 func _foreign_document() -> String:
 	return JSON.print({
 		"character_version": 1,
@@ -964,6 +968,10 @@ func _foreign_document() -> String:
 		"player_capabilities": [
 			{"name": "STR", "score": 15, "modifier": 2},
 			{"name": "DEX", "score": 12},
+			{"name": "CON", "score": 14},
+			{"name": "INT", "score": 13},
+			{"name": "WIS", "score": 11},
+			{"name": "CHR", "score": 10},
 			{"name": "LUCK", "score": "1", "Game_Raw": "1"},
 			{"name": "Great Sword", "score": 0, "uses_max": 2, "uses_current": 1,
 				"impact_amount": 8, "equipped": true}
@@ -1137,7 +1145,7 @@ func _pool_per_row(keys: Array) -> Array:
 	var dice = []
 	for key in keys:
 		var dealt = -1
-		for cap in editor.character.player_capabilities:
+		for cap in editor.character.sheet_values():
 			if str(cap.name).to_upper() == key:
 				dealt = int(cap.Game_Value)
 		if dealt < 0:
@@ -1381,53 +1389,64 @@ func _new_character() -> void:
 	yield(_reopen(), "completed")
 
 
-func _has_cap(doc: Dictionary, cap_name: String) -> bool:
-	for cap in doc.get("player_capabilities", []):
-		if str(cap.get("name")) == cap_name:
+#Every value a document holds, both halves of the sheet in one list -- what the
+#	character is and what they can do (Documentation/CharacterSchema.md), which is
+#	the order a sheet states them in (playerCharacterTemplate.sheet_values).
+func _rows(doc: Dictionary) -> Array:
+	var out = []
+	for key in ["player_abilities", "player_capabilities"]:
+		for record in doc.get(key, []):
+			out.append(record)
+	return out
+
+
+func _has_value(doc: Dictionary, value_name: String) -> bool:
+	for record in _rows(doc):
+		if str(record.get("name")) == value_name:
 			return true
 	return false
 
 
-func _cap_score(doc: Dictionary, cap_name: String):
-	for cap in doc.get("player_capabilities", []):
-		if str(cap.get("name")).to_upper() == cap_name.to_upper():
-			return int(cap.get("score"))
+func _value_score(doc: Dictionary, value_name: String):
+	for record in _rows(doc):
+		if str(record.get("name")).to_upper() == value_name.to_upper():
+			return int(record.get("score"))
 	return -1
 
 
-#The dice a capability was dealt, as the document carries them: the pool the
-#	system's conversion reads, which the sheet itself does not show.
-func _cap_pool(doc: Dictionary, cap_name: String) -> int:
-	for cap in doc.get("player_capabilities", []):
-		if str(cap.get("name")).to_upper() == cap_name.to_upper():
-			return int(cap.get("Game_Value", -1))
+#The dice a value was dealt, as the document carries them: the pool the system's
+#	conversion reads, which the sheet itself does not show.
+func _value_pool(doc: Dictionary, value_name: String) -> int:
+	for record in _rows(doc):
+		if str(record.get("name")).to_upper() == value_name.to_upper():
+			return int(record.get("Game_Value", -1))
 	return -1
 
 
-#The number a rolled capability's dice came to, as the document carries it.
-func _cap_rolled(doc: Dictionary, cap_name: String) -> int:
-	for cap in doc.get("player_capabilities", []):
-		if str(cap.get("name")).to_upper() == cap_name.to_upper():
-			return int(cap.get("Game_Rolled", -1))
+#The number a rolled value's dice came to, as the document carries it.
+func _value_rolled(doc: Dictionary, value_name: String) -> int:
+	for record in _rows(doc):
+		if str(record.get("name")).to_upper() == value_name.to_upper():
+			return int(record.get("Game_Rolled", -1))
 	return -1
 
 
-#The capabilities that are part of the sheet the player sees, in document order.
-func _displayed_caps(doc: Dictionary) -> Array:
+#The values that are part of the sheet the player sees, in document order.
+func _displayed_values(doc: Dictionary) -> Array:
 	var out = []
-	for cap in doc.get("player_capabilities", []):
-		if str(cap.get("Game_Name")) != "NA":
-			out.append(str(cap.get("name")))
+	for record in _rows(doc):
+		if str(record.get("Game_Name")) != "NA":
+			out.append(str(record.get("name")))
 	return out
 
 
-#Every capability, as one line each: what a document round trip has to preserve.
-func _cap_summary(doc: Dictionary) -> Array:
+#Every value, as one line each: what a document round trip has to preserve.
+func _values_summary(doc: Dictionary) -> Array:
 	var out = []
-	for cap in doc.get("player_capabilities", []):
-		out.append("%s|%s|%s|%s|%s|%s" % [str(cap.get("name")), str(cap.get("score")),
-			str(cap.get("Game_Name")), str(cap.get("Game_Raw")), str(cap.get("Game_Value")),
-			str(cap.get("Game_toDisplay"))])
+	for record in _rows(doc):
+		out.append("%s|%s|%s|%s|%s|%s" % [str(record.get("name")), str(record.get("score")),
+			str(record.get("Game_Name")), str(record.get("Game_Raw")),
+			str(record.get("Game_Value")), str(record.get("Game_toDisplay"))])
 	return out
 
 
@@ -1435,9 +1454,9 @@ func _cap_summary(doc: Dictionary) -> Array:
 #compared to what was typed under those labels.
 func _label_values(doc: Dictionary, labels: Array) -> Dictionary:
 	var out = {}
-	for cap in doc.get("player_capabilities", []):
-		if labels.has(str(cap.get("name"))):
-			out[str(cap.get("name"))] = str(cap.get("score"))
+	for record in _rows(doc):
+		if labels.has(str(record.get("name"))):
+			out[str(record.get("name"))] = str(record.get("score"))
 	return out
 
 

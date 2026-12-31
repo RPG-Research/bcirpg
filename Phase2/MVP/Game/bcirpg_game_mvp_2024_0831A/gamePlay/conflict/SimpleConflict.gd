@@ -1,8 +1,8 @@
 #SIMPLE CONFLICT:
 #	A single contested exchange (Ning's "Diagram 1" design, PR #86):
 #		1. the player picks an intent (talk / move / do / fight)
-#		2. the player picks a capability that suits that intent
-#		3. the NPC picks a random intent and its best capability for it
+#		2. the player picks an ability that suits that intent
+#		3. the NPC picks a random intent and its best ability for it
 #		4. one contested d20 roll decides the result; if either side chose
 #		   "fight", the loser of the roll takes a little damage
 #	Started by a module space whose Action is StartSimpleConflict.
@@ -19,10 +19,10 @@ var pc_intent = ""
 func _init(rules_ref, pc_stats_ref, view_ref).(rules_ref, pc_stats_ref, view_ref):
 	pass
 
-#FUNCTION: Required capabilities
-#Notes: every capability any intent can use, so the trait list is never empty
-func _required_caps() -> Array:
-	return rules.all_intent_caps()
+#FUNCTION: Required values
+#Notes: every ability any intent can use, so the trait list is never empty
+func _required_values() -> Array:
+	return rules.all_intent_abilities()
 
 func _on_start() -> void:
 	step = CHOOSE_INTENT_STEP
@@ -38,7 +38,7 @@ func _on_choice(kind: String, value: String) -> void:
 			step = CHOOSE_TRAIT_STEP
 			say("[Conflict] Using what? Pick a trait for intent: " + pc_intent)
 		"trait":
-			if not rules.intent_cap_group(pc_intent).has(value):
+			if not rules.intent_ability_group(pc_intent).has(value):
 				show_error("Trait '%s' does not belong to intent '%s'." % [value, pc_intent])
 				return
 			_resolve(value)
@@ -55,14 +55,14 @@ func _build_options() -> void:
 			for intent in rules.INTENTS:
 				add_option(intent.capitalize(), "intent", intent)
 		CHOOSE_TRAIT_STEP:
-			for cap_name in rules.intent_cap_group(pc_intent):
-				add_option(cap_name, "trait", cap_name)
+			for ability_name in rules.intent_ability_group(pc_intent):
+				add_option(ability_name, "trait", ability_name)
 			add_option("Back", "nav", "back")
 		_:
 			push_error("SimpleConflict: no options defined for step '%s'" % step)
 
 #FUNCTION: Resolve (internal)
-#Params: the capability the player chose
+#Params: the ability the player chose
 #Returns: nothing; rolls the exchange, applies damage, and says the result
 func _resolve(pc_trait: String) -> void:
 	var npc_intent = rules.pick_npc_intent()
@@ -103,15 +103,15 @@ func _resolve(pc_trait: String) -> void:
 
 #FUNCTION: NPC best trait (internal)
 #Params: the NPC's intent
-#Returns: the NPC capability with the highest score in that intent's group
+#Returns: the NPC's best ability in that intent's group
 func _npc_best_trait(intent: String) -> String:
 	var best = ""
 	var best_val = -1
-	for cap_name in rules.intent_cap_group(intent):
-		var val = int(npc["caps"].get(cap_name, -1))
+	for ability_name in rules.intent_ability_group(intent):
+		var val = int(npc["caps"].get(ability_name, -1))
 		if val > best_val:
 			best_val = val
-			best = cap_name
+			best = ability_name
 	if best == "":
-		push_error("SimpleConflict: NPC '%s' has none of the capabilities for intent '%s'" % [npc["name"], intent])
+		push_error("SimpleConflict: NPC '%s' has none of the abilities for intent '%s'" % [npc["name"], intent])
 	return best

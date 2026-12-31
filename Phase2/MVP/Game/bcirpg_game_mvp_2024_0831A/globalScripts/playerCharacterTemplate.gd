@@ -5,6 +5,7 @@ extends Resource
 
 class_name playerCharacterTemplate
 
+const Ability_Source := preload("res://globalScripts/Char_Ability.gd")
 const Capability_Source := preload("res://globalScripts/Char_Capability.gd")
 #Where the words a sheet is read by come from, as the character screen reads
 #	them: the id a document stores is not the word a player reads. Named rather
@@ -12,22 +13,44 @@ const Capability_Source := preload("res://globalScripts/Char_Capability.gd")
 #	this class' name in its own signatures, so a preload here would be two
 #	scripts each needing the other to parse.
 const GAME_LAYER_PATH := "res://globalScripts/GSP_Lookups.gd"
-var source_backend_capabilities = ["AG","APP", "CO","QU","MD","ST","CH","EM","IN","ME","MX","PR","RE","SD"]
+var source_backend_abilities = ["AG","APP", "CO","QU","MD","ST","CH","EM","IN","ME","MX","PR","RE","SD"]
+#What the character is: every ability the system states, and the three the engine
+#	derives from them (ensure_derived). A character and an opponent alike carry
+#	the whole set, so a name asked for here is expected to be found.
+var player_abilities = []
+#What the character can do: powers, spells, skills and the like, made by the
+#	character screen's panel form (UserInterface/Capability.tscn). This is the
+#	optional half -- a sheet may carry none of them -- and the only part of a
+#	character a document may find empty.
 var player_capabilities = []
 
 	
+#FUNCTION: Every value the character carries, abilities first
+#Params: None
+#Returns: player_abilities and then player_capabilities, as one list
+#Notes: For the readers that look a name up without caring which half it is in --
+#	the conversion, a fight (PcConflictStats), an ability check -- and for the
+#	sheet a player reads, which states both. The two lists are kept apart because
+#	what a character *is* and what they *can do* are different things, and only
+#	the second is optional; a reader that knows which it means asks for that list.
+#	A name is looked up across all of it, so a character that writes its own
+#	"health" is not given a second one beside it (ensure_derived).
+func sheet_values() -> Array:
+	return player_abilities + player_capabilities
+
+
 func populate_default_character() -> void:
-	for ability in source_backend_capabilities:
-		var current = Capability_Source.new()
+	for ability in source_backend_abilities:
+		var current = Ability_Source.new()
 		current.name = ability
-		player_capabilities.append(current)
+		player_abilities.append(current)
 	ensure_derived(true)
 
 #FUNCTION: Give the sheet the values it derives, where it does not carry them
 #Params: whether the sheet is the engine's own -- the native system's -- or a
 #	system's notation written over it
 #Returns: Nothing; Health, Defense and Vision are added where the sheet has no
-#	capability of that name, and what was added is derived from the sheet
+#	value of that name, and what was added is derived from the sheet
 #Notes: Health is what a conflict reads and refuses a character without
 #	(PcConflictStats.find_start_problem), so every character has it whatever
 #	system its sheet is written in. The conversion over a system sheet writes the
@@ -36,7 +59,7 @@ func populate_default_character() -> void:
 #	called after the sheet is read
 #	(CharacterEditor._read_sheet_into_character) and after a document is applied
 #	(CharacterDocument.apply).
-#	A capability the sheet already carries is left as it is rather than
+#	A value the sheet already carries is left as it is rather than
 #	recomputed: that number is the character's, and a Health below CO is a wound
 #	a save written before the game kept hit points of its own wrote into the
 #	sheet, which reading it back must not heal. What a play-through does to a
@@ -45,33 +68,35 @@ func populate_default_character() -> void:
 #	On a sheet that is not the engine's own, what is added is marked the way the
 #	conversion marks the backend values it writes: Game_Name "NA", which says
 #	engine-side rather than a row. So the sheet goes on showing the system's own
-#	attributes -- the editor draws a row per capability whose Game_Name is not
+#	attributes -- the editor draws a row per ability whose Game_Name is not
 #	"NA" -- and reading it back does not take these three for the system's.
 func ensure_derived(engine_sheet: bool) -> void:
-	if _add_capability("Health", engine_sheet):
+	if _add_ability("Health", engine_sheet):
 		set_health()
-	if _add_capability("Defense", engine_sheet):
+	if _add_ability("Defense", engine_sheet):
 		set_defense()
-	_add_capability("Vision", engine_sheet)
+	_add_ability("Vision", engine_sheet)
 
-#FUNCTION: Add a capability the sheet does not carry
-#Params: the capability's name, and whether the sheet is the engine's own
+#FUNCTION: Add an ability the sheet does not carry
+#Params: the ability's name, and whether the sheet is the engine's own
 #Returns: true when one was added, false when the sheet already has that name
 #Notes: Matched by name and case-insensitively, the way PcConflictStats finds
-#	the capabilities it needs, so a sheet that writes its own "health" is not
-#	given a second one beside it.
-func _add_capability(cap_name: String, engine_sheet: bool) -> bool:
-	for x in player_capabilities:
+#	the values it needs, so a sheet that writes its own "health" is not given a
+#	second one beside it -- and looked for across the whole sheet, because the
+#	name is what a fight reads and it does not ask which half it came from
+#	(sheet_values).
+func _add_ability(cap_name: String, engine_sheet: bool) -> bool:
+	for x in sheet_values():
 		if str(x.name).to_upper() == cap_name.to_upper():
 			return false
-	var current = Capability_Source.new()
+	var current = Ability_Source.new()
 	current.name = cap_name
 	if not engine_sheet:
 		current.Game_Name = "NA"
-	player_capabilities.append(current)
+	player_abilities.append(current)
 	return true
 
-#FUNCTION: Derive Health from CO and write it into the capability
+#FUNCTION: Derive Health from CO and write it into the ability
 #Params: None
 #Returns: Nothing
 #Notes: Writes what CO comes to (_co_from_sheet) rather than asking
@@ -82,35 +107,38 @@ func _add_capability(cap_name: String, engine_sheet: bool) -> bool:
 #	question, and the two differ only where the sheet's own Health is above what
 #	its CO states, which is a character the model does not have.
 func set_health () -> void:
-	for x in player_capabilities:
+	for x in sheet_values():
 		if x.name == "Health":
 			x.score = _co_from_sheet()
 
 #FUNCTION: The Health the character's sheet carries
 #Params: None
-#Returns: the score of the capability named Health, 0 when the sheet has none
+#Returns: the score of the value named Health, 0 when the sheet has none
 #Notes: This is the number the sheet states: the whole value on a character that
 #	was just made, and on a character read from a save written before the game
 #	kept hit points of its own, the wound that was written into the sheet. It is
 #	where a play-through starts the character's hit points
 #	(Game._start_character_state). Once play has begun the hit points are the
 #	save's and the game asks the state, not this (PcConflictStats).
+#	Looked for across the whole sheet rather than in player_abilities alone:
+#	Health is written by the engine whatever the character is, but it is a name
+#	like any other, and a sheet that carries its own is read here.
 func health() -> int:
-	for x in player_capabilities:
+	for x in sheet_values():
 		if str(x.name).to_upper() == "HEALTH":
 			return int(x.score)
 	return 0
 
 #FUNCTION: What the sheet's CO comes to
 #Params: None
-#Returns: the score plus the modifier of every capability named CO
-#Notes: The character's own value and what is active on it, summed -- a
-#	capability's score is the value the character was made with and its modifier
-#	is what an item or an effect adds while it is active, and the modifier goes
-#	away with its source. Nothing at play writes a modifier yet.
+#Returns: the score plus the modifier of every value named CO
+#Notes: The character's own value and what is active on it, summed -- a value's
+#	score is the number the character was made with and its modifier is what an
+#	item or an effect adds while it is active, and the modifier goes away with
+#	its source. Nothing at play writes a modifier yet.
 func _co_from_sheet() -> int:
 	var total = 0
-	for x in player_capabilities:
+	for x in sheet_values():
 		if x.name == "CO":
 			total = total + int(x.score) + int(x.modifier)
 	return total
@@ -120,15 +148,15 @@ func _co_from_sheet() -> int:
 #Returns: what the sheet's CO comes to, and never less than the Health the
 #	character carries
 #Notes: This is the most the character can be brought to, asked for at the
-#	moment it is needed rather than kept: Health is one capability whose score is
+#	moment it is needed rather than kept: Health is one value whose score is
 #	the number the sheet states and nothing holds a ceiling beside it. So a level
 #	that raises CO raises the ceiling while a wound stays where it is, and "how
 #	far can I be healed?" is asked at the moment it matters. A character with
 #	10 CO, down to 7 Health, who is raised to 12 CO and drinks a potion of 10,
 #	comes to min(12, 17) = 12, not 17.
 #	Never less than the Health the character carries -- matched by name and
-#	case-insensitively (health()) the way PcConflictStats finds the capabilities
-#	it needs -- so a clamp against this can never take Health away. A sheet
+#	case-insensitively (health()) the way PcConflictStats finds the values it
+#	needs -- so a clamp against this can never take Health away. A sheet
 #	carrying its own Health and no CO has no headroom rather than a ceiling below
 #	the number it holds; a converted sheet carries CO, so this is CO for every
 #	character the game reads in, and 0 for a sheet with neither.
@@ -139,12 +167,22 @@ func health_max() -> int:
 	#	whole numbers; Godot 4's maxi() is the integer one.
 	return int(max(_co_from_sheet(), health()))
 
-func set_defense () -> void: 
+#FUNCTION: Derive Defense from everything the sheet says defends
+#Params: None
+#Returns: Nothing; the value named Defense is set to what they come to
+#Notes: Summed over the whole sheet (sheet_values), which is what
+#	PcConflictStats.defence_percent() does to find the same number: a character's
+#	own defending values and a worn thing's are added together the same way,
+#	whether the record sits in player_abilities or in player_capabilities. So a
+#	sheet whose Defense box is filled in here reads the same as the number a
+#	fight uses, rather than the two drifting apart. A character with no defending
+#	value at all comes to 0, which is the Defense it then carries.
+func set_defense () -> void:
 	var def_calc = 0
-	for x in player_capabilities:
+	for x in sheet_values():
 		if x.defend:
 			def_calc = def_calc + int(x.score) + int(x.modifier)
-	for x in player_capabilities:
+	for x in sheet_values():
 		if x.name == "Defense":
 			x.score = def_calc
 	
@@ -193,7 +231,7 @@ var _game_layer = null
 
 
 #FUNCTION: The word a player reads for a value this sheet writes
-#Params: the name the sheet writes it under -- the capability's own name, or the
+#Params: the name the sheet writes it under -- the value's own name, or the
 #	code its system's conversion gave it
 #Returns: the word the character's system gives that name, or that name itself
 #	when the system has none (a value the library does not name, or a system the
@@ -232,7 +270,7 @@ func _library():
 #Notes: Where the play-through's hit points are stated: under the character's
 #	name, so the one number a fight moves is read without hunting for it. The word
 #	for them goes through display_label like every other name on the sheet, which
-#	is the capability a fight reads and refuses a character without ("Health",
+#	is the value a fight reads and refuses a character without ("Health",
 #	playerCharacterTemplate.health()); a system that ever names it is followed.
 #	The ceiling is health_max(), asked for at the moment it is written rather than
 #	kept, because it is what the sheet's CO comes to: it moves with the sheet and
@@ -250,7 +288,7 @@ func _sheet_head(hit_points) -> String:
 #	_sheet_head)
 func to_string_perc_PC(hit_points = null) -> String:
 	pcText = _sheet_head(hit_points)
-	for cap in player_capabilities:
+	for cap in sheet_values():
 		if (cap.name != null && cap.Game_toDisplay != false):
 			#The Health row is the head's own line while the character is being
 			#	played: the score is the whole value the hit points are read out
@@ -266,7 +304,7 @@ func to_string_perc_PC(hit_points = null) -> String:
 #	_sheet_head)
 func to_string_output_PC(hit_points = null) -> String:
 	pcText = _sheet_head(hit_points)
-	for cap in player_capabilities:
+	for cap in sheet_values():
 		if cap.Game_Name != null && cap.Game_Name != "NA":
 			pcText = pcText + display_label(cap.Game_Name) + ": "
 			if cap.Game_Raw != null:
@@ -279,34 +317,41 @@ func to_string_output_PC(hit_points = null) -> String:
 	pcText = pcText + "QUOTE: " + str(quote)
 	return pcText
 	
-func duplicate_core_capability (source_cap:Char_Capability) -> Char_Capability:
-	var new_cap = Char_Capability.new()
-	new_cap.name = source_cap.name
-	new_cap.score = source_cap.score
-	new_cap.attack = source_cap.attack
-	new_cap.defend = source_cap.defend
-	new_cap.use_range = source_cap.use_range
-	new_cap.duration = source_cap.duration
-	new_cap.impact_target = source_cap.impact_target
-	new_cap.impact_amount = source_cap.impact_amount
-	new_cap.uses_max = source_cap.uses_max
-	new_cap.uses_current = source_cap.uses_current
-	new_cap.recharge = source_cap.recharge
-	new_cap.reload = source_cap.reload
-	new_cap.modifier = source_cap.modifier
-	return new_cap
+#FUNCTION: A copy of one of the sheet's own values
+#Params: the ability to copy
+#Returns: a new Char_Ability carrying that ability's numbers
+#Notes: An ability and not a capability: this is the copy the conversion makes
+#	of a character's own values when it reads a system's sheet into the engine's
+#	own (GSP_Lookups._build_percentile_char), and what it copies is the name and
+#	the numbers -- a panel's fields (uses, recharge, a duration) belong to
+#	Char_Capability and are not carried by an ability, so copying them here would
+#	be setting a field this record does not have.
+func duplicate_core_ability (source_ability:Char_Ability) -> Char_Ability:
+	var new_ability = Ability_Source.new()
+	new_ability.name = source_ability.name
+	new_ability.score = source_ability.score
+	new_ability.attack = source_ability.attack
+	new_ability.defend = source_ability.defend
+	new_ability.modifier = source_ability.modifier
+	return new_ability
 
 func clear_character():
-	player_capabilities.clear()
+	_clear_values()
 
 
 #FUNCTION: As a dictionary
 #Params: None
-#Returns: the sheet a save carries: this template's own values and every
-#	capability, with its uses and charges
-#Notes: player_capabilities is emptied by from_dict() before it is filled, so
-#	loading a save onto the live singleton does not leave the old rows behind.
+#Returns: the sheet a save carries: this template's own values, its abilities and
+#	its capabilities, each with its own fields
+#Notes: Both lists are emptied by from_dict() before they are filled, so loading
+#	a save onto the live singleton does not leave the old rows behind. The two are
+#	written under their own keys and never merged: what a character is and what
+#	they can do are read back separately (sheet_values() is for the readers that
+#	do not care, and a document is not one of them).
 func to_dict() -> Dictionary:
+	var abilities = []
+	for ability in player_abilities:
+		abilities.append(ability.to_dict())
 	var caps = []
 	for cap in player_capabilities:
 		caps.append(cap.to_dict())
@@ -323,7 +368,8 @@ func to_dict() -> Dictionary:
 		"output_labels": output_labels.duplicate(),
 		"output_scores_A": output_scores_A.duplicate(),
 		"output_scores_B": output_scores_B.duplicate(),
-		"source_backend_capabilities": source_backend_capabilities.duplicate(),
+		"source_backend_abilities": source_backend_abilities.duplicate(),
+		"player_abilities": abilities,
 		"player_capabilities": caps,
 		"inventory": inventory.duplicate(true)
 	}
@@ -339,14 +385,22 @@ func from_dict(data: Dictionary) -> void:
 		if data.has(field):
 			set(field, data[field])
 	for field in ["output_extras", "output_labels", "output_scores_A",
-			"output_scores_B", "source_backend_capabilities"]:
+			"output_scores_B", "source_backend_abilities"]:
 		if typeof(data.get(field)) == TYPE_ARRAY:
 			set(field, data[field].duplicate())
 	if typeof(data.get("inventory")) == TYPE_ARRAY:
 		inventory = data["inventory"].duplicate(true)
 	else:
 		inventory = []
-	player_capabilities.clear()
+	_clear_values()
+	var abilities = data.get("player_abilities")
+	if typeof(abilities) == TYPE_ARRAY:
+		for record in abilities:
+			if typeof(record) != TYPE_DICTIONARY:
+				continue
+			var ability = Ability_Source.new()
+			ability.from_dict(record)
+			player_abilities.append(ability)
 	var caps = data.get("player_capabilities")
 	if typeof(caps) == TYPE_ARRAY:
 		for record in caps:
@@ -355,6 +409,17 @@ func from_dict(data: Dictionary) -> void:
 			var cap = Capability_Source.new()
 			cap.from_dict(record)
 			player_capabilities.append(cap)
+
+
+#FUNCTION: Empty both lists of values (internal)
+#Params: None
+#Returns: Nothing
+#Notes: What from_dict() and clear_character() both do before a sheet is read in,
+#	so the two spell it once. Only the lists: a character's name, system and
+#	carried things are the sheet's own and are set by what reads them.
+func _clear_values() -> void:
+	player_abilities.clear()
+	player_capabilities.clear()
 
 #Simple print the values in output; saved to template's PC text field.
 #func to_string_output_PC() -> String:

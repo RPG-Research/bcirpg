@@ -1144,7 +1144,7 @@ to do, so the same work says how any of the rest is offered and where each of th
   one whose definition carries a `fight` block and one whose does not — a fight space for each, a
   space the first fight returns to with a wound on it, and the crossroads again beyond that. Played
   rather than read, the way the character sheet test drives a conflict: the room offers a fight for
-  each person standing in it, at the module's hit points, capability scores and point of surrender
+  each person standing in it, at the module's hit points, `caps` scores and point of surrender
   rather than the demo opponent's; a hit that leaves the opponent at that point ends with their
   giving up and not their defeat — the hit points are set directly, because the ending is under test
   and not the dice, and the same hit without the module's number is checked against the demo
@@ -1231,8 +1231,8 @@ to do, so the same work says how any of the rest is offered and where each of th
   the definition's own `Use` per verb id, `Equip` where the definition carries an `equip` aspect,
   and `Drop` — and Drop puts the instance back in the space the character stands in. Wearing the
   shield moves both tallies a fight rolls — `defence_percent()` and `attack_percent()` — and writes
-  nothing: `player_capabilities` and the `Defense` `set_defense()` derives are the same before and
-  after equipping, unequipping and a save. Drinking the potion heals no further than
+  nothing: the sheet — `player_abilities` and the `Defense` `set_defense()` derives — is the same
+  before and after equipping, unequipping and a save. Drinking the potion heals no further than
   `health_max()`, spends a charge, and is refused in the use's own `empty` words where there is
   none; a use written `consumes: true` — the flask, which is the shape the converter writes for a
   potion it met inside a chest — takes the thing itself instead, charges or none. And a save and a
@@ -1246,7 +1246,7 @@ to do, so the same work says how any of the rest is offered and where each of th
   or a thing placed from a definition the module does not hold — with no tag, or with a name that
   is not the shape the game reads — is refused. It reads a person's fight the way the game does
   (§8): a `fight` block loads and its numbers ride on the definition a conflict reads them off,
-  while no capability scores, empty ones, a score that is not a number, one above 100, no hit
+  while no `caps` scores, empty ones, a score that is not a number, one above 100, no hit
   points, none at all, a `yields_at` that is not a number of hit points and a `fight` that is not
   an object are each refused with the field named. And it reads the two actions that change the
   play-through's own state, where no flag stands for it: `KillPerson` with nothing to kill is
@@ -1347,12 +1347,12 @@ say what they are worth, and one in this module does:
 ```
 
 - **`caps` are the play's percentiles, restated from the source's six abilities.** The play's bridge
-  runs one way — a percentile capability read as a d20 modifier (`ConflictManagerD20
+  runs one way — a percentile value read as a d20 modifier (`ConflictManagerD20
   .percentile_to_d20_mod`, `FUNC_1` then `(score - 10) / 2`) — and the number written here is that
   chain inverted, `45 + 10 × the modifier`, so the game reads back the modifier the source wrote:
   Strength 15 is its +2 and 65 is the percentile that reads as +2, Intelligence 20 is +5 and 95. One
-  source ability becomes one play capability rather than the average of a group, because the play
-  reads each capability's own percentile: the thirteen values come from the six through
+  source ability becomes one entry of `caps` rather than the average of a group, because the play
+  reads each value's own percentile: the thirteen values come from the six through
   `D20_Converter.ability_match` read backwards (ST from STR; RE and ME from INT; IN and EM from WIS;
   AG, MD and QU from DEX; CO from CON; CH, PR, MX and SD from CHA).
 - **`hp` is the play's, and the one number no bridge can derive.** The source's 288 is a whole
@@ -1647,9 +1647,9 @@ and `ItemSchemas.md` §12 is the same answer from the format's side.
   projections: `attack_percent()` is the character's `ST` plus what they hold, `defence_percent()`
   their `AG` plus everything carrying `defend`, and `ExtendedConflict` rolls those two where it always
   rolled the raw values. An item changes whether you are hit, not how hard — the damage scale is #122.
-  Neither number is ever written into `player_capabilities`, and that is the point rather than a
-  preference: `set_defense()` sums into a capability a save persists, so a shield's bonus that reached
-  the sheet would be written into the character by the next save and would outlive the shield.
+  Neither number is ever written into the sheet, and that is the point rather than a preference:
+  `set_defense()` sums into a `Defense` record a save persists, so a shield's bonus that reached the
+  sheet would be written into the character by the next save and would outlive the shield.
 - **The save keeps the changed character; the file does not learn about it.** `GameSave` needed no
   change: its `instances` holds the world's placements and the character block holds the sheet and the
   inventory, so a load brings back what was taken, what is worn and what was spent — the "export the
@@ -1676,7 +1676,7 @@ line about the bottle and never its effect (`LOOK_BY_SPELL` — a cloudy green d
 blue one, a golden one warm to the touch, a foaming mug of dark ale), so a player learns what a
 potion does by drinking it. The name is the source's `a potion` for all four. The fourth potion
 is a beer, whose effect lowers Intelligence for a while. The play keeps `IN` — one of its
-thirteen capabilities — but applies no effect but Health
+fourteen abilities — but applies no effect but Health
 (`Game._apply_use`), and measures no time at all, so even an applied decrease would have no
 moment to be undone: nothing today knows how or when to restore it (`ItemSchemas.md` §11 q29).
 So the beer is drunk, says `You feel woozy.`, and nothing changes but the bottle being gone.

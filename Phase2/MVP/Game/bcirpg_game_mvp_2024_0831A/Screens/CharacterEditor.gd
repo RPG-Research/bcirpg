@@ -203,7 +203,7 @@ func _on_SystemOption_item_selected(index: int) -> void:
 	#	notation - so it is read off the panels before the sheet is built again,
 	#	and the things come back as they were while the rows do not.
 	_read_items_into_character()
-	character.player_capabilities.clear()
+	character.clear_character()
 	_clear_char_sheet()
 	_populate_output_character_format()
 	_say("Sheet rebuilt for " + GSP.get_game_label(editor_system) + ".")
@@ -235,16 +235,22 @@ func _open_file_dialog():
 #FUNCTION: Build the sheet the player edits
 #Params: None
 #Returns: Nothing; all work done in function
-#Notes: A character that already has capabilities shows its own rows, in the
-#	notation it carries, so what was opened is what is edited. A character
-#	without any shows the rows the chosen system expects.
+#Notes: A character that already has a sheet shows its own rows, in the notation
+#	it carries, so what was opened is what is edited. A character without any
+#	shows the rows the chosen system expects.
+#	The screen is two sections of one column, in the order the player reads them:
+#	the sheet's rows (what the character is, player_abilities), then every
+#	capability panel and the button that makes another (what they can do,
+#	player_capabilities), then the things they carry. So all the capabilities are
+#	together and the button that adds one is among them rather than after the
+#	items, which is where the earlier version left it.
 func _populate_output_character_format():
-	var has_caps = not character.player_capabilities.empty()
+	var has_sheet = not character.player_abilities.empty()
 	if editor_system == "BCIRPG_PERCENTILE":
-		if not has_caps:
+		if not has_sheet:
 			character.is_output_B = false
 			character.output_A_label = ""
-	elif not has_caps && GSP.get_game_input_type(editor_system).strip_edges(true,true).to_upper() == "INT":
+	elif not has_sheet && GSP.get_game_input_type(editor_system).strip_edges(true,true).to_upper() == "INT":
 		character.is_output_B = false
 
 	#Name, profession and quote are free text: they are no system's value, so they
@@ -254,20 +260,21 @@ func _populate_output_character_format():
 	_add_text_row("NAME", str(character.name))
 	_add_text_row("PROFESSION", str(character.profession))
 	_add_text_row("QUOTE", str(character.quote))
-	if has_caps:
-		for pc_cap in character.player_capabilities:
+	if has_sheet:
+		for pc_ab in character.player_abilities:
 			#A converted backend value: the conversion writes it again when the
 			#sheet is read, so it is not a row the player edits
-			if str(pc_cap.Game_Name) == "NA":
+			if str(pc_ab.Game_Name) == "NA":
 				continue
-			if _is_capability(pc_cap):
-				_add_capability_panel(pc_cap)
-			else:
-				_add_ability_row(_row_label(pc_cap), _row_value(pc_cap),
-					_row_notation(pc_cap))
+			_add_ability_row(_row_label(pc_ab), _row_value(pc_ab), _row_notation(pc_ab))
 	else:
 		for label in _system_labels():
 			_add_ability_row(str(label), _blank_value())
+	#Every capability the character has, and then the button that makes another:
+	#	a capability is a panel and an ability is a row, so the two never mix and
+	#	what is added lands beside the rest of them
+	for pc_cap in character.player_capabilities:
+		_add_capability_panel(pc_cap)
 	_add_capability_button()
 	#What the character carries, under the sheet and in the same column: one panel
 	#	per thing, and the button that makes another. A thing a character carries
@@ -289,7 +296,7 @@ func _populate_output_character_format():
 #	longer chooses them: the picker does.
 func _system_labels() -> Array:
 	if editor_system == "BCIRPG_PERCENTILE":
-		return character.source_backend_capabilities
+		return character.source_backend_abilities
 	var labels = []
 	for label in GSP.get_game_abilities(editor_system):
 		labels.append(str(label).strip_edges(true,true).to_upper())
@@ -322,37 +329,37 @@ func _value_in_notation(dice: int) -> String:
 	return str(dice)
 
 
-#FUNCTION: The label a capability is edited under
-#Params: the capability
+#FUNCTION: The label a value is edited under
+#Params: the value, an ability of the sheet's own or a capability's
 #Returns: its name, or the name it has in its system's notation when it was
 #	entered as that system's number
-func _row_label(pc_cap) -> String:
-	var label = str(pc_cap.name) if pc_cap.name != null else ""
+func _row_label(pc_value) -> String:
+	var label = str(pc_value.name) if pc_value.name != null else ""
 	if label == "":
-		label = str(pc_cap.Game_Name) if pc_cap.Game_Name != null else ""
+		label = str(pc_value.Game_Name) if pc_value.Game_Name != null else ""
 	return label.strip_edges(true,true).to_upper()
 
 
-#FUNCTION: The value a capability is edited as
-#Params: the capability
+#FUNCTION: The value a value is edited as
+#Params: the value, an ability of the sheet's own or a capability's
 #Returns: the number the value's dice came to when it has been rolled, else the
 #	notation it came from when it has one ("3D+1"), else its score
 #Notes: A rolled value reads as the number rather than as the dice: the dice are
 #	how the character was made and are what the system's conversion reads, and the
 #	number is what the sheet is for. So a sheet of a rolled OpenD6 character reads
 #	as numbers, and a value typed in still reads as the system writes one.
-func _row_value(pc_cap) -> String:
-	if pc_cap.Game_Rolled != null && int(pc_cap.Game_Rolled) > NOT_ROLLED:
-		return str(int(pc_cap.Game_Rolled))
-	if pc_cap.Game_Raw != null && str(pc_cap.Game_Raw) != "":
-		return str(pc_cap.Game_Raw)
-	if pc_cap.Game_Extras != null:
-		return str(int(pc_cap.Game_Value)) + "D+" + str(pc_cap.Game_Extras)
-	return str(pc_cap.score)
+func _row_value(pc_value) -> String:
+	if pc_value.Game_Rolled != null && int(pc_value.Game_Rolled) > NOT_ROLLED:
+		return str(int(pc_value.Game_Rolled))
+	if pc_value.Game_Raw != null && str(pc_value.Game_Raw) != "":
+		return str(pc_value.Game_Raw)
+	if pc_value.Game_Extras != null:
+		return str(int(pc_value.Game_Value)) + "D+" + str(pc_value.Game_Extras)
+	return str(pc_value.score)
 
 
-#FUNCTION: The value a capability's row is written in, when it carries one
-#Params: the capability
+#FUNCTION: The value a row is written in, when it carries one
+#Params: the value, an ability of the sheet's own or a capability's
 #Returns: its value in the system's own notation ("3D+0"), or "" when the row is
 #	not written in one
 #Notes: The label states the system's format, which is what a value that has
@@ -363,27 +370,13 @@ func _row_value(pc_cap) -> String:
 #	separator, which is what the sheet is read back by: a percentile sheet has
 #	none (its scores are plain numbers and its format is 0-99), and a BFRPG row
 #	is a plain number however the character was made.
-func _row_notation(pc_cap) -> String:
+func _row_notation(pc_value) -> String:
 	if character.output_A_label == null || str(character.output_A_label) == "":
 		return ""
-	var notation = str(pc_cap.Game_Raw) if pc_cap.Game_Raw != null else ""
+	var notation = str(pc_value.Game_Raw) if pc_value.Game_Raw != null else ""
 	if notation == "" or _two_parts(notation).empty():
 		return ""
 	return notation
-
-
-#FUNCTION: Is this capability one a capability panel holds?
-#Params: the capability
-#Returns: true when it carries a field only a panel writes
-#Notes: A row writes none of these and the panel writes all of them, starting
-#	with a duration the template leaves at -1. `score`, `modifier`, `defend` and
-#	`attack` are ordinary capability fields that play reads, so they do not
-#	decide this: a character's ability with a modifier is still a row.
-func _is_capability(pc_cap) -> bool:
-	return pc_cap.recharge || pc_cap.reload || pc_cap.use_range != 0 || \
-		pc_cap.duration != -1 || pc_cap.impact_amount != 0 || \
-		pc_cap.uses_max != 0 || pc_cap.uses_current != 0 || \
-		(pc_cap.impact_target != null && str(pc_cap.impact_target) != "")
 
 
 #FUNCTION: Add one editable row
@@ -835,7 +828,7 @@ func _save_character_document() -> void:
 #	chosen them; {} for a sheet that came from somewhere else (Open), whose rows
 #	are written in a system's notation or are not a value of this system's
 #Returns: Nothing; all work done in function
-#Notes: One pass over the rows: a labelled row is a capability the label names, a
+#Notes: One pass over the rows: a labelled row is an ability the label names, a
 #	capability panel is a capability with a panel's own fields. A percentile sheet
 #	is read straight into the backend values it is kept as; a system sheet is read
 #	in its own notation and converted by GSP.char_sheet_converter, which is how a
@@ -869,6 +862,8 @@ func _read_sheet_into_character(pools: Dictionary = {}) -> void:
 			#A thing the character carries: read with the other things, below
 			continue
 		if child_box.get_class() == "PanelContainer":
+			#A panel holds a capability, and a row holds an ability: which list a
+			#	value belongs to is what shape the screen drew it in
 			character.player_capabilities.append(_read_capability(child_box))
 			continue
 		#A row is read by what it is, not by the words it shows: its label carries
@@ -892,21 +887,24 @@ func _read_sheet_into_character(pools: Dictionary = {}) -> void:
 		character.output_A_label = ""
 		var char_labels_perc = []
 		var char_scores_A = []
-		for pc_cap in character.player_capabilities:
-			pc_cap.Game_Name = pc_cap.name
-			pc_cap.Game_Value = pc_cap.score
-			char_labels_perc.append(pc_cap.name)
-			char_scores_A.append(pc_cap.score)
+		for pc_ab in character.player_abilities:
+			pc_ab.Game_Name = pc_ab.name
+			pc_ab.Game_Value = pc_ab.score
+			char_labels_perc.append(pc_ab.name)
+			char_scores_A.append(pc_ab.score)
 		character.output_labels = char_labels_perc
 		character.output_scores_A = char_scores_A
 	else:
-		#Output capabilities are created here, for general input.
+		#The sheet's own values are created here, for general input. They are
+		#	abilities: a row of a system's sheet is what the character is, and the
+		#	conversion beside them writes the backend values in the same list
+		#	(GSP_Lookups._build_percentile_char).
 		var out_index = 0
 		for named in char_labels:
 			if char_values_A.size() >= out_index + 1:
-				var current = character.Capability_Source.new()
-				#The row's label names the capability as well as the notation it
-				#was entered in; the conversion writes the backend values beside it
+				var current = character.Ability_Source.new()
+				#The row's label names the ability as well as the notation it was
+				#entered in; the conversion writes the backend values beside it
 				current.name = named
 				current.Game_Name = named
 				current.Game_toDisplay = false
@@ -920,7 +918,7 @@ func _read_sheet_into_character(pools: Dictionary = {}) -> void:
 					#The number a rolled row came to, when it was rolled: the
 					#sheet reads it back as that number and not as the dice
 					current.Game_Rolled = char_values_C[out_index]
-				character.player_capabilities.append(current)
+				character.player_abilities.append(current)
 				out_index = out_index + 1
 	#	Ref: char_sheet_converter (game:String, source_char:playerCharacterTemplate, char_in:bool)
 		character = GSP.char_sheet_converter(editor_system, character, true)
@@ -956,13 +954,13 @@ func _read_row(row_label: String, row_value: String, is_percentile: bool,
 			character.quote = row_value
 		_:
 			if is_percentile:
-				var pc_cap = _capability_named(row_label)
-				if pc_cap == null:
-					pc_cap = character.Capability_Source.new()
-					pc_cap.name = row_label
-					character.player_capabilities.append(pc_cap)
+				var pc_ab = _ability_named(row_label)
+				if pc_ab == null:
+					pc_ab = character.Ability_Source.new()
+					pc_ab.name = row_label
+					character.player_abilities.append(pc_ab)
 				#A percentile score is kept as it was typed; the callers int() it
-				pc_cap.score = row_value
+				pc_ab.score = row_value
 				return
 			char_labels.append(row_label)
 			if character.is_output_B:
@@ -1010,20 +1008,23 @@ func _two_parts(row_value: String) -> Array:
 #	pools from the character it is being read into.
 func _pools_on_character() -> Dictionary:
 	var pools = {}
-	for pc_cap in character.player_capabilities:
-		var label = _row_label(pc_cap)
-		if label != "" && pc_cap.Game_Raw != null && str(pc_cap.Game_Raw) != "":
-			pools[label] = str(pc_cap.Game_Raw)
+	for pc_ab in character.player_abilities:
+		var label = _row_label(pc_ab)
+		if label != "" && pc_ab.Game_Raw != null && str(pc_ab.Game_Raw) != "":
+			pools[label] = str(pc_ab.Game_Raw)
 	return pools
 
 
-#FUNCTION: The capability a row's label names
+#FUNCTION: The ability a row's label names
 #Params: the label, upper case
-#Returns: the capability, or null when the character does not have it
-func _capability_named(cap_name: String):
-	for pc_cap in character.player_capabilities:
-		if str(pc_cap.name).strip_edges(true,true).to_upper() == cap_name:
-			return pc_cap
+#Returns: the ability, or null when the character does not have it
+#Notes: A row is an ability and never a capability, so this asks the one list: a
+#	capability is a panel, and a panel's own name is read off the panel rather
+#	than looked up here.
+func _ability_named(cap_name: String):
+	for pc_ab in character.player_abilities:
+		if str(pc_ab.name).strip_edges(true,true).to_upper() == cap_name:
+			return pc_ab
 	return null
 
 
@@ -1112,7 +1113,7 @@ func _save_data_to_csv() -> void:
 	if file.open(file_path, File.WRITE) == OK:
 		var header_row = PoolStringArray(["Name","Profession","Quote"])
 		var value_row = PoolStringArray([str(character.name), str(character.profession), str(character.quote)])
-		for val in character.player_capabilities:
+		for val in character.player_abilities:
 			if val.Game_Name != null && val.Game_Name != "NA":
 				header_row.append(str(val.Game_Name))
 				if val.Game_Raw != null:

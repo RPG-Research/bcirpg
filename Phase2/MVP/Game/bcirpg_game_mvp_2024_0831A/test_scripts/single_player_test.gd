@@ -113,6 +113,9 @@ func _template(name_text: String):
 	template.id = CharacterDocument.default_id(name_text)
 	template.name = name_text
 	template.system = "OPEND6"
+	#Every character carries all of the abilities, and a document names the backend
+	#	set it was converted into (CharacterDocument.validate), so this one has them.
+	template.populate_default_character()
 	return template
 
 

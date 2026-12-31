@@ -33,7 +33,7 @@ const Game_Scene = preload("res://gamePlay/Game.tscn")
 const GameSave = preload("res://gamePlay/GameSave.gd")
 const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
 const CharacterTemplate = preload("res://globalScripts/playerCharacterTemplate.gd")
-const Capability = preload("res://globalScripts/Char_Capability.gd")
+const Ability = preload("res://globalScripts/Char_Ability.gd")
 
 const DIR = "user://sheet_test"
 const MODULE_PATH = DIR + "/Sheet_Test.json"
@@ -47,7 +47,7 @@ const SHORE_TEXT = "The shore, and the sea beyond it."
 #	the sheet carries is 22 - the wound an older save left in it, which starting a
 #	play-through resumes (Game._start_character_state) and reading it back does not
 #	heal (playerCharacterTemplate.ensure_derived). The rest are the values a fight
-#	draws on (ConflictManagerD20.INTENT_CAP_GROUPS).
+#	draws on (ConflictManagerD20.INTENT_ABILITY_GROUPS).
 const SYSTEM_ROWS = [["STR", 12], ["DEX", 9]]
 const BACKEND_ROWS = [["AG", 50], ["CO", 40], ["CH", 50], ["EM", 50], ["IN", 50],
 	["MD", 50], ["ME", 50], ["MX", 50], ["PR", 50], ["QU", 50], ["RE", 50],
@@ -81,10 +81,10 @@ func _sheet_text() -> void:
 	native.populate_default_character()
 	#The sheet's CO is what its Health comes to, and it carries no wound of its
 	#	own: this is the sheet of a character who has just been made.
-	_capability_named(native, "CO").score = 40
-	var unnamed = Capability.new()
+	_value_named(native, "CO").score = 40
+	var unnamed = Ability.new()
 	unnamed.name = "LUCK"
-	native.player_capabilities.append(unnamed)
+	native.player_abilities.append(unnamed)
 
 	var played = native.to_string_perc_PC(40)
 	_check(_states(played, "Health", ["Health: 40/40"]),
@@ -205,10 +205,13 @@ func _states(text: String, opening: String, lines: Array) -> bool:
 	return str(said) == str(lines)
 
 
-func _capability_named(character, cap_name: String):
-	for cap in character.player_capabilities:
-		if str(cap.name) == cap_name:
-			return cap
+#The value the sheet holds under a name, whichever half it is in: a row of the
+#	system's own sheet, one of the backend values it was converted into, or a
+#	capability (playerCharacterTemplate.sheet_values).
+func _value_named(character, value_name: String):
+	for value in character.sheet_values():
+		if str(value.name) == value_name:
+			return value
 	return null
 
 
@@ -259,27 +262,39 @@ func _write_character(name_text: String) -> String:
 	template.quote = "The sea keeps its own counsel."
 	template.system = "BFRPG"
 	for row in SYSTEM_ROWS:
-		var stated = Capability.new()
+		var stated = Ability.new()
 		stated.name = row[0]
 		stated.Game_Name = row[0]
 		stated.Game_Raw = str(row[1])
 		stated.Game_toDisplay = false
-		template.player_capabilities.append(stated)
-	for row in BACKEND_ROWS:
-		var backend = Capability.new()
-		backend.name = row[0]
-		backend.score = row[1]
-		template.player_capabilities.append(backend)
-	var wound = Capability.new()
+		template.player_abilities.append(stated)
+	#Every character carries all of the abilities, so the whole backend set is
+	#	here, and a document names the set it was converted into (validate).
+	for value_name in template.source_backend_abilities:
+		var backend = Ability.new()
+		backend.name = value_name
+		backend.score = _backend_score(value_name)
+		template.player_abilities.append(backend)
+	var wound = Ability.new()
 	wound.name = "Health"
 	wound.score = SHEET_HEALTH
-	template.player_capabilities.append(wound)
+	template.player_abilities.append(wound)
 	var path = CharacterDocument.file_path(CharacterDocument.DEFAULT_DIR, template.id)
 	var saved = CharacterDocument.save_to(path, CharacterDocument.document(template))
 	if not saved.ok:
 		print("      (the character would not write: " + str(saved.errors) + ")")
 		return ""
 	return path
+
+
+
+#The score this case gives a backend value: what BACKEND_ROWS states for the few
+#	it is about, and 50 for the rest of the set.
+func _backend_score(value_name: String) -> int:
+	for row in BACKEND_ROWS:
+		if row[0] == value_name:
+			return row[1]
+	return 50
 
 
 func _remove(path: String) -> void:
