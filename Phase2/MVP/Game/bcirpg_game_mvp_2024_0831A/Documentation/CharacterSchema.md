@@ -405,12 +405,17 @@ and the sheet beside it:
   derives rather than types**: it holds the notation a defence is written in — `+2`, the words a
   module's own items carry — and the number the game reads comes out of it at ten percentile points
   a point of the twenty-sided roll (`ItemPanel.POINTS_PER_ROLL_POINT`, `ItemSchemas.md` §6), so an
-  author writing a shield up writes the shield and not the play's arithmetic. A number with no sign
+  author writing a shield up writes the shield and not the play's arithmetic. What that comes to is
+  said in the box's own row (`DefensePoints`) and follows the notation as it is typed, rather than
+  being saved and missed: `+2` reads `= 20` beside it. A number with no sign
   in it is left as the play's own number, which is what every other box on this form holds, and words
   this form cannot derive from — a defence another system writes as dice — are kept as the author
-  wrote them with no number stated, the place §6 leaves a level no converter reads (#122); a level
+  wrote them with no number stated, the place §6 leaves a level no converter reads (#122), the row
+  beside them saying `no number` rather than going blank; a level
   the box has not changed is kept exactly as it was, so opening a thing and saving it restates
-  nothing and takes no number away. The play asks the same question of the same two
+  nothing and takes no number away — and the row says that number, the record's own, so a record
+  whose words and number disagree shows what the thing will actually be read by. The play asks the
+  same question of the same two
   records (`ItemProjection`), so a form cannot state a thing the game will not do. What the panel
   does not draw it does not touch: a `scripts` aspect, a pool's `recharge` and `reload`, an
   `economy`, an unknown key and a genre the library does not list are kept exactly as the record had

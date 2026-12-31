@@ -565,6 +565,42 @@ func _run() -> void:
 	_check(restated.ok and JSON.print(restated.doc.get("inventory")) ==
 		JSON.print(unread.doc.get("inventory")),
 		"so a thing the form is only showing is written back as it stood, words and all")
+	#What the notation comes to is said in the box's own row, so the number a fight
+	#	will read is seen while the defence is written rather than saved and missed:
+	#	the row follows the notation as it is typed, says nothing where the box says
+	#	nothing, and says there is no number rather than falling silent where the
+	#	words are ones no scale here can read.
+	_check(_boxed(thing, "DefensePoints").text == "no number",
+		"the row beside the defence says the game can read no number from the words that are there")
+	_boxed(thing, "Defense").text = "+1"
+	_boxed(thing, "Defense").emit_signal("text_changed", "+1")
+	_check(_boxed(thing, "DefensePoints").text == "= 10",
+		"and it follows the notation as it is typed: \"+1\" is 10")
+	_boxed(thing, "Defense").text = "3"
+	_boxed(thing, "Defense").emit_signal("text_changed", "3")
+	_check(_boxed(thing, "DefensePoints").text == "= 3",
+		"a number with no sign in it is the play's own number, so the row says it as it stands")
+	_boxed(thing, "Defense").text = ""
+	_boxed(thing, "Defense").emit_signal("text_changed", "")
+	_check(_boxed(thing, "DefensePoints").text == "",
+		"and a box with nothing in it states no number at all, in the row as on the thing")
+	#A level a form has not been asked to change is kept as the record had it, words
+	#	and number alike, so the row says the number the thing will be read by - the
+	#	record's own - and not one this form would derive over it.
+	thing.set_entry({
+		"id": "sun_blade", "definition_id": "sun_blade",
+		"snapshot": {"name": {"default": "Sun Blade"},
+			"aspects": {"equip": {"slot": "hand",
+					"defense": {"raw": "+2", "backend": 30}},
+				"weapon": {"damage_modifier": 2}}}})
+	_check(_boxed(thing, "Defense").text == "+2" and
+		_boxed(thing, "DefensePoints").text == "= 30",
+		"a record whose words and number disagree shows the number it will keep")
+	editor._on_Save_Button_pressed()
+	var kept_number = _only_thing(CharacterDocument.load_path(carried_path))
+	_check(int(_under(kept_number,
+		["snapshot", "aspects", "equip", "defense", "backend"])) == 30,
+		"and saving a thing the form was only showing keeps that number, not the one the words would give")
 
 	#Worn is a fact about a thing that can be worn, so the box under the switch is
 	#	written only while the switch is on: a thing nothing can put on is written

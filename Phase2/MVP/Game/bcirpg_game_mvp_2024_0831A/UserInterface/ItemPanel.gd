@@ -38,6 +38,9 @@
 #	notation says "+2" is carried as 20). Every other box holds the play's own
 #	number, and so does this one where the author types a number with no sign in
 #	it, so a box that was right before this reading is read the same way after it.
+#	What comes out of the notation is said beside the box rather than kept in it
+#	(DefensePoints): a number no one typed is not a thing to type over, and the
+#	author writing a shield up watches the row say what the fight will read.
 #	Every switch on this form heads a panel of its own (GatedGroup): the rows
 #	behind it are live exactly while it is on, and what "off" means is that
 #	component's one word rather than this form's. This form never reaches a gated
@@ -126,6 +129,10 @@ func _build_form() -> void:
 	var equip = _add_group(definition_column, "EquipBox", "Equippable?")
 	_add_field(equip.fields, "EquipSlot", "Slot:", "")
 	_add_field(equip.fields, "Defense", "Defence:", "")
+	#What the box comes to is said in the box's own row, so the number stands
+	#	beside the notation it is derived from rather than in a row of its own an
+	#	author has to look away to find.
+	_add_aside(_box("Defense"), "DefensePoints")
 	_add_check(equip.fields, "EquippedBox", "Worn now?")
 	var weapon = _add_group(definition_column, "WeaponBox", "A weapon?")
 	_add_field(weapon.fields, "DamageMod", "Attack modifier:", "")
@@ -140,6 +147,7 @@ func _build_form() -> void:
 	#	(CharacterEditor._wire_item), the way a capacity's is (_wire_capacity), and
 	#	the second is this panel's own.
 	_box("ItemName").connect("text_changed", self, "_on_name_typed")
+	_box("Defense").connect("text_changed", self, "_on_defense_typed")
 
 
 #FUNCTION: Fill the form from a record
@@ -220,6 +228,7 @@ func _fill() -> void:
 	_check("EquipBox").pressed = aspects.has("equip")
 	_box("EquipSlot").text = str(equip.get("slot", ""))
 	_box("Defense").text = _defense_text(equip.get("defense"))
+	_show_defense_points()
 	var weapon = _object_in(aspects, "weapon")
 	_check("WeaponBox").pressed = aspects.has("weapon")
 	_box("DamageMod").text = _number_text(weapon.get("damage_modifier"))
@@ -535,6 +544,14 @@ func _on_name_typed(_said: String) -> void:
 		_show_id()
 
 
+#FUNCTION: The defence was typed in
+#Params: what the box says, which is read from the box and not from here
+#Returns: Nothing; the number beside the box follows the notation as it is
+#	written, so an author sees what the game will read while writing it
+func _on_defense_typed(_said: String) -> void:
+	_show_defense_points()
+
+
 func _on_group_changed() -> void:
 	emit_signal("rows_changed")
 
@@ -587,6 +604,23 @@ func _add_field(parent: Node, box_name: String, label: String, said: String) -> 
 	return box
 
 
+#FUNCTION: The words a row says about its own box, added to that box's row
+#Params: the box, and the name the words are read back by
+#Returns: the label
+#Notes: In the box's own row rather than a row of its own, so what is derived
+#	from a box stands beside it and the author reads the two together. The row is
+#	what a group fades and what a group's walk over its controls meets
+#	(GatedGroup._set_row_live), and a Label is the one kind that walk leaves
+#	alone, which is what a row that says something rather than asks for something
+#	wants: it is not a stop on the way through the screen.
+func _add_aside(box: LineEdit, label_name: String) -> Label:
+	var words = Label.new()
+	words.name = label_name
+	words.size_flags_vertical = SIZE_SHRINK_CENTER
+	box.get_parent().add_child(words)
+	return words
+
+
 #FUNCTION: A switch, added to a column of the form
 #Params: the column, the name it is read back by, and the words on it
 #Returns: the switch
@@ -632,6 +666,11 @@ func _box_in(row: Node, box_name: String) -> LineEdit:
 
 func _check(box_name: String) -> CheckBox:
 	return find_node(box_name, true, false) as CheckBox
+
+
+#The words a row says about its box, by the name they are read back by
+func _label(label_name: String) -> Label:
+	return find_node(label_name, true, false) as Label
 
 
 func _option_in(row: Node, box_name: String) -> OptionButton:
@@ -812,6 +851,52 @@ func _defense_field(had, said: String):
 			if key != "raw" and key != "backend":
 				level[key] = had[key]
 	return level
+
+
+#FUNCTION: The defence the record the panel is holding carries
+#Params: None
+#Returns: what the record holds under the key - a level, a number, or nothing
+func _kept_defense():
+	var definition = ModuleDocument.kept_as_definition(_kept_snapshot())
+	return _object_in(_object_in(definition, "aspects"), "equip").get("defense")
+
+
+#FUNCTION: The number a defence will be read as
+#Params: what the record holds now, and what the box says
+#Returns: the number the game reads after this form is saved, or null where
+#	there is no number to read
+#Notes: A box the author has changed is read as the notation it now holds
+#	(_points_of_notation). A box still saying what the record said is the record's
+#	own level, which is kept exactly as it stands (_defense_field), so the number
+#	shown is the number that will be kept: where a record's words and its number
+#	disagree from the start, the row says the number the thing is actually read
+#	by rather than one this form would derive over it.
+func _defense_points(had, said: String):
+	if typeof(had) == TYPE_DICTIONARY and said.strip_edges() == _defense_text(had):
+		return _level_number(had)
+	return _points_of_notation(said)
+
+
+#FUNCTION: What the row beside a defence's box says
+#Params: what the record holds now, and what the box says
+#Returns: the number the game will read, "no number" where the box holds words
+#	no scale here can read, or "" where the box says nothing at all
+#Notes: "no number" is a thing said rather than a blank: a defence written as
+#	dice is a defence the author meant and the game cannot yet read (#122), and a
+#	row that said nothing there would read as a box nothing was typed in.
+func _defense_points_text(had, said: String) -> String:
+	var points = _defense_points(had, said)
+	if points != null:
+		return "= " + str(points)
+	return "" if said.strip_edges() == "" else "no number"
+
+
+#FUNCTION: Say the number the defence box comes to
+#Params: None
+#Returns: Nothing; the words beside the box follow the record and the box
+func _show_defense_points() -> void:
+	_label("DefensePoints").text = _defense_points_text(_kept_defense(),
+		_box("Defense").text)
 
 
 #FUNCTION: The whole number a box says
