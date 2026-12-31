@@ -660,7 +660,7 @@ that separates the two.
 | 8 | Does the module toolset edit placements, or is a placement its own editor? The holder rule assumes the former. | #125 |
 | 9 | A flag about a *thing* cannot be written: a placement carries its definition's id and no name of its own, so nothing can address one copy — and a thing's own state is the save's instance record anyway (§3). Does a placement ever want an id, or is the answer always the instance? | #125, #127 |
 | 10 | An occupant's tag is the name a person's flag is kept under, and the game answers a condition about them from the space they are being asked in (`Game._person_is_here`). May two placements share one tag — the same person standing in two rooms, or two people the source tagged alike — or does a tag name one person across the module? Nothing refuses a repeated one today. | #125 |
-| 11 | Where the `flags` list is edited: a section window like the conversations editor's, or a list in the module window beside the tree? No other record holds a flag — nothing places one — so nothing else in the document has a reason to carry its row (§3). | #120 |
+| 11 | **Decided: a section window like the conversations editor's.** No other record holds a flag — nothing places one — so nothing else in the document has a reason to carry its row (§3), and the section row in the module tree is the one door, onto a list that declares, moves a subject and removes. The decision and what it cost are `ModuleEditor.md` §8 q17. | #120 |
 
 ## 8. The registry
 

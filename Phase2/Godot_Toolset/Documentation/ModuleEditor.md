@@ -365,17 +365,40 @@ only `regions` through `ItemDocument.write_path`, and the frame's File > Save an
 this window through the session's `flush` and `open`, which is why `save_module` and `reload_module`
 are gone.
 The module tree draws that session and follows `changed`, `creatures_changed`,
-`conversations_changed` and now `regions_changed`, so a place committed in a window redraws the
-row wherever the author is looking; its Conversations (n) section lists each record as
-"resref (n entries)" and opens the list window from the section row and the record's own window
-from a record row;
+`conversations_changed`, `flags_changed` and now `regions_changed`, so a change committed in a
+window redraws the row wherever the author is looking; its Conversations (n) section lists each
+record as "resref (n entries)" and opens the list window from the section row and the record's own
+window from a record row; its Flags (n) section lists each declaration as "name (whose it is)",
+read-only, since nothing places a flag, and opens the flags list window from the section row;
 its region, location and space rows open the same place windows by the same key, and its rows
 for what a space holds — a person, their kit, a thing and what it holds — are doors to the same
 placement windows the space's own lists open, by the same key, so a placement is typed in one
 window whichever door the author came through.
 
+**A flag's state is somebody's, and the flags list says whose** (q11, and `ModuleSchemas.md` §3).
+The `flags` section is a list of declarations rather than of records the world places: each
+declares one flag's name and whose state it is — `character`, the play-through's own;
+`occupant:<tag>`, a person the module places, by the tag the placement carries; `space:<id>`, a
+place; or `world`, a fact nobody owns — and an absent `of` says `world`, which is also what a flag
+the section does not name means, so every flag written before the section existed reads as it did
+and declaring nothing is not a fault. That rules out the rows-in-the-tree answer rather than
+merely preferring the window: no record holds a flag, so no row of another record has a subject to
+carry, and a declaration is not a door onto anything. `middleware/module/Flags.gd` states the four
+kinds and their spellings once, for the reader, the rules and the picker alike;
+`middleware/module/FlagsDocument.gd` owns the section as the conversations class owns its own —
+`add_flag`, `set_subject` (the name is not moved: it is what a `SetFlag` and every condition ask
+by, so a new name is Remove and Add) and `remove_flag`, which is never refused, a removal leaving
+the flag the world's own again — and `report` wishes about a person the module places nowhere or a
+space it does not have while refusing only a section, a record or an `of` that is not the
+schema's. The list window (`screens/flags_editor`) is a section window like the conversations
+editor's: a row per declaration, Add and Change whose in one dialog that offers the four subjects
+and picks a tag or a space id from the document while still taking one it has not placed yet, and
+Remove; Save gates on the section's rules, writes only `flags`, and reports the rest of the
+document's problems on the bar. The world's own is written as no `of` at all, which is the one
+spelling of what an absence says.
+
 **The tree opens one level deep, and Find stands on a row.** A `TreeItem` in Godot 3.5 starts
-expanded, so the panel used to open on the whole document at once; now the module row and its four
+expanded, so the panel used to open on the whole document at once; now the module row and its five
 sections are open and everything under them is closed, and a redraw — a window committing a change
 — puts back the rows the author had opened and the row they had selected, both kept by row path
 (the child indices from the root, `""` for the root), so a commit no longer shuts the row being
@@ -811,6 +834,25 @@ than repairing one:
   following a rename onto its own key and title, and closing when the record is taken away under
   it; and the list's Save writing the entries its conversation windows held, asking before
   closing with them, and refusing a file whose conversations are broken;
+- a `flags_test` for the section's reader and its owner (`middleware/module/Flags.gd`,
+  `FlagsDocument.gd`): the declarations in document order, a flag's subject read as `""` for the
+  world's own whether the record leaves `of` out, spells `world`, or is not in the section at all —
+  and a spelling nothing knows answered as written rather than as the world — the four kinds and
+  their spellings stated once, a declaration created with the world's own written as no `of` at
+  all, moved between the character, a person the module places, a place and the world, and
+  removed (never refused, a removal leaving the flag the world's own again), a refusal by name for
+  a name that is empty or already declared and an `of` that names no kind or nobody after its
+  colon, no section at all making no objection, a person the module places nowhere or a space it
+  does not have warned about rather than refused, and a save that merges against another writer's
+  items — 84 checks;
+- a `flags_editor_test` for the list window (`screens/flags_editor`): a row per declaration with
+  whose it is and the tooltip naming it, Add declaring one — a name another record declares marked
+  and refused, the world's own written as no `of` — Change whose moving the subject with the name
+  shown and not typed over, the picker offering the four subjects and, for a person or a place,
+  the tags the module places and the spaces it has while still taking one typed rather than
+  picked, Remove taking a declaration away rather than refusing it, Save writing the section and
+  refusing a section two records declare a name in, Show JSON printing the section, the close
+  guard asking before it drops the edits, and the no-module and unreadable states — 59 checks;
 - a `regions_editor_test` for the window, in the tree with its first pass and rewritten by its fifth:
   the list of regions with its two columns and what each holds, the bar's summary of what the rules
   say and what is marked where they are broken, the places under a region opened from its window's
@@ -1031,3 +1073,4 @@ where the fourth pass found a gap.
 Read one window out, the same rule says what a window opened on a node may be: its root is that node, loaded from the tree, and closing it merges its result back into the tree the session holds — a window on a node and never a second writer of the section, which is what keeps this rule true whichever window the author is standing in (`ItemSchemas.md` §11 q25). The creature and item windows are the ones that can stand alone: the module tree opens either with no list raised, so it reads the file itself, holds the session and saves its own section through the same save its list window makes (the creatures section save, q12, or the items window's save), which is the same write when both are open. | #125 |
 | 15 | **Decided: every referenceable name is checked as it is typed and swept when it is renamed.** A region's name, a location's name, a space's id, an item's tag and a creature's tag are references the document writes elsewhere, so each row says as it is typed what the document would refuse — missing or empty, or a name another record at that level holds, matched without case — and the document refuses the same when the window is kept. A region's or a location's duplicate name is refused on write while a file that already holds one still loads and is warned about, so an imported module can be repaired. The name a new record is made under is `Ids.fresh`'s `<kind>_<n>`, the sequential scheme rather than a random number, one past the highest the document uses anywhere — a number only a dangling reference still writes counts, so it is not handed out again. A rename sweeps what names the record: every `goto` and `ChangeLocation` parameter 3 for a space, the `ChangeLocation` parameters for a region or a location, every provision (nested `contents` and a person's kit among them) for an item, and every occupant for a creature; a rename onto a tag the section already holds is refused, and the record keeps its place in its section's list. | #125 |
 | 16 | **Decided: a condition is drawn where it is asked, and the fields the forms had left out are drawn with it.** A condition was read, validated and preserved across an edit but never shown, so the camp's four arrivals and the hub's three "Talk to Sebastian" rows read alike on the screen and the natural way to change an action — take the row out and add it again — was the one way to lose the condition; a person's `description` and `fight` and a space's place had no widget at all. One control draws a condition on all four rows that can ask one, collapsed to the words and expanded to the fields, writing the spelling the converter writes (`flag` with `is`, `flags`, `occupant`, `visited`) so a converted module round-trips; the creature window draws the other two, and the space window's `Location` row the third (§6). What stays undrawn is deliberate or another pass's: a creature's `as_written` is the source's own numbers, kept to be compared rather than set; a conversation entry's `id` is drawn read-only, since a reply's `goto` and a choice's `entry` name it and no pass sweeps those when it changes — the conversation's own rename no longer touches the ids, so that sweep is the row's whole reason; and what the item wizard's coverage of `item_schema.json` is missing has not been audited. | #125 |
+| 17 | **Decided: the flags list is a section window, and a declaration is not a door.** `ModuleSchemas.md` §7 q11 asked whether `flags` is edited in a window like the conversations editor's or by rows in the module window. The section is a list of declarations rather than of records the world places — nothing in the document holds a flag — so no other record's row has a subject to carry and a declaration has no record window behind it; the section row is the one door, onto `screens/flags_editor`, which lists the declarations, asks Add and Change whose in one dialog (the four subjects, the people and spaces the module has offered while a typed tag is still taken), and Remove, never refused, a removal leaving the flag the world's own again. Save gates on the section's rules, writes only `flags` through `ItemDocument.write_path`, prints the section in its JSON view, and reports the rest of the document's problems on the bar. The name is not renamed: it is what a `SetFlag` and every condition ask by, so a new name is Remove and Add, both of them visible. The module tree draws the section read-only and follows `flags_changed`, and View > Flags and the module window's Flags button open the same window (§6). | #120 |

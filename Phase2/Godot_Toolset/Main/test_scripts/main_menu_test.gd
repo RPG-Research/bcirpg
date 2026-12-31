@@ -178,21 +178,23 @@ func _ready() -> void:
 	_check(edit_items.get_item_accelerator(0) == (KEY_MASK_CTRL | KEY_F),
 		"and shows the key that answers for it")
 	var view_items = view_menu.get_popup()
-	_check(view_items.get_item_count() == 7, "the View menu holds the windows it opens")
+	_check(view_items.get_item_count() == 8, "the View menu holds the windows it opens")
 	_check(view_items.get_item_text(0) == "Module Tree" and
 		view_items.get_item_text(1) == "Module" and
 		view_items.get_item_text(2) == "Items" and
 		view_items.get_item_text(3) == "Creatures" and
 		view_items.get_item_text(4) == "Regions" and
 		view_items.get_item_text(5) == "Conversations" and
-		view_items.get_item_text(6) == "Space Map", "with their names and no question mark")
+		view_items.get_item_text(6) == "Flags" and
+		view_items.get_item_text(7) == "Space Map", "with their names and no question mark")
 	_check(view_items.get_item_id(0) == menu.ACTION_VIEW_MODULE_TREE and
 		view_items.get_item_id(1) == menu.ACTION_VIEW_MODULE and
 		view_items.get_item_id(2) == menu.ACTION_VIEW_ITEMS and
 		view_items.get_item_id(3) == menu.ACTION_VIEW_CREATURES and
 		view_items.get_item_id(4) == menu.ACTION_VIEW_REGIONS and
 		view_items.get_item_id(5) == menu.ACTION_VIEW_CONVERSATIONS and
-		view_items.get_item_id(6) == menu.ACTION_VIEW_MAP,
+		view_items.get_item_id(6) == menu.ACTION_VIEW_FLAGS and
+		view_items.get_item_id(7) == menu.ACTION_VIEW_MAP,
 		"and answers with the ids they were given")
 	var tools_items = tools_menu.get_popup()
 	_check(tools_items.get_item_count() == 2, "the Tools menu holds the two tools the buttons used to be")

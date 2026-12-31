@@ -19,6 +19,7 @@ const ITEMS_SCENE := "res://screens/wizards/item_creation/item_creation_wizard.t
 const CREATURES_SCENE := "res://screens/creatures_editor/creatures_editor.tscn"
 const REGIONS_SCENE := "res://screens/wizards/module_creation/module_creation_wizard.tscn"
 const CONVERSATIONS_SCENE := "res://screens/conversations_editor/conversations_editor.tscn"
+const FLAGS_SCENE := "res://screens/flags_editor/flags_editor.tscn"
 const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
 const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const GameSystems = preload("res://middleware/systems/GameSystems.gd")
@@ -101,14 +102,15 @@ func _ready() -> void:
 	_check(editor.session.path == path and editor.session.doc.has("items"),
 		"the window holds the whole document, not just its header")
 
-	# The window is the way on to what the module holds: four buttons, each
+	# The window is the way on to what the module holds: five buttons, each
 	# opening or raising that section's editor beside this one, where it joins the
 	# session this window holds.
 	_check(editor.get_node("Master/EditorsRow/ItemsButton").text == "Items"
 		and editor.get_node("Master/EditorsRow/CreaturesButton").text == "Creatures"
 		and editor.get_node("Master/EditorsRow/RegionsButton").text == "Regions"
-		and editor.get_node("Master/EditorsRow/ConversationsButton").text == "Conversations",
-		"the fields window offers its four section editors")
+		and editor.get_node("Master/EditorsRow/ConversationsButton").text == "Conversations"
+		and editor.get_node("Master/EditorsRow/FlagsButton").text == "Flags",
+		"the fields window offers its five section editors")
 	editor.get_node("Master/EditorsRow/ItemsButton").emit_signal("pressed")
 	var items_panel = WindowOpener.find_scene(host, ITEMS_SCENE)
 	_check(items_panel != null and items_panel.window_title() == "Items",
@@ -127,9 +129,16 @@ func _ready() -> void:
 	editor.get_node("Master/EditorsRow/ConversationsButton").emit_signal("pressed")
 	_check(WindowOpener.find_scene(host, CONVERSATIONS_SCENE) != null,
 		"Conversations opens the conversations editor")
+	editor.get_node("Master/EditorsRow/FlagsButton").emit_signal("pressed")
+	var flags_panel = WindowOpener.find_scene(host, FLAGS_SCENE)
+	_check(flags_panel != null and flags_panel.window_title() == "Flags",
+		"Flags opens the flags editor")
+	_check(flags_panel != null and
+		flags_panel.get_node("flags_editor").session == editor.session,
+		"which joins the session the fields window holds")
 	for extra in [items_panel, WindowOpener.find_scene(host, CREATURES_SCENE),
 			WindowOpener.find_scene(host, REGIONS_SCENE),
-			WindowOpener.find_scene(host, CONVERSATIONS_SCENE)]:
+			WindowOpener.find_scene(host, CONVERSATIONS_SCENE), flags_panel]:
 		extra.queue_free()
 	yield(get_tree(), "idle_frame")
 

@@ -31,6 +31,8 @@ const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
 const Regions = preload("res://middleware/module/RegionsDocument.gd")
 const Conversations = preload("res://middleware/module/Conversations.gd")
 const ConversationsDocument = preload("res://middleware/module/ConversationsDocument.gd")
+const Flags = preload("res://middleware/module/Flags.gd")
+const FlagsDocument = preload("res://middleware/module/FlagsDocument.gd")
 
 # The meta the window that owns a file sets on its content, so a second window
 # opening the same file is handed the session rather than reading it again.
@@ -68,14 +70,20 @@ signal regions_changed(id)
 # from this; a place window offering a conversation re-reads the names it offers.
 signal conversations_changed(id)
 
+# A flag was declared, had its subject changed or stopped being declared, or the
+# whole tree was replaced (id ""). The flags window and the module tree draw
+# their rows from this.
+signal flags_changed(id)
+
 # The document's reader and writer, held rather than passed around, so no caller
-# is handed both a document and the class that reads it. The regions and the
-# conversations have readers of their own because the rules and the mutations are
-# those sections': they edit the same tree, and only the save has to know which
-# section a write claims.
+# is handed both a document and the class that reads it. The regions, the
+# conversations and the flags have readers of their own because the rules and the
+# mutations are those sections': they edit the same tree, and only the save has to
+# know which section a write claims.
 var api = ItemDocument.new()
 var places_api = Regions.new()
 var conversations_api = ConversationsDocument.new()
+var flags_api = FlagsDocument.new()
 # The tree as it stands in memory, and the same document as it was read. The two
 # are kept apart on purpose: a save declares the sections that differ between
 # them, so the document as read is what a merge compares the file against, and a
@@ -527,6 +535,63 @@ func set_entries(resref: String, entries: Array) -> Dictionary:
 	return out
 
 
+#FUNCTION: The flags the document declares
+#Returns: the flag_definitions, as the array the document holds
+#Notes: Read through the section's own reader, by reference, because the windows
+#	edit what they are given.
+func flag_declarations() -> Array:
+	return Flags.declarations_of(doc)
+
+
+#FUNCTION: Declare a flag
+#Params: the flag's name, and whose state it is - `""` for the world's own
+#Returns: what FlagsDocument.add_flag returns - {ok, errors}
+#Notes: A document that declares no flag gains the section on its first one.
+func add_flag(name: String, spelling := "") -> Dictionary:
+	var out = flags_api.add_flag(doc, name, spelling)
+	if out.ok:
+		emit_signal("flags_changed", name)
+	return out
+
+
+#FUNCTION: Stop declaring a flag
+#Params: the flag's name
+#Returns: what FlagsDocument.remove_flag returns - {ok, errors}
+func remove_flag(name: String) -> Dictionary:
+	var out = flags_api.remove_flag(doc, name)
+	if out.ok:
+		emit_signal("flags_changed", name)
+	return out
+
+
+#FUNCTION: Say whose a declared flag is
+#Params: the flag's name and the subject's spelling - `""` for the world's own
+#Returns: what FlagsDocument.set_subject returns - {ok, errors}
+func set_flag_subject(name: String, spelling: String) -> Dictionary:
+	var out = flags_api.set_subject(doc, name, spelling)
+	if out.ok:
+		emit_signal("flags_changed", name)
+	return out
+
+
+#FUNCTION: Save the flags section
+#Returns: {ok, merged, errors, problems} - the save, and what the rest of the
+#	document is missing
+#Notes: The flags window's save, the rule of save_conversations one section over:
+#	this section's own rules are the gate, and a fault elsewhere in the document
+#	is reported in `problems` rather than refusing the write. A successful write
+#	is read back, so the revision in hand is the written file's.
+func save_flags() -> Dictionary:
+	if path == "":
+		return {"ok": false, "merged": false, "errors": [
+			"no module is open - open one from File > Open module..."], "problems": []}
+	var out = doc.duplicate(true)
+	var done = flags_api.save_path(path, as_read, revision, out)
+	if done.ok:
+		open(path)
+	return done
+
+
 #FUNCTION: Save the conversations section
 #Returns: {ok, merged, errors, problems} - the save, and what the rest of the
 #	document is missing
@@ -608,6 +673,12 @@ func save() -> Dictionary:
 		var talk = conversations_api.errors(doc)
 		if not talk.empty():
 			return {"ok": false, "merged": false, "errors": talk}
+	# The flags are refused here on the same rule: a run that changed this
+	# section is held to its rules, and one that did not is not.
+	if changed.has("flags"):
+		var whose = flags_api.errors(doc)
+		if not whose.empty():
+			return {"ok": false, "merged": false, "errors": whose}
 	return api.save_path(path, as_read, revision, out, changed)
 
 
@@ -661,6 +732,7 @@ func _problems(against: Dictionary) -> Array:
 	var problems = api.validate(against, true)
 	problems.append_array(places_api.report(against).errors)
 	problems.append_array(conversations_api.errors(against))
+	problems.append_array(flags_api.errors(against))
 	return problems
 
 

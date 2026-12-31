@@ -35,7 +35,8 @@ const ItemResolutions = preload("res://middleware/resolutions/ItemResolutions.gd
 
 const VERSION = "module-schema-draft-1"
 
-const SECTIONS = ["version", "module", "system", "_notes", "regions", "items", "creatures"]
+const SECTIONS = ["version", "module", "system", "_notes", "regions", "items", "creatures",
+	"flags"]
 
 const ASPECTS = ["takeable", "weapon", "equip", "container", "charges", "plot", "scripts",
 	"breakable"]

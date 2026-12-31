@@ -39,6 +39,7 @@ const CREATURES_SCENE := "res://screens/creatures_editor/creatures_editor.tscn"
 const CREATURE_SCENE := "res://screens/creature_editor/creature_editor.tscn"
 const REGIONS_SCENE := "res://screens/regions_editor/regions_editor.tscn"
 const CONVERSATIONS_SCENE := "res://screens/conversations_editor/conversations_editor.tscn"
+const FLAGS_SCENE := "res://screens/flags_editor/flags_editor.tscn"
 const CONVERSATION_SCENE := "res://screens/conversations_editor/conversation_editor.tscn"
 const MODULE_SCENE := "res://screens/module_editor/module_editor.tscn"
 const MODULE_TREE_SCENE := "res://screens/module_tree/module_tree.tscn"
@@ -87,13 +88,13 @@ func _ready() -> void:
 	panel.add_child(tree)
 	yield(get_tree(), "idle_frame")
 
-	# Contents: the module at the root, then the three sections and what they hold.
+	# Contents: the module at the root, then the five sections and what they hold.
 	var contents = tree.get_node("Master/Contents")
 	var root = contents.get_root()
 	_check(root != null and root.get_text(0) == "Module_A", "the root is the module's name")
 	_check(not contents.hide_root, "the root is shown")
 	var sections = _rows(root)
-	_check(sections.size() == 4, "the module has four sections")
+	_check(sections.size() == 5, "the module has five sections")
 	_check(sections[0].get_text(0) == "Items (4)", "Items counts the definitions")
 	_check(sections[0].get_metadata(0) == "items", "and says what section it is")
 	var items = _rows(sections[0])
@@ -201,12 +202,30 @@ func _ready() -> void:
 	_check(talks[1].get_tooltip(0) == "The dog wags its tail.",
 		"its own first line on its tooltip")
 
-	# The tree opens one level deep - the module row and its four sections - and
+	# The flags are the conversations one noun over, read-only: a row says the
+	# name a SetFlag action and a condition ask by, and whose state it is. The
+	# section says nothing when every flag the module uses is the world's own,
+	# which is not a fault.
+	_check(sections[4].get_text(0) == "Flags (2)", "Flags counts the declarations")
+	_check(sections[4].get_metadata(0) == "flags", "and says what section it is")
+	var flags = _rows(sections[4])
+	_check(flags.size() == 2, "with one row per declaration")
+	_check(flags[0].get_text(0) == "arrivedAtDock (the world)",
+		"a declaration with no subject says its state is the world's")
+	_check(flags[0].get_tooltip(0) == "flag: arrivedAtDock - the world",
+		"its tooltip naming the flag and its subject")
+	_check(flags[1].get_text(0) == "iTalkedToGuard (the person Boat_000_GUARD)",
+		"and a flag the module places under a person says whose it is")
+	_check(flags[1].get_metadata(0) == null,
+		"a flag's row is not a door: nothing in the document holds one flag")
+
+	# The tree opens one level deep - the module row and its five sections - and
 	# everything under them is closed until the author opens it.
 	_check(not root.is_collapsed(), "the tree opens with the module's row open")
 	_check(sections[0].is_collapsed() and sections[1].is_collapsed()
-		and sections[2].is_collapsed() and sections[3].is_collapsed(),
-		"and its four sections closed under it")
+		and sections[2].is_collapsed() and sections[3].is_collapsed()
+		and sections[4].is_collapsed(),
+		"and its five sections closed under it")
 	_check(spaces[0].is_collapsed() and boat[0].is_collapsed(),
 		"and a space and what it holds closed until the author opens them")
 
@@ -366,7 +385,8 @@ func _ready() -> void:
 		"the module's row opens the window on the file's fields")
 	_check(_count_scene(host, ITEMS_SCENE) == 0 and
 		_count_scene(host, CREATURES_SCENE) == 0 and _count_scene(host, REGIONS_SCENE) == 0
-		and _count_scene(host, CONVERSATIONS_SCENE) == 0,
+		and _count_scene(host, CONVERSATIONS_SCENE) == 0
+		and _count_scene(host, FLAGS_SCENE) == 0,
 		"and opens no section editor beside it")
 	module_panel.queue_free()
 	yield(get_tree(), "idle_frame")
@@ -681,6 +701,31 @@ func _ready() -> void:
 	var live_talks = _rows(_rows(contents.get_root())[3])
 	_check(live_talks.size() == 2 and live_talks[1].get_tooltip(0) == "The dog barks once.",
 		"and the tree's row reads its first line again")
+	# The flags section row is the door to the list of declarations, and that
+	# window joins the session the tree holds: a flag declared there redraws its
+	# row here, and a row added to the list when the section was empty is drawn
+	# the same as one the file came with.
+	sections_now = _rows(contents.get_root())
+	sections_now[4].select(0)
+	tree._on_item_activated()
+	var flags_panel = WindowOpener.find_scene(host, FLAGS_SCENE)
+	_check(flags_panel != null and flags_panel.window_title() == "Flags",
+		"opening Flags brings up the list of declarations")
+	_check(flags_panel != null and flags_panel.get_node("flags_editor").list != null,
+		"which draws the current module's flags")
+	_check(flags_panel != null and flags_panel.get_node("flags_editor").session ==
+		talks_panel.get_node("conversations_editor").session,
+		"and joins the session the section windows hold")
+	var flags_editor = flags_panel.get_node("flags_editor")
+	_check(flags_editor.session.add_flag("countedTorches", "space:Dock_000").ok,
+		"a flag is declared through the session")
+	var live_flags = _rows(_rows(contents.get_root())[4])
+	_check(live_flags.size() == 3 and
+		live_flags[2].get_text(0) == "countedTorches (the place Dock_000)",
+		"and the tree's Flags row reads it again, saying whose it is")
+	_check(_rows(contents.get_root())[4].get_text(0) == "Flags (3)",
+		"with the section's own count moved")
+	flags_panel.queue_free()
 	talks_panel.queue_free()
 	var talk_window = talk_panel
 	talk_window.queue_free()
@@ -723,10 +768,12 @@ func _ready() -> void:
 		_rows(tree_panel.get_node("module_tree/Master/Contents").get_root())[0].get_text(0) == "Items (3)",
 		"with the new module's contents")
 	var b_sections = _rows(tree_panel.get_node("module_tree/Master/Contents").get_root())
-	_check(b_sections.size() == 4 and b_sections[1].get_text(0) == "Creatures (0)",
+	_check(b_sections.size() == 5 and b_sections[1].get_text(0) == "Creatures (0)",
 		"a module written before the creatures section says it defines none")
 	_check(b_sections[3].get_text(0) == "Conversations (0)",
 		"and one written before the conversations section is drawn as holding none")
+	_check(b_sections[4].get_text(0) == "Flags (0)",
+		"and one written before the flags section is drawn as declaring none")
 	var b_space = _rows(_rows(_rows(b_sections[2])[0])[0])[0]
 	_check(b_space.get_text(0) == "Tent_000" and _rows(b_space).empty(),
 		"and a space holding nothing reads as its bare id, with no rows under it")
@@ -855,6 +902,10 @@ func _module_a() -> Dictionary:
 				{"id": "e00", "text": "The dog wags its tail.", "options": [
 					{"label": "Good dog."}]},
 			]},
+		]},
+		"flags": {"flag_definitions": [
+			{"name": "arrivedAtDock"},
+			{"name": "iTalkedToGuard", "of": "occupant:Boat_000_GUARD"},
 		]},
 	}
 

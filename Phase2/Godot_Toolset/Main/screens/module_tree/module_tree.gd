@@ -4,7 +4,8 @@
 #	definitions - the items and the creatures, each by the name it is shown by,
 #	with the tag it is addressed by in the row's tooltip; the conversations, by the
 #	resref every reference names them by, how many entries each holds and the first
-#	line a player hears - and its regions, down to
+#	line a player hears; the flags, by the name a SetFlag action and a condition
+#	ask by and whose state each is - and its regions, down to
 #	their locations and the spaces in them. A space is drawn with
 #	what it holds beside it: the people standing in it and the things placed in it,
 #	each a row of its own under the space, and a thing's contents under the thing.
@@ -39,7 +40,7 @@
 #	It opens with the module: the frame shows it when a module is opened, and
 #	View > Module Tree brings it back. With no module, or a document that cannot
 #	be read, the window says so in place of a tree of contents.
-#	The tree opens one level deep - the module and its four sections - and the
+#	The tree opens one level deep - the module and its five sections - and the
 #	author opens what they want under them. A redraw (a window committing a
 #	change to the module) keeps the place the author is standing in: the rows
 #	they opened and the row they selected, both kept by row path, while a row
@@ -59,6 +60,7 @@ const ItemDocument = preload("res://middleware/items/ItemDocument.gd")
 const ItemSession = preload("res://middleware/items/ItemSession.gd")
 const Regions = preload("res://middleware/module/RegionsDocument.gd")
 const Conversations = preload("res://middleware/module/Conversations.gd")
+const Flags = preload("res://middleware/module/Flags.gd")
 const PlaceEditor = preload("res://screens/regions_editor/place_editor.gd")
 const ConversationEditor = preload("res://screens/conversations_editor/conversation_editor.gd")
 const WindowOpener = preload("res://user_interface/window_opener.gd")
@@ -70,6 +72,7 @@ const CREATURES_SCENE := "res://screens/creatures_editor/creatures_editor.tscn"
 const CREATURE_SCENE := "res://screens/creature_editor/creature_editor.tscn"
 const REGIONS_SCENE := "res://screens/regions_editor/regions_editor.tscn"
 const CONVERSATIONS_SCENE := "res://screens/conversations_editor/conversations_editor.tscn"
+const FLAGS_SCENE := "res://screens/flags_editor/flags_editor.tscn"
 const MODULE_SCENE := "res://screens/module_editor/module_editor.tscn"
 const PLACE_SCENE := "res://screens/regions_editor/place_editor.tscn"
 const PLACEMENT_SCENE := "res://screens/regions_editor/placement_editor.tscn"
@@ -81,6 +84,7 @@ const CREATURES_TITLE := "Creatures"
 const CREATURE_TITLE := "Creature - %s"
 const REGIONS_TITLE := "Regions"
 const CONVERSATIONS_TITLE := "Conversations"
+const FLAGS_TITLE := "Flags"
 const MODULE_TITLE := "Module"
 # What the root row says it is: the module's own header, whose editor is the
 # window on the file's fields. A section row says what section it is; the rows
@@ -102,6 +106,10 @@ const SECTION_CREATURES := "creatures"
 # that is the name every space option and placed person names it with.
 const SECTION_CONVERSATIONS := "conversations"
 const CONVERSATION_META := "conversation"
+# The flags are a list of declarations rather than of records of their own: a row
+# says a flag's name and whose state it is, and is there to be read - no window
+# holds one flag, so the section row is the one door, onto the flags list.
+const SECTION_FLAGS := "flags"
 # What a region, a location or a space row says it is, and where it sits in the
 # document's arrays: a place row is a door into that place's own window, the one
 # the Regions list opens, and the address is what the window is opened on.
@@ -223,6 +231,8 @@ func follow_session() -> void:
 			held.disconnect("regions_changed", self, "_on_session_changed")
 		if held.is_connected("conversations_changed", self, "_on_session_changed"):
 			held.disconnect("conversations_changed", self, "_on_session_changed")
+		if held.is_connected("flags_changed", self, "_on_session_changed"):
+			held.disconnect("flags_changed", self, "_on_session_changed")
 	held = next
 	if held == null:
 		return
@@ -240,6 +250,10 @@ func follow_session() -> void:
 	# regions' or the items'.
 	if not held.is_connected("conversations_changed", self, "_on_session_changed"):
 		held.connect("conversations_changed", self, "_on_session_changed")
+	# A flag declared, moved or dropped in the flags window is the section's own
+	# news the same way, and the tree draws its rows from it.
+	if not held.is_connected("flags_changed", self, "_on_session_changed"):
+		held.connect("flags_changed", self, "_on_session_changed")
 
 
 # A window merged a record in or removed one, or replaced the whole tree (id ""):
@@ -285,7 +299,7 @@ func _show_status(text: String) -> void:
 #	the find row's needle - if one is typed - searched again, landing on the hit
 #	the author was on: a commit in a window is not a reason to lose one's place.
 #	It opens one level deep, so a redraw with nothing kept (the first draw) is
-#	the module and its four sections and nothing under them.
+#	the module and its five sections and nothing under them.
 func _fill(doc: Dictionary) -> void:
 	var place = _saved_place()
 	drawn = doc
@@ -301,12 +315,13 @@ func _fill(doc: Dictionary) -> void:
 	# The module's own fields are its row's strings; what the sections draw is
 	# their rows' business.
 	_set_haystack(root, _owned_strings(doc,
-		["items", "creatures", "regions", "conversations"]))
+		["items", "creatures", "regions", "conversations", "flags"]))
 	var catalogue = _catalogue(doc)
 	_fill_items(root, api.definitions_of(doc))
 	_fill_creatures(root, _creatures_of(doc))
 	_fill_regions(root, _regions_of(doc), catalogue)
 	_fill_conversations(root, doc, Conversations.resrefs(doc))
+	_fill_flags(root, Flags.declarations_of(doc))
 	root.set_collapsed(false)
 	_restore_place(place)
 	_search(find_field.text, place["hit"])
@@ -374,6 +389,30 @@ func _fill_conversations(parent: TreeItem, doc: Dictionary, resrefs: Array) -> v
 		# A conversation's entries have no rows of their own, so the dialogue is
 		# one row to find: what its entries say is the conversation's.
 		_set_haystack(row, _owned_strings(Conversations.definition(doc, str(resref)), []))
+
+
+# The flags the module declares, drawn after its conversations: a row says the
+# name a SetFlag action and a condition ask by, and whose state it is. The section
+# is drawn whether the document holds it or not, as the creatures section is - an
+# empty one means every flag the module uses is the world's own, which is not a
+# fault. A flag's row is not a door: nothing in the document holds one flag, so
+# this is a row to read, and the section row is the one door, onto the flags list.
+func _fill_flags(parent: TreeItem, declarations: Array) -> void:
+	var section = _section(parent, "Flags (%d)" % declarations.size(), SECTION_FLAGS)
+	for declaration in declarations:
+		if typeof(declaration) != TYPE_DICTIONARY:
+			continue
+		var name = str(declaration.get("name", ""))
+		if name == "":
+			continue
+		var spelling = declaration.get("of")
+		var subjects = Flags.words_of(spelling if typeof(spelling) == TYPE_STRING else "")
+		var row = _row(section)
+		row.set_text(0, "%s (%s)" % [name, subjects])
+		row.set_tooltip(0, "flag: %s - %s" % [name, subjects])
+		# The row is one record to find: its name is in its own text, and the
+		# declaration holds nothing else worth searching.
+		_set_haystack(row, [name, subjects])
 
 
 func _fill_regions(parent: TreeItem, regions: Array, catalogue: Dictionary) -> void:
@@ -904,6 +943,8 @@ func _on_item_activated() -> void:
 		return
 	elif section == SECTION_CONVERSATIONS:
 		_open_editor(CONVERSATIONS_SCENE, CONVERSATIONS_TITLE)
+	elif section == SECTION_FLAGS:
+		_open_editor(FLAGS_SCENE, FLAGS_TITLE)
 	var item = _selected_item()
 	if item != "":
 		_open_item(item)

@@ -208,12 +208,13 @@ ITEM_SESSION="-s res://test_scripts/item_session_test.gd"
 REGIONS_DOCUMENT="-s res://test_scripts/regions_document_test.gd"
 REGIONS_MAP="-s res://test_scripts/regions_map_test.gd"
 CONVERSATIONS="-s res://test_scripts/conversations_test.gd"
+FLAGS="-s res://test_scripts/flags_test.gd"
 
 for suite in settings_test ui_scale_test window_chrome_test wizard_test \
 		current_module_test main_menu_test module_tree_test regions_editor_test \
 		regions_canvas_test place_editor_test placement_editor_test \
 		item_description_test module_editor_test creature_editor_test \
-		conversations_editor_test; do
+		conversations_editor_test flags_editor_test; do
 	run_suite "$suite" "res://test_scripts/$suite.tscn"
 done
 # shellcheck disable=SC2086
@@ -226,6 +227,8 @@ run_suite regions_document_test $REGIONS_DOCUMENT
 run_suite regions_map_test $REGIONS_MAP
 # shellcheck disable=SC2086
 run_suite conversations_test $CONVERSATIONS
+# shellcheck disable=SC2086
+run_suite flags_test $FLAGS
 
 echo "--- $checks checks, $failures failed ---"
 exit "$exit_code"

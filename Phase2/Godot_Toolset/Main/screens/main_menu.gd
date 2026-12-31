@@ -75,6 +75,7 @@ const ACTION_MODULE_CREATION := 13
 const ACTION_VIEW_MAP := 14
 const ACTION_VIEW_CONVERSATIONS := 15
 const ACTION_FIND := 16
+const ACTION_VIEW_FLAGS := 17
 const APP_ACTIONS := [
 	{"menu": "File", "id": ACTION_NEW_MODULE, "label": "New module...", "accel": 0},
 	{"menu": "File", "id": ACTION_OPEN_MODULE, "label": "Open module...", "accel": 0},
@@ -89,6 +90,7 @@ const APP_ACTIONS := [
 	{"menu": "View", "id": ACTION_VIEW_CREATURES, "label": "Creatures", "accel": 0},
 	{"menu": "View", "id": ACTION_VIEW_REGIONS, "label": "Regions", "accel": 0},
 	{"menu": "View", "id": ACTION_VIEW_CONVERSATIONS, "label": "Conversations", "accel": 0},
+	{"menu": "View", "id": ACTION_VIEW_FLAGS, "label": "Flags", "accel": 0},
 	{"menu": "View", "id": ACTION_VIEW_MAP, "label": "Space Map", "accel": 0},
 	{"menu": "Tools", "id": ACTION_GENRE_SUBSTITUTION, "label": "Genre Substitution", "accel": 0},
 	{"menu": "Tools", "id": ACTION_MODULE_CREATION, "label": "Module Creation", "accel": 0},
@@ -140,6 +142,7 @@ const MODULE_SCENE := "res://screens/module_editor/module_editor.tscn"
 const CREATURES_SCENE := "res://screens/creatures_editor/creatures_editor.tscn"
 const REGIONS_SCENE := "res://screens/regions_editor/regions_editor.tscn"
 const CONVERSATIONS_SCENE := "res://screens/conversations_editor/conversations_editor.tscn"
+const FLAGS_SCENE := "res://screens/flags_editor/flags_editor.tscn"
 const MAP_SCENE := "res://screens/regions_canvas/regions_canvas.tscn"
 const GENRE_SCENE := "res://screens/wizards/genre_substitution/genre_substitution_wizard.tscn"
 const MODULE_CREATION_SCENE := "res://screens/wizards/module_creation/module_creation_wizard.tscn"
@@ -148,6 +151,7 @@ const MODULE_TITLE := "Module"
 const CREATURES_TITLE := "Creatures"
 const REGIONS_TITLE := "Regions"
 const CONVERSATIONS_TITLE := "Conversations"
+const FLAGS_TITLE := "Flags"
 const MAP_TITLE := "Space Map"
 const GENRE_TITLE := "Genre Substitution"
 const MODULE_CREATION_TITLE := "Module Editor"
@@ -362,6 +366,8 @@ func _on_app_action(id: int) -> void:
 			WindowOpener.open_or_raise(self, REGIONS_SCENE, REGIONS_TITLE)
 		ACTION_VIEW_CONVERSATIONS:
 			WindowOpener.open_or_raise(self, CONVERSATIONS_SCENE, CONVERSATIONS_TITLE)
+		ACTION_VIEW_FLAGS:
+			WindowOpener.open_or_raise(self, FLAGS_SCENE, FLAGS_TITLE)
 		ACTION_VIEW_MAP:
 			WindowOpener.open_or_raise(self, MAP_SCENE, MAP_TITLE)
 		ACTION_GENRE_SUBSTITUTION:
