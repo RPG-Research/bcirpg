@@ -220,6 +220,12 @@ mechanics that do change a character land in this shape rather than inventing on
   character: `SaveSchema.md`'s first version carries the same fields for the same reason.
   `source_backend_abilities` is the list the conversion wrote and the one the completeness rule
   below is checked against — the set of names the character was made with, not a value of theirs.
+  It says what the sheet has rather than what the engine has: a character of the engine's own
+  system carries the whole fourteen, and one converted from another system names only what its
+  sheet could be read as (`GSP_Lookups._build_percentile_char` sets the two together, so a sheet
+  stating four of its system's attributes names four of the fourteen rather than fourteen it does
+  not carry). A document that names a set is held to it, which is what makes the naming
+  load-bearing rather than a note.
 - **Names.** `source_backend_abilities` is this document's own word and not the source's: the
   converter and the module schema call the same fourteen values "capabilities", and a module's
   `fight` block still names them in its `caps` key (`ModuleSchemas.md` §3, the creatures

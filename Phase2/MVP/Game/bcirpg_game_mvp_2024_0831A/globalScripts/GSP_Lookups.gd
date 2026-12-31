@@ -43,7 +43,8 @@ func char_sheet_converter (game:String, source_char:playerCharacterTemplate, cha
 
 #FUNCTION build percentile character
 #Params: the source char
-#Returns: updated char sheet, with ability scores updated
+#Returns: updated char sheet, with ability scores updated and the backend set it
+#	was converted into named (source_backend_abilities)
 #Notes: Assumes library can be accessed, game_dictionary has been
 #	already written, and game system noted. Returns both ability score sets in the after/output char
 func _build_percentile_char (source_char:playerCharacterTemplate)->playerCharacterTemplate:
@@ -52,6 +53,12 @@ func _build_percentile_char (source_char:playerCharacterTemplate)->playerCharact
 	if source_char.player_abilities.size() > 0:
 		get_conversion_rules()
 		var ability_match_dict = conversion_class.get_ability_match()
+		#The backend values this conversion writes, in the order its rules read
+		#	them: what the character's document is left naming, so a sheet that
+		#	states less than those rules read into it names the set it actually
+		#	carries (playerCharacterTemplate.source_backend_abilities,
+		#	CharacterDocument._validate_completeness).
+		var backend_written = []
 		for key_perc_ab in ability_match_dict:
 			var target_ab_1 =""
 			var target_ab_2 =""
@@ -65,7 +72,10 @@ func _build_percentile_char (source_char:playerCharacterTemplate)->playerCharact
 			#Now iterate and find the abilities for conversion. The sheet's own
 			#	rows and the backend values the conversion makes of them are both
 			#	abilities -- what the character is -- so they are read from and
-			#	written to the one list (playerCharacterTemplate.sheet_values).
+			#	written to player_abilities. A capability is not converted and is
+			#	not read here: a spell is no notation of any system's, and a name
+			#	one happened to share with a row of the sheet would otherwise be
+			#	taken for it.
 			for player_cap in source_char.player_abilities:
 				#For abilities added as additional:
 				if(player_cap.Game_Name == null):
@@ -85,6 +95,8 @@ func _build_percentile_char (source_char:playerCharacterTemplate)->playerCharact
 						backendCap.Game_Name = "NA"
 						source_char.player_abilities.append(backendCap)
 						player_cap.Game_toDisplay = false
+						if not backend_written.has(backendCap.name):
+							backend_written.append(backendCap.name)
 				#For 2 parters, preserve the first and go get the second:
 				elif(player_cap.Game_Name.length() >0 && player_cap.Game_Name.strip_edges(true,true).to_upper() == target_ab_1.strip_edges(true,true).to_upper() && (funct.strip_edges(true,true).to_upper() == "FUNC_2")):
 					var conversion_source1 = player_cap.Game_Raw
@@ -96,6 +108,15 @@ func _build_percentile_char (source_char:playerCharacterTemplate)->playerCharact
 							backendCap.Game_Name = "NA"
 							source_char.player_abilities.append(backendCap)
 							player_cap2.Game_toDisplay = false
+							if not backend_written.has(backendCap.name):
+								backend_written.append(backendCap.name)
+		#The set the character's document names is the set this conversion wrote.
+		#	A character of another system is kept as the backend values its sheet
+		#	was read as, and a sheet that states four of its system's attributes
+		#	is four of the fourteen rather than fourteen it does not carry: the
+		#	document would otherwise name values no one wrote, and be refused for
+		#	them (CharacterDocument._validate_completeness).
+		source_char.source_backend_abilities = backend_written
 	return source_char
 	
 #FUNCTION build output character

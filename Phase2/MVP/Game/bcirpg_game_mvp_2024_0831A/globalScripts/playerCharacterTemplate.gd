@@ -13,7 +13,17 @@ const Capability_Source := preload("res://globalScripts/Char_Capability.gd")
 #	this class' name in its own signatures, so a preload here would be two
 #	scripts each needing the other to parse.
 const GAME_LAYER_PATH := "res://globalScripts/GSP_Lookups.gd"
-var source_backend_abilities = ["AG","APP", "CO","QU","MD","ST","CH","EM","IN","ME","MX","PR","RE","SD"]
+#The engine's own set: the fourteen values a sheet of any system is converted
+#	into, and the whole of what a character of the engine's own system carries.
+const BACKEND_ABILITIES = ["AG","APP", "CO","QU","MD","ST","CH","EM","IN","ME","MX","PR","RE","SD"]
+#The set this character's document names as its own, and the set a document is
+#	held to (CharacterDocument._validate_completeness). It is the fourteen above
+#	for a character of the engine's own system, and for one read in from another
+#	it is what the conversion could write of them -- fewer, where the sheet
+#	states less than that system's rules read into (GSP_Lookups
+#	._build_percentile_char). So it says what the sheet has rather than what the
+#	engine has, and a document that names a value it does not carry is refused.
+var source_backend_abilities = BACKEND_ABILITIES.duplicate()
 #What the character is: every ability the system states, and the three the engine
 #	derives from them (ensure_derived). A character and an opponent alike carry
 #	the whole set, so a name asked for here is expected to be found.
@@ -335,8 +345,18 @@ func duplicate_core_ability (source_ability:Char_Ability) -> Char_Ability:
 	new_ability.modifier = source_ability.modifier
 	return new_ability
 
+#FUNCTION: Empty the character of its sheet
+#Params: None
+#Returns: Nothing; the two lists are emptied and the named set is the engine's own
+#Notes: The set goes back to the whole fourteen here rather than with the lists
+#	in _clear_values, which from_dict() also calls: a document's own set is read
+#	after that and must survive it. Clearing a sheet is a sheet that carries the
+#	engine's set, so the narrowing a conversion makes
+#	(GSP_Lookups._build_percentile_char) is undone with it -- one character's
+#	conversion cannot decide what the next one is made of.
 func clear_character():
 	_clear_values()
+	source_backend_abilities = BACKEND_ABILITIES.duplicate()
 
 
 #FUNCTION: As a dictionary
@@ -385,9 +405,17 @@ func from_dict(data: Dictionary) -> void:
 		if data.has(field):
 			set(field, data[field])
 	for field in ["output_extras", "output_labels", "output_scores_A",
-			"output_scores_B", "source_backend_abilities"]:
+			"output_scores_B"]:
 		if typeof(data.get(field)) == TYPE_ARRAY:
 			set(field, data[field].duplicate())
+	#The set this document names, and the engine's own where it names none -- a
+	#	document written before the set meant anything here, or one written by
+	#	hand. Reset rather than left, so that the narrowing a previous character's
+	#	conversion made (clear_character) cannot be inherited by a document that
+	#	did not ask for it.
+	source_backend_abilities = BACKEND_ABILITIES.duplicate()
+	if typeof(data.get("source_backend_abilities")) == TYPE_ARRAY:
+		source_backend_abilities = data["source_backend_abilities"].duplicate()
 	if typeof(data.get("inventory")) == TYPE_ARRAY:
 		inventory = data["inventory"].duplicate(true)
 	else:

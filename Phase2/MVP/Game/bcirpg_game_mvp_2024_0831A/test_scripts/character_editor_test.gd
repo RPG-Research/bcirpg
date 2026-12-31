@@ -396,6 +396,36 @@ func _run() -> void:
 		inventory[0].get("id") == "ring_1" and
 		int(inventory[0].get("charges_current")) == 2,
 		"the character's inventory comes with the character it was opened from")
+	#The set the saved document names is the set the conversion wrote, so a
+	#	character of another system is held to what it carries rather than to the
+	#	engine's whole fourteen (playerCharacterTemplate.source_backend_abilities,
+	#	CharacterDocument._validate_completeness).
+	var named = kept.doc.get("source_backend_abilities")
+	_check(_not_named_but_carried(kept.doc),
+		"the document names a set every name of which it carries")
+	_check(typeof(named) == TYPE_ARRAY and named.has("AG") and named.has("SD"),
+		"and it names the values a whole BFRPG sheet converts into")
+
+	#A sheet that states only part of its system's attributes: what it is converted
+	#	into is the part of the engine's set those attributes come to, and the
+	#	document says so rather than naming fourteen values no one wrote. This is
+	#	the whole point of the conversion naming its own set: the completeness rule
+	#	asks a document for what it says it has, so a document that says what it
+	#	has is a document that can be saved.
+	_write_text(SHEET_DIR + "/partial.json", _partial_document())
+	yield(_new_character(), "completed")
+	editor._on_FileDialog_file_selected(SHEET_DIR + "/partial.json")
+	_check(_labels() == ["NAME", "PROFESSION", "QUOTE", "STR", "DEX"],
+		"a document stating two of BFRPG's six is edited as the two it states")
+	editor._on_Save_Button_pressed()
+	var part = CharacterDocument.load_path(SHEET_DIR + "/partialer.json")
+	_check(part.ok, "and it saves, where naming the whole fourteen would refuse it")
+	var part_named = part.doc.get("source_backend_abilities")
+	_check(_not_named_but_carried(part.doc), "naming a set every name of which it carries")
+	_check(typeof(part_named) == TYPE_ARRAY and part_named.size() == 4 and
+		part_named.has("AG") and part_named.has("QU") and part_named.has("MD") and
+		part_named.has("ST"),
+		"which is exactly what STR and DEX convert into (Convert_BFRPG.ability_match)")
 
 	#A thing the character carries is authored where the character is. What a
 	#	panel holds is a definition of its own, written in the shape a module's
@@ -982,6 +1012,44 @@ func _foreign_document() -> String:
 				"charges_current": 2, "equipped": true}
 		]
 	}, "  ")
+
+
+#A sheet stating two of BFRPG's six attributes, which is what the character is
+#	converted from: STR and DEX are the four backend values AG, QU, MD and ST
+#	(Convert_BFRPG.ability_match), so this is a document whose system reads more
+#	into it than its sheet states.
+func _partial_document() -> String:
+	return JSON.print({
+		"character_version": 1,
+		"id": "partialer",
+		"name": "Partial",
+		"profession": "Sellsword",
+		"quote": "Half a sheet is still a character.",
+		"system": "BFRPG",
+		"player_capabilities": [
+			{"name": "STR", "score": 15},
+			{"name": "DEX", "score": 12}
+		],
+		"inventory": []
+	}, "  ")
+
+
+#Whether a document names a set it carries: every name in source_backend_abilities
+#	is a name of one of its abilities
+#Params: the parsed document
+#Returns: true when nothing it names is missing, and when it names a set at all
+func _not_named_but_carried(doc: Dictionary) -> bool:
+	var named = doc.get("source_backend_abilities")
+	if typeof(named) != TYPE_ARRAY or named.empty():
+		return false
+	var carried = []
+	for record in doc.get("player_abilities", []):
+		if typeof(record) == TYPE_DICTIONARY:
+			carried.append(str(record.get("name", "")))
+	for value_name in named:
+		if not carried.has(str(value_name)):
+			return false
+	return true
 
 
 #FUNCTION: The rows the sheet shows
