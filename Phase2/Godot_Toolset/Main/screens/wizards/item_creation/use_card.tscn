@@ -185,7 +185,7 @@ size_flags_horizontal = 3
 [node name="StatLabel" type="Label" parent="VBox/StatRow"]
 rect_min_size = Vector2( 120, 0 )
 text = "Stat moved"
-hint_tooltip = "Capability this use moves, like Health\nMore than one, comma-separated"
+hint_tooltip = "Ability this use moves, like Health\nMore than one, comma-separated"
 mouse_filter = 0
 
 [node name="StatEdit" type="LineEdit" parent="VBox/StatRow"]

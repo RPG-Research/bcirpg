@@ -338,7 +338,7 @@ size_flags_horizontal = 3
 [node name="GateNumberLabel" type="Label" parent="Rows/GatePanel/Box/Fields/GateLevelRow"]
 rect_min_size = Vector2( 100, 0 )
 text = "Number"
-hint_tooltip = "The number the game reads, in the capability's own percentile scale\n0 means no number yet"
+hint_tooltip = "The number the game reads, in the ability's own percentile scale\n0 means no number yet"
 mouse_filter = 0
 
 [node name="GateLevelSpin" type="SpinBox" parent="Rows/GatePanel/Box/Fields/GateLevelRow"]

@@ -691,7 +691,7 @@ func _run() -> void:
 		"one the document holds is accepted wherever it is named")
 
 	# What a person is worth in a fight is checked as the fight reads it: caps named
-	# by the play's capabilities, each a percentile score; hit points at 1 or more;
+	# by the play's abilities, each a percentile score; hit points at 1 or more;
 	# and a `yields_at` that is a number of them. The source's own numbers ride
 	# beside them in `as_written`, out of which nothing is read.
 	var fighting = people.duplicate(true)
@@ -717,7 +717,7 @@ func _run() -> void:
 	scored["creatures"]["creature_definitions"][0]["fight"] = {"caps": {"ST": "high"}, "hp": 5}
 	_check(_same(api.validate(scored, true),
 		["creatures.creature_definitions[0].fight.caps.ST: not a number"]),
-		"a capability that is not a number is refused")
+		"an ability that is not a number is refused")
 	scored["creatures"]["creature_definitions"][0]["fight"] = {"caps": {"ST": 120}, "hp": 5}
 	_check(_same(api.validate(scored, true),
 		["creatures.creature_definitions[0].fight.caps.ST: 120 is not a percentile score (0 to 100)"]),

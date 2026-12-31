@@ -71,11 +71,11 @@ const STATUS_BAR_GAP := 6.0
 
 # The name column the rows the form builds line up with: the scene's own rows
 # carry this width, and a row made here sits in the same column so that a fight
-# reads as part of the same form. FIGHT_INDENT sets a capability in under the
+# reads as part of the same form. FIGHT_INDENT sets an ability in under the
 # fields it is a number of, the width of that column.
 const FIELD_WIDTH := 120.0
 const FIGHT_INDENT := 120.0
-# What a capability score is: a percentile a conflict reads, which is the range
+# What an ability score is: a percentile a conflict reads, which is the range
 # the schema states. The box states it back rather than letting a score outside it
 # be typed at all.
 const SCORE_LOW := 0
@@ -95,7 +95,7 @@ const HIT_POINTS_HINT := "What a fight takes off them: the play's own number, on
 	+ "more - not the source's, whose own hit points are a party's fight"
 const GIVES_UP_HINT := "The hit points at or below which they give up instead of " \
 	+ "being beaten to none. Blank means they fight until they have none"
-const CAPABILITY_HINT := "One of the play's capabilities, by the id a conflict reads off them"
+const ABILITY_HINT := "One of the play's abilities, by the id a conflict reads off them"
 const SCORE_HINT := "The percentile score a conflict reads off them there, 0 to 100"
 const FIGHT_ADD_HINT := "Draws the numbers a fight reads off them. A person the module " \
 	+ "says nothing about has none, and then the game's own opponent stands in for them"
@@ -139,10 +139,10 @@ var override_cards = null
 # is one state rather than a flag beside the rows that could disagree with them.
 var hit_points_box = null
 var gives_up_edit = null
-# The capability rows the fight block holds, as {cap, score, line}: one per
-# capability the record states, in the order it states them, plus any the author
+# The ability rows the fight block holds, as {ability, score, line}: one per
+# ability the record states, in the order it states them, plus any the author
 # has added and not yet named.
-var cap_rows = []
+var ability_rows = []
 # What the last refusal was about, so the list the button opens can be shown again.
 var problems = []
 var problems_title := "Problems"
@@ -612,8 +612,8 @@ func _on_add_override() -> void:
 #Notes: A person's numbers are drawn only where the module gives them: a module
 #	need not say what anyone is worth in a fight, and then the game's own opponent
 #	stands in for them, so the form invents no block and the button makes one. What
-#	is drawn is what the file states - the capability rows in the order it states
-#	them, and nothing for a capability it does not, since a score of 0 and a score
+#	is drawn is what the file states - the ability rows in the order it states
+#	them, and nothing for an ability it does not, since a score of 0 and a score
 #	the module never wrote are two different things. The source's own numbers
 #	(`as_written`) are drawn as a line of their own and written by nothing: they are
 #	a reader's to compare the restatement against, which is not a field an author
@@ -624,15 +624,15 @@ func _fill_fight(fight) -> void:
 	if not held.empty():
 		_add_hit_points(held.get("hp"))
 		_add_gives_up(held.get("yields_at"))
-		var heading = _fight_row("Capabilities", CAPABILITY_HINT)
+		var heading = _fight_row("Abilities", ABILITY_HINT)
 		var add = Button.new()
-		add.text = "Add capability"
-		add.hint_tooltip = "Adds one of the play's capabilities, with the score a conflict reads off them"
-		add.connect("pressed", self, "_on_add_capability")
+		add.text = "Add ability"
+		add.hint_tooltip = "Adds one of the play's abilities, with the score a conflict reads off them"
+		add.connect("pressed", self, "_on_add_ability")
 		heading.add_child(add)
 		var caps = held.get("caps")
 		for cap in caps if typeof(caps) == TYPE_DICTIONARY else {}:
-			_add_cap_row(str(cap), int(caps[cap]))
+			_add_ability_row(str(cap), int(caps[cap]))
 		_add_as_written(held.get("as_written"))
 	_set_fight_button()
 
@@ -703,7 +703,7 @@ func _add_gives_up(value) -> void:
 #Returns: nothing
 #Notes: `as_written` is not an author's field: the converter puts the source's own
 #	hit points, challenge rating and six abilities there when it restates them into
-#	the play's own capabilities, and keeps them so the restatement can be checked
+#	the play's own abilities, and keeps them so the restatement can be checked
 #	against the file it came from (ModuleSchemas.md §3). It is drawn because a
 #	reader comparing the two wants it in front of them, and no widget writes it:
 #	the row is a `Label`, and record() leaves the key as the file had it. The words
@@ -743,11 +743,11 @@ func _receipt_text(receipt: Dictionary) -> String:
 	return PoolStringArray(parts).join(" · ")
 
 
-# One capability and the score a conflict reads off them: the id picked from the
-# play's own list, and a percentile from 0 to 100. A capability the toolset's list
+# One ability and the score a conflict reads off them: the id picked from the
+# play's own list, and a percentile from 0 to 100. An ability the toolset's list
 # does not know - a file written against a system this one has never heard of - is
 # offered again rather than renamed, the way an unknown genre is.
-func _add_cap_row(cap: String, score: int) -> void:
+func _add_ability_row(ability: String, score: int) -> void:
 	var row = HBoxContainer.new()
 	row.size_flags_horizontal = SIZE_EXPAND_FILL
 	var spacer = Control.new()
@@ -756,11 +756,11 @@ func _add_cap_row(cap: String, score: int) -> void:
 	var picker = OptionButton.new()
 	picker.clip_text = true
 	picker.size_flags_horizontal = SIZE_EXPAND_FILL
-	picker.hint_tooltip = CAPABILITY_HINT
+	picker.hint_tooltip = ABILITY_HINT
 	picker.add_item("(choose)")
 	for id in GameCapabilities.ids():
 		picker.add_item(str(id))
-	_select_capability(picker, cap)
+	_select_ability(picker, ability)
 	row.add_child(picker)
 	var value = SpinBox.new()
 	value.min_value = SCORE_LOW
@@ -773,33 +773,33 @@ func _add_cap_row(cap: String, score: int) -> void:
 	row.add_child(value)
 	var remove = Button.new()
 	remove.text = "Remove"
-	remove.hint_tooltip = "Takes this capability out of the fight"
+	remove.hint_tooltip = "Takes this ability out of the fight"
 	row.add_child(remove)
 	fight_box.add_child(row)
-	var held = {"cap": picker, "score": value, "line": row}
-	cap_rows.append(held)
+	var held = {"ability": picker, "score": value, "line": row}
+	ability_rows.append(held)
 	picker.connect("item_selected", self, "_on_field_changed")
-	remove.connect("pressed", self, "_on_remove_capability", [held])
+	remove.connect("pressed", self, "_on_remove_ability", [held])
 	if not populating:
 		_on_field_changed()
 
 
-# The capability a row states, or "" where the author has not picked one: the row
+# The ability a row states, or "" where the author has not picked one: the row
 # is there and the menu is not answered, which is a row to write nothing for.
-func _select_capability(option: OptionButton, cap: String) -> void:
-	if cap == "":
+func _select_ability(option: OptionButton, ability: String) -> void:
+	if ability == "":
 		option.select(0)
 		return
 	for i in range(option.get_item_count()):
-		if option.get_item_text(i) == cap:
+		if option.get_item_text(i) == ability:
 			option.select(i)
 			return
-	option.add_item(cap)
+	option.add_item(ability)
 	option.select(option.get_item_count() - 1)
 
 
-func _cap_of_row(row: Dictionary) -> String:
-	var option = row["cap"]
+func _ability_of_row(row: Dictionary) -> String:
+	var option = row["ability"]
 	var at = option.get_selected()
 	return "" if at <= 0 else option.get_item_text(at)
 
@@ -808,7 +808,7 @@ func _clear_fight() -> void:
 	for row in fight_box.get_children():
 		fight_box.remove_child(row)
 		row.free()
-	cap_rows = []
+	ability_rows = []
 	hit_points_box = null
 	gives_up_edit = null
 
@@ -825,12 +825,12 @@ func _on_fight_pressed() -> void:
 	_on_field_changed()
 
 
-func _on_add_capability() -> void:
-	_add_cap_row("", SCORE_LOW)
+func _on_add_ability() -> void:
+	_add_ability_row("", SCORE_LOW)
 
 
-func _on_remove_capability(row: Dictionary) -> void:
-	cap_rows.erase(row)
+func _on_remove_ability(row: Dictionary) -> void:
+	ability_rows.erase(row)
 	fight_box.remove_child(row["line"])
 	row["line"].free()
 	_on_field_changed()
@@ -900,9 +900,9 @@ func _write_description(definition: Dictionary, overrides: Array) -> void:
 #	draws are the form's: a giving-up box left blank writes no `yields_at` at all,
 #	rather than letting the number the file had stand as a key nothing draws. A
 #	block the form does not draw is no `fight` key at all, which is the field the
-#	game reads as a person the demo opponent stands in for. A capability row the
+#	game reads as a person the demo opponent stands in for. An ability row the
 #	author has not picked from is left out, the way the condition field leaves out a
-#	test with no flag; a block with no capability in it, or with one named twice, is
+#	test with no flag; a block with no ability in it, or with one named twice, is
 #	refused rather than written, because a fight is read from those numbers and
 #	`_validate_fight` wants at least one of them.
 func _write_fight(definition: Dictionary, errors: Array) -> void:
@@ -911,17 +911,17 @@ func _write_fight(definition: Dictionary, errors: Array) -> void:
 		return
 	var caps = {}
 	var named = {}
-	for row in cap_rows:
-		var cap = _cap_of_row(row)
+	for row in ability_rows:
+		var cap = _ability_of_row(row)
 		if cap == "":
 			continue
 		if named.has(cap):
-			errors.append("two capability rows use %s" % cap)
+			errors.append("two ability rows use %s" % cap)
 			continue
 		named[cap] = true
 		caps[cap] = int(row["score"].value)
 	if caps.empty():
-		errors.append("a fight needs at least one capability")
+		errors.append("a fight needs at least one ability")
 	var fight = {"caps": caps, "hp": int(hit_points_box.value)}
 	var typed = str(gives_up_edit.text).strip_edges()
 	if typed != "":

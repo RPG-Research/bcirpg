@@ -519,10 +519,11 @@ it, `{default, overrides[]}` with the file's overrides kept, and erased when the
 and the record states no overrides: the default is the words for a reader who named no genre, so a
 record with none is a record with no description rather than one with an empty one. A person's
 `fight` is a `Fight` section, drawn only where the module states one: `Add fight` presses a block
-into being, `Remove` takes it out, `Hit points` and `Gives up at` are numbers, and the capability
-rows are the ones the record states, in the order it states them, with `Add capability` picking from
-the play's own thirteen ids (`middleware/capabilities/GameCapabilities.gd`, which spells them once).
-A capability the file does not name is not invented, because a score of 0 and a score the module
+into being, `Remove` takes it out, `Hit points` and `Gives up at` are numbers, and the ability
+rows are the ones the record states, in the order it states them, with `Add ability` picking from
+the play's own thirteen ids — its fourteen abilities less Appearance, which a conflict never
+reads (`middleware/capabilities/GameCapabilities.gd`, which spells them once). An ability the
+file does not name is not invented, because a score of 0 and a score the module
 never wrote are two different things, and a module that says nothing about a person is one the game's
 own opponent stands in for. `as_written` stays undrawn — the source's own numbers, kept for a reader
 comparing the two files rather than for an author to set — and a `Gives up at` box left empty writes

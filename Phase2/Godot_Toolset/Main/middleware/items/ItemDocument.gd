@@ -456,7 +456,7 @@ func _validate_creatures(doc: Dictionary, strict: bool) -> Array:
 #Params: a creature definition, and the path to report it at
 #Returns: messages for every fault in its `fight` block
 #Notes: gamePlay/ModuleDocument.gd's _validate_fight, rule for rule and message
-#	for message: the capability scores a conflict reads off them, the hit points
+#	for message: the ability scores a conflict reads off them, the hit points
 #	taken off them, and the point at which they give up. A definition with no
 #	`fight` block is no fault - a module need not say what anyone is worth, and
 #	then the demo opponent stands in for them - and `as_written` is read here no

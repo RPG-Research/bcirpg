@@ -287,7 +287,7 @@ func _write_message(description: Dictionary, key: String, field: LineEdit,
 
 #FUNCTION: What the use moves, written back (internal)
 #Params: the use being recorded
-#Notes: The capabilities are typed as a list of names, comma-separated, because
+#Notes: The abilities are typed as a list of names, comma-separated, because
 #	the record's is a list even where it holds one. The amount and the duration are
 #	levels, so both halves of each are drawn: the notation the author wrote and the
 #	number the game reads. A backend is left null while nothing is entered, the way

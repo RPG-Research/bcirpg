@@ -298,7 +298,8 @@ from the space's own occupants and the definitions they name (`ScriptsAndState.m
 person the module means a player to fight carries the numbers the fight is fought with.
 
 **What a person is worth in a fight.** A definition a module means a player to fight carries
-`fight`: `caps`, the percentile capability scores a conflict reads off them; `hp`, the play's hit
+`fight`: `caps` — the module's own word for the block, kept as every module writes it — the
+percentile ability scores a conflict reads off them; `hp`, the play's hit
 points for them, which is what a fight takes off them; and `yields_at`, the hit points at or below
 which they give up rather than be beaten to none, absent (or 0) where they fight until they have
 none. Every number in it is the play's own — the scores restated from the source's abilities, and
@@ -315,7 +316,7 @@ the section's list and its one Save, and a person's own fields — the tag, the 
 description, the conversation, the genre overrides and what the person is worth in a fight — are
 set only in the window opened on that person (`screens/creature_editor`). The window draws the
 fight exactly as far as the record states one: `Add fight` presses a block into being where the
-module says nothing about a person, `Remove` takes it out, a capability the file does not name is
+module says nothing about a person, `Remove` takes it out, an ability the file does not name is
 not invented — a score of 0 and a score never written are two different things — and a `Gives up
 at` left empty writes no `yields_at` at all rather than a 0, which is the same thing to the game
 and a different thing in the file. `as_written` is not drawn: it is the source's own numbers, kept
