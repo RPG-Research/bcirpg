@@ -297,7 +297,9 @@ items already picked up, which is usually the behaviour you want: a blueprint fi
 an existing save file silently. It is also what lets a thing be carried from one module into
 another, and what lets a thing be written at all for a module that has never heard of it: a
 snapshot with no definition under it *is* the definition, which is how a character can own a thing
-no module holds. A snapshot in the older words-alone form —
+no module holds (authored in the character editor's Items section, `CharacterSchema.md`, and read
+back by the same rule — a copy is not a reference, so nothing is reconciled). A snapshot in the
+older words-alone form —
 `{name: "a lantern"}` — is read as the texts a definition states
 (`ModuleDocument.kept_as_definition`).
 
@@ -934,12 +936,20 @@ From the current MVP (`Phase2/MVP/Game/bcirpg_game_mvp_2024_0831A`):
   a play borrows it (`CharacterSchema.md`), so "export the updated character" is, for now, the
   save (#126's second half).
 
+- **The character editor authors one.** A character's own things are written where the character
+  is: `Screens/CharacterEditor`'s **Items** section holds one `UserInterface/ItemPanel` per thing,
+  filled from a carried record and read back as one, drawing the item schema's own fields — the
+  name and description with a row per genre, the four aspects the game reads, the uses — and
+  holding what it does not draw exactly as the record had it (q26's merge, one form over). So the
+  schema has two authors and one shape, and nothing has to be kept in step by hand: a character's
+  thing is the copy it holds, and modgod goes on editing definitions where they live. Tests:
+  `test_scripts/character_editor_test.gd`.
+
 What is still missing:
 
-- **Nothing authors a character's own items.** The game reads a kit written into a character
-  document; the character editor has no panel for one yet, and no play writes the changed
-  character back into its file, so a thing picked up in a game lives in that save until the
-  write-back lands (`CharacterSchema.md`).
+- **No play writes the character back.** A thing picked up in a game lives in that save until the
+  write-back lands, so the file a play borrowed is not the file the next play begins from
+  (`CharacterSchema.md`).
 
 - **No module action removes one.** `GiveThing` grants one — a space's arrival hands the play a
   thing definition the module holds (`ScriptsAndState.md` §11), which is how a converted module

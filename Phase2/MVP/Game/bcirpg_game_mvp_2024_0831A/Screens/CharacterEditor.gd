@@ -36,6 +36,8 @@ const MENU_SCENE = "res://Screens/MenuScreen.tscn"
 
 const Perc_Cap = preload("res://UserInterface/Capacity.tscn")
 const Cap_New_Button = preload("res://UserInterface/Option.tscn")
+const Perc_Item = preload("res://UserInterface/ItemPanel.tscn")
+const Item_New_Button = preload("res://UserInterface/Option.tscn")
 const CharacterDocument = preload("res://gamePlay/CharacterDocument.gd")
 
 #GSP is to hold instantiated GSP_Layer; needed for calling necessary conversion functionality
@@ -60,6 +62,9 @@ var editor_system = ""
 
 #The "Add New Capacity" button, so a capacity made later lands where it belongs
 var add_cap_button = null
+
+#The "Add New Item" button, so a thing made later lands where it belongs
+var add_item_button = null
 
 #Browser builds write the sheet through this file to hand it over as a download,
 #	and read an opened document through it, since the browser's dialog hands back
@@ -178,6 +183,10 @@ func _select_system(system: String) -> void:
 func _on_SystemOption_item_selected(index: int) -> void:
 	var picker = $Header/SystemRow/SystemOption
 	_select_system(str(picker.get_item_metadata(index)))
+	#What the character carries is no system's value - a sword is a sword in any
+	#	notation - so it is read off the panels before the sheet is built again,
+	#	and the things come back as they were while the rows do not.
+	_read_items_into_character()
 	character.player_capabilities.clear()
 	_clear_char_sheet()
 	_populate_output_character_format()
@@ -244,6 +253,16 @@ func _populate_output_character_format():
 		for label in _system_labels():
 			_add_ability_row(str(label), _blank_value())
 	_add_capability_button()
+	#What the character carries, under the sheet and in the same column: one panel
+	#	per thing, and the button that makes another. A thing a character carries
+	#	is theirs and may be no module's at all
+	#	(Documentation/CharacterSchema.md, the inventory), so it is authored where
+	#	the character is.
+	_add_items_heading()
+	for record in character.inventory:
+		if typeof(record) == TYPE_DICTIONARY:
+			_add_item_panel(record)
+	_add_item_button()
 	_wire_row_focus()
 
 
@@ -645,6 +664,7 @@ func _clear_char_sheet() -> void:
 		$ScrollContainer/VBoxContainer.remove_child(n)
 		n.queue_free()
 	add_cap_button = null
+	add_item_button = null
 
 #FUNCTION: Open the character file the player chose
 #Params: the file's path
@@ -717,8 +737,10 @@ func _save_character_document() -> void:
 #	and they are what the conversion reads. So the roll hands back what it dealt,
 #	and a sheet that is the character's own is read with the pools it carries (see
 #	_pools_on_character) rather than with none.
-#	The character's inventory is not touched: the sheet is the sheet. A character
-#	opened from a document keeps what it carries through a save of it.
+#	A thing the character carries is read here too, off the panel that holds it
+#	(_read_items_into_character): the sheet is the sheet, and what the character
+#	carries is the panel beside it. Together they are the whole character, which
+#	is why a document read in comes back with both (CharacterDocument.document).
 func _read_sheet_into_character(pools: Dictionary = {}) -> void:
 	character.clear_character()
 	character.system = editor_system
@@ -732,18 +754,23 @@ func _read_sheet_into_character(pools: Dictionary = {}) -> void:
 
 	var rows = $ScrollContainer/VBoxContainer.get_children()
 	for child_box in rows:
+		if child_box.has_method("read_entry"):
+			#A thing the character carries: read with the other things, below
+			continue
 		if child_box.get_class() == "PanelContainer":
 			character.player_capabilities.append(_read_capacity(child_box))
 			continue
 		#A row is read by what it is, not by the words it shows: its label carries
 		#	the id and its value box holds the value. Anything else in the sheet --
-		#	the button that adds a capacity -- is neither and is passed over.
+		#	the button that adds a capacity, the heading over the items -- is
+		#	neither and is passed over.
 		var row_value = child_box.get_node_or_null("Row_Value")
 		var key = _row_key_of(child_box)
 		if row_value == null || key == "":
 			continue
 		_read_row(key, str(row_value.text), is_percentile, char_labels, char_values_A,
 			char_values_B, char_values_C, pools)
+	_read_items_into_character()
 
 	if is_percentile:
 		#Derived values must be calculated before they are copied to output:
@@ -1017,6 +1044,37 @@ func _on_new_cap_pressed(NA: String) -> void:
 	#A new panel brings new controls into the sheet, so the focus chain is remade
 	_wire_row_focus()
 
+
+#FUNCTION helper rem item pressed
+#Params: the item panel whose Remove button was pressed
+#Returns: Nothing; all work done in function
+#Notes: The thing the panel holds goes with it, so a character who carries three
+#	things carries two once one of them is removed - and they are read off the
+#	panels at Save, so what is removed here is not written.
+func _on_rem_item_pressed(item_par: Node) -> void:
+	$ScrollContainer/VBoxContainer.remove_child(item_par)
+	item_par.queue_free()
+	#The controls around it point at each other, and one of them has just gone
+	_wire_row_focus()
+
+
+#FUNCTION helper add item pressed
+#Params: NA, as the button that makes a capacity (see _on_new_cap_pressed)
+#Returns: Nothing; all work done in function
+#Notes: A new thing is a blank one: no name, no aspect and no use, because a
+#	thing the author has to fill in is a thing they get to say. It is read by
+#	the name it is given once it has one, which is why the row saying its id
+#	waits for the name to be typed (ItemPanel.definition_id).
+func _on_new_item_pressed(NA: String) -> void:
+	_add_item_panel({"id": "", "definition_id": "", "snapshot": {}})
+	#Items are made where the button that makes them is
+	if add_item_button != null:
+		$ScrollContainer/VBoxContainer.move_child(_item_panels().back(),
+			add_item_button.get_index())
+	#A new panel brings new controls into the sheet, so the focus chain is remade
+	_wire_row_focus()
+
+
 func _add_capability_button() -> void:
 	#Add a button to add new capacities at the bottom:
 	var add_cap_but = Cap_New_Button.instance()
@@ -1030,6 +1088,105 @@ func _add_capability_button() -> void:
 	$ScrollContainer/VBoxContainer.add_child(add_cap_but)
 	add_cap_but.connect("option_pressed", self, "_on_new_cap_pressed")
 	add_cap_button = add_cap_but
+
+
+#FUNCTION: Head the section of the sheet that holds what the character carries
+#Params: None
+#Returns: Nothing; a line of words, and nothing else: it is no row of the sheet
+#	and no thing, so reading the screen passes over it
+#Notes: What a character starts a game carrying is a thing a player asked for and
+#	the sheet does not say: a name and a score are who the character is, and a
+#	sword is what they have.
+func _add_items_heading() -> void:
+	var heading = Label.new()
+	heading.name = "ItemsLabel"
+	heading.text = "Items - what this character starts a game carrying"
+	$ScrollContainer/VBoxContainer.add_child(heading)
+
+
+#FUNCTION: Add the button that makes a new thing
+#Params: None
+#Returns: Nothing; all work done in function
+#Notes: Built the way the button that adds a capacity is (see _add_capability_button
+#	for why these rows are Options and why the words are set rather than typed).
+func _add_item_button() -> void:
+	var add_item_but = Item_New_Button.instance()
+	add_item_but.set_words("Add New Item")
+	add_item_but.destinationLabel = "NA"
+	$ScrollContainer/VBoxContainer.add_child(add_item_but)
+	add_item_but.connect("option_pressed", self, "_on_new_item_pressed")
+	add_item_button = add_item_but
+
+
+#FUNCTION: Add one item panel, filled in
+#Params: the record the character carries it as
+#Returns: Nothing; all work done in function
+#Notes: The same panel "Add New Item" makes, so what a character opened from a
+#	document carries comes back the way it went in.
+func _add_item_panel(record: Dictionary) -> void:
+	var panel = Perc_Item.instance()
+	$ScrollContainer/VBoxContainer.add_child(panel)
+	panel.set_entry(record)
+	panel.connect("rows_changed", self, "_wire_row_focus")
+	_wire_item(panel)
+
+
+#FUNCTION: Connect a thing's Remove button to this screen
+#Params: the item panel
+#Returns: Nothing; all work done in function
+#Notes: The capacity panel's own wiring, one panel over (_wire_capacity): the
+#	button hands back the panel it belongs to, so the screen is told which thing
+#	to take off rather than having to find it.
+func _wire_item(panel) -> void:
+	var remove_button = panel.get_node("MarginContainer/Rows/Head/But_RemItem")
+	remove_button.item_setting = panel
+	remove_button.connect("rem_item_pressed", self, "_on_rem_item_pressed")
+
+
+#FUNCTION: Read what the character carries off the panels
+#Params: None
+#Returns: Nothing; the character's inventory becomes what the panels show
+#Notes: An instance's id is unique where a definition's need not be, and two
+#	things of one kind are read by one id - so an id already taken is moved on a
+#	number (a_sword, a_sword_2), which is the same rule the game's own ids came
+#	from. The definition is the thing itself here (ItemPanel.read_entry): a
+#	character's own item is a definition and no module's.
+func _read_items_into_character() -> void:
+	character.inventory = []
+	var taken = {}
+	for panel in _item_panels():
+		var record = panel.read_entry()
+		var id = _free_id(str(record.get("id", "")), taken)
+		taken[id] = true
+		record["id"] = id
+		character.inventory.append(record)
+
+
+#FUNCTION: Every panel holding a thing the character carries
+#Params: None
+#Returns: the panels, in the order they are shown
+#Notes: An item panel is asked for by what it is - it reads a record back - and
+#	not by what it is made of: the capacity panel beside it is a PanelContainer
+#	too, and the one that holds a thing is the one that answers for it.
+func _item_panels() -> Array:
+	var panels = []
+	for child in $ScrollContainer/VBoxContainer.get_children():
+		if child.has_method("read_entry"):
+			panels.append(child)
+	return panels
+
+
+#FUNCTION: An id nothing on this screen has taken
+#Params: the id asked for, and {id: true} for the ones already taken
+#Returns: the id, or that id with a number after it
+func _free_id(base: String, taken: Dictionary) -> String:
+	var root = base if base != "" else "item"
+	var id = root
+	var count = 2
+	while taken.has(id):
+		id = root + "_" + str(count)
+		count = count + 1
+	return id
 
 
 #FUNCTION: Give the screen's controls one focus order

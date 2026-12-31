@@ -1,0 +1,54 @@
+[gd_scene load_steps=3 format=2]
+
+[ext_resource path="res://UserInterface/ItemPanel.gd" type="Script" id=1]
+[ext_resource path="res://UserInterface/But_RemItem.gd" type="Script" id=2]
+
+[node name="ItemPanel" type="PanelContainer"]
+rect_min_size = Vector2( 320, 200 )
+script = ExtResource( 1 )
+
+[node name="MarginContainer" type="MarginContainer" parent="."]
+margin_left = 7.0
+margin_top = 7.0
+margin_right = 7.0
+margin_bottom = 7.0
+
+[node name="Rows" type="VBoxContainer" parent="MarginContainer"]
+custom_constants/separation = 6
+
+[node name="Head" type="HBoxContainer" parent="MarginContainer/Rows"]
+custom_constants/separation = 12
+
+[node name="But_RemItem" type="Button" parent="MarginContainer/Rows/Head"]
+text = "Remove Item"
+script = ExtResource( 2 )
+
+[node name="ItemKey" type="Label" parent="MarginContainer/Rows/Head"]
+size_flags_vertical = 4
+
+[node name="Columns" type="HBoxContainer" parent="MarginContainer/Rows"]
+custom_constants/separation = 16
+
+[node name="Definition" type="VBoxContainer" parent="MarginContainer/Rows/Columns"]
+size_flags_horizontal = 3
+custom_constants/separation = 4
+
+[node name="Carried" type="VBoxContainer" parent="MarginContainer/Rows/Columns"]
+size_flags_horizontal = 3
+custom_constants/separation = 4
+
+[node name="UsesHeader" type="HBoxContainer" parent="MarginContainer/Rows"]
+custom_constants/separation = 12
+
+[node name="UsesLabel" type="Label" parent="MarginContainer/Rows/UsesHeader"]
+text = "Uses"
+size_flags_vertical = 4
+
+[node name="But_AddUse" type="Button" parent="MarginContainer/Rows/UsesHeader"]
+text = "Add Use"
+
+[node name="UsesRows" type="VBoxContainer" parent="MarginContainer/Rows"]
+custom_constants/separation = 8
+
+[connection signal="button_up" from="MarginContainer/Rows/Head/But_RemItem" to="MarginContainer/Rows/Head/But_RemItem" method="_on_But_RemItem_button_up"]
+[connection signal="pressed" from="MarginContainer/Rows/UsesHeader/But_AddUse" to="." method="_on_But_AddUse_pressed"]

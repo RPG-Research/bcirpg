@@ -11,10 +11,11 @@ game is playing. What a character carries is played with: since #126 the items i
 offered beside what a module places, named and described and used as the things they are, and
 worth what they are worth in a fight while worn — and a thing the character wrote for themselves,
 which no module ever held, is read as the thing it is wherever it is carried, because a carried
-thing is read by the copy it took with it (the Inventory bullet below). The editor does not author
-that list yet: a starting kit is written into the document by hand until the panel that authors
-one lands. Nothing in play writes the document back either — what a play does to what a character
-carries is the save's until the write-back below lands.
+thing is read by the copy it took with it (the Inventory bullet below). The editor authors that
+list too, in an **Items** section of its own: one panel per thing, whose fields are the item
+schema's, so a starting kit — armour, a weapon, a potion — is made on the screen and needs no
+module to come from (`UserInterface/ItemPanel`). Nothing in play writes the document back either —
+what a play does to what a character carries is the save's until the write-back below lands.
 
 **Related:** #111 (the two character screens this merges), #120/#125/#126 (item definitions,
 placement and inventory), #127 (`SaveSchema.md`), #121 (the system id, renamed to `OPEND6`
@@ -188,6 +189,12 @@ mechanics that do change a character land in this shape rather than inventing on
   exactly what §4 registers and the game reads; a snapshot in the older words-alone form —
   `{name: "a lantern"}` — is read rather than refused (`ModuleDocument.kept_as_definition`), since
   it is what a save already on disk carries.
+  An entry is written as the editor's panel reads it, and a panel is filled from a record rather
+  than being a form of its own: what a thing states beyond the fields that panel draws — a
+  `scripts` aspect, a pool's `recharge`, an `economy`, a genre the library does not list — is kept
+  as the record had it, and a field the panel found nothing in comes out of the record rather than
+  being written empty. A record the panel had nothing of its own to write — a thing whose
+  definition is still the module's — is written with no `snapshot` key at all.
 - **The template's own fields.** `output_labels`, `output_scores_A`/`B`,
   `output_extras`, `output_A_label`, `is_output_B` and `source_backend_capabilities` are the
   template's presentation state, carried so a converted sheet can be rendered again without
@@ -371,8 +378,30 @@ and the sheet beside it:
   than read as something it is not. **Save** writes the document, and **Export CSV** writes the
   sheet in its notation for another table, which nothing here reads back. A document that was
   opened is what play begins from when the new game screen starts it. What a character carries is
-  not the sheet's: a document's `inventory` comes in with it and goes out with the next save of it,
-  because the sheet is the sheet.
+  not the sheet's, and is authored beside it rather than in it: the **Items** section under the
+  sheet — a heading, one panel per thing, and an **Add New Item** row built the way **Add New
+  Capacity** is — is read with the sheet as one character, so a document's `inventory` comes in
+  with it and goes out with the next save of it. The sheet is the sheet, and what the character
+  carries is the panel beside it.
+- **One thing's panel** (`UserInterface/ItemPanel`) is the character's half of the item schema: it
+  is filled from a carried record and read back as one, so what it holds is what is written. The
+  definition is drawn on the left of the form — a name and a description, each with a row per genre
+  the library lists, and the four aspects the game reads (`equip` with its slot and defence,
+  `weapon` with its damage modifier, `container` slots, `charges` max) — and how the character
+  carries it on the right (worn now, charges left, how many). The uses are rows of their own, one
+  per thing a thing may be asked to do. An aspect is a switch and the fields under it, because an
+  aspect's presence is a fact of its own — a weapon with no attack modifier is still a weapon — and
+  a switch that is off is shown faint rather than left looking live, since a number typed beside it
+  would otherwise be dropped without a word. What the panel does not draw it does not touch: a
+  `scripts` aspect, a pool's `recharge` and `reload`, an `economy`, an unknown key and a genre the
+  library does not list are kept exactly as the record had them (the toolset's own merge rule,
+  `ItemSchemas.md` q26). A thing is read by its `definition_id` where it has one — a thing picked
+  up in play keeps the id its module gave it however the author renames it — and only a thing made
+  here, with no id yet, is read by its name made safe (`CharacterDocument.default_id`, and `item`
+  where there is no name at all). Two things of one kind are two instances, so the screen moves a
+  repeated instance id on a number (`a_sword_2`) as it reads the panels, and the panel's own
+  **Remove Item** button is what takes a thing out of the document: what is read at Save is what
+  the panels show, and a thing with no panel is not written.
 - the screen is shown in the **player's theme**, at the player's text size, the way every screen is:
   `GlobalSaveInstance.apply_display` puts the chosen theme on each `Control` as it enters the tree,
   and the scene carries the game's Dark theme as its own, so a run that shows this screen with no
@@ -399,10 +428,12 @@ and the sheet beside it:
 
 ## Not here yet
 
-- The editor authoring a kit: the panel that writes `inventory`, so a starting kit is made on a
-  screen rather than typed into the file. The schema above is what it writes.
 - Handing the character back after a play (the write-back above), which is what carries a thing
   picked up in one game into the next.
+- One thing shared between the two editors — an item copied out of a module into a character and
+  kept in step afterwards. Nothing reconciles, by construction: the thing a character owns is the
+  copy it holds, so editing the module's definition afterwards changes the module and not what the
+  character carries, and neither editor has to know the other exists.
 - Currency, if it is not an item (`ItemSchemas.md` §11).
 - A character's things that they own and do not carry: what a character holds is what they have,
   so a catalogue of things left behind is a section of its own and not this one.

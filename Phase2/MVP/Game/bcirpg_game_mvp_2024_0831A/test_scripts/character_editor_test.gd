@@ -396,6 +396,171 @@ func _run() -> void:
 		int(inventory[0].get("charges_current")) == 2,
 		"the character's inventory comes with the character it was opened from")
 
+	#A thing the character carries is authored where the character is. What a
+	#	panel holds is a definition of its own, written in the shape a module's
+	#	items are written in and checked by the module's own validator
+	#	(ItemSchemas.md §4), so a character can carry a thing no module ever held
+	#	and the two editors make one kind of thing (CharacterSchema.md, the
+	#	inventory).
+	yield(_new_character(), "completed")
+	_check(_item_panels().empty(),
+		"a character the screen made carries nothing, so no thing's panel is shown")
+	_check(editor.add_item_button != null and
+		editor.add_item_button.words() == "Add New Item" and
+		editor.add_item_button.text == "",
+		"the row that adds a thing says its words on its own label, not on the button")
+	editor._on_new_item_pressed("NA")
+	var things = _item_panels()
+	_check(things.size() == 1 and things.back().get_index() < editor.add_item_button.get_index(),
+		"Add New Item makes one panel, and a new thing is made where the button that makes it is")
+	#A thing with no id yet is read by the name it is given, made safe the way a
+	#	character's id is made from theirs, and the row beside the Remove button
+	#	says which id it is read by as the name is typed.
+	var thing = things.back()
+	_boxed(thing, "ItemName").text = "Sun Blade"
+	_boxed(thing, "ItemName").emit_signal("text_changed", "Sun Blade")
+	_check(_panel_key(thing) == "read as sun_blade",
+		"a thing with no id yet is read by the name it is given, made safe the way a character is")
+	#The fields the game reads: an aspect is a switch and the numbers under it,
+	#	because an aspect's presence is a fact of its own -- a weapon with no
+	#	attack modifier is still a weapon -- and a switch that is off is shown
+	#	faint rather than left looking live.
+	_boxed(thing, "EquipSlot").text = "hand"
+	_boxed(thing, "Defense").text = "3"
+	_boxed(thing, "DamageMod").text = "2"
+	_boxed(thing, "Quantity").text = "2"
+	_boxed(thing, "ChargesLeft").text = "1"
+	_boxed(thing, "EquipBox").pressed = true
+	_boxed(thing, "WeaponBox").pressed = true
+	_boxed(thing, "EquippedBox").pressed = true
+	_check(_boxed(thing, "Defense").get_parent().modulate.a == 1.0 and
+		_boxed(thing, "Slots").get_parent().modulate.a < 1.0,
+		"the field of an aspect the thing has is live, and one it has not is faint")
+	#A thing may be asked several things, so a use is a row of its own
+	thing._on_But_AddUse_pressed()
+	var use_rows = thing.uses_rows.get_children()
+	_check(use_rows.size() == 1, "the panel makes a row for a use")
+	var use_row = use_rows.back()
+	_boxed(use_row, "UseId").text = "drink"
+	_boxed(use_row, "Success").text = "The light goes down your throat."
+	_boxed(use_row, "Stats").text = "health"
+	_boxed(use_row, "Amount").text = "6"
+	_boxed(use_row, "Consumes").select(2)
+	_boxed(use_row, "ConsumesCharges").text = "1"
+	#Save writes the character, and what the document carries is what the panels
+	#	show: the thing the author made, on its own, with no module behind it.
+	editor._on_Save_Button_pressed()
+	var carried_path = CharacterDocument.file_path(SHEET_DIR,
+		CharacterDocument.default_id(_value_for("NAME")))
+	var carried = CharacterDocument.load_path(carried_path)
+	_check(carried.ok, "a character carrying a thing of their own is saved")
+	var kept_items = carried.doc.get("inventory")
+	var kept_thing = {}
+	if typeof(kept_items) == TYPE_ARRAY and kept_items.size() == 1:
+		kept_thing = kept_items[0]
+	_check(typeof(kept_items) == TYPE_ARRAY and kept_items.size() == 1 and
+		str(kept_thing.get("id", "")) == "sun_blade" and
+		str(kept_thing.get("definition_id", "")) == "sun_blade" and
+		not kept_thing.has("source_module"),
+		"and the thing comes out read by the id its name makes, naming no module of its own")
+	_check(_under(kept_thing, ["snapshot", "name", "default"]) == "Sun Blade",
+		"with the name the form was given")
+	_check(_under(kept_thing, ["snapshot", "aspects", "equip", "slot"]) == "hand" and
+		int(_under(kept_thing, ["snapshot", "aspects", "equip", "defense", "backend"])) == 3 and
+		kept_thing.has("snapshot") and
+		typeof(kept_thing["snapshot"].get("aspects")) == TYPE_DICTIONARY and
+		kept_thing["snapshot"]["aspects"].has("weapon") and
+		int(_under(kept_thing, ["snapshot", "aspects", "weapon", "damage_modifier"])) == 2,
+		"and the aspects the game reads, each as the form said it")
+	_check(int(kept_thing.get("quantity", 0)) == 2 and kept_thing.get("equipped") == true and
+		int(kept_thing.get("charges_current", 0)) == 1,
+		"and how the character carries it: how many, worn, and what is left in it")
+	var written_uses = _under_at(kept_thing, ["snapshot", "uses"])
+	var kept_use = {}
+	if typeof(written_uses) == TYPE_ARRAY and written_uses.size() == 1:
+		kept_use = written_uses[0]
+	_check(typeof(written_uses) == TYPE_ARRAY and written_uses.size() == 1 and
+		str(kept_use.get("id", "")) == "drink" and
+		PoolStringArray(kept_use.get("effect", {}).get("stats", [])).join(",") == "health" and
+		int(_under(kept_use, ["effect", "amount", "backend"])) == 6 and
+		int(_under(kept_use, ["consumes", "charges"])) == 1,
+		"with its use: the verb, what it changes, by how much, and what of it the use spends")
+	#The screen is the other half of the document: opening what it wrote shows the
+	#	thing again, and writing that again writes the same thing.
+	yield(_new_character(), "completed")
+	editor._on_FileDialog_file_selected(carried_path)
+	things = _item_panels()
+	_check(things.size() == 1, "opening the document back shows the thing again")
+	thing = things.back() if things.size() == 1 else null
+	if thing != null:
+		_check(_boxed(thing, "ItemName").text == "Sun Blade" and
+			_boxed(thing, "EquipSlot").text == "hand" and
+			_boxed(thing, "Defense").text == "3" and
+			_boxed(thing, "EquipBox").pressed and _boxed(thing, "WeaponBox").pressed and
+			_boxed(thing, "DamageMod").text == "2" and
+			int(_boxed(thing, "Quantity").text) == 2 and
+			int(_boxed(thing, "ChargesLeft").text) == 1 and
+			_boxed(thing, "EquippedBox").pressed,
+			"with what the thing is, and how the character carries it")
+		_check(thing.uses_rows.get_child_count() == 1 and
+			_boxed(thing, "UseId").text == "drink" and
+			_boxed(thing, "Success").text == "The light goes down your throat." and
+			_boxed(thing, "Stats").text == "health" and
+			_boxed(thing, "Amount").text == "6" and
+			_boxed(thing, "Consumes").get_selected() == 2 and
+			_boxed(thing, "ConsumesCharges").text == "1",
+			"and its use, as it was written")
+		_check(_panel_key(thing) == "read as sun_blade",
+			"and the row beside it says it is read by the id it had, not by a new one")
+	editor._on_Save_Button_pressed()
+	var again = CharacterDocument.load_path(carried_path)
+	_check(again.ok and JSON.print(again.doc.get("inventory")) == JSON.print(kept_items),
+		"and saving what was opened writes the same thing, so a round trip changes nothing")
+
+	#A thing the character picked up in play is read by the id its module gave it,
+	#	and the panel keeps that: the id is what a use asks after, and only a thing
+	#	the author made here is read by its name. A record with no copy of its own
+	#	is a thing the module still holds, so nothing is written for it.
+	yield(_new_character(), "completed")
+	editor._on_FileDialog_file_selected(SHEET_DIR + "/foreigner.json")
+	things = _item_panels()
+	_check(things.size() == 1 and
+		_panel_key(things.back()) == "read as one_ring" and
+		str(things.back().read_entry().get("definition_id", "")) == "one_ring" and
+		str(things.back().read_entry().get("source_module", "")) == "Module_Demo_003_Loc",
+		"a thing carried in from a module keeps the id its module gave it, and its module")
+	_check(not things.back().read_entry().has("snapshot"),
+		"and a thing the panel found nothing of its own to write writes no copy of itself")
+	#What the character carries is no system's value, so it comes through a change
+	#	of system as it was: the sheet is rebuilt and the things are not.
+	_select_system("BFRPG")
+	things = _item_panels()
+	_check(things.size() == 1 and _panel_key(things.back()) == "read as one_ring" and
+		int(_boxed(things.back(), "ChargesLeft").text) == 2,
+		"and a thing comes through a change of system as it was, while the sheet does not")
+
+	#A thing removed is a thing not written: what is read at Save is what the panels
+	#	show, and there is no panel any more.
+	yield(_new_character(), "completed")
+	editor._on_new_item_pressed("NA")
+	_check(_item_panels().size() == 1, "a new thing is on the screen to be removed again")
+	#The button hands back the panel it belongs to, which is how the screen knows
+	#	which thing to take off (CharacterEditor._wire_item).
+	_item_panels().back().get_node("MarginContainer/Rows/Head/But_RemItem") \
+		.emit_signal("button_up")
+	_check(_item_panels().empty(), "Remove Item takes its panel off the screen")
+	editor._on_Save_Button_pressed()
+	var emptied = CharacterDocument.load_path(CharacterDocument.file_path(SHEET_DIR,
+		CharacterDocument.default_id(_value_for("NAME"))))
+	_check(emptied.ok and emptied.doc.get("inventory") == [],
+		"and a thing taken off the screen is not written")
+	#The screen is played with two keys, so the thing's own controls have to be in
+	#	the chain Tab walks and not only in front of a mouse.
+	editor._on_new_item_pressed("NA")
+	_item_panels().back()._on_But_AddUse_pressed()
+	_check(_tab_walks_the_screen(),
+		"Tab still reaches every control of the screen with a thing's own on it")
+
 	#A system whose rule is a handful of dice: six abilities off three d6, and
 	#	nothing else on its sheet to generate. Dice cannot be seeded from outside
 	#	the roller, so what is checked is the range the library's rule promises.
@@ -905,13 +1070,56 @@ func _tab_walks_the_screen() -> bool:
 
 
 #The first capacity panel whose name matches, upper case; "" matches a new one.
+#	A capacity panel is asked for by the name it carries: the panel that holds a
+#	thing the character carries is a PanelContainer too, and is not one of these
+#	(_item_panels).
 func _panel_named(cap_name: String):
 	for child in _sheet():
+		if child.has_method("read_entry"):
+			continue
 		if child.get_class() == "PanelContainer":
 			var named = child.get_node("MarginContainer/Rows/CapName").text
 			if named.to_upper() == cap_name:
 				return child
 	return null
+
+
+#Every panel holding a thing the character carries, in the order the screen shows
+#	them: the one thing a panel answers for is the record it reads back.
+func _item_panels() -> Array:
+	var out = []
+	for child in _sheet():
+		if child.has_method("read_entry"):
+			out.append(child)
+	return out
+
+
+#A box of a panel, or of one of its use rows, by the name the panel reads it by
+func _boxed(panel, box_name: String):
+	return panel.find_node(box_name, true, false)
+
+
+#What the row beside a thing's Remove button says: which id it is read by
+func _panel_key(panel) -> String:
+	return str(panel.get_node("MarginContainer/Rows/Head/ItemKey").text)
+
+
+#The value a document holds under a path, or null where the way there is not
+#	walked: a document read off disk is a dictionary of dictionaries, and a check
+#	on one of them is worth more than a check on the whole.
+func _under_at(record: Dictionary, path: Array):
+	var here = record
+	for step in path:
+		if typeof(here) != TYPE_DICTIONARY or not here.has(step):
+			return null
+		here = here[step]
+	return here
+
+
+#The same, as the words a check can compare: "" where the way there is not walked
+func _under(record: Dictionary, path: Array) -> String:
+	var found = _under_at(record, path)
+	return "" if found == null else str(found)
 
 
 #The system the picker is on. It is the row's metadata, not its text: a row says
