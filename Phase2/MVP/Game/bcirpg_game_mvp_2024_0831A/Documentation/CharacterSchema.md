@@ -382,7 +382,8 @@ and the sheet beside it:
   sheet — a heading, one panel per thing, and an **Add New Item** row built the way **Add New
   Capacity** is — is read with the sheet as one character, so a document's `inventory` comes in
   with it and goes out with the next save of it. The sheet is the sheet, and what the character
-  carries is the panel beside it.
+  carries is the panel beside it. A character opened from a document arrives with every panel shut
+  (below), so what opens is the sheet and a row per capacity and per thing — not a hundred fields.
 - **One thing's panel** (`UserInterface/ItemPanel`) is the character's half of the item schema: it
   is filled from a carried record and read back as one, so what it holds is what is written. The
   definition is drawn on the left of the form — a name and a description, each with a row per genre
@@ -402,6 +403,23 @@ and the sheet beside it:
   repeated instance id on a number (`a_sword_2`) as it reads the panels, and the panel's own
   **Remove Item** button is what takes a thing out of the document: what is read at Save is what
   the panels show, and a thing with no panel is not written.
+- **Every panel opens and closes, and a shut one is one press of Tab.** A capacity panel and a
+  thing's panel are the same shape at the head — the button that opens the form, the words saying
+  what it holds, and the panel's own controls (**Remove Capacity**, **Remove Item**, and for a
+  thing the row saying which id it is read by) — and every field is under that head. Shut, a panel
+  is that row and nothing else: the fields are still there and still hold what they held, they are
+  simply not on the screen and not in the chain Tab walks (`CharacterEditor._focusables_in`, which
+  is why the chain is remade whenever a panel is opened or shut). A character with nine capacities
+  and nine things is eighteen presses of Tab rather than a hundred and fifty, and a form nobody
+  wants to fill in is a form nobody has to walk. The player is put on the head button when a panel
+  is opened, and a second button under the last field closes it again — a long form is closed
+  without walking back up it — leaving the player on the row they closed. What a shut panel holds
+  it still holds at Save, so a form the author never opened is written exactly as it came in, and a
+  panel the author has just asked for (**Add New Capacity**, **Add New Item**) comes up open,
+  because a panel asked for is a panel to fill in. The words a shut panel is shown by are the name
+  the author gave it — following the name as it is typed — or, where it has none here, the words
+  the panel's own scene draws on that row (`Added Capacity`; a thing carried in from a module has
+  no name of its own on this screen, since the name is the module's).
 - the screen is shown in the **player's theme**, at the player's text size, the way every screen is:
   `GlobalSaveInstance.apply_display` puts the chosen theme on each `Control` as it enters the tree,
   and the scene carries the game's Dark theme as its own, so a run that shows this screen with no

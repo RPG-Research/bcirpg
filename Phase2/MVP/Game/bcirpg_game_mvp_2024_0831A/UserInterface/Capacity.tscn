@@ -19,16 +19,27 @@ margin_bottom = 643.0
 margin_right = 236.0
 margin_bottom = 636.0
 
-[node name="LocaleName" type="Label" parent="MarginContainer/Rows"]
+[node name="Head" type="HBoxContainer" parent="MarginContainer/Rows"]
+custom_constants/separation = 12
 margin_right = 236.0
-margin_bottom = 14.0
-text = "Added Capacity"
-align = 1
+margin_bottom = 20.0
 
-[node name="But_RemCap" type="Button" parent="MarginContainer/Rows"]
-margin_top = 18.0
+[node name="But_Open" type="Button" parent="MarginContainer/Rows/Head"]
+margin_right = 56.0
+margin_bottom = 20.0
+text = "Open"
+
+[node name="PanelKey" type="Label" parent="MarginContainer/Rows/Head"]
+margin_right = 100.0
+margin_bottom = 20.0
+size_flags_horizontal = 3
+size_flags_vertical = 4
+autowrap = true
+text = "Added Capacity"
+
+[node name="But_RemCap" type="Button" parent="MarginContainer/Rows/Head"]
 margin_right = 236.0
-margin_bottom = 38.0
+margin_bottom = 20.0
 text = "Remove Capacity"
 script = ExtResource( 2 )
 
@@ -193,4 +204,10 @@ margin_right = 236.0
 margin_bottom = 636.0
 rect_pivot_offset = Vector2( -161, -69 )
 
-[connection signal="button_up" from="MarginContainer/Rows/But_RemCap" to="MarginContainer/Rows/But_RemCap" method="_on_But_RemCap_button_up"]
+[node name="But_OpenEnd" type="Button" parent="MarginContainer/Rows"]
+margin_top = 640.0
+margin_right = 236.0
+margin_bottom = 660.0
+text = "Close"
+
+[connection signal="button_up" from="MarginContainer/Rows/Head/But_RemCap" to="MarginContainer/Rows/Head/But_RemCap" method="_on_But_RemCap_button_up"]

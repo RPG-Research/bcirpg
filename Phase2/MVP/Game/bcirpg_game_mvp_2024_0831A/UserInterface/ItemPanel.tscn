@@ -19,12 +19,21 @@ custom_constants/separation = 6
 [node name="Head" type="HBoxContainer" parent="MarginContainer/Rows"]
 custom_constants/separation = 12
 
-[node name="But_RemItem" type="Button" parent="MarginContainer/Rows/Head"]
-text = "Remove Item"
-script = ExtResource( 2 )
+[node name="But_Open" type="Button" parent="MarginContainer/Rows/Head"]
+text = "Open"
+
+[node name="PanelKey" type="Label" parent="MarginContainer/Rows/Head"]
+size_flags_horizontal = 3
+size_flags_vertical = 4
+autowrap = true
+text = "Unnamed Item"
 
 [node name="ItemKey" type="Label" parent="MarginContainer/Rows/Head"]
 size_flags_vertical = 4
+
+[node name="But_RemItem" type="Button" parent="MarginContainer/Rows/Head"]
+text = "Remove Item"
+script = ExtResource( 2 )
 
 [node name="Columns" type="HBoxContainer" parent="MarginContainer/Rows"]
 custom_constants/separation = 16
@@ -49,6 +58,9 @@ text = "Add Use"
 
 [node name="UsesRows" type="VBoxContainer" parent="MarginContainer/Rows"]
 custom_constants/separation = 8
+
+[node name="But_OpenEnd" type="Button" parent="MarginContainer/Rows"]
+text = "Close"
 
 [connection signal="button_up" from="MarginContainer/Rows/Head/But_RemItem" to="MarginContainer/Rows/Head/But_RemItem" method="_on_But_RemItem_button_up"]
 [connection signal="pressed" from="MarginContainer/Rows/UsesHeader/But_AddUse" to="." method="_on_But_AddUse_pressed"]

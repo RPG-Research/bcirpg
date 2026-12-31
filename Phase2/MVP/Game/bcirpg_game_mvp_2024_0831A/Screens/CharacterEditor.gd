@@ -56,6 +56,22 @@ onready var roller = Roller_Source.new()
 #	shows the number its dice came to instead of the dice.
 const NOT_ROLLED = -1
 
+#What a capacity panel and a thing's panel are made of, under the panel itself:
+#	the head row that opens and closes it (the button, the words naming what it
+#	holds, and the panel's own controls), and the button under the fields that
+#	closes it again (UserInterface/Capacity.tscn, UserInterface/ItemPanel.tscn).
+#	Both panels are drawn to this shape, so one reading of it serves both.
+const PANEL_HEAD = "MarginContainer/Rows/Head"
+const PANEL_OPEN = "MarginContainer/Rows/Head/But_Open"
+const PANEL_KEY = "MarginContainer/Rows/Head/PanelKey"
+const PANEL_OPEN_END = "MarginContainer/Rows/But_OpenEnd"
+#Where a panel's own name is written: a capacity's row, or a thing's
+#	(ItemPanel._build_form). What a panel with no name of its own is shown by is
+#	the words its own scene draws on the panel's row, kept when the panel is
+#	wired (_wire_panel).
+const CAP_NAME = "MarginContainer/Rows/CapName"
+const ITEM_NAME = "ItemName"
+
 #The game system the sheet is edited in: the character's own system when it has
 #one, else the player's setting. The picker changes it.
 var editor_system = ""
@@ -646,12 +662,107 @@ func _add_capacity_panel(pc_cap) -> void:
 
 
 #FUNCTION: Connect a capacity's Remove button to this screen
-#Params: the capacity panel
+#Params: the capacity panel, and whether it is shown open
 #Returns: Nothing; all work done in function
-func _wire_capacity(panel) -> void:
-	var remove_button = panel.get_node("MarginContainer/Rows/But_RemCap")
+func _wire_capacity(panel, open: bool = false) -> void:
+	var remove_button = panel.get_node("MarginContainer/Rows/Head/But_RemCap")
 	remove_button.cap_setting = panel
 	remove_button.connect("rem_cap_pressed", self, "_on_rem_cap_pressed")
+	_wire_panel(panel, open)
+
+
+#FUNCTION: Give a panel the buttons that open and close it
+#Params: the panel, and whether it is shown open
+#Returns: Nothing; the panel is drawn shut or open, and named
+#Notes: Both buttons are the same press - the one at the head of the panel and
+#	the one under its fields - so a player who has walked to the bottom of a long
+#	form closes it without walking back up. The words a panel with no name of its
+#	own is shown by are the ones its own scene draws on the panel's row, read here
+#	before the row is filled in from a name: the scene is where a panel's words
+#	live, so a panel named differently there is named differently here.
+func _wire_panel(panel, open: bool) -> void:
+	panel.get_node(PANEL_OPEN).connect("pressed", self, "_on_open_pressed", [panel])
+	panel.get_node(PANEL_OPEN_END).connect("pressed", self, "_on_open_pressed", [panel])
+	var key = panel.get_node(PANEL_KEY)
+	key.set_meta("unnamed", key.text)
+	var named = _name_box(panel)
+	if named != null:
+		named.connect("text_changed", self, "_on_panel_named", [panel])
+	#The room the panel takes on the screen is the room its fields need, and a
+	#	closed panel has none: the size the scene gives it is kept, to be put back
+	#	when it is opened again (_panel_open)
+	panel.set_meta("open_room", panel.rect_min_size)
+	_panel_open(panel, open)
+
+
+#FUNCTION: A panel's own Open/Close button was pressed
+#Params: the panel
+#Returns: Nothing; the panel is shown open where it was shut and shut where it
+#	was open, and the player is left on its head
+#Notes: The player is put back on the button at the head of the panel, which is
+#	where they are placed when it is opened and where it is closed to: the button
+#	under the fields is gone by the time it has been pressed, so the focus must be
+#	given somewhere, and the row the panel is shut to is that somewhere. Tab then
+#	walks on past the panel rather than into it.
+func _on_open_pressed(panel) -> void:
+	_panel_open(panel, not panel.get_meta("open"))
+	#What can be reached has changed, so the focus chain is remade
+	_wire_row_focus()
+	panel.get_node(PANEL_OPEN).grab_focus()
+
+
+#FUNCTION: Show a panel open, or shut
+#Params: the panel, and whether it is open
+#Returns: Nothing; an open panel is the form it was made to be, and a shut one is
+#	the button that opens it and the words saying what it holds
+#Notes: What is shut is hidden rather than taken off: this screen is read off the
+#	panels when it is saved (_read_sheet_into_character, _read_items_into_character),
+#	so a panel the author never opened is written exactly as it came in. A shut
+#	panel is one press of Tab, which is the point of it - a character with nine
+#	capacities is nine rows to walk past rather than a hundred fields - and the
+#	room it takes is the room of the row it is shut to (_wire_panel).
+func _panel_open(panel, on: bool) -> void:
+	panel.set_meta("open", on)
+	var rows = panel.get_node("MarginContainer/Rows")
+	var head = panel.get_node(PANEL_HEAD)
+	for row in rows.get_children():
+		row.visible = on || row == head
+	#The head keeps the button and the words, and puts its own controls away with
+	#	the fields: Remove is not a thing to be pressed by a player walking past
+	for child in head.get_children():
+		child.visible = on || child.name == "But_Open" || child.name == "PanelKey"
+	panel.get_node(PANEL_OPEN).text = "Close" if on else "Open"
+	var room = panel.get_meta("open_room")
+	panel.rect_min_size = room if on else Vector2(room.x, 0.0)
+	_name_panel(panel)
+
+
+#FUNCTION: Say on a panel's row what the panel holds
+#Params: the panel
+#Returns: Nothing; the panel is shown by the name the author gave it, or by the
+#	words of its own scene where it has none of its own here
+func _name_panel(panel) -> void:
+	var named = _name_box(panel)
+	var said = str(named.text).strip_edges() if named != null else ""
+	var key = panel.get_node(PANEL_KEY)
+	key.text = said if said != "" else str(key.get_meta("unnamed"))
+
+
+#FUNCTION: The box a panel's name is written in
+#Params: the panel
+#Returns: the box, or null where the panel holds no name of its own
+func _name_box(panel):
+	var named = panel.get_node_or_null(CAP_NAME)
+	if named != null:
+		return named
+	return panel.find_node(ITEM_NAME, true, false)
+
+
+#FUNCTION: A panel's name was typed in
+#Params: the name, which is not read here, and the panel it was typed into
+#Returns: Nothing; the row the panel is shown by follows the name as it is typed
+func _on_panel_named(_said: String, panel) -> void:
+	_name_panel(panel)
 
 
 #FUNCTION clear the character sheet
@@ -925,7 +1036,13 @@ func _capability_named(cap_name: String):
 func _read_capacity(panel):
 	var pc_cap = character.Capability_Source.new()
 	for cap_item in panel.get_node("MarginContainer/Rows").get_children():
-		if cap_item.get_class() == "Label" || cap_item.get_name() == "But_RemCap":
+		#The panel's own furniture, which says nothing a capacity is: a Label is
+		#	a word beside a box, and the head row and the button that shuts the
+		#	panel are the panel's rather than the capacity's. Read while the panel
+		#	is shut as well as while it is open: what a panel holds is read off it
+		#	whether or not the author had it on the screen.
+		if cap_item.get_class() == "Label" || cap_item.get_name() == "Head" \
+				|| cap_item.get_name() == "But_OpenEnd":
 			continue
 		match cap_item.get_name():
 			"CapName":
@@ -1033,11 +1150,13 @@ func _on_rem_cap_pressed(cap_par: Node) -> void:
 #Params: NA, this is currently un-used. Retained to salvage the options button
 #Returns: Nothing; all work done in function
 #Notes: Adds a new capacity at the bottom of the character sheet, saving the parent node
-#	so it can be removed regardless of order
+#	so it can be removed regardless of order. It is shown open, where a capacity
+#	read in from a document is shown shut: a panel the author has just asked for
+#	is a panel they have asked to fill in.
 func _on_new_cap_pressed(NA: String) -> void:
 	var new_cap = Perc_Cap.instance()
 	$ScrollContainer/VBoxContainer.add_child(new_cap)
-	_wire_capacity(new_cap)
+	_wire_capacity(new_cap, true)
 	#Capacities are made where the button that makes them is
 	if add_cap_button != null:
 		$ScrollContainer/VBoxContainer.move_child(new_cap, add_cap_button.get_index())
@@ -1066,7 +1185,9 @@ func _on_rem_item_pressed(item_par: Node) -> void:
 #	the name it is given once it has one, which is why the row saying its id
 #	waits for the name to be typed (ItemPanel.definition_id).
 func _on_new_item_pressed(NA: String) -> void:
-	_add_item_panel({"id": "", "definition_id": "", "snapshot": {}})
+	#Shown open, where a thing read in from a document is shown shut: a panel the
+	#	author has just asked for is a panel they have asked to fill in
+	_add_item_panel({"id": "", "definition_id": "", "snapshot": {}}, true)
 	#Items are made where the button that makes them is
 	if add_item_button != null:
 		$ScrollContainer/VBoxContainer.move_child(_item_panels().back(),
@@ -1123,24 +1244,26 @@ func _add_item_button() -> void:
 #Returns: Nothing; all work done in function
 #Notes: The same panel "Add New Item" makes, so what a character opened from a
 #	document carries comes back the way it went in.
-func _add_item_panel(record: Dictionary) -> void:
+func _add_item_panel(record: Dictionary, open: bool = false) -> void:
 	var panel = Perc_Item.instance()
 	$ScrollContainer/VBoxContainer.add_child(panel)
 	panel.set_entry(record)
 	panel.connect("rows_changed", self, "_wire_row_focus")
-	_wire_item(panel)
+	_wire_item(panel, open)
 
 
 #FUNCTION: Connect a thing's Remove button to this screen
-#Params: the item panel
+#Params: the item panel, and whether it is shown open
 #Returns: Nothing; all work done in function
 #Notes: The capacity panel's own wiring, one panel over (_wire_capacity): the
 #	button hands back the panel it belongs to, so the screen is told which thing
-#	to take off rather than having to find it.
-func _wire_item(panel) -> void:
+#	to take off rather than having to find it. The panel's own head is wired the
+#	same way again (_wire_panel), so both panels are opened and closed alike.
+func _wire_item(panel, open: bool = false) -> void:
 	var remove_button = panel.get_node("MarginContainer/Rows/Head/But_RemItem")
 	remove_button.item_setting = panel
 	remove_button.connect("rem_item_pressed", self, "_on_rem_item_pressed")
+	_wire_panel(panel, open)
 
 
 #FUNCTION: Read what the character carries off the panels
@@ -1349,9 +1472,16 @@ func _fit_the_action_column() -> void:
 #Params: the node
 #Returns: the controls beneath it that can take focus, depth first, in the order
 #	they are shown
+#Notes: What cannot be seen cannot be reached: a control that is put away is not
+#	on the screen to be walked to, and neither is anything under it. This is what
+#	makes a shut panel one press of Tab - the fields it holds still take focus,
+#	they are simply not part of the order while the panel is shut - so the chain
+#	must be remade whenever a panel is opened or shut (_on_open_pressed).
 func _focusables_in(node: Node) -> Array:
 	var found = []
 	for child in node.get_children():
+		if child is Control && not child.visible:
+			continue
 		if child is Control && child.focus_mode != Control.FOCUS_NONE:
 			found.append(child)
 		found.append_array(_focusables_in(child))

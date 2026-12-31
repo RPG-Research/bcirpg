@@ -561,6 +561,63 @@ func _run() -> void:
 	_check(_tab_walks_the_screen(),
 		"Tab still reaches every control of the screen with a thing's own on it")
 
+	#A panel is a form the author opens, not a hundred fields to walk through: a
+	#	character who came in with a capacity and a thing opens as two rows, and
+	#	the fields of each are reached only by opening it. This screen is played
+	#	with two keys, so a form nobody wants is a form nobody has to walk.
+	yield(_new_character(), "completed")
+	editor._on_FileDialog_file_selected(SHEET_DIR + "/foreigner.json")
+	#Opening a document puts the keyboard back on the button it was opened with,
+	#	and it does so between frames
+	yield(get_tree(), "idle_frame")
+	panel = _panel_named("GREAT SWORD")
+	thing = _item_panels().back()
+	_check(panel != null and thing != null,
+		"a character opened with a capacity and a thing shows a panel for each")
+	_check(panel != null and thing != null and _shut(panel) and _shut(thing),
+		"and both come up shut, which is one press of Tab each and nothing more")
+	_check(_panel_row(panel) == "Great Sword" and _panel_row(thing) == "Unnamed Item" and
+		not panel.get_node(rows + "CapName").is_visible_in_tree() and
+		not _boxed(thing, "ItemName").is_visible_in_tree(),
+		"each row saying what it holds, with its fields away")
+	#The row follows the name as it is typed, so a panel the author has just named
+	#	is not still filed under the words it came in with
+	panel.get_node(rows + "CapName").text = "Big Sword"
+	panel.get_node(rows + "CapName").emit_signal("text_changed", "Big Sword")
+	_check(_panel_row(panel) == "Big Sword",
+		"and the row follows the name as it is typed into the panel it names")
+	panel.get_node(rows + "CapName").text = "Great Sword"
+	panel.get_node(rows + "CapName").emit_signal("text_changed", "Great Sword")
+	#Opening a panel puts the player at its head, which is where the panel is shut
+	#	to again: the button under the fields has gone by the time it is pressed.
+	panel.get_node("MarginContainer/Rows/Head/But_Open").emit_signal("pressed")
+	yield(get_tree(), "idle_frame")
+	_check(not _shut(panel) and panel.get_node(rows + "CapName").is_visible_in_tree(),
+		"pressing the button at the head of a panel opens it")
+	_check(_reached_in(panel).has(panel.get_node(rows + "CapName")) and
+		_reached_in(panel).has(panel.get_node("MarginContainer/Rows/But_OpenEnd")),
+		"with every field of it, and the button under them, in the chain Tab walks")
+	_check(panel.get_node("MarginContainer/Rows/Head/But_Open").has_focus(),
+		"leaving the player at the head of the form they have just opened")
+	panel.get_node("MarginContainer/Rows/But_OpenEnd").emit_signal("pressed")
+	yield(get_tree(), "idle_frame")
+	_check(_shut(panel) and panel.get_node("MarginContainer/Rows/Head/But_Open").has_focus(),
+		"and the button under the fields shuts it, leaving the player on its own row")
+	#What a shut panel holds it still holds: the screen is read off the panels when
+	#	it is saved, so a form the author never opened is written as it came in.
+	_check(panel.get_node(rows + "Uses_Max").text == "2" and
+		panel.get_node(rows + "Uses_Current").text == "1",
+		"a panel read while it is shut still holds what it was filled with")
+	editor._on_Save_Button_pressed()
+	var shut_saved = CharacterDocument.load_path(SHEET_DIR + "/foreigner.json")
+	var shut_cap = {}
+	for cap in shut_saved.doc.get("player_capabilities", []):
+		if str(cap.get("name")).to_upper() == "GREAT SWORD":
+			shut_cap = cap
+	_check(shut_saved.ok and int(shut_cap.get("uses_max", -1)) == 2 and
+		int(shut_cap.get("uses_current", -1)) == 1,
+		"so a character saved with its panels shut writes what they hold")
+
 	#A system whose rule is a handful of dice: six abilities off three d6, and
 	#	nothing else on its sheet to generate. Dice cannot be seeded from outside
 	#	the roller, so what is checked is the range the library's rule promises.
@@ -1102,6 +1159,25 @@ func _boxed(panel, box_name: String):
 #What the row beside a thing's Remove button says: which id it is read by
 func _panel_key(panel) -> String:
 	return str(panel.get_node("MarginContainer/Rows/Head/ItemKey").text)
+
+
+#What a panel's own row says the panel holds: the words a shut panel is shown by
+func _panel_row(panel) -> String:
+	return str(panel.get_node("MarginContainer/Rows/Head/PanelKey").text)
+
+
+#Whether a panel is shown shut, asked the way a player meets it: one press of Tab.
+#	A shut panel is the button that opens it and the words saying what it holds,
+#	and nothing else of the panel is reached.
+func _shut(panel) -> bool:
+	var reached = _reached_in(panel)
+	return reached.size() == 1 and \
+		reached.back() == panel.get_node("MarginContainer/Rows/Head/But_Open")
+
+
+#Every control of a panel that Tab reaches, in order
+func _reached_in(panel) -> Array:
+	return editor._focusables_in(panel)
 
 
 #The value a document holds under a path, or null where the way there is not
