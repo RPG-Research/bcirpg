@@ -268,7 +268,7 @@ which nothing in the file can resolve. So a blueprint the module does not author
 it rather than pointed at — under the source's own resref, which is the only handle such a
 blueprint has — carrying the source's words where the source has any and nothing but the id
 where it does not. This is the rule the converted module forced: it names NWN's stock blueprints
-for fourteen of its fifteen occupants and sixteen of its twenty-seven placement records, and now
+for every one of its eleven occupants and twenty-two of its thirty-six placement records, and now
 defines every one of them itself. `ItemDocument` enforces the rule on both sides: it refuses a
 document whose placements name an unknown item definition and one whose occupants name an unknown
 creature definition, the same walk answering the editors' refusal to remove or rename a definition
@@ -530,13 +530,30 @@ definition's id is, because it is what the original's own scripts look a person 
 (`GetObjectByTag`), and because in the converted module it is the only thing telling two
 characters apart whose tags differ only in case.
 
+**A tag names one person across the module** (§7 q10, decided 2026-12-31). Two occupant records
+sharing one `id` are refused — by `RegionsDocument` when an editor keeps one, and by the
+converter's own check of what it wrote. A person the module names has a current state: what they
+carry, the hit points they have left, where they are. That state is the save's, kept per person
+(§3), so two records under one tag are either two people or one person in two rooms, and the
+author wrote neither. A person who moves is placed once, where they start, and the move is an
+action (§2): `MovePerson` erases the occupant record from the space it stood in and appends it to
+the destination, so the room a player walks into holds them by the record the module gave them.
+The converted module says it this way for the three the source placed twice as independent
+objects — King Alonso, Trinculo and Stephano, each in the ship's hub and again where the island
+keeps them. Each is placed once, in the ship, carrying the talk of the later room, and the first
+arrival at the beach moves them on, that beach being the ship's only way out (`ONE_PERSON` in
+`nwn_to_module.py`; the merge and the move are the tool's reading of the two names, not the
+source's statement, and the module's notes say so). The MVP's own reader does not hold the rule
+yet, so a hand-edited module could still carry a repeat.
+
 An occupant still names the definition it was placed from, in `creature`, and the reference is
 written the same way an item placement's is. Every creature an area of the converted module
 places comes from a stock NWN blueprint the module ships no copy of, so by §3's
-self-containment rule those blueprints are copied into `creatures`: the module's fifteen
-occupants name twelve definitions between them — eleven copies of stock NWN blueprints, and one
-of the six blueprints the source itself authored, the person the converter put in Sebastian's
-camp by hand — and every one of the twelve is held.
+self-containment rule those blueprints are copied into `creatures`: the module's eleven
+occupants name eleven of them between them, and every one of the eleven is held. The section's
+twelfth record is the one blueprint the source itself authored, the person the converter put in
+Sebastian's camp by hand — defined though no placement names him, because the camp's arrival
+brings him in (`SpawnPerson`).
 
 The division of the words between the two is the one §7 q6 asks about for a container's
 `contents`, answered the same way: a definition carries what the blueprint says, a placement
@@ -548,11 +565,11 @@ because the blueprint is the only word on him and the definition already holds b
 What else travels with the occupant, each present only when the module supplied it:
 
 - `name` — what a player is shown. Absent where the placement never named the person, which in
-  the converted module is two of fifteen. One is `p1D10Sebastian`, a person placed from a
-  definition this module holds, whose copy of the blueprint already says "Sebastian": a
-  placement says nothing where the definition has the word. The other is the walk-on an area
-  placed without a name and whose stock blueprint this module has no name for either, so there
-  the space's prose is what a player has to go on.
+  the converted module is one of eleven: the seagull standing in the mushroom grove, placed
+  unnamed from a stock blueprint, whose definition carries the name the converter's table gives
+  it ("a seagull"). A person placed from a definition this module holds says nothing either
+  where the definition has the word — the camp's Sebastian, whose authored blueprint already says
+  "Sebastian", is the case, and he is brought in rather than placed.
 - `conversation` — the dialogue the placement carries, by its resref. A space can hold two people
   carrying different conversations, so this is per person and not per space. The dialogue itself is
   a record of its own in the conversations section (§3), not a run of spaces: a choice states it
@@ -660,7 +677,7 @@ that separates the two.
 | 7 | Start: one flagged space, or a module-level `start: {region, location, space}` when the first space and the flagged space may differ? | #120 |
 | 8 | Does the module toolset edit placements, or is a placement its own editor? The holder rule assumes the former. | #125 |
 | 9 | A flag about a *thing* cannot be written: a placement carries its definition's id and no name of its own, so nothing can address one copy — and a thing's own state is the save's instance record anyway (§3). Does a placement ever want an id, or is the answer always the instance? | #125, #127 |
-| 10 | An occupant's tag is the name a person's flag is kept under, and the game answers a condition about them from the space they are being asked in (`Game._person_is_here`). May two placements share one tag — the same person standing in two rooms, or two people the source tagged alike — or does a tag name one person across the module? Nothing refuses a repeated one today. | #125 |
+| 10 | **Decided: a tag names one person across the module.** An occupant's tag is the name a person's flag is kept under, and the game answers a condition about them from the space they are being asked in (`Game._person_is_here`), so a person's state — their hit points, what they carry, where they are — is held per tag in the save. Two placements under one tag would then be one person in two rooms or two people the game cannot tell apart; NWN allowed both as independent objects, and the converted module's source did it for three named characters. The document now refuses a repeat (`RegionsDocument`), the converter refuses to write one and instead places the person once and authors the `MovePerson` that takes them where the source placed a second copy (`ONE_PERSON`; §4, "A tag names one person across the module"). The cost: the source's three second objects carried nothing of their own — no kit, no appearance — so the merge loses only their separate names (the hall's copy was plain "King") and takes the later record's conversation onto the one that stays, which the run's notes say. | #125 |
 | 11 | **Decided: a section window like the conversations editor's.** No other record holds a flag — nothing places one — so nothing else in the document has a reason to carry its row (§3), and the section row in the module tree is the one door, onto a list that declares, moves a subject and removes. The decision and what it cost are `ModuleEditor.md` §8 q17. | #120 |
 
 ## 8. The registry

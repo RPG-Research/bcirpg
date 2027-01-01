@@ -22,7 +22,8 @@
     "A line of the author's own words hands the play a thing, where no script does: figure2: castlekey given on entry e01. The words are all there is of it, and the thing is placed nowhere else - so that the play comes to carry it is this tool's reading of what the line says, not the source's statement.",
     "A conversation the engine would have opened from a script, and the author wrote none, is offered where the scene's own words put it: figure2 in The woods. The place is this tool's reading of those words.",
     "A thing the source locked keeps its lock here as a condition on the verb that opens it: dinnerchest opens with castlekey. The lock is the placement's own field and not a script, but that a lock becomes a condition on a use is this tool's reading.",
-    "A line the author wrote in a thing's `Conversation` box, where that conversation is the one line and nothing starts it, stands here as the thing's own words: p1_f7_fruit_tree on x3_plc_treel017 in p1f7: \"There is fruit growing on the tree... Are those oranges?\". The words are his and are read from the source; that a box meant for a talk becomes the thing's description is this tool's reading."
+    "A line the author wrote in a thing's `Conversation` box, where that conversation is the one line and nothing starts it, stands here as the thing's own words: p1_f7_fruit_tree on x3_plc_treel017 in p1f7: \"There is fruit growing on the tree... Are those oranges?\". The words are his and are read from the source; that a box meant for a talk becomes the thing's description is this tool's reading.",
+    "A tag names one person across this module, so a person stands in one place and the module moves them (the schema's q10, decided 2026-12-31). The original built three of them twice, as two independent objects in two areas: for two pairs the source's own scripts name the island's object - the kelp shore's TRINCULO is moved to the beach, the camp's NPC_Stephano out of the module - while the King's pair no script ties, KingAlanso being the same man as the ship's King Alonso. This run read each pair as one person: KingAlanso is KingAlonso, who moves to Ilmatar / The Great Hall; TRINCULO is Trinculo, who moves to Ilmatar / The kelp shore; NPC_Stephano is Stephano, who moves to Ilmatar / Stephano's camp. What is here is the first placement, carrying the conversation the later one states, and the move is this tool's reading of the two names, not the source's statement."
   ],
   "regions": [
     {
@@ -343,6 +344,42 @@
               "id": "The_beach_hub",
               "actions": [
                 {
+                  "action": "MovePerson",
+                  "action_params": [
+                    "KingAlonso",
+                    "Ilmatar",
+                    "The Great Hall",
+                    "The_Great_Hall_hub"
+                  ],
+                  "requires": {
+                    "visited": false
+                  }
+                },
+                {
+                  "action": "MovePerson",
+                  "action_params": [
+                    "Trinculo",
+                    "Ilmatar",
+                    "The kelp shore",
+                    "The_kelp_shore_hub"
+                  ],
+                  "requires": {
+                    "visited": false
+                  }
+                },
+                {
+                  "action": "MovePerson",
+                  "action_params": [
+                    "Stephano",
+                    "Ilmatar",
+                    "Stephano's camp",
+                    "Stephano's_camp_hub"
+                  ],
+                  "requires": {
+                    "visited": false
+                  }
+                },
+                {
                   "action": "ShowText",
                   "action_params": []
                 }
@@ -416,7 +453,7 @@
                   "conversation": "p1i3conv_trnculo",
                   "entry": "e06",
                   "requires": {
-                    "occupant": "TRINCULO",
+                    "occupant": "Trinculo",
                     "flag": "trinculoQuest",
                     "is": 100
                   }
@@ -426,7 +463,7 @@
                   "conversation": "p1i3conv_trnculo",
                   "entry": "e00",
                   "requires": {
-                    "occupant": "TRINCULO",
+                    "occupant": "Trinculo",
                     "flag": "trinculoQuest",
                     "is": 0
                   }
@@ -522,7 +559,7 @@
                   "id": "Trinculo",
                   "creature": "nw_gypmale",
                   "name": "Trinculo",
-                  "conversation": "p1_g1_tut2_trink"
+                  "conversation": "p1i3conv_trnculo"
                 },
                 {
                   "id": "Sebastian",
@@ -534,12 +571,13 @@
                   "id": "Stephano",
                   "creature": "nw_shopkeep",
                   "name": "Stephano",
-                  "conversation": "p1_g1_tut_steph"
+                  "conversation": "p1f4shipstephano"
                 },
                 {
                   "id": "KingAlonso",
                   "creature": "nw_noblmale",
-                  "name": "King Alonso"
+                  "name": "King Alonso",
+                  "conversation": "fixed_alanso"
                 }
               ],
               "start": true
@@ -565,7 +603,7 @@
                   "conversation": "fixed_alanso",
                   "entry": "e04",
                   "requires": {
-                    "occupant": "KingAlanso",
+                    "occupant": "KingAlonso",
                     "flag": "nFirstTimeTalked",
                     "is": 1
                   }
@@ -575,7 +613,7 @@
                   "conversation": "fixed_alanso",
                   "entry": "e00",
                   "requires": {
-                    "occupant": "KingAlanso",
+                    "occupant": "KingAlonso",
                     "flag": "nFirstTimeTalked",
                     "is": 0
                   }
@@ -688,12 +726,6 @@
                 }
               ],
               "occupants": [
-                {
-                  "id": "KingAlanso",
-                  "creature": "nw_noblmale",
-                  "name": "King",
-                  "conversation": "fixed_alanso"
-                },
                 {
                   "id": "plotMirror",
                   "creature": "nw_comfemale",
@@ -859,7 +891,7 @@
                   "conversation": "p1i3conv_trnculo",
                   "entry": "e06",
                   "requires": {
-                    "occupant": "TRINCULO",
+                    "occupant": "Trinculo",
                     "flag": "trinculoQuest",
                     "is": 100
                   }
@@ -869,7 +901,7 @@
                   "conversation": "p1i3conv_trnculo",
                   "entry": "e00",
                   "requires": {
-                    "occupant": "TRINCULO",
+                    "occupant": "Trinculo",
                     "flag": "trinculoQuest",
                     "is": 0
                   }
@@ -884,12 +916,6 @@
                 }
               ],
               "occupants": [
-                {
-                  "id": "TRINCULO",
-                  "creature": "nw_gypmale",
-                  "name": "Trinculo",
-                  "conversation": "p1i3conv_trnculo"
-                },
                 {
                   "id": "SAILOR",
                   "creature": "nw_humsailor",
@@ -981,7 +1007,7 @@
                   "conversation": "p1f4shipstephano",
                   "entry": "e00",
                   "requires": {
-                    "occupant": "NPC_Stephano"
+                    "occupant": "Stephano"
                   }
                 },
                 {
@@ -1004,14 +1030,7 @@
                   "id": "tracks"
                 }
               ],
-              "occupants": [
-                {
-                  "id": "NPC_Stephano",
-                  "creature": "nw_shopkeep",
-                  "name": "Stephano",
-                  "conversation": "p1f4shipstephano"
-                }
-              ]
+              "occupants": []
             }
           ]
         },
@@ -3118,7 +3137,7 @@
               {
                 "action": "MovePerson",
                 "action_params": [
-                  "NPC_Stephano"
+                  "Stephano"
                 ]
               }
             ],
@@ -3328,7 +3347,7 @@
               {
                 "action": "MovePerson",
                 "action_params": [
-                  "TRINCULO",
+                  "Trinculo",
                   "Ilmatar",
                   "The beach",
                   "The_beach_hub"

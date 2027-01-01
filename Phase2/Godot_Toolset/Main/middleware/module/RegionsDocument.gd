@@ -603,6 +603,34 @@ func _provision_errors(items, path: String) -> Array:
 	return errors
 
 
+# A space's people, against the module: the shape above, and the tag each stands
+# under. A tag names one person across the module (ModuleSchemas.md §7 q10), who
+# stands in one place and is moved by MovePerson rather than placed a second time,
+# so a tag a space already holds is refused in the converter's own words
+# (nwn_to_module.check_module, which gained the same rule). `people` carries the
+# tags this walk has met and the space each stood in.
+func _people_errors(space: Dictionary, path: String, people: Dictionary) -> Array:
+	if not space.has("occupants"):
+		return []
+	var errors = _occupant_errors(space["occupants"], path + ".occupants")
+	if typeof(space["occupants"]) != TYPE_ARRAY:
+		return errors
+	var here = str(space.get("id", path))
+	for i in range(space["occupants"].size()):
+		var person = space["occupants"][i]
+		if typeof(person) != TYPE_DICTIONARY:
+			continue
+		var id = person.get("id")
+		if typeof(id) != TYPE_STRING or id == "":
+			continue
+		if people.has(id):
+			errors.append("%s.occupants[%d].id: duplicate person id '%s' (already in %s)"
+				% [path, i, id, people[id]])
+		else:
+			people[id] = here
+	return errors
+
+
 # One list of people standing somewhere: the tag the module placed them under, the
 # creature definition they were placed from, and the words and kit their placement
 # carries over it. `hidden` is whether the room names them among the people here;
@@ -658,7 +686,10 @@ func _is_number(value) -> bool:
 #Notes: gamePlay/ModuleDocument.gd's validate(), rule for rule and message for
 #	message, because a document one of the two accepts and the other refuses is
 #	worse than either. Every space is checked before any goto is resolved: a
-#	choice may name a space defined later in the document.
+#	choice may name a space defined later in the document. One rule is this
+#	side's own and the game's does not hold it yet: a tag names one person across
+#	the module (_people_errors), which the game's validator still lets a second
+#	placement share (gamePlay/ModuleDocument.gd._validate_occupant).
 func _errors(doc: Dictionary) -> Array:
 	var errors = []
 	if typeof(doc) != TYPE_DICTIONARY:
@@ -671,6 +702,7 @@ func _errors(doc: Dictionary) -> Array:
 
 	var ids = {}
 	var gotos = []
+	var people = {}
 	var starts = 0
 	for r in range(regions.size()):
 		var region = regions[r]
@@ -697,6 +729,8 @@ func _errors(doc: Dictionary) -> Array:
 			for s in range(spaces.size()):
 				var path = location_path + ".spaces[%d]" % s
 				starts += _space_errors(doc, spaces[s], path, ids, gotos, errors)
+				if typeof(spaces[s]) == TYPE_DICTIONARY:
+					errors.append_array(_people_errors(spaces[s], path, people))
 
 	for goto in gotos:
 		if not ids.has(goto["id"]):

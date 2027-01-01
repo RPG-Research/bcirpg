@@ -456,7 +456,33 @@ func _context() -> Dictionary:
 		"items": _definition_ids(session.definitions()),
 		"creatures": _definition_ids(session.creatures()),
 		"conversations": Conversations.resrefs(session.doc),
+		# Every person the module places, with the space they stand in: a tag
+		# names one person (ModuleSchemas.md §7 q10), so the form marks a tag
+		# another placement already holds as it is typed.
+		"people": _people_placed(),
 	}
+
+
+# Every occupant tag in the module and the space its person stands in, by the
+# walk the space ids are gathered with, the record the window holds included: the
+# form passes that record's own tag as the record's, since a record may keep it.
+func _people_placed() -> Dictionary:
+	var people = {}
+	for r in range(api.regions_of(session.doc).size()):
+		for l in range(api.locations_of(session.doc, r).size()):
+			for space in api.spaces_of(session.doc, r, l):
+				if typeof(space) != TYPE_DICTIONARY:
+					continue
+				var occupants = space.get("occupants")
+				if typeof(occupants) != TYPE_ARRAY:
+					continue
+				for person in occupants:
+					if typeof(person) != TYPE_DICTIONARY:
+						continue
+					var id = str(person.get("id", ""))
+					if id != "" and not people.has(id):
+						people[id] = str(space.get("id", ""))
+	return people
 
 
 # The tags of a section's records, in document order, leaving out one that has

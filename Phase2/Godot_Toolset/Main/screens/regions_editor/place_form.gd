@@ -1422,10 +1422,14 @@ func fill_placement(placement_kind: String, record: Dictionary, address: Diction
 	}
 	var path = address.get("path", [])
 	if kind == "person":
-		tag_edit = line(row(self, "Tag", "The tag the module places this person under"),
-			str(record.get("id", "")), "The tag the module places this person under")
+		# The tag is marked as it is typed, like a region's or a space's name: a
+		# tag names one person across the module (ModuleSchemas.md §7 q10), so
+		# one another placement holds is refused by the document on keep, and
+		# the mark says so first. The record's own tag is not another's.
+		tag_edit = _name_row("Tag", "The tag the module places this person under",
+			str(record.get("id", "")), context.get("people", {}).keys(),
+			str(record.get("id", "")), false, "tag")
 		tag_edit.placeholder_text = "tag"
-		tag_edit.connect("text_changed", self, "_on_changed")
 		creature_picker = _picker(row(self, "Template",
 			"The creature template this person was placed from"), "creatures",
 			str(record.get("creature", "")))

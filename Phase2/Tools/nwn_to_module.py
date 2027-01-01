@@ -2400,6 +2400,48 @@ LEAVING_CONVERSATIONS = {
 }
 
 
+# One person the source built twice: two NWN objects, in two areas, under two
+# tags - and one character in the play. A tag names one person (the module
+# schema's q10, decided 2026-12-31), so a person is placed once and moved, and
+# this table says which of the source's two objects is the person and where the
+# other one puts them.
+#
+# The source does this because NWN builds an area's cast when the area loads: a
+# character who is to stand in two places is an object in each. For two of the
+# three the source's own scripts tie them - `p1i3s_t_wlk_away` moves the kelp
+# shore's TRINCULO to the beach, `p1f4steph_exit` takes the camp's NPC_Stephano
+# out of the module - while for the King nothing names either tag, so that pair
+# is read from the names alone. Reading each pair as one person is this table's
+# reading either way. Each row says the tag that stays, the tag that is the same
+# person placed again, the space the play leaves the first placement by, and the
+# region, location and space the later placement stands in: the person starts
+# where the first placement stands and is moved there by a MovePerson on that
+# departure, guarded as a first arrival (see _one_person).
+#
+# It is the tool's reading and not the source's statement, so the module's own
+# notes say that it is (_notes), and the run names every pair it merged
+# (report["one_person"]).
+ONE_PERSON = [
+    # The ship's own King Alonso, who is the King at the Great Hall - placed
+    # there under the author's own spelling of the tag, KingAlanso.
+    {"stay": "KingAlonso", "duplicate": "KingAlanso", "from": "The_beach_hub",
+     "then": ("Ilmatar", "The Great Hall", "The_Great_Hall_hub")},
+    # Trinculo, below decks at the start, and the Trinculo of the kelp shore.
+    {"stay": "Trinculo", "duplicate": "TRINCULO", "from": "The_beach_hub",
+     "then": ("Ilmatar", "The kelp shore", "The_kelp_shore_hub")},
+    # Stephano, below decks at the start, and the Stephano of his camp.
+    {"stay": "Stephano", "duplicate": "NPC_Stephano", "from": "The_beach_hub",
+     "then": ("Ilmatar", "Stephano's camp", "Stephano's_camp_hub")},
+]
+
+
+# The actions that name a person already standing in the module, so that a tag
+# renamed by ONE_PERSON is renamed in them. SpawnPerson is not here: it brings a
+# person in who is not in the module yet, and its first parameter is a new tag
+# rather than a name to look up.
+ONE_PERSON_VERBS = ("MovePerson", "KillPerson", "Speak")
+
+
 # What the author's own words do, where no script does it - keyed by the
 # conversation and the position of the entry in it, saying what the play comes to
 # carry. Everything else the table above reads is a script the engine would have
@@ -4429,6 +4471,105 @@ def _named_by_the_document(doc):
     return creatures, things
 
 
+def _one_person(doc, report):
+    """Make each pair ONE_PERSON names one person, placed once and moved.
+
+    In place, after the document is assembled (and after the moves block, which
+    writes the talks a script's own move arrives to), so every reference the
+    document holds is there to be renamed. For each row: the later placement's
+    record is taken out of its space, what only it carried - its conversation,
+    and its appearance where the first placement states none - is written onto
+    the one that stays, every reference to its tag is renamed to the other's,
+    and a MovePerson standing them in the later place is put at the head of the
+    room the play leaves the first place by, guarded as a first arrival
+    (`requires: {visited: false}`), so the person is there before the room is
+    drawn and their talk is offered where it played.
+
+    A tag the document does not hold is not an error here: the run reports what
+    it merged and what it did not find, and check_module has no opinion on a
+    table's row.
+    """
+    spaces = []
+    for region in doc.get("regions") or []:
+        for location in region.get("locations") or []:
+            for space in location.get("spaces") or []:
+                if isinstance(space, dict):
+                    spaces.append(space)
+    by_id = {space.get("id"): space for space in spaces if isinstance(space.get("id"), str)}
+    arrivals = {}                 # space id -> the MovePerson actions, in table order
+    merged, not_found = [], []
+    for row in ONE_PERSON:
+        stay, duplicate = row["stay"], row["duplicate"]
+        survivor = None
+        placed_again = []
+        for space in spaces:
+            occupants = space.get("occupants")
+            if not isinstance(occupants, list):
+                continue
+            kept = []
+            for person in occupants:
+                if not isinstance(person, dict) or person.get("id") != duplicate:
+                    kept.append(person)
+                    continue
+                placed_again.append(person)
+                report["people_placed"] -= 1
+                report["placements"] -= _placements_written(person.get("provisions", []))
+            space["occupants"] = kept
+        for space in spaces:
+            for person in space.get("occupants") or []:
+                if isinstance(person, dict) and person.get("id") == stay:
+                    survivor = person
+                    break
+            if survivor is not None:
+                break
+        if survivor is None or not placed_again:
+            not_found.append("%s and %s, which this module does not place as a pair"
+                             % (stay, duplicate))
+            continue
+        later = placed_again[0]
+        if isinstance(later.get("conversation"), str) and later["conversation"]:
+            survivor["conversation"] = later["conversation"]
+        if "appearance" not in survivor and isinstance(later.get("appearance"), str):
+            survivor["appearance"] = later["appearance"]
+        _renamed_in(doc, duplicate, stay)
+        to = [str(part) for part in row["then"]]
+        arrivals.setdefault(str(row["from"]), []).append({
+            "action": "MovePerson", "action_params": [stay] + to,
+            "requires": {"visited": False}})
+        merged.append("%s is %s, who moves to %s" % (
+            duplicate, stay, " / ".join(to[:2])))
+    for space_id, actions in arrivals.items():
+        space = by_id.get(space_id)
+        if space is None:
+            not_found.append("the room %s, which this module does not hold" % space_id)
+            continue
+        space["actions"] = actions + list(space.get("actions") or [])
+    report["one_person"] = merged
+    report["one_person_not_found"] = not_found
+
+
+def _renamed_in(node, old, new):
+    """Rename a tag through a document: every reference to one person, in place.
+
+    What refers to a person by tag is a condition asking after them
+    (`requires.occupant`, on a choice or an action) and the three actions that
+    name one already in the module (ONE_PERSON_VERBS). A person's own record
+    carries the tag as `id`, which is not a reference and is not renamed here.
+    """
+    if isinstance(node, dict):
+        if node.get("occupant") == old:
+            node["occupant"] = new
+        params = node.get("action_params")
+        if node.get("action") in ONE_PERSON_VERBS and isinstance(params, list) \
+                and params and params[0] == old:
+            params[0] = new
+        for value in node.values():
+            _renamed_in(value, old, new)
+    elif isinstance(node, list):
+        for value in node:
+            _renamed_in(value, old, new)
+
+
 def _prune_to_what_is_named(doc, report):
     """Drop the definitions the document never reaches, naming them in the run.
 
@@ -4655,6 +4796,10 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "descriptions_without_a_place": [],
         "people_placed": 0, "people_without_a_tag": 0,
         "placements": 0, "placements_without_a_definition": 0,
+        # The people the source placed twice under two tags and this run made
+        # one (ONE_PERSON, _one_person), and any row of that table the document
+        # did not hold a pair for.
+        "one_person": [], "one_person_not_found": [],
         # What the placements are, by the source's own line between an item and a
         # placeable: a thing held inside something is a player's to pick up
         # (`takeable`), and one the area placed stands where it is.
@@ -5644,6 +5789,25 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "creatures": {"creature_definitions": creature_definitions},
         "conversations": {"conversation_definitions": conversation_definitions},
     }
+    # One person the source built twice is made one person here, placed once and
+    # moved (ONE_PERSON, _one_person), before the definitions are pruned because
+    # the later placement's moved record keeps the creature it was built from.
+    # Its note joins the module's own here rather than in notes_of_the_tool,
+    # which is built before there is a document to read the pairs off.
+    _one_person(doc, report)
+    if report["one_person"]:
+        doc["_notes"].append(
+            "A tag names one person across this module, so a person stands in one "
+            "place and the module moves them (the schema's q10, decided 2026-12-31). "
+            "The original built three of them twice, as two independent objects in two "
+            "areas: for two pairs the source's own scripts name the island's object - "
+            "the kelp shore's TRINCULO is moved to the beach, the camp's NPC_Stephano "
+            "out of the module - while the King's pair no script ties, KingAlanso being "
+            "the same man as the ship's King Alonso. This run read each pair as one "
+            "person: %s. What is here is the first placement, carrying the conversation "
+            "the later one states, and the move is this tool's reading of the two names, "
+            "not the source's statement." %
+            "; ".join(report["one_person"]))
     # Last, because it is the document that says what it reaches: a shipped
     # blueprint nothing places and nothing names goes, and the run says which
     # (_prune_to_what_is_named, and the decision stated there). The run's own
@@ -6076,7 +6240,9 @@ def check_module(doc):
     blueprint it references, so one here means a document written or edited
     outside the run. An occupant naming a creature definition the creatures
     section does not hold is the same caveat on the people side, and the section
-    itself is optional: a document written before it existed carries none. The
+    itself is optional: a document written before it existed carries none. Two
+    placements under one tag is an error: a tag names one person across the module
+    (ModuleSchemas.md §7 q10), who stands in one place and is moved by MovePerson. The
     conversations section is optional the same way; a space's choice states one
     of a goto or a conversation with an optional entry, and inside a
     conversation's own entries a reply with no goto is the way out of the talk,
@@ -6090,6 +6256,7 @@ def check_module(doc):
             errors.append("%s: missing" % key)
 
     ids = {}                 # space id -> "region/location" that holds it, globally
+    people = {}              # person tag -> "region/location", a tag naming one person
     gotos = []               # (path, goto)
     talks = []               # (path, conversation, entry) a space's choice names
     offered = {}             # conversation id -> location key, to keep it in one
@@ -6185,6 +6352,18 @@ def check_module(doc):
                                 continue
                             if not isinstance(person.get("id"), str) or not person["id"]:
                                 errors.append(pp + ".id: missing or not a non-empty string")
+                            elif person["id"] in people:
+                                # A tag names one person (ModuleSchemas.md §7 q10):
+                                # a person stands in one place and is moved, so two
+                                # placements under one tag are two people under one
+                                # name. The toolset's validator refuses it in the
+                                # same words; the game's does not yet, which is a
+                                # game-side gap this check is ahead of.
+                                errors.append("%s.id: duplicate person id '%s' (already in %s)"
+                                              % (pp, person["id"], people[person["id"]]))
+                            else:
+                                people[person["id"]] = sid if isinstance(sid, str) and sid \
+                                    else loc_key
                             # The definition the person was placed from, written
                             # whether or not the creatures section holds it: a
                             # stock blueprint this module does not ship is a
@@ -6601,6 +6780,12 @@ def main(argv=None):
         print("  entries no reply reaches: %d" % report["unreachable_entries"])
     print("  people in a space: %d   things the original placed: %d" % (
         report["people_placed"], report["placements"]))
+    if report["one_person"]:
+        print("  placed twice by the source and made one person: %s" %
+              "; ".join(report["one_person"]))
+    if report["one_person_not_found"]:
+        print("  the one-person table found no pair for: %s" %
+              "; ".join(report["one_person_not_found"]))
     print("  written as a player's to pick up: %d of them (takeable) - what the source "
           "held inside a chest or a person, where a thing the area placed stands where "
           "it is" % report["takeable"])

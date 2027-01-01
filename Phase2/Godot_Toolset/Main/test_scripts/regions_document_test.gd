@@ -254,6 +254,12 @@ func _validator_rules() -> void:
 		"a space with no id")
 	_refuses("_break_duplicate_id", "regions[0].locations[0].spaces[2].id: duplicate space id 'Boat_000'",
 		"an id another space already has")
+	_refuses("_break_duplicate_person",
+		"regions[0].locations[0].spaces[1].occupants[0].id: duplicate person id 'guard_1' (already in Boat_000)",
+		"a tag another space's person already holds, since a tag names one person (ModuleSchemas.md §7 q10)")
+	_refuses("_break_person_shape",
+		"regions[0].locations[0].spaces[0].occupants[0].creature: missing or not a non-empty string",
+		"a person with no creature, which the report now refuses in the space window's words")
 	_refuses("_break_action", "regions[0].locations[0].spaces[2].action: missing or not a non-empty string",
 		"a space with no action")
 	_refuses("_break_params", "regions[0].locations[0].spaces[2].action_params: missing or not an array",
@@ -372,6 +378,16 @@ func _validator_accepts() -> void:
 	_check(rd.report(doc)["errors"].empty(), "the worked module loads")
 	if not rd.report(doc)["errors"].empty():
 		print("   reported: ", rd.report(doc)["errors"])
+
+	# A tag names one person (ModuleSchemas.md §7 q10), not one name per space:
+	# two people under two tags are two people, wherever they stand.
+	var people = _module()
+	var boat = people["regions"][0]["locations"][0]["spaces"]
+	boat[0]["occupants"] = [{"id": "guard_1", "creature": "guardbody"}]
+	boat[1]["occupants"] = [{"id": "guard_2", "creature": "guardbody"}]
+	_check(rd.report(people)["errors"].empty(), "two people under two tags load")
+	if not rd.report(people)["errors"].empty():
+		print("   reported: ", rd.report(people)["errors"])
 
 	# Two parameters and two options is what a conditional check asks for.
 	var ok = _module()
@@ -1353,6 +1369,16 @@ func _break_space_id(doc: Dictionary) -> void:
 
 func _break_duplicate_id(doc: Dictionary) -> void:
 	doc["regions"][0]["locations"][0]["spaces"][2]["id"] = "Boat_000"
+
+
+func _break_duplicate_person(doc: Dictionary) -> void:
+	var boat = doc["regions"][0]["locations"][0]["spaces"]
+	boat[0]["occupants"] = [{"id": "guard_1", "creature": "guardbody"}]
+	boat[1]["occupants"] = [{"id": "guard_1", "creature": "guardbody"}]
+
+
+func _break_person_shape(doc: Dictionary) -> void:
+	doc["regions"][0]["locations"][0]["spaces"][0]["occupants"] = [{"id": "guard_1"}]
 
 
 func _break_action(doc: Dictionary) -> void:

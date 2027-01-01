@@ -123,7 +123,7 @@ const DOG = "p1_F7_injured_animal"
 const WHINES = "*whines*"
 const BARK = "*Bark*"
 const CALIBAN = "CALIBAN"
-const STEPHANO = "NPC_Stephano"
+const STEPHANO = "Stephano"
 
 # The flags a condition asks after and the document sets nowhere, with the
 #	reason. It is empty now: Sebastian's boat line was the one, the flag being set
@@ -216,21 +216,41 @@ func _run() -> void:
 		"and the catalogue holds definitions rather than places")
 
 	# -- a record cannot name a dialogue no option reaches
+	#
+	# A tag names one person across the module (ModuleSchemas.md §4, decided
+	# 2026-12-31): the person is placed once, where they start, and a later room
+	# is reached by a MovePerson the module authors rather than by a second
+	# placement. So the talk a person carries is offered either by the room they
+	# stand in or by a room the module sends them to; anywhere else it is a
+	# dialogue no player can start.
+	var talk_offered = {}  # space id -> {conversation: true}
+	for whose in holdings:
+		var talks = {}
+		for option in whose["space"].get("options", []):
+			if typeof(option) == TYPE_DICTIONARY and str(option.get("conversation", "")) != "":
+				talks[str(option["conversation"])] = true
+		talk_offered[str(whose["space"].get("id", ""))] = talks
+	var sent_where = _people_sent(doc)
 	var unreachable = 0
 	for whose in people:
 		var person = whose["person"]
 		if not person.has("conversation"):
 			continue
+		var carries = str(person["conversation"])
+		var rooms = [str(whose["space"].get("id", ""))]
+		for to in sent_where:
+			if sent_where[to].has(str(person.get("id", ""))) and not rooms.has(to):
+				rooms.append(to)
 		var names_it = false
-		for option in whose["space"]["options"]:
-			if typeof(option) == TYPE_DICTIONARY and \
-					str(option.get("conversation", "")) == str(person["conversation"]):
+		for room in rooms:
+			if talk_offered.get(room, {}).has(carries):
 				names_it = true
 		if not names_it:
 			unreachable += 1
-			print("        %s: %s carries %s, which no option reaches"
-				% [whose["space"]["id"], person.get("id"), person.get("conversation")])
-	_check(unreachable == 0, "every conversation a person carries is one their space offers")
+			print("        %s: %s carries %s, which neither the room nor a room it is sent to offers"
+				% [whose["space"].get("id"), person.get("id"), carries])
+	_check(unreachable == 0,
+		"every conversation a person carries is one their room offers, or one they are sent to")
 
 	# -- who is here is the game's to say, from the records
 	#
@@ -507,19 +527,16 @@ func _run() -> void:
 	_check(bare != null and \
 			str(bare.get("name", {}).get("default", "")) == "a gem" and not bare.has("description"),
 		"and one the source named nowhere is defined with the name the converter's table gives it, and nothing else")
-	var worn = _definition(definitions, "nw_it_crewps031")
-	_check(worn != null and \
-			str(worn.get("name", {}).get("default", "")) == "a creature's weapon" and not worn.has("description"),
-		"and the one the module wears instead of placing - the crab's own attack - is named by what the creature equips it as")
-
-	# A definition may stand unplaced: the module ships three item blueprints and
-	# five creature blueprints that no placement names.
+	# A definition may stand unplaced: the module ships one item blueprint that no
+	# placement names - the key a line of the author's own words hands the play
+	# (figure2, e01) and the chest's lock asks after - and the blueprints nothing
+	# reaches at all are left out of the catalogue (decided 2026-12-30, 066b2cb).
 	var unplaced_items = 0
-	for id in ["castlekey", "nw_it_creitem005", "nw_it_crewps031"]:
+	for id in ["castlekey"]:
 		if _definition(definitions, id) != null:
 			unplaced_items += 1
-	_check(unplaced_items == 3,
-		"the item blueprints the module ships and nothing places are defined all the same")
+	_check(unplaced_items == 1,
+		"the one item blueprint the module ships and nothing places is defined all the same, the key the words give rather than a script")
 
 	# A person the module never named is still here, and what they carry is
 	# written on them rather than on the space.
@@ -547,8 +564,8 @@ func _run() -> void:
 	_check(bad_creatures == 0,
 		"every creature definition an id in the same alphabet, unique in the section (%d)"
 		% creatures.size())
-	_check(creatures.size() == 17,
-		"the module's six own creature blueprints are defined, and the eleven stock ones it places")
+	_check(creatures.size() == 12,
+		"the module's own creature blueprint is defined, the one the camp brings in, and the eleven stock ones its people are placed from")
 
 	# The stock ones are named the way the stock things are: by the converter's
 	# table, out of what the resref itself says, since a person's name is the
@@ -561,13 +578,14 @@ func _run() -> void:
 		_check(kind != null and str(kind.get("name", {}).get("default", "")) == "a traveller",
 			"and %s, the appearance the source's own word for is a slur, is named the neutral word for the kind instead" % id)
 
-	# The five nothing places are here too: a definition may exist unplaced, which
-	# is the whole reason the section exists.
+	# A definition may stand unplaced, but none does now: the source's own creature
+	# blueprints that no area names - the crab's among them - are left out with the
+	# item blueprints nothing reaches (decided 2026-12-30, 066b2cb).
 	var unplaced = 0
 	for cid in ["mirrormirror", "p1h5crab", "sebastian", "stephano", "triculo"]:
 		if creature_ids.has(cid):
 			unplaced += 1
-	_check(unplaced == 5, "including the five the source never puts in an area")
+	_check(unplaced == 0, "and the five the source never puts in an area are left out of the section")
 
 	var unlinked = 0
 	for creature in creatures:
@@ -997,8 +1015,8 @@ func _run() -> void:
 	var hall = _space_of_id(doc, "The_Great_Hall_hub")
 	var king = _options_labelled(hall, "Talk to King")
 	_check(king.size() == 2 and \
-			_condition(king[0]) == "flag=nFirstTimeTalked,is=1,occupant=KingAlanso" and \
-			_condition(king[1]) == "flag=nFirstTimeTalked,is=0,occupant=KingAlanso",
+			_condition(king[0]) == "flag=nFirstTimeTalked,is=1,occupant=KingAlonso" and \
+			_condition(king[1]) == "flag=nFirstTimeTalked,is=0,occupant=KingAlonso",
 		"the Great Hall offers Alonso's talk as the two states the source's starting list picks between")
 	_check(king.size() == 2 and \
 			str(king[0].get("entry", "")) == "e04" and \
@@ -1014,14 +1032,60 @@ func _run() -> void:
 		"the first meeting being what puts the play-through in the state the other opening answers")
 	var shore_again = _options_labelled(_space_of_id(doc, "The_kelp_shore_hub"), "Talk to Trinculo")
 	_check(shore_again.size() == 2 and \
-			_condition(shore_again[0]) == "flag=trinculoQuest,is=100,occupant=TRINCULO" and \
-			_condition(shore_again[1]) == "flag=trinculoQuest,is=0,occupant=TRINCULO" and \
+			_condition(shore_again[0]) == "flag=trinculoQuest,is=100,occupant=Trinculo" and \
+			_condition(shore_again[1]) == "flag=trinculoQuest,is=0,occupant=Trinculo" and \
 			str(shore_again[0].get("entry", "")) == "e06" and \
 			str(shore_again[1].get("entry", "")) == "e00",
 		"and Trinculo's the same again, on a flag the module gives the number 100 rather than 1")
 	var quest_mark = _entry_of(doc, "p1i3conv_trnculo", "e00")
 	_check(_does(quest_mark, "SetFlag", "trinculoQuest,100"),
 		"his first line setting that number, which is what the guard asks after")
+
+	# -- one person, one placement: the ship holds them, the beach sends them on
+	#
+	# A tag names one person across the module (ModuleSchemas.md §4, decided
+	# 2026-12-31). The source placed three of them twice, as independent objects;
+	# the document places each once, in the ship's hub where they start, and the
+	# first arrival at the beach moves each to where the island keeps them - the
+	# beach being the ship's only way out. The three moves come before the beach's
+	# own words, so the room is read with the player already dispersed from it.
+	var split = {"KingAlonso": "KingAlonso,Ilmatar,The Great Hall,The_Great_Hall_hub",
+		"Trinculo": "Trinculo,Ilmatar,The kelp shore,The_kelp_shore_hub",
+		"Stephano": "Stephano,Ilmatar,Stephano's camp,Stephano's_camp_hub"}
+	var the_ship = _space_of_id(doc, "The_ship_hub")
+	var aboard = {}
+	for person in the_ship.get("occupants", []):
+		if typeof(person) == TYPE_DICTIONARY:
+			aboard[str(person.get("id", ""))] = true
+	var the_beach = _space_of_id(doc, "The_beach_hub")
+	var beach_actions = _actions_of(the_beach)
+	var dispersing = 0
+	var sent_first = 0
+	for who in split.keys():
+		if aboard.has(who):
+			dispersing += 1
+		for i in range(beach_actions.size()):
+			var said = beach_actions[i]
+			if said["action"] != "MovePerson" or said["params"] != split[who]:
+				continue
+			if typeof(said["requires"]) == TYPE_DICTIONARY and \
+					said["requires"].get("visited", true) == false and i < 3:
+				sent_first += 1
+	_check(dispersing == 3,
+		"the ship's hub is where the three the island keeps apart all start, one placement each")
+	_check(sent_first == 3 and beach_actions.size() > 3 and \
+			beach_actions[beach_actions.size() - 1]["action"] != "MovePerson",
+		"and the beach sends each of them on as the first thing it does on arrival, its own words coming after")
+	var later_rooms = {"The_Great_Hall_hub": "KingAlonso",
+		"The_kelp_shore_hub": "Trinculo", "Stephano's_camp_hub": "Stephano"}
+	var placed_twice = 0
+	for room in later_rooms.keys():
+		for person in _space_of_id(doc, room).get("occupants", []):
+			if typeof(person) == TYPE_DICTIONARY and \
+					str(person.get("id", "")) == later_rooms[room]:
+				placed_twice += 1
+	_check(placed_twice == 0,
+		"while the rooms they are sent to place none of them again, which is what makes them one person rather than two")
 
 	# -- the walk off the shore, which the source staged and a document can carry
 	#
@@ -1038,7 +1102,7 @@ func _run() -> void:
 	#	carried, because a person sent on is not placed in the room they arrive in
 	#	and nothing else there would offer it.
 	var walkers = {"p1i3s_s_pnch_wlk": "SAILOR", "p1i3s_s_wlk_away": "SAILOR",
-		"p1i3s_t_wlk_away": "TRINCULO"}
+		"p1i3s_t_wlk_away": "Trinculo"}
 	var walked = 0
 	for script in walkers.keys():
 		var told = _entry_of(doc, "p1i3conv_trnculo", "shows_" + str(script))
@@ -1049,8 +1113,8 @@ func _run() -> void:
 		"each of the three scripts that walks somebody off the kelp shore carries the move beside its line, the waypoint they name being the beach they all name it for")
 	var followed = _options_labelled(_space_of_id(doc, "The_beach_hub"), "Talk to Trinculo")
 	_check(followed.size() == 2 and \
-			_condition(followed[0]) == "flag=trinculoQuest,is=100,occupant=TRINCULO" and \
-			_condition(followed[1]) == "flag=trinculoQuest,is=0,occupant=TRINCULO",
+			_condition(followed[0]) == "flag=trinculoQuest,is=100,occupant=Trinculo" and \
+			_condition(followed[1]) == "flag=trinculoQuest,is=0,occupant=Trinculo",
 		"and the beach he is walked to offers the same two states of his talk, so a player who follows him can still speak to him")
 	# The line the player chose by says they go along, so the narration's own way
 	#	on names the room the walker is sent to: leaving the talk for it is what

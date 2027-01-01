@@ -837,6 +837,8 @@ func _ready() -> void:
 		"titled by the tag the module places them under")
 	var person = person_panel.get_node("placement_editor") if person_panel != null else null
 	_check(person.form.tag_edit.text == "Guard_01", "showing the tag the module looks them up by")
+	_check(not person.form.name_mark.visible,
+		"and the mark beside it says nothing, their own tag being their own")
 	_check(person.form.creature_picker["picker"].text == "guardbody",
 		"and the creature they were placed from")
 	_check(person.form.creature_picker["picker"] is OptionButton,
@@ -1046,6 +1048,17 @@ func _ready() -> void:
 	var walker_panel = WindowOpener.find_scene(host, PLACEMENT_SCENE, walker_key)
 	_check(walker_panel != null, "Add person makes a row and opens the new person's window")
 	var walker = walker_panel.get_node("placement_editor") if walker_panel != null else null
+	# A tag names one person across the module (ModuleSchemas.md §7 q10), so a tag
+	# another person already holds is marked as it is typed, before the document
+	# refuses it on keep.
+	_type(walker.form, "Tag", "Guard_01")
+	_check(walker.form.name_mark.visible
+		and walker.form.name_mark.text.find("already used by another person") >= 0,
+		"the mark beside the tag says so as it is typed: " + walker.form.name_mark.text)
+	_type(walker.form, "Tag", "")
+	_check(walker.form.name_mark.visible
+		and walker.form.name_mark.text.find("missing or empty") >= 0,
+		"and a blank tag is marked as no tag at all")
 	_type(walker.form, "Tag", "Walker")
 	_pick(walker.form.creature_picker, "guardbody")
 	_type(walker.form, "Appearance", "a black panther")
