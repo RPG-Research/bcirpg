@@ -561,7 +561,9 @@ def read_item(data):
     what an aura or a plot flag would be - and every placement of it in an area
     names it by resref. The name is read here as well as off the placements,
     because a blueprint need not be placed to be defined: the castle key is
-    shipped for a script to look up, and never put in a room.
+    shipped for a lock to name as what opens it, and never put in a room. What
+    nothing places and nothing names is dropped rather than carried
+    (_prune_to_what_is_named).
 
     Its property list is read here too, and the base item the properties are
     written against: what makes a ring worth +1 to armour class is the
@@ -1871,9 +1873,7 @@ def _person(creature, name, conversation, by_resref, creature_by_resref, report)
     if resref:
         identifier = creature_by_resref.get(resref) or _safe_id(resref)
         person["creature"] = identifier
-        if resref in creature_by_resref:
-            report["creature_definitions_named"].add(identifier)
-        else:
+        if resref not in creature_by_resref:
             report["placements_without_a_creature_definition"] += 1
             report["undefined_creatures"].add(identifier)
     if name:
@@ -2804,12 +2804,17 @@ def _name_from_the_table(definitions, report, counted_as):
 
     Called by both catalogues, last, once every definition exists and every name
     the module itself carries has been written.
+
+    What it named is kept as ids rather than counted, so that a count still
+    means the same after the document is pruned of what nothing reaches: the
+    "no name in the source" count is the definitions still unnamed plus these
+    (_prune_to_what_is_named).
     """
     for identifier, record in definitions.items():
         if "name" in record or identifier not in NAMES:
             continue
         record["name"] = {"default": NAMES[identifier]}
-        report[counted_as] += 1
+        report[counted_as].add(identifier)
 
 
 def _words_from_the_table(definitions, report):
@@ -2963,9 +2968,11 @@ def _catalogue(blueprints, contents, report):
 
     What goes in is what the module itself says:
 
-    * a blueprint the module ships (.uti) is a definition whether or not it is
-      placed: the castle key is shipped for a script to look up, and never put in
-      a room;
+    * a blueprint the module ships (.uti) is a definition when something in the
+      document names it, and not otherwise: the castle key is never put in a
+      room, and is defined because a chest's lock asks for it by name
+      (`requires.carries`). A shipped blueprint nothing places and nothing
+      names is left out (see _prune_to_what_is_named);
     * whether the kind is a player's to pick up at all is stated on the
       definition, and the source draws that line by object type: an item
       blueprint is a thing of the hand, while a container or a piece of scenery
@@ -3117,6 +3124,7 @@ def _catalogue(blueprints, contents, report):
                base_item=(placed_base_item if isinstance(placed_base_item, int)
                           else blueprint["base_item"]))
         by_resref[resref] = identifier
+        report["shipped_blueprints"].add(identifier)
 
     for resref in sorted(contents):
         for placeable in contents[resref].get("placeables", []):
@@ -3422,13 +3430,13 @@ def _catalogue(blueprints, contents, report):
         1 for record in definitions.values() if "name" not in record)
     # What the game can offer a player to look at: a definition with words of its
     # own is a thing a room will offer an Examine for, and one with nothing
-    # behind it stays prose (ScriptsAndState.md §5).
-    report["definitions_with_a_description"] = sum(
-        1 for record in definitions.values() if record.get("description"))
+    # behind it stays prose (ScriptsAndState.md §5). Kept as ids, so that the
+    # count survives the pruning that leaves out what nothing reaches.
+    report["definitions_with_a_description"] = {
+        record["id"] for record in definitions.values() if record.get("description")}
     _name_from_the_table(definitions, report, "named_from_the_table")
     report["definitions_still_unnamed"] = sorted(
         record["id"] for record in definitions.values() if "name" not in record)
-    report["shipped_blueprints"] = len(blueprints)
     return list(definitions.values()), by_resref
 
 
@@ -3441,10 +3449,13 @@ def _creature_catalogue(blueprints, placed, dialogues, report,
     reference to it.
 
     The counterpart of _catalogue and it takes the same thing. A .utc the module
-    ships is a definition whether or not it is placed, which here is all six of
-    them - guard001 is Sebastian, authored, with his name and his conversation,
-    and no area places him; a script is supposed to, and a script is bytecode a
-    document cannot read.
+    ships is a definition when something reaches it - an area places it, or the
+    document names it: guard001 is Sebastian, authored, with his name and his
+    conversation, and no area places him; a script is supposed to, and a script
+    is bytecode a document cannot read, so the conversation names the area and
+    the converter brings him in with a SpawnPerson there. A shipped .utc
+    nothing places and nothing names is left out
+    (_prune_to_what_is_named).
 
     A stock blueprint anything places is defined too, and the document is
     self-contained because of it: a reference out of the file would be a
@@ -3496,6 +3507,7 @@ def _creature_catalogue(blueprints, placed, dialogues, report,
             record["conversation"] = conversation
         definitions.setdefault(identifier, record)
         by_resref.setdefault(resref, identifier)
+        report["shipped_creatures"].add(identifier)
 
     for resref in sorted(placed):
         if resref in by_resref:
@@ -3521,8 +3533,6 @@ def _creature_catalogue(blueprints, placed, dialogues, report,
         by_id[identifier]["fight"] = _fight_block(numbers, FIGHTS[resref], resref)
         report["fight_numbers_written"].add(resref)
 
-    report["creature_definitions"] = len(definitions)
-    report["shipped_creatures"] = len(blueprints)
     report["creature_definitions_without_a_name"] = sum(
         1 for record in definitions.values() if "name" not in record)
     _name_from_the_table(definitions, report, "creatures_named_from_the_table")
@@ -4333,6 +4343,141 @@ def _conversation_definition(dialogue, resref, report, leaving=None):
     return {"id": resref, "entries": entries}
 
 
+# What the document itself names, definition by definition.
+#
+# The rule the converter now follows (decided 2026-12-31): a blueprint the
+# module ships is carried only where something in the document reaches it. A
+# shipped .uti or .utc no area places and nothing else names is left out, so a
+# catalogue the toolset shows is a catalogue of things the game can meet - the
+# source's own unused draft of Trinculo, the stock kit no creature was given.
+# The reason to carry one anyway is a guess about the author's intent (a script
+# we cannot read might spawn it; a later reading might find the placement we
+# missed), and both guesses are cheaper to reverse than to keep showing an
+# author things that are not in their game. Undoing it is deleting this pass's
+# call in build_module; the rest of the converter needs no change.
+#
+# "Names" rather than "places", because some things are reached without being
+# put down: the castle key opens a chest's lock (`requires.carries`), and
+# Sebastian in a camp in the woods is brought in by a SpawnPerson action.
+#
+# The walk is over the document as it was written, in the fields the schema
+# says reference a definition (ModuleSchemas.md):
+#
+#   occupant.creature                     a creature definition
+#   provisions[] and contents[]           item definitions, nesting included
+#   SpawnPerson's second parameter        a creature definition
+#   GiveThing's parameter                 an item definition
+#   requires.carries                      an item definition, on a choice, an
+#                                         arrival or a use
+def _named_by_the_document(doc):
+    """The definition ids the document reaches: (creatures, things)."""
+    creatures, things = set(), set()
+
+    def carried(requires):
+        if isinstance(requires, dict) and isinstance(requires.get("carries"), str):
+            things.add(requires["carries"])
+
+    def held(placements):
+        for placement in placements or []:
+            if not isinstance(placement, dict):
+                continue
+            if isinstance(placement.get("id"), str):
+                things.add(placement["id"])
+            held(placement.get("contents"))
+
+    def did(actions):
+        for action in actions or []:
+            if not isinstance(action, dict):
+                continue
+            params = action.get("action_params")
+            params = params if isinstance(params, list) else []
+            if action.get("action") == "SpawnPerson" and len(params) > 1:
+                creatures.add(params[1])
+            if action.get("action") == "GiveThing" and params:
+                things.add(params[0])
+            carried(action.get("requires"))
+
+    def choices(options):
+        for option in options or []:
+            if isinstance(option, dict):
+                carried(option.get("requires"))
+
+    def person(record):
+        if not isinstance(record, dict):
+            return
+        if isinstance(record.get("creature"), str):
+            creatures.add(record["creature"])
+        held(record.get("provisions"))
+
+    for region in doc.get("regions") or []:
+        for location in region.get("locations") or []:
+            for space in location.get("spaces") or []:
+                held(space.get("provisions"))
+                for record in space.get("occupants") or []:
+                    person(record)
+                did(space.get("actions"))
+                choices(space.get("options"))
+
+    for talk in (doc.get("conversations") or {}).get("conversation_definitions") or []:
+        for entry in talk.get("entries") or []:
+            did(entry.get("actions"))
+            choices(entry.get("options"))
+
+    for thing in (doc.get("items") or {}).get("item_definitions") or []:
+        for use in thing.get("uses") or []:
+            carried(use.get("requires"))
+    return creatures, things
+
+
+def _prune_to_what_is_named(doc, report):
+    """Drop the definitions the document never reaches, naming them in the run.
+
+    In place, because the sections are the caller's own lists and the run's
+    counts are read off the document afterwards. What is dropped is recorded by
+    id, so the run can say what a later decision would bring back.
+    """
+    creatures, things = _named_by_the_document(doc)
+
+    def keep_only(key, named, dropped_at):
+        section = doc.get(key) or {}
+        field = {"items": "item_definitions", "creatures": "creature_definitions"}[key]
+        records = section.get(field) or []
+        kept = [record for record in records if record.get("id") in named]
+        section[field] = kept
+        report[dropped_at] = sorted(record.get("id", "") for record in records
+                                    if record.get("id") not in named)
+
+    keep_only("items", things, "things_dropped_unplaced")
+    keep_only("creatures", creatures, "creatures_dropped_unplaced")
+
+    # The run's counts describe the document the run wrote, not the source it
+    # read: what was left out is in the two lists above and nowhere else. The
+    # counts whose basis is kept as ids are trimmed to what the document holds,
+    # so a count read off one is a count of what an author will see.
+    kept_items = {record["id"] for record in doc["items"]["item_definitions"]}
+    kept_creatures = {record["id"] for record in doc["creatures"]["creature_definitions"]}
+    report["shipped_blueprints"] &= kept_items
+    report["shipped_creatures"] &= kept_creatures
+    report["named_from_the_table"] &= kept_items
+    report["definitions_with_a_description"] &= kept_items
+    report["creatures_named_from_the_table"] &= kept_creatures
+    report["definitions_still_unnamed"] = [
+        identifier for identifier in report["definitions_still_unnamed"]
+        if identifier in kept_items]
+    report["creature_definitions_still_unnamed"] = [
+        identifier for identifier in report["creature_definitions_still_unnamed"]
+        if identifier in kept_creatures]
+    # "No name in the source" is the definitions still unnamed plus the ones the
+    # names table named for them, which were unnamed until it did.
+    report["definitions_without_a_name"] = len(
+        set(report["definitions_still_unnamed"]) | report["named_from_the_table"])
+    report["creature_definitions_without_a_name"] = len(
+        set(report["creature_definitions_still_unnamed"])
+        | report["creatures_named_from_the_table"])
+    report["definitions"] = len(kept_items)
+    report["creature_definitions"] = len(kept_creatures)
+
+
 def build_module(source_path, module_id, system, region_name, resources, area_text=None,
                  item_text=None):
     """Turn the parsed resources into a module document plus a report.
@@ -4347,6 +4492,9 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
     """
     report = {
         "areas": [], "dialogues": [], "creatures": [],
+        # Shipped blueprints the document never reaches, left out of it rather
+        # than carried (see _prune_to_what_is_named, which states the rule).
+        "things_dropped_unplaced": [], "creatures_dropped_unplaced": [],
         "empty_entry_texts": 0, "empty_reply_labels": 0,
         "key_hints_dropped": 0, "typos_mended": 0, "breaks_closed": 0,
         # What the play has not of the original's own teaching: the lines that went
@@ -4452,10 +4600,10 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # How much each container holds, as _container_slots wrote it: the items
         # schema's own field, which the source has no word for.
         "container_slots": {},
-        "named_from_the_table": 0, "definitions_still_unnamed": [],
-        "creatures_named_from_the_table": 0,
-        "shipped_blueprints": 0, "stock_blueprints": 0,
-        "definitions_with_a_description": 0,
+        "named_from_the_table": set(), "definitions_still_unnamed": [],
+        "creatures_named_from_the_table": set(),
+        "shipped_blueprints": set(), "stock_blueprints": 0,
+        "definitions_with_a_description": set(),
         "blueprints_named_two_ways": set(),
         # What the source's own property lists said (see
         # _equip_from_the_source): the definitions written as equippable with
@@ -4527,8 +4675,9 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         # standing in as this module's own copy of a blueprint it does not ship.
         "creature_definitions": 0, "creature_definitions_without_a_name": 0,
         "stock_creatures": 0, "creature_definitions_still_unnamed": [],
+        "shipped_creatures": set(),
         "placements_without_a_creature_definition": 0,
-        "undefined_creatures": set(), "creature_definitions_named": set(),
+        "undefined_creatures": set(),
         # Which people the module means a player to fight, and what this tool
         # made of them (see FIGHTS, _creature_catalogue): the numbers written onto
         # a definition, the hostile creature it has no number for, the creatures
@@ -5454,7 +5603,11 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
             "The people are placed the same way and read the same way: an occupant names "
             "the creature definition it was placed from. The creatures section holds what "
             "this module's own blueprints say about a person, and a stock blueprint "
-            "anything places, placed or not.",
+            "anything places. A blueprint the module ships that nothing reaches - no "
+            "area places it, no action brings it in, no lock asks for it, no room holds "
+            "what it makes - is left out, because nothing in play can meet it; leaving it "
+            "in was this tool's earlier reading, and what it left out is named in the "
+            "run.",
             "A person the module placed in a faction that means a fight carries a `fight` "
             "block: the play's capability scores, restated from the abilities the module "
             "gave them, and the play's hit points, which are this tool's number rather "
@@ -5491,7 +5644,11 @@ def build_module(source_path, module_id, system, region_name, resources, area_te
         "creatures": {"creature_definitions": creature_definitions},
         "conversations": {"conversation_definitions": conversation_definitions},
     }
-    report["definitions"] = len(definitions)
+    # Last, because it is the document that says what it reaches: a shipped
+    # blueprint nothing places and nothing names goes, and the run says which
+    # (_prune_to_what_is_named, and the decision stated there). The run's own
+    # counts of definitions are taken off the pruned document by that pass.
+    _prune_to_what_is_named(doc, report)
     return doc, report
 
 
@@ -6450,9 +6607,13 @@ def main(argv=None):
     print("  item definitions: %d - %d blueprints the module ships, %d containers it "
           "places, %d things it places as scenery (below), and %d stock blueprints it "
           "defines its own copy of; %d with no name in the source" % (
-              report["definitions"], report["shipped_blueprints"], report["containers"],
+              report["definitions"], len(report["shipped_blueprints"]), report["containers"],
               len(report["scenery_a_space_holds"]), report["stock_blueprints"],
               report["definitions_without_a_name"]))
+    if report["things_dropped_unplaced"]:
+        print("  things the module ships which nothing reaches - no room holds it, no "
+              "action gives it, no lock asks for it - so left out: %s"
+              % ", ".join(report["things_dropped_unplaced"]))
     print("  kinds a player may pick up at all: %d of them (aspects.takeable) - what the "
           "source shipped as an item or held inside something, where a container, a door "
           "or a piece of scenery is a piece of the place" % report["takeable_definitions"])
@@ -6475,7 +6636,7 @@ def main(argv=None):
               % ", ".join(sorted(report["no_weight_for_the_kind"])))
     if report["named_from_the_table"]:
         print("  named from this tool's names table, the source having no words for them: %d"
-              % report["named_from_the_table"])
+              % len(report["named_from_the_table"]))
     if report["container_slots"]:
         print("  containers told how much they hold, the source saying only that a thing is "
               "one: %s"
@@ -6549,7 +6710,8 @@ def main(argv=None):
               "the armour bonus and the spells a use casts, and what the rest are worth is "
               "the source's own number with no place in the items subschema yet (#122)")
     print("  things a room offers to look at, their definition carrying words the "
-          "room's own text does not say: %d" % report["definitions_with_a_description"])
+          "room's own text does not say: %d"
+          % len(report["definitions_with_a_description"]))
     if report["scenery_a_space_holds"]:
         print("  scenery the author made something of, placed as a thing a space holds, so "
               "a room offers it: %s" % ", ".join(report["scenery_a_space_holds"]))
@@ -6633,15 +6795,18 @@ def main(argv=None):
               % (report["placements_without_a_definition"],
                  len(report["undefined_blueprints"]),
                  ", ".join(sorted(report["undefined_blueprints"]))))
-    unplaced_creatures = report["creature_definitions"] - len(report["creature_definitions_named"])
     print("  creature definitions: %d - %d blueprints the module ships and %d stock ones it "
-          "defines its own copy of; %d named by no placement; %d with no name in the source" % (
-              report["creature_definitions"], report["shipped_creatures"],
+          "defines its own copy of; %d with no name in the source" % (
+              report["creature_definitions"], len(report["shipped_creatures"]),
               report["stock_creatures"],
-              unplaced_creatures, report["creature_definitions_without_a_name"]))
+              report["creature_definitions_without_a_name"]))
+    if report["creatures_dropped_unplaced"]:
+        print("  people the module ships which nothing reaches - no room places them, no "
+              "action brings them in - so left out: %s"
+              % ", ".join(report["creatures_dropped_unplaced"]))
     if report["creatures_named_from_the_table"]:
         print("  named from this tool's names table, the source having no words for them: %d"
-              % report["creatures_named_from_the_table"])
+              % len(report["creatures_named_from_the_table"]))
     if report["creature_definitions_still_unnamed"]:
         print("  people with no name to show, so a space they stand in says only that "
               "something is here: %s"

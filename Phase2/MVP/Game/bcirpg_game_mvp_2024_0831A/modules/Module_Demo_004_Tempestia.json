@@ -14,7 +14,7 @@
     "A word the author misspelt, and a comma he left where a full stop belongs, are mended, and a line break he left in the middle of a sentence is closed for the same reason - this play wraps a line itself, so a break inside one is his editor's window rather than a line he chose. What he wrote is in the source; the run counts what was mended.",
     "What the original placed is placed here: the chests and bags an area holds, with what is inside them, the scenery the author made something of - wrote words about or gave a verb to - and the people standing in it. A thing's verbs are the toolset's own boxes rather than the author's prose, so a converted use carries no words, and a room offers the verb all the same. Every blueprint anything was placed from is defined here too, including the stock NWN ones the module does not ship, whose ids are the source's own resrefs and whose records carry only what the source says about them.",
     "A thing the source put inside something carries no box of its own, so one kind of thing is given the verb it is: a potion is drunk, its resref being the whole of what NWN's stock palette says about it. Drinking it is its last - the potion is gone when it goes down - and what it does is not written, because how much a potion heals is in NWN's data files and not in this module.",
-    "The people are placed the same way and read the same way: an occupant names the creature definition it was placed from. The creatures section holds what this module's own blueprints say about a person, and a stock blueprint anything places, placed or not.",
+    "The people are placed the same way and read the same way: an occupant names the creature definition it was placed from. The creatures section holds what this module's own blueprints say about a person, and a stock blueprint anything places. A blueprint the module ships that nothing reaches - no area places it, no action brings it in, no lock asks for it, no room holds what it makes - is left out, because nothing in play can meet it; leaving it in was this tool's earlier reading, and what it left out is named in the run.",
     "A person the module placed in a faction that means a fight carries a `fight` block: the play's capability scores, restated from the abilities the module gave them, and the play's hit points, which are this tool's number rather than the source's - the source's are a party's fight and the play's sheet is worth about forty. The source's own numbers ride beside them in `as_written`. A fight is offered where the person stands, and is an option because a module asks before it starts one.",
     "What the source showed and never wrote down - a punch thrown, someone walking off along the shore - is said in this tool's words, in a space between the line that caused it and the line that answers it. Where such a walk left the walker is carried beside the words as a `MovePerson`, and, where the line the player chose by says they went along, the play is carried there with them: the walk off the kelp shore is a walk to The beach, which is what every one of the source's own scripts calls the waypoint it names (`oBeachWP`), and where this module's own boat trips land - WP_boatTeleportDest and WP_boatTeleportNPC stand there. That the play travels too is this tool's reading of the author's words and not of his script, which moves Trinculo alone.",
     "A conversation is a record of its own rather than a run of spaces: the conversations section holds one definition per dialogue, its lines and their replies. A choice that starts one names the conversation and the entry it opens on, and the game lays the entries into the spaces of the location that offers it, so a talk plays as a run of spaces while the document holds it as a dialogue.",
@@ -1266,32 +1266,6 @@
         }
       },
       {
-        "id": "nw_it_creitem005",
-        "aspects": {
-          "takeable": true
-        },
-        "economy": {
-          "cost": 9000,
-          "weight": 1
-        },
-        "name": {
-          "default": "a creature's kit"
-        }
-      },
-      {
-        "id": "nw_it_crewps031",
-        "aspects": {
-          "takeable": true
-        },
-        "economy": {
-          "cost": 18000,
-          "weight": 1
-        },
-        "name": {
-          "default": "a creature's weapon"
-        }
-      },
-      {
         "id": "p1d10sebsclub",
         "name": {
           "default": "Sebastian's Rage"
@@ -1905,36 +1879,6 @@
           "default": "Sebastian"
         },
         "conversation": "p1d10seb_dialog1"
-      },
-      {
-        "id": "mirrormirror",
-        "name": {
-          "default": "Mirror Mirror"
-        }
-      },
-      {
-        "id": "p1h5crab",
-        "name": {
-          "default": "Crab"
-        }
-      },
-      {
-        "id": "sebastian",
-        "name": {
-          "default": "Sebastian"
-        }
-      },
-      {
-        "id": "stephano",
-        "name": {
-          "default": "Stephano"
-        }
-      },
-      {
-        "id": "triculo",
-        "name": {
-          "default": "Triculo"
-        }
       },
       {
         "id": "nw_beggmale",
