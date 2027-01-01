@@ -101,7 +101,7 @@ func _ready() -> void:
 		"the creatures window reads the module's creature section")
 	_check(_row_count(editor) == 3, "and lists one row per creature")
 	var tree = editor.get_node(LIST_ITEMS)
-	_check(tree.get_column_title(0) == "Creature tag" and tree.get_column_title(1) == "Default name",
+	_check(tree.get_column_title(0) == "Template tag" and tree.get_column_title(1) == "Default name",
 		"by tag and default name")
 	_check(tree.selected_id() == "guard001", "the first row is the one the list opens on")
 	_check(editor.get_node_or_null("Master/Form") == null
@@ -137,16 +137,16 @@ func _ready() -> void:
 	# raises the window rather than stacking one.
 	editor.get_node("Master/CreaturesHeader/EditCreatureButton").emit_signal("pressed")
 	var crab_window = _creature_window(host, "crab")
-	_check(crab_window != null and crab_window.get_parent().window_title() == "Creature - crab",
-		"Edit opens the picked creature's own window")
+	_check(crab_window != null and crab_window.get_parent().window_title() == "Creature template - crab",
+		"Edit opens the picked creature template's own window")
 	editor._on_edit_creature()
 	_check(_creature_window(host, "crab") == crab_window,
 		"and asking again raises that window rather than opening another")
 	_select_row(tree, "guard001")
 	tree.emit_signal("item_activated")
 	_check(_creature_window(host, "guard001") != null
-		and _creature_window(host, "guard001").get_parent().window_title() == "Creature - guard001",
-		"a double-click on a row opens that creature's window")
+		and _creature_window(host, "guard001").get_parent().window_title() == "Creature template - guard001",
+		"a double-click on a row opens that creature template's window")
 
 	# Add makes the record and opens its window, since that window is the one place
 	# a creature is typed.
@@ -155,7 +155,7 @@ func _ready() -> void:
 	_check(session.creature_for("creature_1")["name"]["default"] == "New creature",
 		"with the default name a new creature starts with")
 	var new_window = _creature_window(host, "creature_1")
-	_check(new_window != null and new_window.get_parent().window_title() == "Creature - creature_1",
+	_check(new_window != null and new_window.get_parent().window_title() == "Creature template - creature_1",
 		"Add opens the window on what it made")
 	editor._on_add_creature()
 	_check(session.creature_index_of("creature_2") >= 0, "a second Add takes the next tag")
@@ -427,8 +427,8 @@ func _ready() -> void:
 	var bad = _open_window(host, second.session, "crab")
 	_type(bad, ID_EDIT, "")
 	var problems = bad.keep_draft()
-	_check(problems.size() == 1 and problems[0] == "creature tag is required",
-		"a creature with no tag keeps nothing: " + str(problems))
+	_check(problems.size() == 1 and problems[0] == "creature template tag is required",
+		"a creature template with no tag keeps nothing: " + str(problems))
 	_type(bad, ID_EDIT, "crab")
 	_type(bad, NAME_EDIT, "")
 	problems = bad.keep_draft()
@@ -502,8 +502,8 @@ func _ready() -> void:
 	var marked = _open_window(host, second.session, "guard001")
 	_type(marked, ID_EDIT, "seer")
 	_check(marked.id_mark.visible
-		and marked.id_mark.text.find("already used by another creature") >= 0,
-		"the mark beside the tag says another creature holds it: " + marked.id_mark.text)
+		and marked.id_mark.text.find("already used by another creature template") >= 0,
+		"the mark beside the tag says another creature template holds it: " + marked.id_mark.text)
 	_type(marked, ID_EDIT, "  ")
 	_check(marked.id_mark.visible and marked.id_mark.text.find("missing or empty") >= 0,
 		"and that a blank tag is no tag at all")
@@ -521,7 +521,7 @@ func _ready() -> void:
 		and second.session.creature_index_of("crab") < 0,
 		"the tag it was renamed to is the one the tree holds")
 	_check(renamed.loaded_id == "hermit_crab"
-		and renamed.get_parent().window_title() == "Creature - hermit_crab",
+		and renamed.get_parent().window_title() == "Creature template - hermit_crab",
 		"and the window and its title follow the new tag")
 	_type(renamed, ID_EDIT, "Hermit_Crab")
 	_check(renamed.keep_draft().empty()
@@ -554,7 +554,7 @@ func _ready() -> void:
 		"and says the creature was changed elsewhere")
 	_check(not held.confirm_close(), "it still refuses to close")
 	_check(held.keep_button.text == "Put it back", "and the question offers to put it back")
-	_check(held.get_node(QUESTION).dialog_text.find("not in the creatures any more") >= 0,
+	_check(held.get_node(QUESTION).dialog_text.find("not in the creature templates any more") >= 0,
 		"saying what it is being asked about")
 	held._on_close_action("keep")
 	_check(second.session.creature_index_of("seer") >= 0, "keeping puts the removed creature back")

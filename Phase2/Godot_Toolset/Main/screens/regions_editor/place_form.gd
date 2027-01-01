@@ -16,8 +16,8 @@
 #	lost: an action the module names that the toolset's list does not carry is
 #	appended to the list rather than being rewritten to something the list happens to
 #	hold, and a choice whose destination names no space in the module keeps what it
-#	says the same way. A placement naming an item or a creature the module does not
-#	define is kept the same way and marked beside its id, since an author may place
+#	says the same way. A placement naming an item or a creature template the module
+#	does not define is kept the same way and marked beside its id, since an author may place
 #	a thing ahead of its definition. A choice row with neither a label nor a
 #	destination is left out rather than refused, the way the items wizard leaves out
 #	a new definition with no tag yet, and an action row with no verb picked is left
@@ -34,7 +34,7 @@
 #	Every picker that names another record is a reference, and each one carries an
 #	Open button beside it that follows the reference to that record's own window:
 #	a choice's destination to the space it leads to (or to the conversation it
-#	starts), a placement's item or creature
+#	starts), a placement's item or creature template
 #	to the definition's window, and a person's conversation to that conversation's
 #	own window. A
 #	name no record answers is marked and its Open disabled, since it has nowhere to
@@ -61,7 +61,8 @@
 #	form does not add or remove anything itself - it says what the author asked
 #	for on a signal, and the window (which holds the document) decides.
 #	A space's people and things are the same table again: the People table shows the
-#	tag each person is looked up by and the creature they were placed from, and the
+#	tag each person is looked up by and the creature template they were placed from,
+#	and the
 #	Things table shows each thing placed with what a container holds nested under
 #	it. Each row is a door to that placement's own window (placement_editor.gd),
 #	where its fields are typed and what it holds is listed in turn, so a person's
@@ -100,7 +101,7 @@ signal placement_removed(child_kind, path)
 # Edit will do with it.
 signal placement_selected(child_kind, path, label)
 # A picker's Open was asked for: the id is a reference to something else in the
-# module - a choice's destination space, an item or a creature definition, or a
+# module - a choice's destination space, an item or a creature template, or a
 # conversation - and the window that holds the document opens it.
 signal reference_opened(source, id)
 
@@ -194,7 +195,8 @@ var destinations = []
 # line}]}, the line being the first thing the player hears. What the destination
 # picker offers after the spaces, and what an entry picker lists.
 var talks = {}
-# Every definition picker the form holds - an item, a creature or a conversation -
+# Every definition picker the form holds - an item, a creature template or a
+# conversation -
 # as `_picker` built it, so each is fitted to the ids its menu offers.
 var picker_rows = []
 # Every quantity box the form holds, so each is fitted to the word it says when it
@@ -360,7 +362,7 @@ func fill_location(region: Dictionary, location: Dictionary, address: Dictionary
 #Notes: The context is what the form cannot work out from the record: whether the
 #	module starts here, whether a walk from that start arrives, the choices that
 #	lead here and the ones this space offers, the ids a destination may name, the
-#	actions the toolset's list carries, the item and creature definitions a
+#	actions the toolset's list carries, the item definitions and creature templates a
 #	placement may name, the conversations a person may carry, and the entries of
 #	each conversation a choice may open. Where the space stands, and the locations
 #	it could be moved to, come with it too, since a space's place is the document's
@@ -1312,7 +1314,8 @@ func refit() -> void:
 # One list of placements in the table every list uses (place_table.gd), as the
 # places under a region or a location are: a heading with the count and the
 # buttons that work on a picked row, then the rows. A person reads as the tag the
-# module looks them up by and the creature they were placed from; a thing as the
+# module looks them up by and the creature template they were placed from; a thing
+# as the
 # definition it names and how many, with what a container holds nested under it.
 # A row is a door to that placement's own window (placement_editor.gd), where its
 # fields are typed and its own list is drawn, so a person's kit and a container's
@@ -1365,7 +1368,7 @@ func _placement_list_rows(heading_text: String, placement_kind: String, hint: St
 	# measures its own minimum.
 	table.size_flags_vertical = SIZE_EXPAND_FILL
 	add_child(table)
-	var titles = ["Person", "Creature"] if placement_kind == "person" \
+	var titles = ["Person", "Template"] if placement_kind == "person" \
 		else ["Thing", "Quantity"]
 	table.configure(titles, empty_text, 100)
 	data["table"] = table
@@ -1400,7 +1403,7 @@ func _things_rows(space: Dictionary) -> void:
 #Params: whether it is a person or a thing, the record, its address (the space and
 #	the path in it), and what a picker may name
 #Returns: nothing
-#Notes: A person is the tag the module places them under, the creature definition
+#Notes: A person is the tag the module places them under, the creature template
 #	they were made from, the words the placement carries over it, and their kit; a
 #	thing is the item definition it names, how many, whether a player may carry it
 #	off, and what it holds. What a placement holds is a list of placements in turn,
@@ -1423,8 +1426,8 @@ func fill_placement(placement_kind: String, record: Dictionary, address: Diction
 			str(record.get("id", "")), "The tag the module places this person under")
 		tag_edit.placeholder_text = "tag"
 		tag_edit.connect("text_changed", self, "_on_changed")
-		creature_picker = _picker(row(self, "Creature",
-			"The creature definition this person was placed from"), "creatures",
+		creature_picker = _picker(row(self, "Template",
+			"The creature template this person was placed from"), "creatures",
 			str(record.get("creature", "")))
 		placement_name = line(row(self, "Name",
 			"What a player is shown; blank for the definition's own name"),
@@ -1458,7 +1461,8 @@ func fill_placement(placement_kind: String, record: Dictionary, address: Diction
 
 #FUNCTION: What the author has made of one placement
 #Returns: {fields}: the keys the record takes from its own rows - a person's id,
-#	creature and, when written, name and conversation; a thing's id, quantity and
+#	creature template and, when written, name and conversation; a thing's id,
+#	quantity and
 #	takeable
 #Notes: A word left blank is left out, so the window erases it from the record
 #	rather than writing an empty one. A quantity that is not a whole number is
@@ -1537,7 +1541,8 @@ func _placement_text(kind: String, record: Dictionary) -> String:
 	return id if id != "" else "(no item)"
 
 
-# What the row's second column says: the creature a person was placed from, and
+# What the row's second column says: the creature template a person was placed
+# from, and
 # how many of a thing the placement is.
 func _placement_note(kind: String, record: Dictionary) -> String:
 	if kind == "person":
@@ -1635,13 +1640,15 @@ func _hidden_row(value: bool) -> CheckBox:
 	return check
 
 
-# A definition picked rather than typed: an item or a creature, by the ids the
+# A definition picked rather than typed: an item or a creature template, by the ids
+# the
 # module defines, with what the record says beyond them kept and marked. A
 # conversation is picked the same way, by the resrefs the document's entry spaces
 # name: the field is a reference to a group of spaces elsewhere, so it is chosen
 # from what is there rather than typed. Each of the three is a reference to a
 # record with a window of its own, so each picker carries an Open button beside
-# it: the item's or the creature's own window, or the conversation's first entry.
+# it: the item's or the creature template's own window, or the conversation's
+# first entry.
 # Like a choice's destination, the field is drawn as a picker - its text on the
 # left and the arrow that says a list opens from it - rather than as a word.
 func _picker(line_row: HBoxContainer, source: String, id: String) -> Dictionary:
@@ -1653,7 +1660,7 @@ func _picker(line_row: HBoxContainer, source: String, id: String) -> Dictionary:
 	picker.rect_min_size = Vector2(DESTINATION_WIDTH, 0)
 	var hints = {
 		"items": "The item definition this placement names",
-		"creatures": "The creature definition this person was placed from",
+		"creatures": "The creature template this person was placed from",
 		"conversations": "The conversation this person carries, by the resref its spaces are named by",
 	}
 	picker.hint_tooltip = str(hints.get(source, ""))
@@ -1680,7 +1687,7 @@ func _open_hint(source: String) -> String:
 	if source == "items":
 		return "Opens this item definition in its own window"
 	if source == "creatures":
-		return "Opens this creature definition in its own window"
+		return "Opens this creature template in its own window"
 	if source == "conversations":
 		return "Opens this conversation in its own window"
 	return ""
@@ -1692,7 +1699,8 @@ func _fill_picker(data: Dictionary) -> void:
 	picker.clear()
 	var at = -1
 	# A conversation may be cleared - a person with nothing to say carries none -
-	# so its picker always offers the empty answer first. An item or a creature is
+	# so its picker always offers the empty answer first. An item or a creature
+	# template is
 	# what the placement was made from, so there is no empty answer to offer it.
 	var offset = 0
 	if data["source"] == "conversations":

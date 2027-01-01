@@ -1,11 +1,11 @@
 #CREATURE LIST:
-#	The creatures editor's one pane: one row per creature definition, the tag and
-#	the default name, with Edit, Add and Remove beside the heading. The rows are
+#	The creature templates editor's one pane: one row per creature template, the
+#	tag and the default name, with Edit, Add and Remove beside the heading. The rows are
 #	the file as it stands in memory, so a removal shows up here before it is
 #	written, and the same list is what Save writes.
 #	A row is a way into the person, not the person: Edit opens the selected record
 #	in its own window, and a double-click on a row does the same - that window is
-#	the one place a creature is typed (creature_editor.gd). The buttons stand and
+#	the one place a creature template is typed (creature_editor.gd). The buttons stand and
 #	fall with the selection, since both of them work on the row that is picked.
 #	The list takes the room the window gives it and scrolls within itself; a new
 #	theme re-measures the rows it is drawn with, since a larger type draws a taller
@@ -28,7 +28,7 @@ signal remove_requested
 const MAX_VISIBLE_ROWS := 5
 const MIN_TAG_WIDTH := 160
 const TAG_WIDTH_SHARE := 0.5
-const EMPTY_HINT := "No creatures yet - press Add to define one"
+const EMPTY_HINT := "No creature templates yet - press Add to define one"
 const UNREADABLE_HINT := "This module file could not be read - see the status line"
 
 # The heights come from the tree's own measurements, taken once from the theme
@@ -47,7 +47,7 @@ onready var empty_label = get_node("../EmptyLabel")
 func _ready() -> void:
 	hide_root = true
 	columns = 2
-	set_column_title(0, "Creature tag")
+	set_column_title(0, "Template tag")
 	set_column_title(1, "Default name")
 	set_column_expand(0, false)
 	set_column_min_width(0, MIN_TAG_WIDTH)

@@ -87,7 +87,7 @@ const APP_ACTIONS := [
 	{"menu": "View", "id": ACTION_VIEW_MODULE_TREE, "label": "Module Tree", "accel": 0},
 	{"menu": "View", "id": ACTION_VIEW_MODULE, "label": "Module", "accel": 0},
 	{"menu": "View", "id": ACTION_VIEW_ITEMS, "label": "Items", "accel": 0},
-	{"menu": "View", "id": ACTION_VIEW_CREATURES, "label": "Creatures", "accel": 0},
+	{"menu": "View", "id": ACTION_VIEW_CREATURES, "label": "Creature templates", "accel": 0},
 	{"menu": "View", "id": ACTION_VIEW_REGIONS, "label": "Regions", "accel": 0},
 	{"menu": "View", "id": ACTION_VIEW_CONVERSATIONS, "label": "Conversations", "accel": 0},
 	{"menu": "View", "id": ACTION_VIEW_FLAGS, "label": "Flags", "accel": 0},
@@ -148,7 +148,7 @@ const GENRE_SCENE := "res://screens/wizards/genre_substitution/genre_substitutio
 const MODULE_CREATION_SCENE := "res://screens/wizards/module_creation/module_creation_wizard.tscn"
 const ITEMS_TITLE := "Items"
 const MODULE_TITLE := "Module"
-const CREATURES_TITLE := "Creatures"
+const CREATURES_TITLE := "Creature templates"
 const REGIONS_TITLE := "Regions"
 const CONVERSATIONS_TITLE := "Conversations"
 const FLAGS_TITLE := "Flags"

@@ -29,8 +29,8 @@ size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Master/CreaturesHeader"]
 size_flags_horizontal = 3
-text = "Creatures in file"
-hint_tooltip = "Every creature this module defines\nDouble-click one, or select it and press Edit, to edit it"
+text = "Creature templates in file"
+hint_tooltip = "Every creature template this module defines\nDouble-click one, or select it and press Edit, to edit it"
 mouse_filter = 0
 
 [node name="ViewJSONButton" type="Button" parent="Master/CreaturesHeader"]
@@ -49,7 +49,7 @@ text = "Remove"
 
 [node name="EmptyLabel" type="Label" parent="Master"]
 visible = false
-text = "No creatures yet - press Add to define one"
+text = "No creature templates yet - press Add to define one"
 
 [node name="CreaturesList" type="Tree" parent="Master"]
 rect_min_size = Vector2( 0, 56 )
@@ -104,8 +104,8 @@ text = "Close"
 margin_right = 420.0
 margin_bottom = 200.0
 popup_exclusive = true
-window_title = "Close the creatures window"
-dialog_text = "This module file has changes the creatures window has not written."
+window_title = "Close the creature templates window"
+dialog_text = "This module file has changes the creature templates window has not written."
 
 [node name="ProblemsDialog" type="AcceptDialog" parent="."]
 margin_right = 560.0

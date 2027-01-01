@@ -33,8 +33,8 @@ hint_tooltip = "Open this module's items editor beside this window"
 
 [node name="CreaturesButton" type="Button" parent="Master/EditorsRow"]
 size_flags_horizontal = 3
-text = "Creatures"
-hint_tooltip = "Open this module's creatures editor beside this window"
+text = "Creature templates"
+hint_tooltip = "Open this module's creature templates editor beside this window"
 
 [node name="RegionsButton" type="Button" parent="Master/EditorsRow"]
 size_flags_horizontal = 3

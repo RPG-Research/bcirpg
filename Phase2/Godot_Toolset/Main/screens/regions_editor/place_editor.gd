@@ -31,7 +31,8 @@
 #	way the list's Add opens it. A region is still added to and removed from only
 #	the list, which is the tree that holds it.
 #	The form's reference pickers are doors too: a choice's destination opens the
-#	space it leads to, a placement's item or creature opens that definition's
+#	space it leads to, a placement's item or creature template opens that
+#	definition's
 #	window, and a person's conversation opens that conversation's own window. They
 #	go through the same scene, keys and windows the list and the module tree use,
 #	so a record already open is raised rather than stacked.
@@ -55,12 +56,13 @@ const PLACE_SCENE := "res://screens/regions_editor/place_editor.tscn"
 # way by both doors.
 const PLACEMENT_SCENE := "res://screens/regions_editor/placement_editor.tscn"
 # The windows a picker's Open raises for a definition the form names: the same
-# scenes and titles the module tree's item and creature rows use, so one record
+# scenes and titles the module tree's item and creature template rows use, so one
+# record
 # is one window whichever door asked for it.
 const ITEM_SCENE := "res://screens/wizards/item_creation/item_description.tscn"
 const CREATURE_SCENE := "res://screens/creature_editor/creature_editor.tscn"
 const ITEM_TITLE := "Item - %s"
-const CREATURE_TITLE := "Creature - %s"
+const CREATURE_TITLE := "Creature template - %s"
 
 # What the panel would like to open at and the smallest it can be dragged to before
 # the form scrolls inside itself. A window on a place opens down the right side,
@@ -134,7 +136,7 @@ func _ready() -> void:
 	form.connect("placement_removed", self, "_on_placement_removed")
 	form.connect("placement_selected", self, "_on_placement_selected")
 	# A picker's Open is a reference to another record: a choice's destination
-	# space, an item or creature definition, or a conversation's first entry. The
+	# space, an item or creature template, or a conversation's first entry. The
 	# row asks for its window, and this window, which holds the session, opens it.
 	form.connect("reference_opened", self, "_on_reference_opened")
 	close_button.connect("pressed", self, "_on_close")
@@ -512,7 +514,7 @@ func _on_child_selected(_child_kind: String, _child_at: Dictionary, label: Strin
 #Notes: Every reference field in the form is a door, the way a row of a list is.
 #	A choice's destination opens the window on the space it leads to, through the
 #	same open_place every place door uses, so it is keyed and raised like the
-#	list's rows. An item or a creature definition opens the window on that record,
+#	list's rows. An item or a creature template opens the window on that record,
 #	keyed by the id as the module tree's rows open it, so one record is one
 #	window whichever door asked. A conversation is a tree of spaces, so its editor
 #	is the window on its first entry: that space's choices lead on to the rest. A
@@ -538,7 +540,7 @@ func _on_reference_opened(source: String, id: String) -> void:
 		ConversationEditor.open_conversation(_host(), session, id)
 
 
-# The window on one item or creature definition, joined to this window's session
+# The window on one item or creature template, joined to this window's session
 # the way the module tree opens it with no list beside it.
 func _open_definition(scene_path: String, title: String, id: String) -> void:
 	var host = _host()

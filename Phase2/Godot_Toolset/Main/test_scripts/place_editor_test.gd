@@ -810,8 +810,8 @@ func _ready() -> void:
 		"the person listed in the same table the places are listed in")
 	_check(people["table"].column_titles_visible
 		and people["table"].get_column_title(0) == "Person"
-		and people["table"].get_column_title(1) == "Creature",
-		"with the table's headings over the person and the creature they were placed from")
+		and people["table"].get_column_title(1) == "Template",
+		"with the table's headings over the person and the template they were placed from")
 	_check(_table_texts(things["table"]) == [["quiver", ""], ["arrow", "10"]],
 		"and the things, with what the container holds nested under it")
 	_check(things["table"].get_column_title(0) == "Thing"
@@ -887,9 +887,9 @@ func _ready() -> void:
 	# titled as the module tree's rows open it.
 	person.form.creature_picker["open"].emit_signal("pressed")
 	var creature_window = WindowOpener.find_scene(host, CREATURE_SCENE, "guardbody")
-	_check(creature_window != null, "Open opens the creature definition's window")
-	_check(creature_window != null and creature_window.window_title() == "Creature - guardbody",
-		"titled for the definition it is on")
+	_check(creature_window != null, "Open opens the creature template's window")
+	_check(creature_window != null and creature_window.window_title() == "Creature template - guardbody",
+		"titled for the template it is on")
 	if creature_window != null:
 		creature_window.free()
 

@@ -1,21 +1,24 @@
 #CREATURES EDITOR:
-#	Authoring screen for the people a module defines. The file it works on is the
-#	module document (ModuleSchemas.md §3), whose "creatures" subschema is what this
-#	window reads and writes through the session the file's editors share
-#	(ItemSession): the same tree, the same file, the same one writer.
-#	This window is the list: every creature definition the file holds, by tag and
+#	Authoring screen for the creature templates a module defines. The file it
+#	works on is the module document (ModuleSchemas.md §3), whose "creatures"
+#	subschema is what this window reads and writes through the session the file's
+#	editors share (ItemSession): the same tree, the same file, the same one writer.
+#	A record here is a template, not a person: an occupant in a space is the
+#	person, and names the template it was placed from. So the window says template
+#	throughout, and the section it edits keeps the schema's own word.
+#	This window is the list: every creature template the file holds, by tag and
 #	default name, with Edit, Add and Remove beside the heading, and the commit row
-#	below it. A person's own fields are not drawn here - they are the
+#	below it. A template's own fields are not drawn here - they are the
 #	creature's window (creature_editor.gd), which is the one place a record is
 #	typed: a row opens it by double-click or by Edit, and Add makes a record with a
 #	tag and a default name and opens it at once.
-#	The module tree's creature row opens that same window without raising this
-#	one, so a creature window can be the only window open on the file; when this
-#	list is open the two windows work on the tree in memory rather than on copies
-#	of the file, and the frame keeps that tree for the run. The app's File > Save
-#	writes the tree every window is editing; this window's own save, run by "Save
-#	and close", asks every open window to keep what it holds before it writes, and
-#	this window puts the creature windows it opened away when it goes.
+#	The module tree's creature template row opens that same window without raising
+#	this one, so a template window can be the only window open on the file; when
+#	this list is open the two windows work on the tree in memory rather than on
+#	copies of the file, and the frame keeps that tree for the run. The app's File >
+#	Save writes the tree every window is editing; this window's own save, run by
+#	"Save and close", asks every open window to keep what it holds before it
+#	writes, and this window puts the template windows it opened away when it goes.
 #	The commit row and the status line sit outside the list, so the mark and the
 #	problems are always in sight; the bar is one line tall and clips, with the
 #	whole message kept as its tooltip, and a refusal with more than one problem
@@ -48,7 +51,7 @@ const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 # the section, so it is the one that asks those windows what they hold before it
 # writes, and puts them away when it goes.
 const CREATURE_SCENE := "res://screens/creature_editor/creature_editor.tscn"
-const CREATURE_TITLE := "Creature - %s"
+const CREATURE_TITLE := "Creature template - %s"
 
 const OPEN_SIZE := Vector2(700, 580)
 const MIN_SIZE := Vector2(430, 320)
@@ -96,7 +99,7 @@ func _ready() -> void:
 	fit_dialogs()
 	fit_status_bar()
 	_size_window()
-	_set_window_title("Creatures")
+	_set_window_title("Creature templates")
 	_open_current()
 
 
@@ -114,7 +117,7 @@ func _open_current() -> void:
 		session = held
 		_join_session()
 		_show_document()
-		_set_status("Loaded %d creature(s) from %s" % [session.creatures().size(), _spelling(session.path)])
+		_set_status("Loaded %d creature template(s) from %s" % [session.creatures().size(), _spelling(session.path)])
 		return
 	_load_module(CurrentModule.path)
 
@@ -202,7 +205,8 @@ func _fit_theme() -> void:
 #FUNCTION: Close guard
 #Notes: With edits held in memory, closing would throw them away unseen, so the
 #	editor refuses and puts up the question instead. A window opened on one
-#	creature holding a change the tree has not been given is the author's too.
+#	creature template holding a change the tree has not been given is the
+#	author's too.
 func confirm_close() -> bool:
 	if not _has_unsaved():
 		return true
@@ -261,7 +265,7 @@ func _on_modified_changed(mark: bool) -> void:
 
 
 #FUNCTION: The tree moved under the list
-#Notes: A creature merged in another window is this list's news.
+#Notes: A creature template merged in another window is this list's news.
 func _on_creature_changed(id: String) -> void:
 	if writing:
 		return
@@ -272,7 +276,7 @@ func _on_creature_changed(id: String) -> void:
 
 # A save or reload in another window replaces the tree every window is looking
 # at, so the list is drawn again - and no record is named, since the whole tree
-# moved rather than one creature in it.
+# moved rather than one creature template in it.
 func _on_session_changed(id: String) -> void:
 	if writing or id != "":
 		return
@@ -284,12 +288,12 @@ func _spelling(path: String) -> String:
 
 
 # The JSON view is the creatures section as Save would write it - the subtree this
-# window owns, not the whole file - with the people the window's own rule keeps.
+# window owns, not the whole file - with the records the window's own rule keeps.
 func _on_view_json() -> void:
 	var kept = _keep_node_windows()
 	var creatures = session.doc.get("creatures", {"creature_definitions": []})
 	var text = JSON.print(creatures, "  ")
-	var title := "Creatures - current JSON"
+	var title := "Creature templates - current JSON"
 	if session.path == "":
 		title += " - no module is open; there is nothing to save"
 	elif not session.errors.empty():
@@ -330,7 +334,7 @@ func _load_module(path: String, select_id = "") -> void:
 	ItemSession.hold(_host(), session)
 	modified_label.visible = session.modified
 	_show_document(select_id)
-	_set_status("Loaded %d creature(s) from %s" % [session.creatures().size(), shown])
+	_set_status("Loaded %d creature template(s) from %s" % [session.creatures().size(), shown])
 
 
 func _show_no_module() -> void:
@@ -374,7 +378,7 @@ func _on_row_activated(id: String) -> void:
 func _on_edit_creature() -> void:
 	var id = list.selected_id()
 	if id == "":
-		_set_status("Select a creature to open it")
+		_set_status("Select a creature template to open it")
 		return
 	_open_creature(id)
 
@@ -431,9 +435,9 @@ func _on_save() -> bool:
 	var note = " (merged with another writer)" if saved.merged else ""
 	var rest = saved.get("problems", [])
 	if rest.empty():
-		_set_status("Saved %s - %d creature(s)%s" % [shown, session.creatures().size(), note])
+		_set_status("Saved %s - %d creature template(s)%s" % [shown, session.creatures().size(), note])
 	else:
-		_set_status("Saved %s - %d creature(s)%s - %s elsewhere in the document"
+		_set_status("Saved %s - %d creature template(s)%s - %s elsewhere in the document"
 			% [shown, session.creatures().size(), note, _plural(rest.size(), "problem")])
 		_set_problems(rest, "Problems - the rest of the document")
 	return true

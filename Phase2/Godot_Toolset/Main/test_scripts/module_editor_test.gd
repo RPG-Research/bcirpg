@@ -106,7 +106,7 @@ func _ready() -> void:
 	# opening or raising that section's editor beside this one, where it joins the
 	# session this window holds.
 	_check(editor.get_node("Master/EditorsRow/ItemsButton").text == "Items"
-		and editor.get_node("Master/EditorsRow/CreaturesButton").text == "Creatures"
+		and editor.get_node("Master/EditorsRow/CreaturesButton").text == "Creature templates"
 		and editor.get_node("Master/EditorsRow/RegionsButton").text == "Regions"
 		and editor.get_node("Master/EditorsRow/ConversationsButton").text == "Conversations"
 		and editor.get_node("Master/EditorsRow/FlagsButton").text == "Flags",
@@ -122,7 +122,7 @@ func _ready() -> void:
 	_check(_count_scene(host, ITEMS_SCENE) == 1, "and pressing it again raises the one open")
 	editor.get_node("Master/EditorsRow/CreaturesButton").emit_signal("pressed")
 	_check(WindowOpener.find_scene(host, CREATURES_SCENE) != null,
-		"Creatures opens the creatures editor")
+		"Creature templates opens the creature templates editor")
 	editor.get_node("Master/EditorsRow/RegionsButton").emit_signal("pressed")
 	_check(WindowOpener.find_scene(host, REGIONS_SCENE) != null,
 		"Regions opens the regions editor")

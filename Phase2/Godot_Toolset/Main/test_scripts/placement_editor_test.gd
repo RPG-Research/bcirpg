@@ -116,7 +116,7 @@ func _ready() -> void:
 		"and answers to the key its row asks it by")
 	_check(_typed(person.form, "Tag") == "Guard_01", "the tag the module places them under")
 	_check(person.form.creature_picker["picker"].text == "guardbody",
-		"the creature definition they were placed from")
+		"the creature template they were placed from")
 	_check(_typed(person.form, "Name") == "Guard", "the words the placement carries")
 	_check(person.form.conversation_picker["picker"].text == "guardtalk",
 		"and the conversation they carry")

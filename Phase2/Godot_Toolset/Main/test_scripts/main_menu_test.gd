@@ -182,7 +182,7 @@ func _ready() -> void:
 	_check(view_items.get_item_text(0) == "Module Tree" and
 		view_items.get_item_text(1) == "Module" and
 		view_items.get_item_text(2) == "Items" and
-		view_items.get_item_text(3) == "Creatures" and
+		view_items.get_item_text(3) == "Creature templates" and
 		view_items.get_item_text(4) == "Regions" and
 		view_items.get_item_text(5) == "Conversations" and
 		view_items.get_item_text(6) == "Flags" and

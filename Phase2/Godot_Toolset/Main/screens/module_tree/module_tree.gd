@@ -35,7 +35,7 @@
 #	list, the conversations list (and the window a conversation opens in), the
 #	window a node opens in, the place and placement windows, and the
 #	regions list the Regions section row opens - so this window never changes them.
-#	A person placed in a space reads as the creature definition they were placed
+#	A person placed in a space reads as the creature template they were placed
 #	from.
 #	It opens with the module: the frame shows it when a module is opened, and
 #	View > Module Tree brings it back. With no module, or a document that cannot
@@ -80,8 +80,8 @@ const ITEMS_TITLE := "Items"
 # The item window's title is the item it holds, since one of these windows is
 # opened per item and two of them side by side have to be told apart.
 const ITEM_TITLE := "Item - %s"
-const CREATURES_TITLE := "Creatures"
-const CREATURE_TITLE := "Creature - %s"
+const CREATURES_TITLE := "Creature templates"
+const CREATURE_TITLE := "Creature template - %s"
 const REGIONS_TITLE := "Regions"
 const CONVERSATIONS_TITLE := "Conversations"
 const FLAGS_TITLE := "Flags"
@@ -353,10 +353,12 @@ func _fill_items(parent: TreeItem, definitions: Array) -> void:
 # The creatures the module defines, drawn the way the items are: a person is a
 # definition like a thing is, and reads as the name it is shown by, with its tag
 # in the tooltip. The section is drawn whether the document holds it or not - a
-# module written before creatures existed says "Creatures (0)" rather than leaving
+# module written before creatures existed says "Creature templates (0)" rather than
+# leaving
 # the reader to wonder.
 func _fill_creatures(parent: TreeItem, definitions: Array) -> void:
-	var section = _section(parent, "Creatures (%d)" % definitions.size(), SECTION_CREATURES)
+	var section = _section(parent, "Creature templates (%d)" % definitions.size(),
+		SECTION_CREATURES)
 	for definition in definitions:
 		if typeof(definition) != TYPE_DICTIONARY:
 			continue
@@ -364,7 +366,7 @@ func _fill_creatures(parent: TreeItem, definitions: Array) -> void:
 		var named = _definition_name(definition)
 		var row = _row(section)
 		row.set_text(0, named if named != "" else tag)
-		row.set_tooltip(0, "creature definition: " + tag)
+		row.set_tooltip(0, "creature template: " + tag)
 		_set_haystack(row, _owned_strings(definition, []))
 		if tag != "(no tag)":
 			row.set_metadata(0, {CREATURE_META: tag})

@@ -3,7 +3,7 @@
 #	row of a space's People or Things list opens, and the one a holdings row of the
 #	module tree opens, so a placement is edited in one window whichever door the
 #	author came through. A person is the tag the module places them under, the
-#	creature definition they were made from, the words the placement carries over
+#	creature template they were made from, the words the placement carries over
 #	it, and their kit; a thing is the item definition it names, how many, and what
 #	it holds. What a placement holds is a list of doors in turn: a row opens that
 #	thing's own window, which is this window again, so a chest's contents are
@@ -34,12 +34,13 @@ const WindowOpener = preload("res://user_interface/window_opener.gd")
 const DialogLayout = preload("res://user_interface/dialog_layout.gd")
 
 # The windows a picker's Open raises for a definition the form names: the same
-# scenes and titles the module tree's item and creature rows use, so one record is
+# scenes and titles the module tree's item and creature template rows use, so one
+# record is
 # one window whichever door asked for it.
 const ITEM_SCENE := "res://screens/wizards/item_creation/item_description.tscn"
 const CREATURE_SCENE := "res://screens/creature_editor/creature_editor.tscn"
 const ITEM_TITLE := "Item - %s"
-const CREATURE_TITLE := "Creature - %s"
+const CREATURE_TITLE := "Creature template - %s"
 
 # What the panel would like to open at and the smallest it can be dragged to
 # before the form scrolls inside itself. It opens down the right side, beside the
@@ -108,6 +109,7 @@ func _ready() -> void:
 	form.connect("placement_removed", self, "_on_placement_removed")
 	form.connect("placement_selected", self, "_on_placement_selected")
 	# A picker's Open is a reference to another record: the item or creature
+	# template
 	# definition the placement names, or a person's conversation entry.
 	form.connect("reference_opened", self, "_on_reference_opened")
 	close_button.connect("pressed", self, "_on_close")
@@ -663,7 +665,7 @@ func _announce() -> void:
 
 #FUNCTION: Open what a picker named
 #Params: the kind of reference the form asked for, and the id it names
-#Notes: An item or a creature definition opens the window on that record, keyed by
+#Notes: An item or a creature template opens the window on that record, keyed by
 #	the id as the module tree's rows open it, so one record is one window whichever
 #	door asked. A conversation opens its own window, where its entries and replies
 #	are typed. A name the document holds nothing for says so on the bar rather than
@@ -682,7 +684,7 @@ func _on_reference_opened(source: String, id: String) -> void:
 		ConversationEditor.open_conversation(_host(), session, id)
 
 
-# The window on one item or creature definition, joined to this window's session.
+# The window on one item or creature template, joined to this window's session.
 func _open_definition(scene_path: String, title: String, id: String) -> void:
 	var host = _host()
 	if host == null:

@@ -1,12 +1,15 @@
 #CREATURE EDITOR:
-#	One creature a module defines, in a window of its own: what the module tree's
-#	creature row and the creatures editor's Edit open. It is a window opened on a
+#	One creature template a module defines, in a window of its own: what the
+#	module tree's creature template row and the creature templates editor's Edit
+#	open. It is a template, not a person: the person is the occupant of a space,
+#	which names the template it was placed from. It is a window opened on a
 #	node rather than on a section, and the node it holds is one record of the
 #	creatures array (ModuleSchemas.md §3).
 #	The file still has one writer. The window that holds the file's work owns it:
 #	this window joins the session another window holds (ItemSession) and loads that
 #	one node out of it; when it is opened on its own - the module tree's creature
-#	row opens it with no creatures editor beside it - it reads the file itself and
+#	row opens it with no creature templates editor beside it - it reads the file
+#	itself and
 #	becomes the window that holds the session. What the form holds is merged back
 #	into the tree when the window closes, so the edit is an edit to the tree in
 #	memory, and File > Save writes the module through the session the frame keeps.
@@ -24,7 +27,7 @@
 #	A genre override is the item form's own card (genre_override_card.tscn): a
 #	genre, a name and a description, since the text grammar states both words and
 #	a form drawing one of them would lose the other. The description a card holds
-#	is a line, where the creature's own is a passage, so a genre's words are one
+#	is a line, where the template's own is a passage, so a genre's words are one
 #	line - the same card the item side draws.
 #	The conversation is a reference rather than a word typed here: the schema holds
 #	a dialogue as a record of the conversations section (Conversations.gd), so the
@@ -202,12 +205,13 @@ func _ready() -> void:
 	fit_dialogs()
 	fit_status_bar()
 	_size_window()
-	_set_window_title("Creature")
-	_set_status("No creature is loaded")
+	_set_window_title("Creature template")
+	_set_status("No creature template is loaded")
 
 
 #FUNCTION: Load one node
-#Params: the tag of the creature to load, and the session another window holds,
+#Params: the tag of the creature template to load, and the session another window
+#	holds,
 #	when the caller has it in hand
 #Returns: nothing
 #Notes: A tag asked for twice is the node this window already holds: coming back
@@ -223,7 +227,7 @@ func show_node(id: String, held = null) -> void:
 		session = _session_for_file()
 	loaded_id = id
 	draft = false
-	_set_window_title("Creature - %s" % id)
+	_set_window_title("Creature template - %s" % id)
 	if session == null:
 		_clear_form()
 		if not read_errors.empty():
@@ -254,8 +258,8 @@ func show_node(id: String, held = null) -> void:
 #FUNCTION: The file's work when no window holds it
 #Returns: the session another window holds for this module, one read from the
 #	file here, or null when no module is open or the file cannot be read
-#Notes: The module tree opens a creature's window without raising the creatures
-#	editor, so this window can be the only one open on the file: it joins the
+#Notes: The module tree opens a creature template's window without raising the
+#	creature templates editor, so this window can be the only one open on the file: it joins the
 #	session another window holds - or the frame already keeps for the run - and
 #	only when there is none does it read the file. An unreadable file is reported
 #	by show_node rather than shown as an empty one.
@@ -300,7 +304,7 @@ func keep_draft() -> Array:
 	var kept = str(done["kept"])
 	if kept != loaded_id:
 		loaded_id = kept
-		_set_window_title("Creature - %s" % kept)
+		_set_window_title("Creature template - %s" % kept)
 	session.set_modified(true)
 	_refresh_from_tree()
 	return []
@@ -309,7 +313,7 @@ func keep_draft() -> Array:
 #FUNCTION: Save the creatures section
 #Returns: whether it was written
 #Notes: The nodes' own save, one noun over from the items window's: every
-#	creature window's typing is kept into the tree first, then the section is
+#	creature template window's typing is kept into the tree first, then the section is
 #	gated and written (ItemSession.save_creatures), so a fault elsewhere in the
 #	document is reported after the write rather than refusing this record
 #	(ModuleEditor.md §8 q12). The tree is read back afterwards, because a write
@@ -336,10 +340,10 @@ func _on_save() -> bool:
 	var note = " (merged with another writer)" if saved.merged else ""
 	var rest = saved.get("problems", [])
 	if rest.empty():
-		_set_status("Saved %s - %d creature(s)%s"
+		_set_status("Saved %s - %d creature template(s)%s"
 			% [_spelling(session.path), session.creatures().size(), note])
 	else:
-		_set_status("Saved %s - %d creature(s)%s - %s elsewhere in the document"
+		_set_status("Saved %s - %d creature template(s)%s - %s elsewhere in the document"
 			% [_spelling(session.path), session.creatures().size(), note,
 				_plural(rest.size(), "problem")])
 		_set_problems(rest, "Problems - the rest of the document")
@@ -348,13 +352,13 @@ func _on_save() -> bool:
 
 # Every open window's typing, this one's included, kept into the tree before the
 # save writes it: a save is a save of the module in memory, so it merges all of
-# them (ItemSession.merge_open_windows), not only the creature windows.
+# them (ItemSession.merge_open_windows), not only the template windows.
 func _keep_creature_windows() -> Array:
 	return ItemSession.merge_open_windows(_host(), self)
 
 
 #FUNCTION: Go
-#Notes: What the creatures window calls when it puts the file away. Nothing is
+#Notes: What the creature templates window calls when it puts the file away. Nothing is
 #	asked here: the window that owns the file has already asked about the work
 #	being put away.
 func close_now() -> void:
@@ -372,13 +376,13 @@ func confirm_close() -> bool:
 
 
 func _ask_before_close() -> void:
-	close_dialog.window_title = "Close the creature window"
+	close_dialog.window_title = "Close the creature template window"
 	if _node_is_gone():
-		close_dialog.dialog_text = ("%s is not in the creatures any more. " +
+		close_dialog.dialog_text = ("%s is not in the creature templates any more. " +
 			"Keeping it puts it back when this window closes.") % loaded_id
 		keep_button.text = "Put it back"
 	else:
-		close_dialog.dialog_text = "This creature has changes the file has not been given."
+		close_dialog.dialog_text = "This creature template has changes the file has not been given."
 		keep_button.text = "Keep changes"
 	close_dialog.popup_centered()
 	fit_dialogs()
@@ -425,7 +429,8 @@ func _refresh_from_tree() -> void:
 
 
 # The tags the section holds, for the form's tag check: every tag is a name no
-# other creature may take, which is what the session enforces when the window is
+# other creature template may take, which is what the session enforces when the
+# window is
 # kept.
 func _creature_ids() -> Array:
 	var ids = []
@@ -436,7 +441,7 @@ func _creature_ids() -> Array:
 
 
 #FUNCTION: Fill the form
-#Params: the record, and the tags the section's other creatures hold
+#Params: the record, and the tags the section's other creature templates hold
 #Notes: Filling is not an edit, so it clears the draft rather than setting it. The
 #	genre cards are the record's overrides one each - the name array and the
 #	description array folded into one record per genre - and a genre the toolset's
@@ -508,7 +513,7 @@ func _check_id() -> void:
 	if typed == "":
 		problem = "tag: missing or empty"
 	elif Ids.held(typed, id_taken, id_own):
-		problem = "tag: '%s' is already used by another creature" % typed
+		problem = "tag: '%s' is already used by another creature template" % typed
 	id_mark.text = problem
 	id_mark.visible = problem != ""
 
@@ -847,7 +852,7 @@ func _on_remove_ability(row: Dictionary) -> void:
 func record(errors: Array) -> Dictionary:
 	var id = id_edit.text.strip_edges().to_lower()
 	if id == "":
-		errors.append("creature tag is required")
+		errors.append("creature template tag is required")
 	var display_name = name_edit.text.strip_edges()
 	if display_name == "":
 		errors.append("name is required")

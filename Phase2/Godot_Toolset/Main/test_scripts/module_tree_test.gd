@@ -108,19 +108,20 @@ func _ready() -> void:
 		"with its own tag on the tooltip too")
 	_check(items[3].get_text(0) == "gem", "and one the module never named reads as its tag alone")
 
-	# The creatures are the items section one noun over: a person is a definition
-	# like a thing is, and reads the same way.
-	_check(sections[1].get_text(0) == "Creatures (2)", "Creatures counts the definitions")
+	# The creature templates are the items section one noun over: a person is a
+	# definition like a thing is, and reads the same way.
+	_check(sections[1].get_text(0) == "Creature templates (2)",
+		"Creature templates counts the definitions")
 	_check(sections[1].get_metadata(0) == "creatures", "and says what section it is")
 	var creatures = _rows(sections[1])
 	_check(creatures.size() == 2, "with one row per definition")
 	_check(creatures[0].get_text(0) == "Town Guard",
-		"a creature reads as the name it is shown by")
-	_check(creatures[0].get_tooltip(0) == "creature definition: guard",
+		"a creature template reads as the name it is shown by")
+	_check(creatures[0].get_tooltip(0) == "creature template: guard",
 		"with the record it stands for on the tooltip")
 	_check(creatures[1].get_text(0) == "crab",
 		"and one the module never named reads as its tag alone")
-	_check(creatures[1].get_tooltip(0) == "creature definition: crab",
+	_check(creatures[1].get_tooltip(0) == "creature template: crab",
 		"its tooltip naming it the same way")
 
 	_check(sections[2].get_text(0) == "Regions (2)", "Regions counts the regions")
@@ -600,8 +601,8 @@ func _ready() -> void:
 	_check(_count_scene(host, CREATURES_SCENE) == 0,
 		"a creature's row opens no creatures window of its own")
 	var guard_panel = WindowOpener.find_scene(host, CREATURE_SCENE, "guard")
-	_check(guard_panel != null and guard_panel.window_title() == "Creature - guard",
-		"opening a creature brings up the window on that creature")
+	_check(guard_panel != null and guard_panel.window_title() == "Creature template - guard",
+		"opening a creature template brings up the window on that template")
 	_check(guard_panel != null and
 		guard_panel.get_node("creature_editor/Scroll/VBox/Form/Rows/IdRow/IdEdit").text == "guard",
 		"holding the record its row named")
@@ -612,7 +613,7 @@ func _ready() -> void:
 		"and opening it again raises the one already open")
 	creature_rows[1].select(0)
 	tree._on_item_activated()
-	_check(_count_scene(host, CREATURE_SCENE) == 2, "another creature is another window")
+	_check(_count_scene(host, CREATURE_SCENE) == 2, "another creature template is another window")
 	_check(WindowOpener.find_scene(host, CREATURE_SCENE, "crab") != null,
 		"holding the creature its row named")
 	# The section's row is the door to the list of them, and the list opens on the
@@ -620,8 +621,8 @@ func _ready() -> void:
 	sections[1].select(0)
 	tree._on_item_activated()
 	var creatures_panel = WindowOpener.find_scene(host, CREATURES_SCENE)
-	_check(creatures_panel != null and creatures_panel.window_title() == "Creatures",
-		"opening Creatures brings up the creatures editor, titled for it")
+	_check(creatures_panel != null and creatures_panel.window_title() == "Creature templates",
+		"opening Creature templates brings up the creature templates editor, titled for it")
 	_check(_count_scene(host, CREATURES_SCENE) == 1, "one window of it at a time")
 	_check(creatures_panel.get_node("creatures_editor").session ==
 		guard_panel.get_node("creature_editor").session,
@@ -634,8 +635,8 @@ func _ready() -> void:
 	var live_creatures = _rows(_rows(contents.get_root())[1])
 	_check(live_creatures.size() == 2 and
 		live_creatures[0].get_text(0) == "Gate Warden"
-		and live_creatures[0].get_tooltip(0) == "creature definition: guard",
-		"a creature committed in a window redraws its row in the tree")
+		and live_creatures[0].get_tooltip(0) == "creature template: guard",
+		"a creature template committed in a window redraws its row in the tree")
 	held.remove_creature("crab")
 	live_creatures = _rows(_rows(contents.get_root())[1])
 	_check(live_creatures.size() == 1,
@@ -768,7 +769,7 @@ func _ready() -> void:
 		_rows(tree_panel.get_node("module_tree/Master/Contents").get_root())[0].get_text(0) == "Items (3)",
 		"with the new module's contents")
 	var b_sections = _rows(tree_panel.get_node("module_tree/Master/Contents").get_root())
-	_check(b_sections.size() == 5 and b_sections[1].get_text(0) == "Creatures (0)",
+	_check(b_sections.size() == 5 and b_sections[1].get_text(0) == "Creature templates (0)",
 		"a module written before the creatures section says it defines none")
 	_check(b_sections[3].get_text(0) == "Conversations (0)",
 		"and one written before the conversations section is drawn as holding none")
